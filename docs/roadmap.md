@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | M0 | Foundation | Repo, rules, architecture, compiling skeleton, heatmap preview | **Done** (2026-12-18) |
 | M1 | Offline daily loop | Real tasks, local storage, live heatmap, quick-add, right-hand Today panel | **Done** (2026-12-18) |
-| M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | **In progress** |
+| M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | **Done** (2026-12-18) |
 | M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | Approved |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
@@ -111,34 +111,83 @@ sync, installers, midnight rollover, keyboard-accessible heatmap cells.
 
 ---
 
-## M2 — Notes, heatmap depth & accessibility (In progress)
+## M2 — Notes, heatmap depth & accessibility ✅ Done (2026-12-18)
 
 **Goal:** make the heatmap a complete daily-reflection surface that works for
 everyone, not just a static year picture.
 
-**Scope**
+**Design (ADR 0003):** the right-hand panel becomes a unified **Day panel** —
+Today view (interactive tasks) or read-only detail for any selected day — plus a
+collapsible **Daily note** section. Open-window height grows to 1140 × 420;
+hidden stays 820 × 304.
 
-- Day notes: open a day's note from the heatmap/day detail, type freely,
-  autosave locally, soft-delete when cleared; `day_notes` table already exists.
-- Day detail: selecting a square (click or keyboard) shows that day's tasks,
-  note, and count without leaving the compact window.
-- Heatmap polish: hover/focus tooltip component (replacing native `title` only),
-  roving-tabindex or equivalent keyboard navigation across days, screen-reader
-  instructions, clear focus styles, colour-blind verification of the green
-  scale, month labels on edge cases (53/54 weeks, leap years).
-- Lifecycle: local midnight rollover updates "today" in a window left open,
-  without losing focus; ignore duplicate day-change events.
-- Responsive polish: phone-width layout reviewed at 360 px; heatmap scroll
-  initialises near the current week on narrow screens; document behaviour.
+**Delivered**
 
-**Exit criteria**
+- [x] Core notes: `DayNote` model, `validate_day_note_body` (≤ 10,000 chars,
+      formatting preserved), shared SQLite codec, `get_day_note` /
+      `save_day_note`. Clearing (empty/whitespace body) wipes the body, sets a
+      soft-delete tombstone, returns `None`; saving again revives the same row
+      via UPSERT + RETURNING. 13 new core tests (notes CRUD, revive, file
+      persistence, overlong rejection, Unicode/formatting).
+- [x] Desktop: thin `get_day_note` / `save_day_note` commands; window open size
+      updated to 1140 × 420 (min 360 × 300; hidden 820 × 304 unchanged).
+- [x] Day panel UI: Today view + read-only day detail (`‹ Today` back pill, full
+      date heading, weekday + completion count, Back resets to Today, selecting a
+      day while hidden opens the panel, year change resets detail). Past tasks
+      are non-interactive spans with accessible Completed/Open prefixes.
+- [x] Daily note editor: collapsed one-row preview/prompt by default; expands to
+      an auto-focused textarea; 500 ms debounced autosave, serialized save chain,
+      blur/collapse/day-switch/panel-hide/year-change flush, "Saving…" → "Saved"
+      status, draft-preserving Retry on save error, disabled editor + Try again
+      on load error, clearing wipes the note. Hook tests cover debounce
+      coalescing, clear, retry, typing after error, failed load safety, date
+      switch flush, and slow-save ordering.
+- [x] Keyboard-accessible heatmap: real day buttons with roving tabindex
+      (single tab stop), arrows ±1/±7 days, Home/End to Jan 1/Dec 31, Enter/Space
+      opens the day, clamped boundaries with `preventDefault`, complete
+      screen-reader labels + group instructions, green halo for selected
+      non-today day, single positioned tooltip on hover/focus (flips below top
+      rows, clamps horizontally, hides on blur/leave/scroll/click). Memoised
+      `DayCell`s with delegated events; active cell scrolls into view on change
+      or resize.
+- [x] Midnight rollover: DST-safe helpers, `useToday` timeout + focus/visibility
+      resync + duplicate-day no-op, App "follow today"/"follow current year"
+      state, task/summary refresh keyed by the new day, pending note flush for
+      the old day, quick-add never disabled so focus survives.
+- [x] Responsive/touch: stacked panel ≤ 920 px, 400 px height ≤ 640 px;
+      coarse-pointer targets ~40–44 px and 16 px input text; 360 px demo
+      viewport verified with no horizontal page overflow and heatmap scroller
+      opening near today (active day today; scrollLeft 392 of max 404).
+- [x] Accessibility evidence: two axe-core scans (Today + open note editor;
+      day-detail + saved note) report zero violations (color-contrast disabled
+      in jsdom; contrast measured separately); keyboard-only App flow from grid
+      → day detail → note → save → remount passes; measured text contrast and a
+      Machado-2009 CVD adjacent-level ΔE table are documented in `docs/ux.md`.
+- [x] Verification: `npm run check` passes — **66 UI tests** (7 files; heatmap
+      helpers 15, backend notes 8, heatmap component 10, note hook 8, rollover
+      6, App 17, axe 2), **46 core + 5 desktop + 3 server** tests, **2 doctests**.
+      UI production build **78.04 KB gzip JS / 4.31 KB gzip CSS** (budgets 100 KB
+      / 20 KB). Tauri `build --debug --no-bundle` succeeds. Headless Edge/CDP
+      visual pass on the production build at 1140 × 459, 820 × 304, 360 × 780
+      confirmed notes, day detail, tooltip, compact view, and stacked mobile
+      layout.
+- [x] Senior review recorded:
+      `docs/reviews/2026-12-18-m2-notes-accessibility-review.md`; findings fixed
+      (tooltip lingering after activation; midnight reload blurring quick-add;
+      stale delegated callback when memo comparator ignored `onSelectDay`;
+      redundant selected halo on today; test suite slowdown from unscoped role
+      queries/axe contention; earlier draft issues).
 
-- A note written on a day survives restart and is reachable with keyboard only.
-- Axe/manual keyboard pass on the UI with no critical issues; documented
-  contrast ratios for palette levels used to convey state (labels also present).
-- Tests cover note CRUD, day selection, midnight rollover helper, and 54-week
-  layout.
-- Senior review passes; docs updated.
+**Not exercised natively in the desktop window for M2:** the note/day-detail
+flow was verified through core/desktop/UI tests and the headless production-build
+visual pass, not re-driven by mouse/keys automation inside Tauri. The final
+desktop binary is built and left running for owner playtesting. Native
+screen-reader session and real-device phone pass remain recommended (M5/M6).
+
+**Explicitly out of scope / follow-ups:** adding/editing tasks on past days
+(read-only), note-clear undo, remembering panel/note-open state across launches,
+flush on Tauri close-requested, server task/note API + auth + PWA (M3), sync
+(M4), installers (M5).
 
 ---
 
@@ -271,3 +320,4 @@ Linux builds.
 | 2026-12-18 | M0 defined and completed during bootstrap; M1–M6 drafted | M0: owner bootstrap request. M1–M6: initially pending |
 | 2026-12-18 | **v0.2:** M1–M6 approved. M1 layout: Today list panel on the right with hide/open toggle (ADR 0002). Sync elevated to M4. Open-source intent confirmed (SPDX license TBD). PWA remains the default phone approach pending owner confirmation. | Owner (2026-12-18 prompt) |
 | 2026-12-18 | **v0.3:** PWA phone approach confirmed by owner ("yeah #3 good"). M2 started. | Owner (2026-12-18 follow-up prompt) |
+| 2026-12-18 | **v0.4:** M2 completed and verified (day notes, day detail, keyboard heatmap/tooltip, midnight rollover, responsive/a11y pass). M3 is next. | Agent (owner said "continue on to next"); M3 remains approved/not started |

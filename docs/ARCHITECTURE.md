@@ -1,8 +1,11 @@
 # Architecture
 
-> **Status:** Current through **Milestone 1 (Offline daily loop, 2026-12-18)**;
-> architecture accepted in [`decisions/0001-architecture.md`](decisions/0001-architecture.md)
-> with the M1 layout in [`decisions/0002-m1-task-panel-layout.md`](decisions/0002-m1-task-panel-layout.md).
+> **Status:** Current through **Milestone 2 (Notes, heatmap depth & accessibility,
+> 2026-12-18)**; architecture accepted in
+> [`decisions/0001-architecture.md`](decisions/0001-architecture.md), M1 layout in
+> [`decisions/0002-m1-task-panel-layout.md`](decisions/0002-m1-task-panel-layout.md),
+> and M2 day-panel/notes/accessibility decisions in
+> [`decisions/0003-m2-day-panel-notes-accessibility.md`](decisions/0003-m2-day-panel-notes-accessibility.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted.
 
 ## 1. What we are building
@@ -60,13 +63,14 @@ rewarding — especially for people with ADHD.
 
 Two ways to use Tabular, sharing one UI and one rulebook:
 
-1. **Desktop (primary):** a standalone Tauri window. With the hideable Today
-   panel open (launch default) it is 1140 × 340 px; hiding the panel returns it
+1. **Desktop (primary):** a standalone Tauri window. With the hideable Day
+   panel open (launch default) it is 1140 × 420 px; hiding the panel returns it
    to 820 × 304 px (heatmap + header only). It uses a local SQLite file and needs
    no server.
 2. **Phone / browser:** open the self-hosted server from a phone on the same
    network (or via the owner's VPN/reverse proxy). The server hosts the same UI
-   and, from Milestone 3, the API. It can be installed to the home screen as a PWA.
+   and, from Milestone 3, the API. It can be installed to the home screen as a
+   PWA — the owner confirmed this v1 phone approach on 2026-12-18.
 
 A desktop app and a server can later sync with each other (Milestone 4, elevated
 in priority by the owner on 2026-12-18) so the same history appears everywhere.
@@ -81,13 +85,19 @@ Sync is an enhancement; the desktop never depends on it.
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum) |
-| Size (M1 build) | ~74.3 KB gzipped JS, ~3.4 KB gzipped CSS, no web fonts |
+| Size (M2 build) | ~78.0 KB gzipped JS, ~4.3 KB gzipped CSS, no web fonts |
 
-Responsibilities (Milestone 1):
+Responsibilities (Milestone 2):
 
 - Render the compact shell: header (brand, optional demo badge, year switcher,
   Today-panel toggle), heatmap card with footer, and the hideable right-hand
-  Today panel (ADR 0002).
+  **Day panel** (Today view or selected-day detail) with its collapsible daily
+  note editor (ADR 0002/0003).
+- Keyboard-accessible heatmap: 365+ day buttons with roving tabindex, arrow /
+  Home / End navigation, one custom hover/focus tooltip, screen-reader
+  instructions and today/selected markers.
+- Track the local day with `useToday` so midnight rollover refreshes Today's
+  tasks, note, and heatmap highlight without losing focus.
 - Keep all rendering logic for desktop and web in one place.
 - Talk to the core only through `TaskBackend` (`src/data/types.ts`). Runtime
   selection lives in `src/data/backend.ts`:
@@ -100,17 +110,21 @@ Key files:
 
 | Path | Purpose |
 | --- | --- |
-| `src/App.tsx` | Layout, year/panel state, heatmap + Today-panel composition |
-| `src/features/heatmap/ContributionHeatmap.tsx` | The grid component |
-| `src/features/heatmap/heatmap.ts` | Pure scoring/calendar helpers + optimistic level helper |
-| `src/features/tasks/TodayPanel.tsx` | Quick-add, task rows, inline edit, delete + Undo bar |
-| `src/features/tasks/useTaskData.ts` | Loads, optimistic mutations, rollback, undo timer, errors |
-| `src/data/types.ts` | `Task`, `DaySummary`, `TaskBackend` contracts |
-| `src/data/tauriBackend.ts` | Desktop IPC adapter + Tauri runtime detection |
-| `src/data/demoBackend.ts` | In-memory browser-demo/test adapter |
+| `src/App.tsx` | Layout, follow-today / picked-date / year / panel state; composes heatmap + Day panel |
+| `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip |
+| `src/features/heatmap/heatmap.ts` | Pure scoring/calendar helpers, weekday names, day arithmetic, optimistic level helper |
+| `src/features/tasks/DayPanel.tsx` | Today view (quick-add, task rows, edit, delete + Undo) and read-only day detail |
+| `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh |
+| `src/features/tasks/usePastDayTasks.ts` | Keyed read-only task fetch for a selected non-today day |
+| `src/features/tasks/useDayNote.ts` | Note load/autosave (500 ms debounce), serialized saves, flush/retry/clear |
+| `src/features/notes/DayNoteEditor.tsx` | Collapsible "Daily note" row, textarea, status/retry, collapsed preview |
+| `src/features/time/dayRollover.ts`, `useToday.ts` | DST-safe midnight helpers and focus/visibility-aware day tracking |
+| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `TaskBackend`, `DAY_NOTE_MAX_CHARS` |
+| `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks, summaries, notes, panel toggle) + runtime detection |
+| `src/data/demoBackend.ts` | In-memory browser-demo/test adapter, including note clear/revive |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
-| `src/styles.css` | Design tokens + all layout/styling |
-| `src/App.test.tsx`, `src/data/backend.test.ts`, `src/features/heatmap/heatmap.test.ts` | 29 UI tests |
+| `src/styles.css` | Design tokens, layout, tooltip, note editor, touch/coarse-pointer rules |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 66 tests across 7 files (helpers, hooks, heatmap component, App flows, axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -125,13 +139,13 @@ were removed in M1; no placeholder data ships in the app.
 | Item | Value |
 | --- | --- |
 | Stack | Tauri 2.13 (Rust), WebView2 on Windows, WebKitGTK on Linux |
-| Window | 1140 × 340 default with Today panel open; 820 × 304 when hidden; min 360 × 300, resizable |
+| Window | 1140 × 420 default with Day panel open; 820 × 304 when hidden; min 360 × 300, resizable |
 | Local data | `tabular.db` in the OS app-data folder for `com.tabular.desktop` |
 | UI permissions | `core:default` only — no shell, fs, or network plugins |
 
-Current startup flow (Milestone 1):
+Current startup flow (Milestone 2):
 
-1. Tauri creates the main window (1140 × 340 default) and loads the embedded
+1. Tauri creates the main window (1140 × 420 default) and loads the embedded
    `apps/ui/dist`.
 2. `setup` resolves the app-data directory, creates it, and opens
    `tabular.db` through `tabular_core::Database::open`, which runs migrations.
@@ -150,7 +164,9 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `delete_task({ id })` | `delete_task` | Soft delete (tombstone kept) |
 | `restore_task({ id })` | `restore_task` | Undo a soft delete |
 | `list_day_summaries({ year })` | `list_day_summaries(i32)` | Grouped completed counts + heat levels |
-| `set_task_panel_open({ open })` | window API | Resizes to 1140 × 340 (open) or 820 × 304 (closed) |
+| `get_day_note({ date })` | `get_day_note(NaiveDate)` | Active note for the day, or `null` |
+| `save_day_note({ date, body })` | `save_day_note(NaiveDate, &str)` | Upsert (or clear/wipe when blank); returns the stored note or `null` |
+| `set_task_panel_open({ open })` | window API | Resizes to 1140 × 420 (open) or 820 × 304 (closed) |
 
 `CommandError { code, message }` is returned to JS on failure. Validation and
 not-found messages are user-facing; database/corruption/migration errors are
@@ -186,11 +202,14 @@ Everything that must behave identically on desktop and server lives here.
 | --- | --- |
 | `domain::Task` | Task shape: UUID, title, notes, local `taskDate`, UTC timestamps |
 | `domain::DaySummary` | One heatmap square: date, completed count, heat level |
+| `domain::DayNote` | One local date's note: `date`, `body`, UTC timestamps |
 | `heatmap` | Fixed scoring rule `heat_level_for(completed)` → 0..4 |
-| `validation` | `validate_title` (trim, 1–200 chars) and `validate_notes` (≤ 4000 chars) |
+| `validation` | `validate_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
 | `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` |
+| `storage::codec` | Shared SQLite date (`YYYY-MM-DD`) and UTC timestamp (ms RFC 3339) encoding |
 | `storage::task_repo` | Task CRUD, soft delete/restore, toggle, yearly summaries |
+| `storage::day_note_repo` | `get_day_note`, `save_day_note` upsert + soft-delete clear/revive |
 | `error::CoreError` | Typed errors: database, migration, schema, validation, not-found, corrupt data |
 
 Design rules:
@@ -217,6 +236,14 @@ Design rules:
   completed, non-deleted tasks by `task_date`; quiet days are omitted (UI fills
   zero-squares). Corrupt stored dates surface as `CoreError::CorruptData` rather
   than being dropped.
+- **One active daily note per date:** `day_notes.date` is the primary key.
+  `save_day_note` validates length (≤ 10,000 chars), preserves non-empty text
+  exactly, and runs in a transaction. An empty/whitespace-only body **clears**
+  the note: its row keeps a `deleted_at` tombstone and bumped `updated_at`, but
+  `body` is wiped to `''` so cleared text does not linger in SQLite. Saving again
+  revives that row (keeping `created_at`) with one
+  `INSERT … ON CONFLICT(date) DO UPDATE … RETURNING` statement. Clearing a day
+  with no note is a no-op and creates no row.
 
 ### 3.4 `crates/server` — self-hosted API + web host
 
@@ -237,10 +264,10 @@ Request handling order:
    use it here.)
 
 Server startup opens and migrates the database so configuration mistakes fail
-immediately, then binds the listener. **Milestone 0 has no mutating API and no
-auth because it only serves static files on loopback.** Milestone 3 must add
-authentication before documenting any non-loopback exposure, plus security
-headers, request limits, and PWA assets.
+immediately, then binds the listener. **The server currently has no mutating API
+and no auth; it only serves health + static files on loopback (through M2).**
+Milestone 3 adds the task/note API and must add authentication before documenting
+any non-loopback exposure, plus security headers, request limits, and PWA assets.
 
 ## 4. Data model (migration 0001)
 
@@ -310,10 +337,12 @@ demo/test backend; the two copies must stay identical (both are unit-tested).
 │   └── ui/                      Shared React UI (desktop + web/PWA)
 │       ├── public/              favicon.svg
 │       ├── src/
-│       │   ├── App.tsx          Shell, year/panel state, heatmap + Today panel
-│       │   ├── data/            TaskBackend contracts, Tauri + demo adapters, errors
-│       │   ├── features/heatmap/  Grid component + pure calendar/scoring helpers
-│       │   ├── features/tasks/    TodayPanel + useTaskData (optimistic mutations)
+│       │   ├── App.tsx          Shell, follow-today/year/panel state, heatmap + Day panel
+│       │   ├── data/            TaskBackend contracts (tasks, notes), Tauri + demo adapters, errors
+│       │   ├── features/heatmap/  Keyboard grid + tooltip + pure calendar/scoring helpers
+│       │   ├── features/tasks/    DayPanel, task hooks, useDayNote, past-day task loader
+│       │   ├── features/notes/    Collapsible DayNoteEditor
+│       │   ├── features/time/     Midnight rollover helpers + useToday
 │       │   └── styles.css       Design tokens + all layout
 │       ├── index.html
 │       └── vite.config.ts       Vite + Vitest config (port 1420 for Tauri)
@@ -356,18 +385,58 @@ Edit:   click title ──inline input──▶ Enter / Save ──updateTask(id
 Delete: trash ──optimistic removal──▶ deleteTask(id) (soft delete) ──▶ 6 s "Task deleted · Undo"
         Undo ──restoreTask(id)──▶ original id + completion state restored
 
-Panel:  header Today toggle / panel close ──setTaskPanelOpen(open)──▶ window 1140×340 ↔ 820×304
+Panel:  header Today toggle / panel close ──setTaskPanelOpen(open)──▶ window 1140×420 ↔ 820×304
 ```
 
-- The quick-add input stays mounted and focused while adding (only the Add
-  button disables during the short write), so several tasks can be typed in a
-  row with Enter. It disables only while initial `listTasks` is loading.
+- The quick-add input is never disabled: disabling a focused input blurs it.
+  The Add button disables only during the short write. Tasks created while an
+  initial/day-rollover list request is still pending are merged with that
+  response instead of being overwritten.
 - Loaded data is tagged with its key (backend + year, backend + day), so a slow
-  response from a previous year can never overwrite the current one.
+  response from a previous year/day can never overwrite the current one.
 - **Rapid double-toggles are ignored** while a task's toggle is in flight.
 - Delete is optimistic, but the Undo bar only appears after the soft delete is
-  confirmed, avoiding an undo/delete race.
-- `useTaskData` keeps all of this in one hook; `TodayPanel` is presentational.
+  confirmed, avoiding an undo/delete race. The bar sits in normal flow between
+  the list and the note section (it never covers the editor).
+- `useTaskData` keeps today's mutations in one hook; `DayPanel` is presentational.
+
+### Milestone 2 — notes, day detail, keyboard heatmap (implemented)
+
+```
+Heatmap day button (click / Enter / Space)
+  └─ onSelectDay(date) ── App pickedDate = null (Today) or explicit date
+       ├─ open panel if hidden
+       ├─ flush current day's note first
+       └─ activeDate drives: DayPanel view, DayNoteEditor, useDayNote, usePastDayTasks
+
+Day detail (activeDate !== todayIso)
+  └─ usePastDayTasks.listTasks(activeDate) ──▶ read-only task rows + count
+       Back to today ── pickedDate = null; flush note; Today view returns
+
+Daily note (useDayNote keyed by { backend, date })
+  load getDayNote(date) ──▶ draft / savedBody
+  typing ──▶ changeBody; 500 ms debounce ──▶ enqueue saveDayNote(date, body)
+  single promise chain (ordered saves) ──▶ Saved / save-error + Retry
+  blur, collapse, day switch, hide panel, year change ──▶ flush()
+  empty or whitespace body ──▶ core clears (tombstone + wiped body) ──▶ null
+
+Midnight (useToday)
+  timeout at next local midnight + 250 ms; resync on focus/visibilitychange
+  todayIso changes ──▶ Today view follows (pickedDate null, viewedYear null)
+       tasks + summaries refetch keyed by todayIso; note hook loads new day
+       and flushes any pending draft for the old day; quick-add keeps focus
+
+Keyboard heatmap (ContributionHeatmap)
+  one tab stop (activeDate) · arrows ±1/±7 days · Home Jan 1 · End Dec 31
+  delegated handlers on the week group · DayCell memoised
+  focus/hover ──▶ single positioned tooltip; hidden on blur/leave/scroll/click
+  ResizeObserver / active change ──▶ active cell scrolled into view
+```
+
+- Window sizing, focus rules, note semantics, and keyboard model are recorded in
+  ADR 0003. The phone layout stacks the panel at ≤ 920 px; coarse pointers get
+  larger targets and 16 px input text. Fresh 360 px loads initialize the
+  heatmap scroller near today.
 
 ### Milestone 3 — hosted web/PWA
 
@@ -410,9 +479,9 @@ Milestone 3 (see roadmap).
 | Topic | Current position | Needed by |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from the self-hosted server — **confirmed by owner 2026-12-18**; no native wrapper planned for v1 | Milestone 3 |
-| Roadmap approval | Approved v0.2 on 2026-12-18; **M1 Done**, M2 next; Sync at M4; Packaging M5; Hardening M6 | Approved |
-| M1 layout | Right-hand "Today" panel with header toggle; window 1140 × 340 open, 820 × 304 hidden | **Implemented** (ADR 0002) |
+| Roadmap approval | Approved v0.2/v0.3; **M1 and M2 Done**, M3 next; Sync at M4; Packaging M5; Hardening M6 | Approved |
+| M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; window 1140 × 420 open, 820 × 304 hidden | **Implemented** (ADR 0002 + 0003) |
 | Server auth model | Loopback only so far; auth required before LAN exposure | Milestone 3 |
-| Sync conflict policy | Not designed; all prerequisites (UUID/timestamps/tombstones) exist | Milestone 4 |
-| Web client transport | The `TaskBackend` interface is ready; HTTP adapter + auth token flow not designed yet | Milestone 3 |
+| Sync conflict policy | Not designed; all prerequisites (UUID/timestamps/tombstones) exist, including note tombstones | Milestone 4 |
+| Web client transport | The `TaskBackend` interface now includes tasks, summaries, and notes; HTTP adapter + auth token flow not designed yet | Milestone 3 |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

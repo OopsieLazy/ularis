@@ -51,7 +51,7 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run check:rust` | `cargo fmt --check` → clippy `-D warnings` → tests |
 | `npm run check` | Both suites (the full gate) |
 
-### Fast desktop build without installers (verified in M0 and M1)
+### Fast desktop build without installers (verified in M0–M2)
 
 ```bash
 npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
@@ -106,21 +106,37 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M1, 2026-12-18): `npm run check`
-passed — 29 UI tests, 33 core + 5 desktop + 3 server unit tests, 2 doctests.
-Additional M1 evidence:
+and update `docs/HANDOFF.md`. Latest full run (M2, 2026-12-18): `npm run check`
+passed — **66 UI tests** across 7 files, **46 core + 5 desktop + 3 server** unit
+tests, **2 doctests**. Additional M2 evidence:
 
-- Tauri `build --debug --no-bundle` succeeded and the binary launched with the
-  embedded UI and real SQLite storage.
-- Live desktop smoke: added two tasks by keyboard, completed one (today's square
-  turned level 1; footer "1 of 2 tasks done"), hid the panel (window shrank to
-  820 × 304 inner), reopened it (1140 × 340 inner), then relaunched and confirmed
-  both tasks and the completion state persisted.
+- UI tests include `axe-core` scans of Today and day-detail views (zero
+  violations; `color-contrast` disabled because jsdom has no paint engine),
+  hook tests for note autosave/serialization/retry/date-switch flush, midnight
+  rollover helper + `useToday` tests, heatmap keyboard/tooltip component tests,
+  and a keyboard-only App flow from grid → day detail → note → save → reload.
+  The axe scan prints a harmless jsdom "HTMLCanvasElement getContext not
+  implemented" notice to stderr; it does not fail the run.
+- Tauri `build --debug --no-bundle` succeeds with the embedded UI and real
+  SQLite storage. The M2 binary opens at **1140 × 420** and hides to
+  **820 × 304**.
+- Production build + headless Edge/CDP visual pass (demo backend) at
+  1140 × 459, 820 × 304, and 360 × 780 verified the Today note editor, saved
+  status/preview, Jan 1 day detail, past-day note, custom tooltip, compact
+  view, stacked mobile layout, and no horizontal page overflow at 360 px. A
+  fresh 360 px load reports `scrollLeft = 392` (of max 404) with active day =
+  today and `(pointer: coarse)` matched.
+- M1 native desktop smoke (still valid for the task loop): add two tasks via
+  keyboard, complete one, hide/reopen the panel (inner 820 × 304 ↔ 1140 × 340
+  before the M2 height increase), relaunch and confirm persistence. The M2
+  note/day-detail flow was not re-driven through native mouse/keys automation;
+  it is covered by core/desktop/UI tests plus the headless-browser visual pass
+  and is ready for owner playtesting in the running app.
 - M0 server smoke confirmed `/api/v1/health` (200 JSON), `/` (200 HTML),
   `/some/client/route` (200 SPA fallback), `/api/v1/nope` (404 JSON), and DB
   creation/migration at startup. The server still has only this M0 surface.
-- UI production bundle sizes: 74.29 KB gzip JS / 3.36 KB gzip CSS (budgets in
-  `deepseek.md` §5: 100 KB / 20 KB).
+- UI production bundle sizes: **78.04 KB gzip JS / 4.31 KB gzip CSS** (budgets
+  in `deepseek.md` §5: 100 KB / 20 KB).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
@@ -130,21 +146,29 @@ will confirm it.
 
 1. Run `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`
    and launch `target/debug/tabular-desktop.exe`.
-2. The window opens at 1140 × 340 with the Today panel open and the quick-add
-   input focused. No "Demo" badge appears (you are using real SQLite).
+2. The window opens at **1140 × 420** with the Day panel on Today and the
+   quick-add input focused. No "Demo" badge appears (real SQLite is active).
 3. Type a task and press Enter. The row appears and the input stays focused.
    Type a second task and press Enter.
 4. Check the first task. Its checkbox turns green, the title gets a line
    through, today's square gets the ink ring + level-1 green, and the footer
    reads "Today: 1 of 2 tasks done".
-5. Click the header **Today** toggle. The panel disappears and the window
+5. Expand **Daily note** at the bottom of the panel, type a sentence, and wait
+   ~0.5 s → status shows **Saved**. Collapse the note → one-line preview shows
+   your text.
+6. Use the heatmap: Tab to today's square, then arrow keys move by day/week,
+   Home/End jump to Jan 1/Dec 31, Enter opens the focused day. In day detail the
+   header shows a `‹ Today` pill, the date, and a read-only task list + note.
+   Type a note on that day, click `‹ Today`, and confirm the Today view returns.
+7. Click the header **Today** toggle. The panel disappears and the window
    shrinks to 820 × 304. Click **Today** again to restore the panel and
-   1140 × 340.
-6. Close and relaunch the app. Both tasks and the checked state are still there.
-7. Try editing a title (click it, change, Enter), deleting a task (trash icon →
-   Undo bar appears → click Undo), and switching years.
-8. Data is stored at `%APPDATA%\com.tabular.desktop\tabular.db`. To reset test
-   data, close the app and delete that folder (it is not in the repo).
+   1140 × 420.
+8. Close and relaunch. Tasks, notes (today and the other day), and checked state
+   are still there. Clearing a note's textarea and waiting for Saved removes it.
+9. Try editing a task title (click it, change, Enter), deleting a task (trash →
+   Undo bar → Undo), and switching years.
+10. Data is at `%APPDATA%\com.tabular.desktop\tabular.db`. To reset test data,
+    close the app and delete that folder (it is not in the repo).
 
 ## 6. How to make common changes
 
@@ -168,22 +192,32 @@ will confirm it.
 4. Preserve the compact layout, keyboard focus rings, and heatmap priority.
 5. Run `npm run check:ui`.
 
-### UI data flow (Milestone 1)
+### UI data flow (Milestones 1–2)
 
-- Components never call `invoke` directly. They receive `TaskBackend` methods
-  through `useTaskData` (`apps/ui/src/features/tasks/useTaskData.ts`).
+- Components never call `invoke` directly. They use `TaskBackend` methods
+  through hooks:
+  - `useTaskData` — today's tasks + yearly summaries + optimistic mutations;
+  - `usePastDayTasks` — read-only tasks for a selected non-today day;
+  - `useDayNote` — daily note load, 500 ms debounced autosave, serialized save
+    chain, flush/retry/clear, keyed by `{backend, date}`;
+  - `useToday` — local day tracking plus midnight rollover.
 - `createBackend()` in `apps/ui/src/data/backend.ts` picks:
   - `tauriBackend.ts` inside Tauri (`__TAURI_INTERNALS__` present);
-  - `demoBackend.ts` in a plain browser/test (clearly badged "Demo · not saved").
+  - `demoBackend.ts` in a plain browser/test (clearly badged "Demo · not saved";
+    tasks and notes live only in memory).
 - JS argument names to Tauri commands are camelCase (`taskDate`) and map to
   snake_case Rust parameters (`task_date`). Command names stay snake_case.
 - Milestone 3 adds an HTTP adapter implementing the same `TaskBackend`
-  interface; no component rewrite should be needed.
+  interface (tasks, summaries, notes, note save); no component rewrite needed.
+- Heatmap cells/notes rely on delegated events + memoised `DayCell`s. Keep the
+  exported `ContributionHeatmap`'s `onSelectDay` prop fresh: do not write custom
+  memo comparators that ignore it (the delegated click handler reads it via a
+  ref updated by an effect).
 
 ### Add a Tauri command
 
-The M1 commands live in `apps/desktop/src-tauri/src/lib.rs` (task CRUD,
-summaries, panel resize). To add another:
+The current commands live in `apps/desktop/src-tauri/src/lib.rs` (task CRUD,
+summaries, `get_day_note`, `save_day_note`, panel resize). To add another:
 
 1. Put business logic in `crates/core`; commands only translate arguments and
    errors (`CommandError { code, message }`).
@@ -194,9 +228,35 @@ summaries, panel resize). To add another:
 4. Add only the permissions/capabilities actually needed. Keep the production
    CSP tight. Custom app commands need no extra capability; plugins do.
 5. If a command changes window size, update BOTH `tauri.conf.json` and the
-   `WINDOW_*` constants in `lib.rs` so launch size and toggle size match.
+   `WINDOW_*` constants in `lib.rs` so launch size and toggle size match
+   (currently **1140 × 420** open, **820 × 304** hidden).
 6. Run `cargo clippy --workspace --all-targets -- -D warnings` and
    `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`.
+
+### Change note or heatmap behaviour
+
+- **Note semantics:** validation lives in `crates/core/src/validation.rs`
+  (`DAY_NOTE_MAX_CHARS`), clear/revive/UPSERT logic in
+  `storage/day_note_repo.rs`. Never clear a note by deleting the row — keep the
+  tombstone and wipe `body` so sync parity and privacy both hold. Mirror any
+  behaviour change in `apps/ui/src/data/demoBackend.ts`.
+- **Note autosave timing:** `NOTE_AUTOSAVE_MS = 500` in
+  `features/tasks/useDayNote.ts`. Saves must stay serialized (single promise
+  chain) and be flushed on blur, collapse, day change, panel hide, and year
+  change. Hook tests use a short debounce; add cases for failure/retry or
+  stale-date writes if you touch the logic.
+- **Heatmap keyboard/tooltip:** update
+  `features/heatmap/ContributionHeatmap.tsx` plus its colocated tests
+  (`Home`/`End`, ±1/±7 arrows, clamping, Enter/Space, tooltip show/hide, roving
+  tabindex). Keep `aria-label`s complete because the tooltip is decorative
+  (`aria-hidden`). Keep only one cell at `tabIndex=0`.
+- **Rollover:** pure helpers in `features/time/dayRollover.ts`; timers/focus
+  resync in `useToday.ts`. App uses `pickedDate === null` to mean "follow
+  Today" and `viewedYear === null` to mean "follow current year"; preserve those
+  meanings when editing App state.
+- **Accessibility checks:** `src/a11y.test.tsx` runs axe-core on Today + day
+  detail (`color-contrast` disabled in jsdom). If you add controls, extend that
+  test and update measured contrast/CVD notes in `docs/ux.md`.
 
 ### Regenerate desktop icons
 
