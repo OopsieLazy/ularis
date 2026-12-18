@@ -1,0 +1,390 @@
+/**
+ * useTaskData — the one place where task mutations and their optimistic UI
+ * updates live.
+ *
+ * Design choices:
+ * - **Toggling is optimistic.** The checkbox and heatmap update on the next
+ *   render (before the backend replies). If the write fails, the row rolls
+ *   back to the exact snapshot from before the click and an error banner
+ *   explains what happened. This keeps the green-square reward instant.
+ * - **Deleting is optimistic with Undo.** The row disappears immediately; once
+ *   the soft delete is confirmed, a 6-second "Undo" bar appears. Undo calls
+ *   `restoreTask` so the original ID and completion state come back.
+ * - **Adding waits for the created task.** Local IPC takes a few milliseconds
+ *   and the core assigns the real UUIDv7; if saving fails, the typed text stays
+ *   in the input instead of vanishing.
+ * - **Rapid double-toggles are ignored** while a toggle is in flight, which
+ *   avoids out-of-order responses and stale rollbacks.
+ * - **Loaded data is tagged with its key** (backend + year, backend + day), so
+ *   switching years never shows the previous year's numbers even for one
+ *   frame, and stale responses from a previous key are ignored.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toUserMessage } from '../../data/backend';
+import type { DaySummary, Task, TaskBackend } from '../../data/types';
+
+/** How long the "Task deleted · Undo" bar stays available. */
+export const UNDO_TIMEOUT_MS = 6000;
+
+export interface TaskData {
+  /** Active tasks for today, oldest first. */
+  tasks: Task[];
+  /** False only while the initial `listTasks` call is in flight. */
+  tasksLoaded: boolean;
+  /** Heatmap rows for the viewed year, or `null` while loading. */
+  summaries: DaySummary[] | null;
+  /** User-facing error for the banner, or `null`. */
+  error: string | null;
+  /** Task IDs whose toggle is currently being persisted. */
+  pendingIds: ReadonlySet<string>;
+  /** Task that was just deleted and can still be restored, or `null`. */
+  undoTarget: Task | null;
+  dismissError: () => void;
+  addTask: (title: string) => Promise<boolean>;
+  toggleTask: (task: Task) => Promise<void>;
+  updateTaskTitle: (id: string, title: string) => Promise<boolean>;
+  deleteTask: (task: Task) => Promise<void>;
+  undoDelete: () => Promise<void>;
+}
+
+/** Shared empty list so "not loaded" renders do not allocate a new array. */
+const NO_TASKS: Task[] = [];
+
+/** Oldest first, then by id: the same stable order the core returns. */
+function sortTasks(tasks: readonly Task[]): Task[] {
+  return [...tasks].sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
+}
+
+/** Insert or replace one task while keeping the list order stable. */
+function upsertSorted(tasks: readonly Task[], task: Task): Task[] {
+  return sortTasks([...tasks.filter((item) => item.id !== task.id), task]);
+}
+
+/** Summaries remember which backend + year they belong to. */
+interface SummariesState {
+  backend: TaskBackend;
+  year: number;
+  rows: DaySummary[];
+}
+
+/** Today's task list remembers which backend + date it belongs to. */
+interface TasksState {
+  backend: TaskBackend;
+  date: string;
+  tasks: Task[];
+  loaded: boolean;
+}
+
+/**
+ * @param backend  Transport selected for this runtime (Tauri, demo, future HTTP).
+ * @param todayIso Local calendar date (`YYYY-MM-DD`) whose tasks are shown.
+ * @param year     Calendar year currently displayed in the heatmap.
+ */
+export function useTaskData(
+  backend: TaskBackend,
+  todayIso: string,
+  year: number,
+): TaskData {
+  const [tasksState, setTasksState] = useState<TasksState | null>(null);
+  const [summariesState, setSummariesState] = useState<SummariesState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+  const [undoTarget, setUndoTarget] = useState<Task | null>(null);
+
+  // Refs are used for values that must be read synchronously inside handlers
+  // (guards against double clicks) or that must survive re-renders (timer id).
+  const pendingRef = useRef<Set<string>>(new Set());
+  const undoTimerRef = useRef<number | null>(null);
+
+  // Derive the visible data from state only when it matches the current key.
+  // This avoids clearing state synchronously inside effects (a React anti-pattern).
+  const tasksMatch = tasksState?.backend === backend && tasksState.date === todayIso;
+  const tasks = tasksMatch && tasksState ? tasksState.tasks : NO_TASKS;
+  const tasksLoaded = tasksMatch && tasksState ? tasksState.loaded : false;
+
+  const summariesMatch =
+    summariesState?.backend === backend && summariesState.year === year;
+  const summaries = summariesMatch && summariesState ? summariesState.rows : null;
+
+  const updateTasks = useCallback(
+    (updater: (previous: Task[]) => Task[]) => {
+      setTasksState((previous) => {
+        const base: TasksState =
+          previous && previous.backend === backend && previous.date === todayIso
+            ? previous
+            : { backend, date: todayIso, tasks: [], loaded: true };
+        return { ...base, tasks: updater(base.tasks), loaded: true };
+      });
+    },
+    [backend, todayIso],
+  );
+
+  const clearUndoTimer = useCallback(() => {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  }, []);
+
+  // Clear a pending Undo timer if the component unmounts.
+  useEffect(() => clearUndoTimer, [clearUndoTimer]);
+
+  const markPending = useCallback((id: string, pending: boolean) => {
+    if (pending) {
+      pendingRef.current.add(id);
+    } else {
+      pendingRef.current.delete(id);
+    }
+    setPendingIds(new Set(pendingRef.current));
+  }, []);
+
+  // Load heatmap summaries whenever the backend or viewed year changes.
+  // State is updated only inside the promise callbacks, never synchronously.
+  useEffect(() => {
+    let cancelled = false;
+
+    backend
+      .listDaySummaries(year)
+      .then((loaded) => {
+        if (!cancelled) {
+          setSummariesState({ backend, year, rows: loaded });
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setSummariesState({ backend, year, rows: [] });
+          setError(
+            toUserMessage(loadError, `Could not load the heatmap for ${year}.`),
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [backend, year]);
+
+  // Load today's tasks once per backend/day.
+  useEffect(() => {
+    let cancelled = false;
+
+    backend
+      .listTasks(todayIso)
+      .then((loaded) => {
+        if (cancelled) {
+          return;
+        }
+        setTasksState((previous) => {
+          // If a mutation already populated this key, keep it: it is newer
+          // than this list response and must not be overwritten.
+          if (previous && previous.backend === backend && previous.date === todayIso) {
+            return previous;
+          }
+          return {
+            backend,
+            date: todayIso,
+            tasks: sortTasks(loaded),
+            loaded: true,
+          };
+        });
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        setTasksState((previous) => {
+          if (previous && previous.backend === backend && previous.date === todayIso) {
+            return previous;
+          }
+          return { backend, date: todayIso, tasks: [], loaded: true };
+        });
+        setError(toUserMessage(loadError, "Could not load today's tasks."));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [backend, todayIso]);
+
+  const addTask = useCallback(
+    async (title: string): Promise<boolean> => {
+      const trimmed = title.trim();
+      if (!trimmed) {
+        return false;
+      }
+
+      try {
+        const created = await backend.createTask({
+          title: trimmed,
+          taskDate: todayIso,
+        });
+        updateTasks((previous) => upsertSorted(previous, created));
+        setError(null);
+        return true;
+      } catch (addError: unknown) {
+        setError(toUserMessage(addError, 'Could not add that task.'));
+        return false;
+      }
+    },
+    [backend, todayIso, updateTasks],
+  );
+
+  const toggleTask = useCallback(
+    async (task: Task): Promise<void> => {
+      // Ignore a second click while this task's write is still in flight.
+      if (pendingRef.current.has(task.id)) {
+        return;
+      }
+      markPending(task.id, true);
+
+      // Optimistic snapshot: the square turns green right now.
+      const optimisticCompletedAt =
+        task.completedAt === null ? new Date().toISOString() : null;
+      const optimisticUpdatedAt = optimisticCompletedAt ?? new Date().toISOString();
+
+      updateTasks((previous) =>
+        previous.map((item) =>
+          item.id === task.id
+            ? {
+                ...item,
+                completedAt: optimisticCompletedAt,
+                updatedAt: optimisticUpdatedAt,
+              }
+            : item,
+        ),
+      );
+
+      try {
+        const updated = await backend.toggleTask(task.id);
+        updateTasks((previous) =>
+          previous.map((item) => (item.id === task.id ? updated : item)),
+        );
+        setError(null);
+      } catch (toggleError: unknown) {
+        // Roll back to the exact pre-click snapshot.
+        updateTasks((previous) =>
+          previous.map((item) => (item.id === task.id ? task : item)),
+        );
+        setError(toUserMessage(toggleError, 'Could not update that task.'));
+      } finally {
+        markPending(task.id, false);
+      }
+    },
+    [backend, markPending, updateTasks],
+  );
+
+  const updateTaskTitle = useCallback(
+    async (id: string, rawTitle: string): Promise<boolean> => {
+      const trimmed = rawTitle.trim();
+      if (!trimmed) {
+        setError('Task title cannot be empty.');
+        return false;
+      }
+
+      const existing = tasks.find((task) => task.id === id);
+      if (!existing) {
+        setError('That task no longer exists.');
+        return false;
+      }
+      if (trimmed === existing.title) {
+        return true;
+      }
+
+      const snapshot = existing;
+      updateTasks((previous) =>
+        previous.map((item) =>
+          item.id === id
+            ? { ...item, title: trimmed, updatedAt: new Date().toISOString() }
+            : item,
+        ),
+      );
+
+      try {
+        // Send the existing notes so a title-only edit can never clear them.
+        const updated = await backend.updateTask({
+          id,
+          title: trimmed,
+          notes: existing.notes,
+        });
+        updateTasks((previous) =>
+          previous.map((item) => (item.id === id ? updated : item)),
+        );
+        setError(null);
+        return true;
+      } catch (updateError: unknown) {
+        updateTasks((previous) =>
+          previous.map((item) => (item.id === id ? snapshot : item)),
+        );
+        setError(toUserMessage(updateError, 'Could not rename that task.'));
+        return false;
+      }
+    },
+    [backend, tasks, updateTasks],
+  );
+
+  const showUndoBar = useCallback(
+    (task: Task) => {
+      clearUndoTimer();
+      setUndoTarget(task);
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoTarget(null);
+        undoTimerRef.current = null;
+      }, UNDO_TIMEOUT_MS);
+    },
+    [clearUndoTimer],
+  );
+
+  const deleteTask = useCallback(
+    async (task: Task): Promise<void> => {
+      // Optimistic removal; the row disappears at once.
+      updateTasks((previous) => previous.filter((item) => item.id !== task.id));
+
+      try {
+        await backend.deleteTask(task.id);
+        setError(null);
+        // Only offer Undo once the soft delete is safely persisted.
+        showUndoBar(task);
+      } catch (deleteError: unknown) {
+        updateTasks((previous) => upsertSorted(previous, task));
+        setError(toUserMessage(deleteError, 'Could not delete that task.'));
+      }
+    },
+    [backend, showUndoBar, updateTasks],
+  );
+
+  const undoDelete = useCallback(async (): Promise<void> => {
+    if (!undoTarget) {
+      return;
+    }
+    const task = undoTarget;
+    clearUndoTimer();
+    setUndoTarget(null);
+
+    try {
+      const restored = await backend.restoreTask(task.id);
+      updateTasks((previous) => upsertSorted(previous, restored));
+      setError(null);
+    } catch (restoreError: unknown) {
+      setError(toUserMessage(restoreError, 'Could not restore that task.'));
+    }
+  }, [backend, clearUndoTimer, undoTarget, updateTasks]);
+
+  const dismissError = useCallback(() => setError(null), []);
+
+  return {
+    tasks,
+    tasksLoaded,
+    summaries,
+    error,
+    pendingIds,
+    undoTarget,
+    dismissError,
+    addTask,
+    toggleTask,
+    updateTaskTitle,
+    deleteTask,
+    undoDelete,
+  };
+}

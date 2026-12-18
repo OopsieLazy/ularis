@@ -1,0 +1,74 @@
+/**
+ * Desktop backend adapter: forwards each TaskBackend call to a Tauri command.
+ *
+ * The Rust side lives in `apps/desktop/src-tauri/src/lib.rs`. Argument names
+ * are camelCase on the JS side because Tauri converts them to the commands'
+ * snake_case parameters (for example `taskDate` → `task_date`).
+ */
+import { invoke } from '@tauri-apps/api/core';
+import { BackendError, toBackendError } from './errors';
+import type {
+  CreateTaskInput,
+  Task,
+  TaskBackend,
+  UpdateTaskInput,
+} from './types';
+
+/**
+ * True when the page is running inside the Tauri webview.
+ *
+ * Tauri injects `__TAURI_INTERNALS__` before any app script runs. Checking it
+ * lets the same UI bundle choose real local storage on desktop and the
+ * in-memory demo in a plain browser tab. The property is intentionally not
+ * part of the public API, so the check is isolated to this one function.
+ */
+export function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+/** Call one Tauri command and normalise any rejection into a BackendError. */
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw toBackendError(error, 'Tabular could not complete that action. Please try again.');
+  }
+}
+
+/** Create the desktop transport. Only call this inside Tauri. */
+export function createTauriBackend(): TaskBackend {
+  return {
+    mode: 'local',
+
+    listTasks: (date: string): Promise<Task[]> => call('list_tasks', { date }),
+
+    listDaySummaries: (year: number) =>
+      call('list_day_summaries', { year }),
+
+    createTask: (input: CreateTaskInput): Promise<Task> =>
+      call('create_task', {
+        title: input.title,
+        notes: input.notes ?? null,
+        taskDate: input.taskDate,
+      }),
+
+    updateTask: (input: UpdateTaskInput): Promise<Task> =>
+      call('update_task', {
+        id: input.id,
+        title: input.title,
+        notes: input.notes ?? null,
+      }),
+
+    toggleTask: (id: string): Promise<Task> => call('toggle_task', { id }),
+
+    deleteTask: (id: string): Promise<void> => call('delete_task', { id }),
+
+    restoreTask: (id: string): Promise<Task> => call('restore_task', { id }),
+
+    setTaskPanelOpen: (open: boolean): Promise<void> =>
+      call('set_task_panel_open', { open }),
+  };
+}
+
+// Re-export for adapters/tests that want to throw the same error type.
+export { BackendError };

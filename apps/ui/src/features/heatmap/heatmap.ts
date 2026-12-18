@@ -6,8 +6,10 @@
  * contribution graph, with columns as weeks and rows as weekdays.
  *
  * IMPORTANT: `levelForCompleted` mirrors `heat_level_for` in
- * `crates/core/src/heatmap.rs`. The Rust function is authoritative; this copy
- * lets the Milestone 0 preview render before the UI is connected to real data.
+ * `crates/core/src/heatmap.rs`. The Rust function is authoritative and its
+ * `heatLevel` is what the heatmap shows after loading. This TypeScript copy is
+ * used only for (a) optimistic recolouring of today's square while toggling
+ * and (b) the browser demo/test backend. Both copies must stay identical.
  */
 
 /** Green intensity: 0 = empty, 4 = darkest. */
