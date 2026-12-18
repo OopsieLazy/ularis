@@ -89,7 +89,9 @@ plan, and anything explicitly out of scope. Keep it proportional to the task.
 - **The heatmap is the hero.** The contribution-style grid gets first priority for space, clarity,
   and polish. Header controls exist only to serve the grid and daily logging.
 - **Small window, zero clutter.** Desktop window is sized around the heatmap plus minimal header
-  actions. No sidebars unless the owner approves a design change.
+  actions. **Owner-approved exception (2026-12-18):** a hideable "Today" task-list panel on the
+  right, toggled from the header. When the panel is hidden the window returns to heatmap-only size.
+  Any further sidebar or panel needs a new owner decision (record it as an ADR).
 - **Fast feels calm.** Interactions are immediate. Task logging updates the grid optimistically and
   persists locally; no spinner for local operations.
 - **ADHD-friendly defaults.**
@@ -135,6 +137,31 @@ If a change threatens a budget, raise it with measurements before merging.
 - **No dead code, no commented-out blocks, no TODO without an issue/roadmap reference and owner.**
 - **Keep it small.** Prefer platform features and tiny utilities over libraries. Justify every new
   runtime dependency.
+
+### Agent skills (owner-approved 2026-12-18)
+
+The agent **may create, update, or remove repo-scoped skills whenever one would genuinely improve
+the workflow or help build Tabular**, without asking for separate permission each time. Use them to
+capture repeatable procedures (verification routines, release steps, sync debugging, UI checklists)
+so knowledge is reusable instead of re-derived every session.
+
+Rules for skills:
+- **Location:** `.opencode/skills/<kebab-case-name>/SKILL.md` (project-scoped, auto-discoverable by
+  OpenCode), with any helper scripts/templates in the same folder. Keep a one-line entry in
+  `docs/skills.md` so humans and other agents can find it.
+- **Shape:** YAML frontmatter with `name` and a specific `description` that says *when* to use the
+  skill, followed by short, beginner-readable steps. One skill = one job. No secrets, local data,
+  or machine-specific paths.
+- **When to add one:** a procedure has been repeated (or is clearly about to be), involves several
+  steps/commands, or is easy to get wrong. Don't create a skill for a one-off or to duplicate what
+  `deepseek.md` or existing docs already say.
+- **Before adding:** check existing skills and docs for overlap; extend or fix the existing one
+  first. Mention the new/changed skill in the handoff and commit message.
+- **Authority:** a skill is guidance, never a loophole. It cannot override `deepseek.md`, the
+  owner-approved roadmap, security/privacy rules, or an ADR. If a skill conflicts with them, the
+  higher rule wins and the skill must be fixed.
+- **Maintenance:** review skills like code when touched; remove or update them when the workflow
+  changes so stale instructions don't mislead the next agent.
 
 ---
 
@@ -257,3 +284,4 @@ A task is done only when:
 | Date | Change | Approved by |
 | --- | --- | --- |
 | 2026-12-18 | Initial operating rules created with the project bootstrap. | Owner (bootstrap request) |
+| 2026-12-18 | Added §6 "Agent skills": agent may create and maintain repo-scoped skills that improve the workflow/build. Added the owner-approved right-hand hideable "Today" panel to §5. | Owner (2026-12-18 prompt) |

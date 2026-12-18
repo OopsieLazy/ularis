@@ -3,7 +3,14 @@
 - **Status:** Accepted for the Milestone 0 skeleton (2026-12-18)
 - **Deciders:** Owner (bootstrap request: "decide on architecture, create git
   repo, build file system/specific folders, and outline a skeleton"), Agent
-- **Related:** `docs/ARCHITECTURE.md`, `docs/roadmap.md` (M0–M6)
+- **Related:** `docs/ARCHITECTURE.md`, `docs/roadmap.md` (M0–M6), ADR 0002
+
+> **Amendment 2026-12-18:** The owner approved roadmap M1–M6 and elevated Sync
+> from Milestone 5 to **Milestone 4** (Packaging becomes M5, Hardening M6).
+> References below to "Milestone 5" for sync now mean Milestone 4; the technical
+> decision is unchanged. The owner also confirmed open-source intent (SPDX
+> license still to be selected) and approved the M1 right-hand task panel
+> (ADR 0002).
 
 ## Context
 
@@ -45,8 +52,8 @@ Use a **single repository with three runtimes sharing one UI and one core**:
 6. **Sync-readiness now, sync later:** client-generated UUIDv7 IDs, UTC
    ISO-8601 timestamps, soft deletes (`deleted_at`), and `updated_at` indexes
    are in the first migration. Actual sync protocol/auth/conflicts are deferred
-   to Milestone 5 with their own ADR. The desktop remains fully functional
-   without a server.
+   to Milestone 4 (elevated from M5 on 2026-12-18) with their own ADR. The
+   desktop remains fully functional without a server.
 
 Key technical choices inside that structure:
 
@@ -99,14 +106,15 @@ Key technical choices inside that structure:
 
 **Follow-ups**
 
-- Owner approval of roadmap M1–M6 (draft in `docs/roadmap.md`).
+- ~~Owner approval of roadmap M1–M6~~ — approved v0.2 on 2026-12-18.
 - Milestone 1: repository/service layer in core, Tauri managed state and
-  commands, remove preview fixture, approve compact layout for today's tasks.
+  commands, remove preview fixture, build the approved right-hand Today panel
+  (ADR 0002).
 - Milestone 3: auth ADR, PWA assets, security headers, non-loopback binding
   safeguards.
-- Milestone 5: sync ADR.
-- Owner decisions: project license (intentionally unset), sync priority, native
-  mobile wrapper appetite.
+- Milestone 4: sync ADR (elevated priority).
+- Owner decisions still open: specific open-source SPDX license (MIT
+  recommended), native mobile wrapper appetite after the PWA exists.
 
 **Revisit when**
 
@@ -125,5 +133,5 @@ Key technical choices inside that structure:
   test; Tauri `build --debug --no-bundle`; desktop binary launched, created its
   SQLite database, and rendered the compact heatmap window (screenshot in
   `docs/assets/skeleton-preview.png`).
-- Future checkpoints: M1 real persistence, M3 measured PWA performance, M5 sync
+- Future checkpoints: M1 real persistence, M3 measured PWA performance, M4 sync
   convergence tests.

@@ -11,3 +11,7 @@ Then read, in order:
 
 If anything conflicts with `deepseek.md`, `deepseek.md` wins. Another agent must be
 able to continue from the docs alone, without this chat history.
+
+Repo-scoped skills, when present, live in `.opencode/skills/<name>/SKILL.md`
+and are indexed in `docs/skills.md`. Under `deepseek.md` §6, agents may create
+and maintain these skills when they genuinely improve the workflow or build.

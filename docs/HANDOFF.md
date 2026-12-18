@@ -4,11 +4,11 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-18 (later session)
 **Branch:** `main`
-**Current milestone:** M0 Foundation — **Done** (verified)
-**Next milestone:** M1 Offline daily loop — **Proposed, awaiting owner approval**
-**Blocking questions for owner:** see §4
+**Current milestone:** M1 Offline daily loop — **In progress** (roadmap approved v0.2)
+**Previous milestone:** M0 Foundation — **Done** (verified)
+**Blocking questions for owner:** none blocking M1; open items in §4
 
 ---
 
@@ -35,7 +35,7 @@
   - Env config: `TABULAR_BIND` (default `127.0.0.1:4173`),
     `TABULAR_DB_PATH` (default `tabular.db`), `TABULAR_WEB_DIR`
     (default `apps/ui/dist`), `RUST_LOG`.
-  - Opens/migrates the DB at startup. No task API/auth/PWA yet (M3/M5).
+  - Opens/migrates the DB at startup. No task API/auth/PWA yet (M3) or sync (M4).
 - **Desktop (`apps/desktop`, Tauri 2):**
   - Window 820 × 304 default (min 360 × 300), title "Tabular".
   - Capability `default`: `core:default` only.
@@ -97,39 +97,43 @@ npm run build:ui && npm run server  # http://127.0.0.1:4173
 Read in this order: `deepseek.md` → `docs/roadmap.md` → `docs/ARCHITECTURE.md`
 → this file → the relevant ADR/review.
 
-## 4. Owner decisions needed before M1 starts
+## 4. Owner decisions (updated 2026-12-18, later session)
 
-1. **Approve or edit roadmap M1–M6** (`docs/roadmap.md`). They are currently
-   marked *Proposed*. M1 should not begin until the owner confirms the order and
-   scope (or edits them in the approval log).
-2. **Phone approach:** confirm installable PWA served by the self-hosted backend
-   is acceptable for v1 (vs. spending time on a native mobile wrapper early).
-3. **M1 layout:** how today's task list + quick-add should fit the compact
-   heatmap-first window (slim input bar with expandable today panel vs. always
-   visible lower panel vs. popover/drawer). Heatmap must stay the hero.
-4. **Sync appetite/timing:** Milestone 5 sync is useful but sizeable; confirm it
-   belongs after packaging (M4) or say if desktop-only + hosted web without sync
-   should ship earlier.
-5. **Project license:** intentionally unset; owner must choose before public
-   release.
-6. **Git remote:** no remote configured; owner can add one when ready to push.
+1. **Roadmap M1–M6: APPROVED** with Sync elevated from M5 to **M4** (Packaging
+   now M5, Hardening M6) per "should be a priority for daily use early on, but
+   decide as the build needs." M1 is In progress.
+2. **M1 layout: APPROVED** — list-view panel on the right with a header toggle
+   to hide/open (ADR 0002). Open by default; window widens to 1140 × 340; hiding
+   returns to 820 × 304.
+3. **Phone approach:** owner replied "unsure how to confirm." Agent proceeds
+   with installable PWA served by the self-hosted backend as the planned default
+   for M3; owner can redirect before M3 work starts. Confirming simply means
+   saying "PWA is fine" (install via browser → Add to Home Screen, no app store);
+   a native wrapper would add significant tooling and is deferred either way.
+4. **Open source: YES.** Specific SPDX license and LICENSE file still need owner
+   selection (agent recommends MIT). License fields remain unset until then.
+5. **Agent skills:** owner approved a rule letting the agent create/maintain
+   repo-scoped skills in `.opencode/skills/<name>/SKILL.md`; see `docs/skills.md`.
+6. **Commits:** owner asked for a commit timeline on `main` as work progresses
+   so GitHub history is meaningful when a remote is added.
+7. **Git remote:** none configured yet; owner adds one when ready.
 
-## 5. Suggested next action (once M1 is approved)
+## 5. Current work (M1 — Offline daily loop, in progress)
 
-Start Milestone 1 in this order:
+In order:
 
 1. Core repository/service methods + tests: `create_task`, `list_tasks(date)`,
-   `toggle_task`, `update_task`, `delete_task`, `list_day_summaries(year)`;
-   validate titles (trimmed 1–200), notes; UUIDv7 + UTC timestamps; soft delete.
-2. Desktop managed state + Tauri commands wrapping core; structured errors.
-3. UI: declare the Tauri invoke transport, replace preview with real heatmap
-   data, add approved quick-add/today panel, optimistic toggle recolouring,
-   delete with undo, tests.
-4. Delete `apps/ui/src/data/preview.ts` and the "Preview data" badge; update
-   tests/docs/screenshot.
-5. Run `npm run check`, `tauri build --debug --no-bundle`, desktop persistence
-   smoke (add task → restart → still there → square colour matches level).
-6. Write senior review + update roadmap/HANDOFF.
+   `toggle_task`, `update_task`, `delete_task` (soft), `restore_task` (undo),
+   `list_day_summaries(year)`; trimmed title 1–200, notes validation; UUIDv7 +
+   UTC timestamps.
+2. Desktop managed state + Tauri commands wrapping core; structured errors;
+   panel toggle command resizing the window (1140 × 340 open / 820 × 304 closed).
+3. UI: typed backend interface, Tauri transport + in-memory demo transport,
+   right-hand Today panel with quick-add/inline edit/delete+Undo, optimistic
+   toggles and live heatmap, remove preview fixture, tests.
+4. Run `npm run check`, Tauri no-bundle build, desktop persistence smoke
+   (add task → restart → still there → square colour matches level).
+5. Write senior review + update roadmap/HANDOFF/architecture/screenshot.
 
 ## 6. Gotchas and conventions
 

@@ -28,7 +28,7 @@ noisy to-do list.
 - **Phone:** responsive web/PWA first; native wrappers are deferred until real
   usage justifies them.
 - **Sync:** client-generated UUIDs, UTC timestamps, and soft deletes are already
-  in the schema; the sync protocol is planned for Milestone 5.
+  in the schema; the sync protocol is planned for Milestone 4.
 - **No telemetry, no accounts, no third-party analytics.** Data stays on
   hardware you control.
 

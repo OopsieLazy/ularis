@@ -53,7 +53,7 @@ rewarding — especially for people with ADHD.
    │   SQLite (local file)       │              │   SQLite (server file)           │
    └─────────────────────────────┘              └──────────────────────────────────┘
                  ▲                                              ▲
-                 │          Planned Milestone 5: sync          │
+                 │          Planned Milestone 4: sync          │
                  └──────────── HTTPS/JSON, opt-in ─────────────┘
 ```
 
@@ -65,9 +65,9 @@ Two ways to use Tabular, sharing one UI and one rulebook:
    network (or via the owner's VPN/reverse proxy). The server hosts the same UI
    and, from Milestone 3, the API. It can be installed to the home screen as a PWA.
 
-A desktop app and a server can later sync with each other (Milestone 5) so the
-same history appears everywhere. Sync is an enhancement; the desktop never
-depends on it.
+A desktop app and a server can later sync with each other (Milestone 4, elevated
+in priority by the owner on 2026-12-18) so the same history appears everywhere.
+Sync is an enhancement; the desktop never depends on it.
 
 ## 3. Components
 
@@ -301,7 +301,7 @@ The UI selects its transport at runtime: inside Tauri it calls `invoke`; in a
 browser it calls `/api/v1`. Endpoint shapes and auth are decided by ADRs in
 Milestone 3 (see roadmap).
 
-### Milestone 5 — sync (proposed, not designed in detail yet)
+### Milestone 4 — sync (proposed, not designed in detail yet)
 
 - Both sides already store UUIDv7 IDs, UTC `updated_at`, and `deleted_at`.
 - A sync ADR must settle authentication/pairing, conflict resolution, cursors,
@@ -328,8 +328,9 @@ Milestone 3 (see roadmap).
 
 | Topic | Current position | Needed by |
 | --- | --- | --- |
-| Phone delivery | Installable PWA from the self-hosted server; native wrappers are a later decision | Milestone 3 |
-| Roadmap approval | M0 done; M1–M6 are a draft awaiting owner sign-off | Now |
+| Phone delivery | Installable PWA from the self-hosted server (default; owner was unsure how to confirm, can still redirect); native wrappers are a later decision | Milestone 3 |
+| Roadmap approval | Approved v0.2 on 2026-12-18: M1 in progress; Sync elevated to M4; Packaging M5; Hardening M6 | Approved |
+| M1 layout | Right-hand "Today" panel with header toggle; window widens when open, returns to 820 × 304 when hidden | Approved (ADR 0002) |
 | Server auth model | Loopback only in M0; auth required before LAN exposure | Milestone 3 |
-| Sync conflict policy | Not designed; all prerequisites (UUID/timestamps/tombstones) exist | Milestone 5 |
-| Project license | Not chosen; license fields intentionally omitted | Before public release |
+| Sync conflict policy | Not designed; all prerequisites (UUID/timestamps/tombstones) exist | Milestone 4 |
+| Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |
