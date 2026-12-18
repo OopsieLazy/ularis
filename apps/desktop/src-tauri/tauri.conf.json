@@ -15,7 +15,7 @@
         "label": "main",
         "title": "Tabular",
         "width": 1140,
-        "height": 340,
+        "height": 420,
         "minWidth": 360,
         "minHeight": 300,
         "resizable": true,

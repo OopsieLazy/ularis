@@ -14,17 +14,19 @@ use std::sync::{Mutex, MutexGuard};
 
 use chrono::NaiveDate;
 use serde::Serialize;
-use tabular_core::{CoreError, Database, DaySummary, Task};
+use tabular_core::{CoreError, Database, DayNote, DaySummary, Task};
 use tauri::{Manager, State};
 use uuid::Uuid;
 
-/// Inner window size when the Today panel is hidden: the original compact
+/// Inner window size when the day panel is hidden: the original compact
 /// heatmap-only window (must match `tauri.conf.json`'s minimum design intent).
 const WINDOW_COMPACT: (f64, f64) = (820.0, 304.0);
 
-/// Inner window size when the Today panel is open. Also the launch default so
-/// the window never has to jump on startup. Must match `tauri.conf.json`.
-const WINDOW_WITH_PANEL: (f64, f64) = (1140.0, 340.0);
+/// Inner window size when the day panel is open. Also the launch default so the
+/// window never has to jump on startup. Milestone 2 raised the height from 340
+/// to 420 so the task list and the collapsible daily-note editor both have room
+/// (ADR 0003). Must match `tauri.conf.json`.
+const WINDOW_WITH_PANEL: (f64, f64) = (1140.0, 420.0);
 
 /// Shared application state managed by Tauri.
 ///
@@ -183,6 +185,27 @@ fn list_day_summaries(
     Ok(db.list_day_summaries(year)?)
 }
 
+/// Read the active daily note for a local date, or `null` when none is saved.
+#[tauri::command]
+fn get_day_note(state: State<'_, AppState>, date: String) -> Result<Option<DayNote>, CommandError> {
+    let date = parse_date(&date)?;
+    let db = state.lock()?;
+    Ok(db.get_day_note(date)?)
+}
+
+/// Save or clear a daily note. An empty/whitespace body clears it and returns
+/// `null`; otherwise the stored note is returned.
+#[tauri::command]
+fn save_day_note(
+    state: State<'_, AppState>,
+    date: String,
+    body: String,
+) -> Result<Option<DayNote>, CommandError> {
+    let date = parse_date(&date)?;
+    let mut db = state.lock()?;
+    Ok(db.save_day_note(date, &body)?)
+}
+
 /// Resize the main window to fit the approved Today panel layout (ADR 0002).
 ///
 /// Called by the header toggle. Window sizing is cosmetic: if it fails, the
@@ -240,6 +263,8 @@ pub fn run() {
             delete_task,
             restore_task,
             list_day_summaries,
+            get_day_note,
+            save_day_note,
             set_task_panel_open
         ])
         .run(tauri::generate_context!())
