@@ -643,9 +643,11 @@ input {
   min-width: 0;
   height: 34px;
   padding: 0 11px;
-  border: 1px solid var(--line);
+  /* White (not grey-tinted) so the --faint placeholder keeps 4.57:1 contrast;
+     a slightly deeper border keeps the field visible on the white card. */
+  border: 1px solid #cfdcd2;
   border-radius: 10px;
-  background: #f8faf8;
+  background: var(--surface);
   color: var(--ink);
   font-size: 13px;
   transition:
