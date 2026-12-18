@@ -11,13 +11,16 @@
 //! - [`domain`]: plain data types shared with the UI (`Task`, `DaySummary`).
 //! - [`heatmap`]: the fixed rule that turns a daily completion count into a
 //!   green level (0–4).
-//! - [`storage`]: opening SQLite and applying numbered migrations.
+//! - [`validation`]: title/notes rules used by every shell.
+//! - [`storage`]: opening SQLite, applying migrations, and reading/writing
+//!   tasks through [`Database`].
 //! - [`error`]: typed errors returned across the crate boundary.
 
 pub mod domain;
 pub mod error;
 pub mod heatmap;
 pub mod storage;
+pub mod validation;
 
 pub use error::CoreError;
 pub use storage::Database;

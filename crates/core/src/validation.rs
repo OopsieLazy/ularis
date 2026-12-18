@@ -1,0 +1,103 @@
+//! Input rules shared by every shell (desktop commands and HTTP handlers).
+//!
+//! Validation lives here, not in React or Tauri commands, so a task created
+//! from the future phone API is held to the exact same limits as one created
+//! on the desktop.
+//!
+//! Limits are measured in Unicode characters (`char`s), matching SQLite's
+//! `length()` function used by the `tasks.title` CHECK constraint.
+
+use crate::error::CoreError;
+
+/// Maximum number of characters allowed in a task title.
+pub const TITLE_MAX_CHARS: usize = 200;
+
+/// Maximum number of characters allowed in a task's optional notes.
+pub const NOTES_MAX_CHARS: usize = 4000;
+
+/// Validate and normalise a task title.
+///
+/// Leading and trailing whitespace is removed before checking the length, and
+/// the trimmed value is returned so callers store exactly what was validated.
+///
+/// ```
+/// use tabular_core::validation::validate_title;
+///
+/// assert_eq!(validate_title("  Ship it  ").unwrap(), "Ship it");
+/// assert!(validate_title("   ").is_err());
+/// ```
+pub fn validate_title(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+
+    if trimmed.is_empty() {
+        return Err(CoreError::Validation(
+            "Task title cannot be empty.".to_owned(),
+        ));
+    }
+
+    if trimmed.chars().count() > TITLE_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Task title must be {TITLE_MAX_CHARS} characters or fewer."
+        )));
+    }
+
+    Ok(trimmed.to_owned())
+}
+
+/// Validate a task's notes without altering their formatting.
+///
+/// Notes may be empty and may contain line breaks; only an excessive total
+/// length is rejected so a misbehaving client cannot bloat the local database.
+pub fn validate_notes(raw: &str) -> Result<String, CoreError> {
+    if raw.chars().count() > NOTES_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Task notes must be {NOTES_MAX_CHARS} characters or fewer."
+        )));
+    }
+
+    Ok(raw.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn title_is_trimmed_before_being_returned() {
+        assert_eq!(
+            validate_title("  Write the handoff  ").expect("valid title"),
+            "Write the handoff"
+        );
+    }
+
+    #[test]
+    fn blank_titles_are_rejected() {
+        for blank in ["", "   ", "\t\n", "\u{00a0}"] {
+            let error = validate_title(blank).expect_err("blank title must fail");
+            assert!(matches!(error, CoreError::Validation(_)));
+        }
+    }
+
+    #[test]
+    fn title_length_is_counted_in_characters_not_bytes() {
+        // 201 multi-byte characters: byte length is larger, but character count
+        // is what the 200-character rule (and SQLite's CHECK) measures.
+        let too_long = "é".repeat(TITLE_MAX_CHARS + 1);
+        assert!(validate_title(&too_long).is_err());
+
+        let at_limit = "é".repeat(TITLE_MAX_CHARS);
+        assert_eq!(
+            validate_title(&at_limit).expect("200 characters is allowed"),
+            at_limit
+        );
+    }
+
+    #[test]
+    fn notes_keep_formatting_and_have_their_own_limit() {
+        let notes = "line one\nline two";
+        assert_eq!(validate_notes(notes).expect("valid notes"), notes);
+
+        let too_long = "x".repeat(NOTES_MAX_CHARS + 1);
+        assert!(validate_notes(&too_long).is_err());
+    }
+}

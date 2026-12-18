@@ -33,4 +33,23 @@ pub enum CoreError {
         /// Highest schema version known to this build.
         supported: u32,
     },
+
+    /// User input broke a domain rule. The message is safe to show to the user.
+    #[error("{0}")]
+    Validation(String),
+
+    /// The requested row does not exist (or has been soft-deleted).
+    #[error("{entity} not found: {id}")]
+    NotFound {
+        /// Human-readable entity name, e.g. `task`.
+        entity: &'static str,
+        /// Identifier that was looked up.
+        id: String,
+    },
+
+    /// Data already in the database could not be parsed (for example a
+    /// hand-edited row with an impossible date). We surface this instead of
+    /// silently dropping the row.
+    #[error("stored data is invalid: {0}")]
+    CorruptData(String),
 }

@@ -15,11 +15,13 @@ use super::migrations::migrate;
 
 /// An open, migrated SQLite database.
 ///
-/// The connection is owned by this struct. In Milestone 1, repository methods
-/// such as `create_task` and `list_day_summaries` will live here so callers
-/// never run SQL themselves.
+/// The connection is owned by this struct. Repository methods (for example
+/// `create_task`, `list_tasks`, and `list_day_summaries` in `task_repo.rs`)
+/// are implemented on `Database` so callers never run SQL themselves.
 pub struct Database {
-    conn: Connection,
+    /// `pub(super)` lets sibling storage modules reuse the connection without
+    /// exposing it outside `tabular-core`.
+    pub(super) conn: Connection,
 }
 
 impl Database {

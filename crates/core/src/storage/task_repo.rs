@@ -1,0 +1,753 @@
+//! Task storage: create, list, complete, edit, soft-delete, and restore tasks.
+//!
+//! These methods are the only code allowed to touch the `tasks` table. Both
+//! the desktop shell and (from Milestone 3) the HTTP API call them, so every
+//! client shares the same validation, ID generation, and timestamp rules.
+//!
+//! Conventions used throughout this file:
+//! - **IDs** are UUIDv7 strings generated on the device (`Uuid::now_v7()`),
+//!   giving a stable identity for offline-created rows and future sync.
+//! - **Dates** (`task_date`) are local calendar days stored as `YYYY-MM-DD`.
+//! - **Timestamps** (`*_at`) are UTC instants stored as RFC 3339 with
+//!   millisecond precision and a trailing `Z`.
+//! - **Deletes are soft**: `deleted_at` is set and the row stays in SQLite so
+//!   future sync can propagate the deletion. Normal queries ignore dead rows.
+//!
+//! Each public method is documented on `Database` below. SQL is always
+//! parameterised; no user text is ever interpolated into a statement.
+
+use chrono::{DateTime, NaiveDate, SecondsFormat, SubsecRound, Utc};
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use uuid::Uuid;
+
+use crate::domain::{DaySummary, Task};
+use crate::error::CoreError;
+use crate::validation::{validate_notes, validate_title};
+
+use super::Database;
+
+/// Columns selected whenever a full `Task` is loaded. Kept in one place so the
+/// row-reading code and every SELECT stay in sync.
+const TASK_COLUMNS: &str = "id, title, notes, task_date, completed_at, created_at, updated_at";
+
+/// Raw text columns exactly as SQLite stores them. Converting to typed values
+/// happens in `TaskRow::into_task`, where parse failures become `CorruptData`
+/// instead of being hidden inside a generic SQLite error.
+struct TaskRow {
+    id: String,
+    title: String,
+    notes: String,
+    task_date: String,
+    completed_at: Option<String>,
+    created_at: String,
+    updated_at: String,
+}
+
+impl TaskRow {
+    fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
+        Ok(Self {
+            id: row.get(0)?,
+            title: row.get(1)?,
+            notes: row.get(2)?,
+            task_date: row.get(3)?,
+            completed_at: row.get(4)?,
+            created_at: row.get(5)?,
+            updated_at: row.get(6)?,
+        })
+    }
+
+    fn into_task(self) -> Result<Task, CoreError> {
+        let id = Uuid::parse_str(&self.id)
+            .map_err(|_| CoreError::CorruptData(format!("invalid task id '{}'", self.id)))?;
+        let task_date = parse_stored_date(&self.task_date)?;
+        let created_at = parse_stored_timestamp(&self.created_at, "created_at")?;
+        let updated_at = parse_stored_timestamp(&self.updated_at, "updated_at")?;
+        let completed_at = self
+            .completed_at
+            .as_deref()
+            .map(|value| parse_stored_timestamp(value, "completed_at"))
+            .transpose()?;
+
+        Ok(Task {
+            id,
+            title: self.title,
+            notes: self.notes,
+            task_date,
+            completed_at,
+            created_at,
+            updated_at,
+        })
+    }
+}
+
+/// Format a local calendar day the way SQLite stores it (`YYYY-MM-DD`).
+fn format_date(date: NaiveDate) -> String {
+    date.format("%Y-%m-%d").to_string()
+}
+
+/// Format a UTC instant consistently: `2026-12-18T08:00:00.000Z`.
+fn format_timestamp(timestamp: DateTime<Utc>) -> String {
+    timestamp.to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+/// Current UTC time truncated to milliseconds.
+///
+/// SQLite stores timestamps with millisecond precision (see
+/// `format_timestamp`). Truncating *before* building the `Task` we return means
+/// the value held in memory is identical to the value read back later, so
+/// timestamp assertions in the UI and future sync comparisons don't see phantom
+/// differences in sub-millisecond digits.
+fn now_utc() -> DateTime<Utc> {
+    Utc::now().trunc_subsecs(3)
+}
+
+fn parse_stored_date(value: &str) -> Result<NaiveDate, CoreError> {
+    NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .map_err(|_| CoreError::CorruptData(format!("invalid task_date '{value}'")))
+}
+
+fn parse_stored_timestamp(value: &str, column: &str) -> Result<DateTime<Utc>, CoreError> {
+    DateTime::parse_from_rfc3339(value)
+        .map(|parsed| parsed.with_timezone(&Utc))
+        .map_err(|_| CoreError::CorruptData(format!("invalid {column} timestamp '{value}'")))
+}
+
+/// Error returned when an operation names a task that is missing or deleted.
+fn task_not_found(id: Uuid) -> CoreError {
+    CoreError::NotFound {
+        entity: "task",
+        id: id.to_string(),
+    }
+}
+
+/// Load one non-deleted task inside an existing connection or transaction.
+fn find_active_task(conn: &Connection, id: Uuid) -> Result<Option<Task>, CoreError> {
+    let sql = format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1 AND deleted_at IS NULL");
+    let row = conn
+        .query_row(&sql, params![id.to_string()], TaskRow::from_row)
+        .optional()?;
+    row.map(TaskRow::into_task).transpose()
+}
+
+impl Database {
+    /// Create a new open task for a local calendar day.
+    ///
+    /// The title is trimmed and validated (1–200 characters). Notes are
+    /// optional and capped at 4000 characters. The ID is a fresh UUIDv7 and
+    /// timestamps are the current UTC instant. The task starts open
+    /// (`completed_at = None`).
+    pub fn create_task(
+        &mut self,
+        title: &str,
+        notes: &str,
+        task_date: NaiveDate,
+    ) -> Result<Task, CoreError> {
+        let title = validate_title(title)?;
+        let notes = validate_notes(notes)?;
+        let now = now_utc();
+        let now_text = format_timestamp(now);
+
+        let task = Task {
+            id: Uuid::now_v7(),
+            title,
+            notes,
+            task_date,
+            completed_at: None,
+            created_at: now,
+            updated_at: now,
+        };
+
+        self.conn.execute(
+            "INSERT INTO tasks
+                (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, NULL)",
+            params![
+                task.id.to_string(),
+                task.title,
+                task.notes,
+                format_date(task.task_date),
+                now_text,
+                now_text,
+            ],
+        )?;
+
+        Ok(task)
+    }
+
+    /// List the active tasks for one local calendar day.
+    ///
+    /// Rows are ordered by creation time (oldest first) so completing a task
+    /// never makes it jump around the list under the user's cursor.
+    pub fn list_tasks(&self, task_date: NaiveDate) -> Result<Vec<Task>, CoreError> {
+        let sql = format!(
+            "SELECT {TASK_COLUMNS}
+             FROM tasks
+             WHERE task_date = ?1 AND deleted_at IS NULL
+             ORDER BY created_at ASC, id ASC"
+        );
+        let mut statement = self.conn.prepare(&sql)?;
+        let rows = statement.query_map(params![format_date(task_date)], TaskRow::from_row)?;
+
+        let mut tasks = Vec::new();
+        for row in rows {
+            tasks.push(row?.into_task()?);
+        }
+        Ok(tasks)
+    }
+
+    /// Flip a task between open and complete.
+    ///
+    /// Completing sets `completed_at` to now (UTC); reopening clears it. Both
+    /// bump `updated_at`. Runs in a transaction so the read and write operate
+    /// on the same view of the database. Returns the updated task.
+    pub fn toggle_task(&mut self, id: Uuid) -> Result<Task, CoreError> {
+        let tx = self.conn.transaction()?;
+        let task = find_active_task(&tx, id)?.ok_or_else(|| task_not_found(id))?;
+
+        let now = now_utc();
+        let completed_at = if task.completed_at.is_some() {
+            None
+        } else {
+            Some(now)
+        };
+
+        tx.execute(
+            "UPDATE tasks
+             SET completed_at = ?1, updated_at = ?2
+             WHERE id = ?3 AND deleted_at IS NULL",
+            params![
+                completed_at.map(format_timestamp),
+                format_timestamp(now),
+                id.to_string(),
+            ],
+        )?;
+        tx.commit()?;
+
+        Ok(Task {
+            completed_at,
+            updated_at: now,
+            ..task
+        })
+    }
+
+    /// Change a task's title and optionally its notes, keeping everything else
+    /// (date, completion state, creation time) intact.
+    ///
+    /// Passing `notes = None` leaves existing notes untouched, which lets a UI
+    /// that only edits titles avoid accidentally erasing notes written earlier.
+    pub fn update_task(
+        &mut self,
+        id: Uuid,
+        title: &str,
+        notes: Option<&str>,
+    ) -> Result<Task, CoreError> {
+        let new_title = validate_title(title)?;
+        let new_notes = match notes {
+            Some(raw) => Some(validate_notes(raw)?),
+            None => None,
+        };
+
+        let tx = self.conn.transaction()?;
+        let task = find_active_task(&tx, id)?.ok_or_else(|| task_not_found(id))?;
+
+        let now = now_utc();
+        let updated = Task {
+            id: task.id,
+            title: new_title,
+            notes: new_notes.unwrap_or(task.notes),
+            task_date: task.task_date,
+            completed_at: task.completed_at,
+            created_at: task.created_at,
+            updated_at: now,
+        };
+
+        tx.execute(
+            "UPDATE tasks
+             SET title = ?1, notes = ?2, updated_at = ?3
+             WHERE id = ?4 AND deleted_at IS NULL",
+            params![
+                updated.title,
+                updated.notes,
+                format_timestamp(now),
+                id.to_string(),
+            ],
+        )?;
+        tx.commit()?;
+
+        Ok(updated)
+    }
+
+    /// Soft-delete a task by setting `deleted_at`. The row remains in SQLite
+    /// as a tombstone for future sync but disappears from lists and heatmap
+    /// counts. Use [`Database::restore_task`] to undo.
+    pub fn delete_task(&mut self, id: Uuid) -> Result<(), CoreError> {
+        let now_text = format_timestamp(now_utc());
+        let changed = self.conn.execute(
+            "UPDATE tasks
+             SET deleted_at = ?1, updated_at = ?1
+             WHERE id = ?2 AND deleted_at IS NULL",
+            params![now_text, id.to_string()],
+        )?;
+
+        if changed == 0 {
+            return Err(task_not_found(id));
+        }
+        Ok(())
+    }
+
+    /// Undo a soft delete by clearing `deleted_at` and bumping `updated_at`.
+    ///
+    /// Returns the restored task. Calling this for an already-active task is
+    /// harmless: its timestamp is refreshed and it is returned as-is.
+    pub fn restore_task(&mut self, id: Uuid) -> Result<Task, CoreError> {
+        let tx = self.conn.transaction()?;
+        let sql = format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1");
+        let row = tx
+            .query_row(&sql, params![id.to_string()], TaskRow::from_row)
+            .optional()?
+            .ok_or_else(|| task_not_found(id))?;
+        let task = row.into_task()?;
+
+        let now = now_utc();
+        tx.execute(
+            "UPDATE tasks SET deleted_at = NULL, updated_at = ?1 WHERE id = ?2",
+            params![format_timestamp(now), id.to_string()],
+        )?;
+        tx.commit()?;
+
+        Ok(Task {
+            updated_at: now,
+            ..task
+        })
+    }
+
+    /// Heatmap data for one calendar year.
+    ///
+    /// Returns one [`DaySummary`] for every day in `year` that has at least one
+    /// completed, non-deleted task, ordered by date. Days with no completions
+    /// are omitted (the UI fills them with level 0), which keeps the payload
+    /// small. `completed` counts tasks by their `task_date` (the day they
+    /// belong to), not by when they were checked off.
+    pub fn list_day_summaries(&self, year: i32) -> Result<Vec<DaySummary>, CoreError> {
+        if !(1..=9999).contains(&year) {
+            return Err(CoreError::Validation(format!(
+                "Year {year} is outside the supported range 1-9999."
+            )));
+        }
+
+        let start = format!("{year:04}-01-01");
+        let end = format!("{year:04}-12-31");
+
+        // COUNT(*) ignores NULLs for the completed_at filter already applied in
+        // WHERE, so every returned count is at least 1.
+        let mut statement = self.conn.prepare(
+            "SELECT task_date, COUNT(*) AS completed
+             FROM tasks
+             WHERE deleted_at IS NULL
+               AND completed_at IS NOT NULL
+               AND task_date >= ?1
+               AND task_date <= ?2
+             GROUP BY task_date
+             ORDER BY task_date ASC",
+        )?;
+        let rows = statement.query_map(params![start, end], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+        })?;
+
+        let mut summaries = Vec::new();
+        for row in rows {
+            let (date_text, completed) = row?;
+            let date = parse_stored_date(&date_text)?;
+            summaries.push(DaySummary::from_completed(date, completed));
+        }
+        Ok(summaries)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::heatmap::MAX_HEAT_LEVEL;
+
+    fn in_memory_database() -> Database {
+        Database::open_in_memory().expect("open in-memory database")
+    }
+
+    fn day(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).expect("valid test date")
+    }
+
+    fn summary_for(database: &Database, year: i32, date: NaiveDate) -> Option<DaySummary> {
+        database
+            .list_day_summaries(year)
+            .expect("read summaries")
+            .into_iter()
+            .find(|summary| summary.date == date)
+    }
+
+    #[test]
+    fn create_task_trims_title_and_starts_open() {
+        let mut database = in_memory_database();
+
+        let task = database
+            .create_task("  Ship the daily loop  ", "", day(2026, 12, 18))
+            .expect("create task");
+
+        assert_eq!(task.title, "Ship the daily loop");
+        assert_eq!(task.notes, "");
+        assert_eq!(task.task_date, day(2026, 12, 18));
+        assert_eq!(task.completed_at, None);
+        assert_eq!(task.created_at, task.updated_at);
+        assert_eq!(
+            task.id.get_version_num(),
+            7,
+            "new tasks use time-ordered UUIDv7 IDs"
+        );
+    }
+
+    #[test]
+    fn create_task_rejects_blank_and_overlong_titles() {
+        let mut database = in_memory_database();
+        let date = day(2026, 12, 18);
+
+        for bad_title in ["", "   ", "\t\n"] {
+            let error = database
+                .create_task(bad_title, "", date)
+                .expect_err("blank title must fail");
+            assert!(matches!(error, CoreError::Validation(_)));
+        }
+
+        let error = database
+            .create_task(&"a".repeat(201), "", date)
+            .expect_err("201 characters must fail");
+        assert!(matches!(error, CoreError::Validation(_)));
+
+        let at_limit = database
+            .create_task(&"a".repeat(200), "", date)
+            .expect("200 characters is allowed");
+        assert_eq!(at_limit.title.chars().count(), 200);
+    }
+
+    #[test]
+    fn create_task_validates_and_stores_optional_notes() {
+        let mut database = in_memory_database();
+        let date = day(2026, 12, 18);
+
+        let with_notes = database
+            .create_task("Plan tomorrow", "One small thing first.", date)
+            .expect("create with notes");
+        assert_eq!(with_notes.notes, "One small thing first.");
+
+        let too_long = "n".repeat(4001);
+        let error = database
+            .create_task("Too much detail", &too_long, date)
+            .expect_err("notes over the limit must fail");
+        assert!(matches!(error, CoreError::Validation(_)));
+    }
+
+    #[test]
+    fn list_tasks_returns_active_tasks_for_one_day_in_stable_order() {
+        let mut database = in_memory_database();
+        let today = day(2026, 12, 18);
+        let tomorrow = day(2026, 12, 19);
+
+        let first = database.create_task("First", "", today).expect("first");
+        let second = database.create_task("Second", "", today).expect("second");
+        database
+            .create_task("Tomorrow's", "", tomorrow)
+            .expect("other day");
+
+        let listed = database.list_tasks(today).expect("list tasks");
+        assert_eq!(
+            listed.iter().map(|task| &task.title).collect::<Vec<_>>(),
+            vec!["First", "Second"]
+        );
+
+        // Completing the first task must not reorder the list.
+        database.toggle_task(first.id).expect("complete first");
+        let after_toggle = database.list_tasks(today).expect("list after toggle");
+        assert_eq!(
+            after_toggle.iter().map(|task| task.id).collect::<Vec<_>>(),
+            vec![first.id, second.id]
+        );
+
+        // Deleting removes the task from the day's list.
+        database.delete_task(second.id).expect("delete second");
+        let after_delete = database.list_tasks(today).expect("list after delete");
+        assert_eq!(after_delete.len(), 1);
+        assert_eq!(after_delete[0].id, first.id);
+    }
+
+    #[test]
+    fn toggling_walks_heat_levels_from_one_to_six_completed_tasks() {
+        let mut database = in_memory_database();
+        let date = day(2026, 12, 18);
+
+        let tasks: Vec<Task> = (1..=6)
+            .map(|index| {
+                database
+                    .create_task(&format!("Task {index}"), "", date)
+                    .expect("create task")
+            })
+            .collect();
+
+        // No completed tasks yet: the day is omitted from summaries.
+        assert_eq!(summary_for(&database, 2026, date), None);
+
+        let expected_after_toggles = [
+            (1usize, 1u32, 1u8),
+            (2, 2, 2),
+            (4, 4, 3),
+            (6, 6, MAX_HEAT_LEVEL),
+        ];
+
+        let mut toggled = 0usize;
+        for (wanted_toggles, wanted_completed, wanted_level) in expected_after_toggles {
+            while toggled < wanted_toggles {
+                let updated = database
+                    .toggle_task(tasks[toggled].id)
+                    .expect("toggle task on");
+                assert!(updated.completed_at.is_some());
+                toggled += 1;
+            }
+
+            let summary = summary_for(&database, 2026, date).expect("day should appear");
+            assert_eq!(summary.completed, wanted_completed);
+            assert_eq!(summary.heat_level, wanted_level);
+        }
+
+        // Reopening the sixth task drops the count to 5 and level back to 3.
+        let reopened = database.toggle_task(tasks[5].id).expect("toggle task off");
+        assert_eq!(reopened.completed_at, None);
+        let summary = summary_for(&database, 2026, date).expect("day still active");
+        assert_eq!(summary.completed, 5);
+        assert_eq!(summary.heat_level, 3);
+    }
+
+    #[test]
+    fn toggling_a_missing_task_returns_not_found() {
+        let mut database = in_memory_database();
+
+        let error = database
+            .toggle_task(Uuid::now_v7())
+            .expect_err("unknown task must fail");
+        assert!(matches!(error, CoreError::NotFound { entity: "task", .. }));
+    }
+
+    #[test]
+    fn updating_a_title_preserves_notes_completion_and_date() {
+        let mut database = in_memory_database();
+        let date = day(2026, 12, 18);
+        let task = database
+            .create_task("Old title", "Keep these notes", date)
+            .expect("create task");
+        let completed = database.toggle_task(task.id).expect("complete task");
+
+        let renamed = database
+            .update_task(task.id, "  New title  ", None)
+            .expect("rename task");
+        assert_eq!(renamed.title, "New title");
+        assert_eq!(renamed.notes, "Keep these notes");
+        assert_eq!(renamed.completed_at, completed.completed_at);
+        assert_eq!(renamed.task_date, date);
+        assert_eq!(renamed.created_at, task.created_at);
+        assert_eq!(renamed.id, task.id);
+
+        let with_new_notes = database
+            .update_task(task.id, "New title", Some("Fresh notes"))
+            .expect("update notes");
+        assert_eq!(with_new_notes.notes, "Fresh notes");
+
+        let listed = database.list_tasks(date).expect("list tasks");
+        assert_eq!(listed[0].title, "New title");
+        assert_eq!(listed[0].notes, "Fresh notes");
+    }
+
+    #[test]
+    fn updating_rejects_blank_titles_and_missing_tasks() {
+        let mut database = in_memory_database();
+        let task = database
+            .create_task("Original", "", day(2026, 12, 18))
+            .expect("create task");
+
+        let blank = database
+            .update_task(task.id, "   ", None)
+            .expect_err("blank title must fail");
+        assert!(matches!(blank, CoreError::Validation(_)));
+
+        let missing = database
+            .update_task(Uuid::now_v7(), "Anything", None)
+            .expect_err("missing task must fail");
+        assert!(matches!(missing, CoreError::NotFound { .. }));
+    }
+
+    #[test]
+    fn deleting_is_soft_and_restoring_brings_the_task_back() {
+        let mut database = in_memory_database();
+        let date = day(2026, 12, 18);
+        let task = database
+            .create_task("Undo me", "with notes", date)
+            .expect("create task");
+        database.toggle_task(task.id).expect("complete task");
+
+        database.delete_task(task.id).expect("delete task");
+        assert!(database.list_tasks(date).expect("list tasks").is_empty());
+        assert_eq!(
+            summary_for(&database, 2026, date),
+            None,
+            "deleted tasks must not count toward the heatmap"
+        );
+
+        // The row is still present as a tombstone (future sync needs it).
+        let deleted_at: Option<String> = database
+            .connection()
+            .query_row(
+                "SELECT deleted_at FROM tasks WHERE id = ?1",
+                params![task.id.to_string()],
+                |row| row.get(0),
+            )
+            .expect("read tombstone");
+        assert!(deleted_at.is_some());
+
+        let restored = database.restore_task(task.id).expect("restore task");
+        assert_eq!(restored.title, "Undo me");
+        assert_eq!(restored.notes, "with notes");
+        assert!(restored.completed_at.is_some(), "completion survives undo");
+        assert_eq!(
+            summary_for(&database, 2026, date)
+                .expect("day counts again")
+                .completed,
+            1
+        );
+        assert_eq!(database.list_tasks(date).expect("list tasks").len(), 1);
+    }
+
+    #[test]
+    fn deleting_or_restoring_a_missing_task_returns_not_found() {
+        let mut database = in_memory_database();
+        let missing = Uuid::now_v7();
+
+        let delete_error = database.delete_task(missing).expect_err("delete must fail");
+        assert!(matches!(delete_error, CoreError::NotFound { .. }));
+
+        let restore_error = database
+            .restore_task(missing)
+            .expect_err("restore must fail");
+        assert!(matches!(restore_error, CoreError::NotFound { .. }));
+    }
+
+    #[test]
+    fn deleting_twice_returns_not_found_the_second_time() {
+        let mut database = in_memory_database();
+        let task = database
+            .create_task("Once", "", day(2026, 12, 18))
+            .expect("create task");
+
+        database.delete_task(task.id).expect("first delete");
+        let second = database
+            .delete_task(task.id)
+            .expect_err("second delete fails");
+        assert!(matches!(second, CoreError::NotFound { .. }));
+    }
+
+    #[test]
+    fn day_summaries_group_by_owning_day_and_ignore_other_years() {
+        let mut database = in_memory_database();
+        let dec_17 = day(2026, 12, 17);
+        let dec_18 = day(2026, 12, 18);
+        let dec_19 = day(2026, 12, 19);
+        let next_year = day(2027, 1, 1);
+
+        let a = database.create_task("A", "", dec_17).expect("A");
+        let b = database.create_task("B", "", dec_17).expect("B");
+        let _open = database
+            .create_task("Still open", "", dec_18)
+            .expect("open");
+        let c = database.create_task("C", "", dec_19).expect("C");
+        let d = database.create_task("Next year", "", next_year).expect("D");
+
+        database.toggle_task(a.id).expect("complete A");
+        database.toggle_task(b.id).expect("complete B");
+        database.toggle_task(c.id).expect("complete C");
+        database.toggle_task(d.id).expect("complete D");
+
+        let summaries = database.list_day_summaries(2026).expect("summaries");
+        assert_eq!(summaries.len(), 2, "open day and other years are omitted");
+        assert_eq!(summaries[0].date, dec_17);
+        assert_eq!(summaries[0].completed, 2);
+        assert_eq!(summaries[0].heat_level, 2);
+        assert_eq!(summaries[1].date, dec_19);
+        assert_eq!(summaries[1].completed, 1);
+        assert_eq!(summaries[1].heat_level, 1);
+    }
+
+    #[test]
+    fn day_summaries_reject_nonsense_years() {
+        let database = in_memory_database();
+
+        for invalid in [0, -1, 10_000] {
+            let error = database
+                .list_day_summaries(invalid)
+                .expect_err("invalid year must fail");
+            assert!(matches!(error, CoreError::Validation(_)));
+        }
+    }
+
+    #[test]
+    fn corrupted_stored_dates_surface_as_corrupt_data() {
+        let mut database = in_memory_database();
+        let task = database
+            .create_task("Valid row", "", day(2026, 12, 18))
+            .expect("create task");
+        database.toggle_task(task.id).expect("complete task");
+
+        // Simulate a hand-edited row: the CHECK only validates the text shape,
+        // so '2026-02-30' gets in (it falls textually inside 2026) but cannot be parsed as a real date.
+        database
+            .connection()
+            .execute(
+                "UPDATE tasks SET task_date = '2026-02-30' WHERE id = ?1",
+                params![task.id.to_string()],
+            )
+            .expect("inject corrupt date");
+
+        let error = database
+            .list_day_summaries(2026)
+            .expect_err("corrupt row must be reported");
+        assert!(matches!(error, CoreError::CorruptData(_)));
+    }
+
+    #[test]
+    fn tasks_survive_closing_and_reopening_a_database_file() {
+        // A real file (unlike in-memory) proves persistence across app restarts.
+        let path =
+            std::env::temp_dir().join(format!("tabular-core-persistence-{}.db", Uuid::now_v7()));
+        let date = day(2026, 12, 18);
+
+        let (task_id, created_at) = {
+            let mut database = Database::open(&path).expect("open file database");
+            let task = database
+                .create_task("Survive restart", "note", date)
+                .expect("create task");
+            database.toggle_task(task.id).expect("complete task");
+            (task.id, task.created_at)
+        };
+
+        {
+            let reopened = Database::open(&path).expect("reopen file database");
+            let tasks = reopened.list_tasks(date).expect("list after reopen");
+            assert_eq!(tasks.len(), 1);
+            assert_eq!(tasks[0].id, task_id);
+            assert_eq!(tasks[0].title, "Survive restart");
+            assert_eq!(tasks[0].created_at, created_at);
+            assert!(tasks[0].completed_at.is_some());
+
+            let summaries = reopened.list_day_summaries(2026).expect("summaries");
+            assert_eq!(summaries.len(), 1);
+            assert_eq!(summaries[0].completed, 1);
+        }
+
+        // Windows may briefly hold the file after closing; removal is best-effort.
+        let _ = std::fs::remove_file(&path);
+    }
+}
