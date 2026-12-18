@@ -16,7 +16,7 @@
 //! Each public method is documented on `Database` below. SQL is always
 //! parameterised; no user text is ever interpolated into a statement.
 
-use chrono::{DateTime, NaiveDate, SecondsFormat, SubsecRound, Utc};
+use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
@@ -24,6 +24,9 @@ use crate::domain::{DaySummary, Task};
 use crate::error::CoreError;
 use crate::validation::{validate_notes, validate_title};
 
+use super::codec::{
+    format_date, format_timestamp, now_utc, parse_stored_date, parse_stored_timestamp,
+};
 use super::Database;
 
 /// Columns selected whenever a full `Task` is loaded. Kept in one place so the
@@ -78,38 +81,6 @@ impl TaskRow {
             updated_at,
         })
     }
-}
-
-/// Format a local calendar day the way SQLite stores it (`YYYY-MM-DD`).
-fn format_date(date: NaiveDate) -> String {
-    date.format("%Y-%m-%d").to_string()
-}
-
-/// Format a UTC instant consistently: `2026-12-18T08:00:00.000Z`.
-fn format_timestamp(timestamp: DateTime<Utc>) -> String {
-    timestamp.to_rfc3339_opts(SecondsFormat::Millis, true)
-}
-
-/// Current UTC time truncated to milliseconds.
-///
-/// SQLite stores timestamps with millisecond precision (see
-/// `format_timestamp`). Truncating *before* building the `Task` we return means
-/// the value held in memory is identical to the value read back later, so
-/// timestamp assertions in the UI and future sync comparisons don't see phantom
-/// differences in sub-millisecond digits.
-fn now_utc() -> DateTime<Utc> {
-    Utc::now().trunc_subsecs(3)
-}
-
-fn parse_stored_date(value: &str) -> Result<NaiveDate, CoreError> {
-    NaiveDate::parse_from_str(value, "%Y-%m-%d")
-        .map_err(|_| CoreError::CorruptData(format!("invalid task_date '{value}'")))
-}
-
-fn parse_stored_timestamp(value: &str, column: &str) -> Result<DateTime<Utc>, CoreError> {
-    DateTime::parse_from_rfc3339(value)
-        .map(|parsed| parsed.with_timezone(&Utc))
-        .map_err(|_| CoreError::CorruptData(format!("invalid {column} timestamp '{value}'")))
 }
 
 /// Error returned when an operation names a task that is missing or deleted.

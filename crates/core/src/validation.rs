@@ -15,6 +15,12 @@ pub const TITLE_MAX_CHARS: usize = 200;
 /// Maximum number of characters allowed in a task's optional notes.
 pub const NOTES_MAX_CHARS: usize = 4000;
 
+/// Maximum number of characters allowed in one day's free-form daily note.
+///
+/// Generous enough for a journal paragraph or a long reflection (roughly
+/// 1,500–2,000 words) while still bounding request/database size.
+pub const DAY_NOTE_MAX_CHARS: usize = 10_000;
+
 /// Validate and normalise a task title.
 ///
 /// Leading and trailing whitespace is removed before checking the length, and
@@ -58,9 +64,44 @@ pub fn validate_notes(raw: &str) -> Result<String, CoreError> {
     Ok(raw.to_owned())
 }
 
+/// Validate a daily note body, preserving its formatting exactly.
+///
+/// Empty and whitespace-only bodies are *not* rejected here: they mean "clear
+/// this day's note" and are handled by `Database::save_day_note`. This function
+/// only enforces the maximum character count so a misbehaving client cannot
+/// bloat the database.
+pub fn validate_day_note_body(raw: &str) -> Result<String, CoreError> {
+    if raw.chars().count() > DAY_NOTE_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Daily note must be {DAY_NOTE_MAX_CHARS} characters or fewer."
+        )));
+    }
+
+    Ok(raw.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn daily_note_limit_is_measured_in_characters_and_formatting_is_kept() {
+        let at_limit = "é".repeat(DAY_NOTE_MAX_CHARS);
+        assert_eq!(
+            validate_day_note_body(&at_limit).expect("limit is allowed"),
+            at_limit
+        );
+
+        let too_long = "é".repeat(DAY_NOTE_MAX_CHARS + 1);
+        let error = validate_day_note_body(&too_long).expect_err("over limit fails");
+        assert!(matches!(error, CoreError::Validation(_)));
+
+        let formatted = "  line one\nline two  ";
+        assert_eq!(
+            validate_day_note_body(formatted).expect("formatting preserved"),
+            formatted
+        );
+    }
 
     #[test]
     fn title_is_trimmed_before_being_returned() {

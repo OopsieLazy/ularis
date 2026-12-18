@@ -8,12 +8,13 @@
 //! from a phone through the server.
 //!
 //! Layers:
-//! - [`domain`]: plain data types shared with the UI (`Task`, `DaySummary`).
+//! - [`domain`]: plain data types shared with the UI (`Task`, `DaySummary`,
+//!   `DayNote`).
 //! - [`heatmap`]: the fixed rule that turns a daily completion count into a
 //!   green level (0–4).
-//! - [`validation`]: title/notes rules used by every shell.
+//! - [`validation`]: title/task-notes/daily-note rules used by every shell.
 //! - [`storage`]: opening SQLite, applying migrations, and reading/writing
-//!   tasks through [`Database`].
+//!   tasks and daily notes through [`Database`].
 //! - [`error`]: typed errors returned across the crate boundary.
 
 pub mod domain;
@@ -22,6 +23,6 @@ pub mod heatmap;
 pub mod storage;
 pub mod validation;
 
-pub use domain::{DaySummary, Task};
+pub use domain::{DayNote, DaySummary, Task};
 pub use error::CoreError;
 pub use storage::Database;

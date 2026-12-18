@@ -3,10 +3,14 @@
 //! - [`db`] opens/configures [`Database`] and runs migrations.
 //! - [`migrations`] applies the numbered SQL files in `crates/core/migrations/`.
 //! - [`task_repo`] adds task CRUD + heatmap summary methods on [`Database`].
+//! - `day_note_repo` adds daily note read/save/clear methods on [`Database`].
+//! - `codec` centralises the SQLite date/timestamp text formats.
 //!
 //! Keeping all SQL behind this module means the rest of the app never depends
-//! on rusqlite directly. Day-note storage will be added in Milestone 2.
+//! on rusqlite directly.
 
+mod codec;
+mod day_note_repo;
 pub mod db;
 pub mod migrations;
 mod task_repo;
