@@ -1,6 +1,7 @@
 # ADR 0002 — M1 layout: hideable right-hand "Today" task panel
 
-- **Status:** Accepted (2026-12-18)
+- **Status:** Accepted (2026-12-18) — **implemented in Milestone 1** (verified by
+  UI tests and live desktop smoke; see `docs/reviews/2026-12-18-m1-offline-daily-loop.md`)
 - **Deciders:** Owner (prompt: "2. list view panel on right, and toggle to
   hide/open"), Agent
 - **Related:** `docs/roadmap.md` M1, `docs/ux.md`, `deepseek.md` §5, ADR 0001

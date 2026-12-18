@@ -10,12 +10,10 @@ security/privacy rules.
 
 | Skill | Location | Purpose | Added | Status |
 | --- | --- | --- | --- | --- |
-| _(none yet)_ | — | — | — | — |
+| `verify-tabular` | `.opencode/skills/verify-tabular/SKILL.md` | Full automated gate, embedded desktop build, real-SQLite smoke test, evidence/handoff recording | 2026-12-18 (M1) | Active |
 
 ## Candidate skills (add when the workflow proves repeatable)
 
-- **`verify-tabular`** — full local verification plus desktop no-bundle build
-  and smoke-test recipe, once M1's persistence smoke is stable.
 - **`release-bump`** — version sync across Cargo, npm, and Tauri manifests, plus
   changelog/tag checklist (needed at M5/M6).
 - **`sync-debug`** — reproduce and inspect a sync conflict between desktop and

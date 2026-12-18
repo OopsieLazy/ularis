@@ -131,7 +131,12 @@ Key technical choices inside that structure:
   `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace` (14 core + 3 server + 1 doctest); live server smoke
   test; Tauri `build --debug --no-bundle`; desktop binary launched, created its
-  SQLite database, and rendered the compact heatmap window (screenshot in
-  `docs/assets/skeleton-preview.png`).
-- Future checkpoints: M1 real persistence, M3 measured PWA performance, M4 sync
+  SQLite database, and rendered the compact heatmap window. (The M0 preview
+  screenshot was replaced after M1 by `docs/assets/today-panel.png` and
+  `docs/assets/compact-heatmap.png`.)
+- M1 checks passed on 2026-12-18: 29 UI tests, 33 core + 5 desktop + 3 server
+  unit tests + 2 doctests; live desktop smoke confirmed task persistence and
+  the 1140 × 340 ↔ 820 × 304 panel resize (see
+  `docs/reviews/2026-12-18-m1-offline-daily-loop.md`).
+- Future checkpoints: M2 notes/a11y, M3 measured PWA performance, M4 sync
   convergence tests.

@@ -10,19 +10,19 @@
 > Packaging and hardening shift to M5 and M6. The M1 right-hand task panel was
 > also approved (see ADR 0002).
 >
-> Status values: `Done`, `In progress`, `Proposed`, `Blocked`.
+> Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
 
 | # | Milestone | Outcome | Status |
 | --- | --- | --- | --- |
 | M0 | Foundation | Repo, rules, architecture, compiling skeleton, heatmap preview | **Done** (2026-12-18) |
-| M1 | Offline daily loop | Real tasks, local storage, live heatmap, quick-add, right-hand Today panel | **In progress** |
-| M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | Proposed |
-| M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | Proposed |
-| M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Proposed |
-| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Proposed |
-| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Proposed |
+| M1 | Offline daily loop | Real tasks, local storage, live heatmap, quick-add, right-hand Today panel | **Done** (2026-12-18) |
+| M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | Approved |
+| M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | Approved |
+| M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
+| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
+| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
 
 ---
 
@@ -55,55 +55,63 @@ keyboard-accessible heatmap cells, PWA/service worker, auth, sync, installers.
 
 ---
 
-## M1 — Offline daily loop (In progress)
+## M1 — Offline daily loop ✅ Done (2026-12-18)
 
 **Goal:** the desktop app becomes genuinely useful offline: add a task, finish
 it, see the square turn greener, and still have it there after restart.
 
-**Owner-approved layout (2026-12-18, ADR 0002)**
+**Owner-approved layout (ADR 0002, implemented)**
 
-- A **"Today" task-list panel on the right** of the heatmap, **open by default**,
-  with a header toggle to hide/open it and a close button on the panel itself.
-- When the panel is open the desktop window widens to fit heatmap + panel; when
-  hidden it returns to the compact heatmap-only size (820 × 304). The heatmap
-  stays the hero on the left; the panel is a hideable exception to the "no
-  sidebars" rule in `deepseek.md` §5.
-- On narrow widths the panel stacks below the heatmap (phone layout is finetuned
-  in M2/M3).
+- **"Today" task-list panel on the right**, open by default, with a header
+  toggle and a close button on the panel.
+- Open: desktop window **1140 × 340**; hidden: returns to **820 × 304**
+  heatmap-only size. Heatmap stays the hero on the left.
+- Below 920 px the panel stacks under the heatmap and the page scrolls.
 
-**Scope**
+**Delivered**
 
-- Core: task repository/service with `create_task`, `list_tasks(date)`,
-  `toggle_task`, `update_task`, `delete_task` (soft delete), `restore_task`
-  (undo), and `list_day_summaries(year)` using grouped SQL. Validate trimmed
-  titles (1–200 chars) and optional notes. UUIDv7 + UTC timestamps generated in
-  core. Thorough unit tests against an in-memory database.
-- Desktop: store `Mutex<Database>` in Tauri state; expose thin commands
-  (`list_tasks`, `create_task`, `update_task`, `toggle_task`, `delete_task`,
-  `restore_task`, `list_day_summaries`, `set_task_panel_open`); structured
-  errors; no SQL in command handlers.
-- UI: delete `src/data/preview.ts`; typed backend interface with a Tauri
-  transport and an in-memory demo transport for browser dev/tests (clearly
-  labelled "Demo — not saved"); real heatmap data; quick-add input (Enter to
-  add); Today panel with checkboxes, inline edit, delete + Undo; optimistic
-  toggles and instant heatmap recolouring; header panel toggle.
-- Tests: core repository tests, UI tests for add/toggle/edit/delete/undo/year
-  navigation, manual restart persistence check.
+- [x] Core: `create_task`, `list_tasks(date)`, `toggle_task`, `update_task`,
+      `delete_task` (soft), `restore_task` (undo), `list_day_summaries(year)`
+      (grouped SQL); trimmed 1–200 char titles via shared `validation` module;
+      optional notes ≤ 4000 chars; UUIDv7 IDs; millisecond-consistent UTC
+      timestamps; corrupt stored data reported as `CoreError::CorruptData`.
+- [x] Core tests: 33 unit + 2 doctests, including file-backed persistence across
+      reopen and a toggle walk through levels 1→2→3→4 and back.
+- [x] Desktop: `Mutex<Database>` in Tauri state; thin commands for every core
+      operation plus `set_task_panel_open` window resizing; structured,
+      sanitised `CommandError`; 5 desktop tests.
+- [x] UI: typed `TaskBackend` with Tauri IPC adapter + clearly badged in-memory
+      browser demo ("Demo · not saved"); preview fixture and "Preview data" badge
+      deleted; quick-add with Enter (focus stays in the input); Today panel with
+      checkbox, inline edit (Enter/Save, Escape cancels), delete + 6-second Undo;
+      optimistic toggle with rollback + error banner; live heatmap recolouring
+      for today; year navigation; header Today toggle.
+- [x] UI tests: 29 passing (13 heatmap helpers, 6 demo/error backend, 10 App
+      integration covering add/toggle through levels 1–4/edit/cancel/delete/undo/
+      optimistic rollback/panel toggle/year navigation/error banner).
+- [x] Docs & screenshots updated: `docs/assets/today-panel.png`,
+      `docs/assets/compact-heatmap.png`, architecture, UX, development guide,
+      handoff, senior review `docs/reviews/2026-12-18-m1-offline-daily-loop.md`.
+- [x] Verification: `npm run check` passes; UI build 74.29 KB gzip JS / 3.36 KB
+      gzip CSS (budgets 100 KB / 20 KB); Tauri `build --debug --no-bundle`
+      succeeds; live desktop smoke added two tasks via keyboard, completed one
+      (green today square, footer "1 of 2 tasks done"), hid the panel (window
+      shrank to 820 × 304 inner), reopened it (1140 × 340 inner), and confirmed
+      both tasks + completion state survived a relaunch.
+- [x] Senior review completed; findings fixed (timestamp precision mismatch,
+      focus loss on add, keyed async loading for the React hooks lint rule,
+      delete-while-editing edge case).
 
-**Exit criteria**
+**Not exercised natively in the smoke run** (covered by unit/UI tests, listed
+in the handoff): inline edit, delete + Undo, and year navigation inside the
+Tauri webview. Linux runtime is still unverified.
 
-- Adding, completing, reopening, editing, and deleting tasks works with no
-  network and survives restart.
-- Completing the 1st, 2nd, 4th, and 6th task of a day moves its square through
-  levels 1–4; unchecking moves it back.
-- No "Preview data" label or fixture remains in the UI/desktop flow.
-- Checks from `deepseek.md` §7 pass; performance budgets still met.
-
-**Explicitly out of scope:** notes UI, server task endpoints, sync, installers.
+**Explicitly out of scope (carried to M2+):** notes UI, server task endpoints,
+sync, installers, midnight rollover, keyboard-accessible heatmap cells.
 
 ---
 
-## M2 — Notes, heatmap depth & accessibility (Proposed)
+## M2 — Notes, heatmap depth & accessibility (Approved - not started)
 
 **Goal:** make the heatmap a complete daily-reflection surface that works for
 everyone, not just a static year picture.
@@ -134,7 +142,7 @@ everyone, not just a static year picture.
 
 ---
 
-## M3 — Hosted web/PWA for phone (Proposed)
+## M3 — Hosted web/PWA for phone (Approved - not started)
 
 **Goal:** run one small server on a Linux PC (or Windows PC) and use Tabular from
 a phone as an installable web app, without exposing data to the public internet.
@@ -175,7 +183,7 @@ from this milestone starts before M2 is done, so the owner can still redirect.
 
 ---
 
-## M4 — Sync (Proposed, elevated priority)
+## M4 — Sync (Approved - not started, elevated priority)
 
 **Goal:** use Tabular on desktop and phone with the same history, even when one
 side was offline. The owner asked for sync to be an early priority for daily
@@ -204,7 +212,7 @@ desktop data can converge before packaging/hardening.
 
 ---
 
-## M5 — Packaging & installers (Proposed)
+## M5 — Packaging & installers (Approved - not started)
 
 **Goal:** install Tabular like a normal app on Windows, and produce repeatable
 Linux builds.
@@ -230,7 +238,7 @@ Linux builds.
 
 ---
 
-## M6 — Hardening & v1.0 (Proposed)
+## M6 — Hardening & v1.0 (Approved - not started)
 
 **Goal:** confidence to call it 1.0 and leave it running every day.
 

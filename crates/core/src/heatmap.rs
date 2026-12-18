@@ -16,8 +16,10 @@
 //! | 6+ | 4 | Fullest green |
 //!
 //! Keep these thresholds in sync with `apps/ui/src/features/heatmap/heatmap.ts`.
-//! The UI copy exists only to preview the heatmap before it is wired to the
-//! core in Milestone 1; the Rust function is authoritative.
+//! The Rust function is authoritative; the TypeScript copy is used only for
+//! optimistic recolouring of today's square and for the browser demo/test
+//! backend (Milestone 1). Loaded heatmap data always uses the `heatLevel`
+//! computed here.
 
 /// Highest heat level (darkest green square).
 pub const MAX_HEAT_LEVEL: u8 = 4;

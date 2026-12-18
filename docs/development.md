@@ -39,7 +39,7 @@ npm install          # installs UI + Tauri CLI and links workspaces
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev:ui` | Vite dev server at <http://localhost:1420> (browser preview) |
+| `npm run dev:ui` | Vite dev server at <http://localhost:1420> — in a plain browser the UI uses the in-memory demo backend and shows **"Demo · not saved"** |
 | `npm run dev:desktop` | Runs Tauri dev: starts Vite, builds/launches the native window |
 | `npm run build:ui` | Type-checks (`tsc -b`) and builds `apps/ui/dist` |
 | `npm run preview:ui` | Serves the built UI with Vite preview |
@@ -51,7 +51,7 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run check:rust` | `cargo fmt --check` → clippy `-D warnings` → tests |
 | `npm run check` | Both suites (the full gate) |
 
-### Fast desktop build without installers (verified in M0)
+### Fast desktop build without installers (verified in M0 and M1)
 
 ```bash
 npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
@@ -106,19 +106,45 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. For M0 the full `npm run check` passed, plus:
+and update `docs/HANDOFF.md`. Latest full run (M1, 2026-12-18): `npm run check`
+passed — 29 UI tests, 33 core + 5 desktop + 3 server unit tests, 2 doctests.
+Additional M1 evidence:
 
-- Tauri `build --debug --no-bundle` succeeded and the binary launched, created
-  its SQLite database, and rendered the window (screenshot captured).
-- A live server smoke test confirmed `/api/v1/health` (200 JSON), `/` (200 HTML),
+- Tauri `build --debug --no-bundle` succeeded and the binary launched with the
+  embedded UI and real SQLite storage.
+- Live desktop smoke: added two tasks by keyboard, completed one (today's square
+  turned level 1; footer "1 of 2 tasks done"), hid the panel (window shrank to
+  820 × 304 inner), reopened it (1140 × 340 inner), then relaunched and confirmed
+  both tasks and the completion state persisted.
+- M0 server smoke confirmed `/api/v1/health` (200 JSON), `/` (200 HTML),
   `/some/client/route` (200 SPA fallback), `/api/v1/nope` (404 JSON), and DB
-  creation/migration at startup.
-- UI production bundle sizes: see `docs/HANDOFF.md` (budget table in
-  `deepseek.md` §5).
+  creation/migration at startup. The server still has only this M0 surface.
+- UI production bundle sizes: 74.29 KB gzip JS / 3.36 KB gzip CSS (budgets in
+  `deepseek.md` §5: 100 KB / 20 KB).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
 will confirm it.
+
+### Manual desktop smoke checklist (Windows)
+
+1. Run `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`
+   and launch `target/debug/tabular-desktop.exe`.
+2. The window opens at 1140 × 340 with the Today panel open and the quick-add
+   input focused. No "Demo" badge appears (you are using real SQLite).
+3. Type a task and press Enter. The row appears and the input stays focused.
+   Type a second task and press Enter.
+4. Check the first task. Its checkbox turns green, the title gets a line
+   through, today's square gets the ink ring + level-1 green, and the footer
+   reads "Today: 1 of 2 tasks done".
+5. Click the header **Today** toggle. The panel disappears and the window
+   shrinks to 820 × 304. Click **Today** again to restore the panel and
+   1140 × 340.
+6. Close and relaunch the app. Both tasks and the checked state are still there.
+7. Try editing a title (click it, change, Enter), deleting a task (trash icon →
+   Undo bar appears → click Undo), and switching years.
+8. Data is stored at `%APPDATA%\com.tabular.desktop\tabular.db`. To reset test
+   data, close the app and delete that folder (it is not in the repo).
 
 ## 6. How to make common changes
 
@@ -142,15 +168,34 @@ will confirm it.
 4. Preserve the compact layout, keyboard focus rings, and heatmap priority.
 5. Run `npm run check:ui`.
 
-### Add a Tauri command (from Milestone 1)
+### UI data flow (Milestone 1)
+
+- Components never call `invoke` directly. They receive `TaskBackend` methods
+  through `useTaskData` (`apps/ui/src/features/tasks/useTaskData.ts`).
+- `createBackend()` in `apps/ui/src/data/backend.ts` picks:
+  - `tauriBackend.ts` inside Tauri (`__TAURI_INTERNALS__` present);
+  - `demoBackend.ts` in a plain browser/test (clearly badged "Demo · not saved").
+- JS argument names to Tauri commands are camelCase (`taskDate`) and map to
+  snake_case Rust parameters (`task_date`). Command names stay snake_case.
+- Milestone 3 adds an HTTP adapter implementing the same `TaskBackend`
+  interface; no component rewrite should be needed.
+
+### Add a Tauri command
+
+The M1 commands live in `apps/desktop/src-tauri/src/lib.rs` (task CRUD,
+summaries, panel resize). To add another:
 
 1. Put business logic in `crates/core`; commands only translate arguments and
-   errors.
-2. Register commands in `tauri::generate_handler![...]` in
-   `apps/desktop/src-tauri/src/lib.rs`.
-3. Add only the permissions/capabilities actually needed. Keep the production
-   CSP tight.
-4. Run `cargo clippy --workspace --all-targets -- -D warnings` and
+   errors (`CommandError { code, message }`).
+2. Register commands in `tauri::generate_handler![...]`.
+3. Add matching methods to `TaskBackend` in `apps/ui/src/data/types.ts` and both
+   adapters (`tauriBackend.ts`, `demoBackend.ts`). Add UI tests for both success
+   and failure paths.
+4. Add only the permissions/capabilities actually needed. Keep the production
+   CSP tight. Custom app commands need no extra capability; plugins do.
+5. If a command changes window size, update BOTH `tauri.conf.json` and the
+   `WINDOW_*` constants in `lib.rs` so launch size and toggle size match.
+6. Run `cargo clippy --workspace --all-targets -- -D warnings` and
    `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`.
 
 ### Regenerate desktop icons
@@ -162,8 +207,8 @@ npm run tauri -- icon app-icon.svg
 ```
 
 This writes desktop icons and mobile icon folders under
-`apps/desktop/src-tauri/icons/`. M0 committed only desktop icon assets
-(`android/` and `ios/` generated folders were removed because native mobile is
+`apps/desktop/src-tauri/icons/`. The repo commits only desktop icon assets
+(`android/` and `ios/` generated folders are removed because native mobile is
 not planned yet). Remember XML comments cannot contain `--`.
 
 ### Add a server endpoint
