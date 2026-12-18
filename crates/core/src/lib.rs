@@ -22,5 +22,6 @@ pub mod heatmap;
 pub mod storage;
 pub mod validation;
 
+pub use domain::{DaySummary, Task};
 pub use error::CoreError;
 pub use storage::Database;

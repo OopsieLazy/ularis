@@ -2939,9 +2939,12 @@ dependencies = [
 name = "tabular-desktop"
 version = "0.0.1"
 dependencies = [
+ "chrono",
+ "serde",
  "tabular-core",
  "tauri",
  "tauri-build",
+ "uuid",
 ]
 
 [[package]]

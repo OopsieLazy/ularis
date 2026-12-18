@@ -16,5 +16,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build.workspace = true
 
 [dependencies]
+# Commands parse transport strings into typed values before calling core.
+chrono.workspace = true
+# CommandError derives Serialize for Tauri's IPC error channel.
+serde.workspace = true
 tabular-core.workspace = true
 tauri.workspace = true
+uuid.workspace = true
