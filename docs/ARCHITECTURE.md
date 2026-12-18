@@ -409,7 +409,7 @@ Milestone 3 (see roadmap).
 
 | Topic | Current position | Needed by |
 | --- | --- | --- |
-| Phone delivery | Installable PWA from the self-hosted server (default; owner was unsure how to confirm, can still redirect); native wrappers are a later decision | Milestone 3 |
+| Phone delivery | Installable PWA from the self-hosted server — **confirmed by owner 2026-12-18**; no native wrapper planned for v1 | Milestone 3 |
 | Roadmap approval | Approved v0.2 on 2026-12-18; **M1 Done**, M2 next; Sync at M4; Packaging M5; Hardening M6 | Approved |
 | M1 layout | Right-hand "Today" panel with header toggle; window 1140 × 340 open, 820 × 304 hidden | **Implemented** (ADR 0002) |
 | Server auth model | Loopback only so far; auth required before LAN exposure | Milestone 3 |

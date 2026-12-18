@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | M0 | Foundation | Repo, rules, architecture, compiling skeleton, heatmap preview | **Done** (2026-12-18) |
 | M1 | Offline daily loop | Real tasks, local storage, live heatmap, quick-add, right-hand Today panel | **Done** (2026-12-18) |
-| M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | Approved |
+| M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | **In progress** |
 | M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | Approved |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
@@ -111,7 +111,7 @@ sync, installers, midnight rollover, keyboard-accessible heatmap cells.
 
 ---
 
-## M2 — Notes, heatmap depth & accessibility (Approved - not started)
+## M2 — Notes, heatmap depth & accessibility (In progress)
 
 **Goal:** make the heatmap a complete daily-reflection surface that works for
 everyone, not just a static year picture.
@@ -147,11 +147,10 @@ everyone, not just a static year picture.
 **Goal:** run one small server on a Linux PC (or Windows PC) and use Tabular from
 a phone as an installable web app, without exposing data to the public internet.
 
-**Phone approach (default unless owner objects):** the v1 phone experience is
-the installable PWA served by the self-hosted backend. The owner was unsure how
-to confirm this on 2026-12-18; the agent proceeds with the PWA as the planned
-default because it reuses the shared UI and needs no app-store tooling. No work
-from this milestone starts before M2 is done, so the owner can still redirect.
+**Phone approach (confirmed):** the v1 phone experience is the installable PWA
+served by the self-hosted backend. The owner confirmed the PWA approach on
+2026-12-18 ("yeah #3 good"). No app-store tooling or native wrapper is planned
+for v1; it reuses the shared UI and needs no separate mobile codebase.
 
 **Scope**
 
@@ -271,3 +270,4 @@ Linux builds.
 | --- | --- | --- |
 | 2026-12-18 | M0 defined and completed during bootstrap; M1–M6 drafted | M0: owner bootstrap request. M1–M6: initially pending |
 | 2026-12-18 | **v0.2:** M1–M6 approved. M1 layout: Today list panel on the right with hide/open toggle (ADR 0002). Sync elevated to M4. Open-source intent confirmed (SPDX license TBD). PWA remains the default phone approach pending owner confirmation. | Owner (2026-12-18 prompt) |
+| 2026-12-18 | **v0.3:** PWA phone approach confirmed by owner ("yeah #3 good"). M2 started. | Owner (2026-12-18 follow-up prompt) |
