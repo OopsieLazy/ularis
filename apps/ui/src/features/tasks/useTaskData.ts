@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toUserMessage } from '../../data/backend';
 import type { DaySummary, Task, TaskBackend } from '../../data/types';
+import { sortTasks } from './sortTasks';
 
 /** How long the "Task deleted · Undo" bar stays available. */
 export const UNDO_TIMEOUT_MS = 6000;
@@ -40,6 +41,8 @@ export interface TaskData {
   /** Task that was just deleted and can still be restored, or `null`. */
   undoTarget: Task | null;
   dismissError: () => void;
+  /** Show a user-safe message in the shared error banner (used by sibling hooks). */
+  reportError: (message: string) => void;
   addTask: (title: string) => Promise<boolean>;
   toggleTask: (task: Task) => Promise<void>;
   updateTaskTitle: (id: string, title: string) => Promise<boolean>;
@@ -49,13 +52,6 @@ export interface TaskData {
 
 /** Shared empty list so "not loaded" renders do not allocate a new array. */
 const NO_TASKS: Task[] = [];
-
-/** Oldest first, then by id: the same stable order the core returns. */
-function sortTasks(tasks: readonly Task[]): Task[] {
-  return [...tasks].sort(
-    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-  );
-}
 
 /** Insert or replace one task while keeping the list order stable. */
 function upsertSorted(tasks: readonly Task[], task: Task): Task[] {
@@ -140,7 +136,10 @@ export function useTaskData(
     setPendingIds(new Set(pendingRef.current));
   }, []);
 
-  // Load heatmap summaries whenever the backend or viewed year changes.
+  // Load heatmap summaries whenever the backend, viewed year, or local day
+  // changes. `todayIso` is included so a midnight rollover refetches the year:
+  // yesterday's square then reflects tasks completed after the initial load,
+  // while today's square is merged live from the new day's task list.
   // State is updated only inside the promise callbacks, never synchronously.
   useEffect(() => {
     let cancelled = false;
@@ -164,7 +163,7 @@ export function useTaskData(
     return () => {
       cancelled = true;
     };
-  }, [backend, year]);
+  }, [backend, year, todayIso]);
 
   // Load today's tasks once per backend/day.
   useEffect(() => {
@@ -177,11 +176,24 @@ export function useTaskData(
           return;
         }
         setTasksState((previous) => {
-          // If a mutation already populated this key, keep it: it is newer
-          // than this list response and must not be overwritten.
-          if (previous && previous.backend === backend && previous.date === todayIso) {
-            return previous;
+          const sameKey =
+            previous !== null &&
+            previous.backend === backend &&
+            previous.date === todayIso;
+
+          // If a mutation populated this key before the list response arrived
+          // (for example a task added right at midnight while the new day was
+          // still loading), keep the newer in-memory tasks and merge in any
+          // existing tasks from the response by id.
+          if (sameKey && previous.loaded) {
+            const knownIds = new Set(previous.tasks.map((task) => task.id));
+            const merged = [
+              ...previous.tasks,
+              ...loaded.filter((task) => !knownIds.has(task.id)),
+            ];
+            return { ...previous, tasks: sortTasks(merged), loaded: true };
           }
+
           return {
             backend,
             date: todayIso,
@@ -195,7 +207,14 @@ export function useTaskData(
           return;
         }
         setTasksState((previous) => {
-          if (previous && previous.backend === backend && previous.date === todayIso) {
+          // Keep a newer in-memory task list for this key if one already exists
+          // (a mutation succeeded even though this refresh failed).
+          if (
+            previous &&
+            previous.backend === backend &&
+            previous.date === todayIso &&
+            previous.loaded
+          ) {
             return previous;
           }
           return { backend, date: todayIso, tasks: [], loaded: true };
@@ -372,6 +391,7 @@ export function useTaskData(
   }, [backend, clearUndoTimer, undoTarget, updateTasks]);
 
   const dismissError = useCallback(() => setError(null), []);
+  const reportError = useCallback((message: string) => setError(message), []);
 
   return {
     tasks,
@@ -381,6 +401,7 @@ export function useTaskData(
     pendingIds,
     undoTarget,
     dismissError,
+    reportError,
     addTask,
     toggleTask,
     updateTaskTitle,

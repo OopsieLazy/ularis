@@ -1,117 +1,483 @@
 /**
- * Heatmap: the contribution-style grid that is the heart of Tabular.
+ * ContributionHeatmap — the contribution-style grid that is the heart of Tabular.
  *
  * Layout: one column per week, one row per weekday (Sunday at the top), with
- * short month labels above. The grid scrolls horizontally when the window is
- * too narrow (for example on a phone) instead of shrinking cells below a
- * readable size.
+ * short month labels above. The grid scrolls horizontally when its container
+ * is too narrow (phones), scrolling the active day into view instead of
+ * shrinking cells below a readable size.
  *
- * Accessibility: the 365+ decorative cells are hidden from assistive tech and
- * summarized in a screen-reader-only caption. Sighted users get a native
- * tooltip per cell via `title`. Milestone 2 adds keyboard-accessible day
- * exploration when cells become interactive.
+ * Keyboard model (Milestone 2):
+ * - Every real day is a button. Only the **active** day is in the tab order
+ *   (`tabIndex=0`); all other days are `-1` (roving tabindex), so Tab enters the
+ *   grid once and leaves to the day panel instead of stopping 365 times.
+ * - ArrowLeft / ArrowRight move ±7 days (same weekday, previous/next week).
+ * - ArrowUp / ArrowDown move ±1 day.
+ * - Home jumps to January 1; End jumps to December 31.
+ * - Enter or Space (native button activation) opens the day in the day panel.
+ * - The default active day is today when viewing the current year, otherwise
+ *   January 1. Boundaries clamp naturally: moving outside the displayed year
+ *   does nothing (and never scrolls the page).
+ *
+ * Tooltip: a single positioned element inside `.heatmap-stage` replaces native
+ * `title` tooltips. It appears on pointer hover and keyboard focus, flips below
+ * cells near the top edge, and stays clamped inside the stage horizontally.
+ * Each button's accessible name already contains the full date, weekday, count,
+ * and "today" marker, so the visual tooltip is `aria-hidden`.
+ *
+ * Performance: the 365+ buttons are memoised `DayCell`s and all pointer/keyboard
+ * handling is delegated to the week container. Clicking, arrowing, hovering, or
+ * changing the tooltip only re-renders the cells whose props actually changed.
+ * `onSelectDay` is still read through a ref so the delegated click handler is
+ * always stable; the memoised wrapper re-renders whenever the callback prop
+ * changes so that ref stays current.
  */
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent,
+} from 'react';
 import {
   DAYS_PER_WEEK,
   WEEKDAY_LABELS,
+  addDaysIso,
   countActiveDays,
   countCompleted,
   formatReadableDate,
   monthLabels,
+  weekdayNameOf,
   type HeatmapDay,
   type HeatmapWeek,
 } from './heatmap';
 
-interface HeatmapProps {
-  /** Calendar year being shown; used for month labels and the caption. */
+interface ContributionHeatmapProps {
+  /** Calendar year being shown; used for month labels, Home/End, and caption. */
   year: number;
   /** Week columns produced by `buildHeatmapWeeks`. */
   weeks: readonly HeatmapWeek[];
   /** ISO date to ring as "today"; omitted when viewing another year. */
   highlightDate?: string;
+  /**
+   * ISO date currently open in the day panel. A selected day other than today
+   * gets the green halo; today keeps only its ink ring so the two markers never
+   * double up on the same cell.
+   */
+  selectedDate?: string;
+  /** Called when a day is activated by click, Enter, or Space. */
+  onSelectDay: (date: string) => void;
 }
 
-/** Human-readable tooltip for one cell. */
-function describeDay(day: HeatmapDay, isToday: boolean): string {
-  const taskWord = day.completed === 1 ? 'task' : 'tasks';
-  const todaySuffix = isToday ? ' (today)' : '';
-  return `${formatReadableDate(day.date)}: ${day.completed} ${taskWord} completed${todaySuffix}`;
+interface TooltipState {
+  date: string;
+  x: number;
+  y: number;
+  below: boolean;
 }
 
-export function Heatmap({ year, weeks, highlightDate }: HeatmapProps) {
+/** Accessible label for one day button. */
+function describeDayForScreenReader(day: HeatmapDay, isToday: boolean): string {
+  const dateLabel = `${weekdayNameOf(day.date)}, ${formatReadableDate(day.date)}`;
+  const countLabel =
+    day.completed === 0
+      ? 'no completed tasks'
+      : `${day.completed} ${day.completed === 1 ? 'task' : 'tasks'} completed`;
+  return `${dateLabel}: ${countLabel}${isToday ? ' (today)' : ''}`;
+}
+
+/** Human-readable count line shared by the tooltip. */
+function describeCount(day: HeatmapDay): string {
+  if (day.completed === 0) {
+    return 'No completed tasks';
+  }
+  return `${day.completed} ${day.completed === 1 ? 'task' : 'tasks'} completed`;
+}
+
+/** Half of the tooltip's maximum width plus breathing room, used for clamping. */
+const TOOLTIP_CLAMP_HALF = 96;
+
+/** Read the ISO date from a delegated event target (a day button). */
+function dateFromEventTarget(target: EventTarget | null): string | null {
+  if (!(target instanceof HTMLElement)) {
+    return null;
+  }
+  return target.dataset.date ?? null;
+}
+
+/** Memoised day button: no per-cell handlers, so only changed cells re-render. */
+const DayCell = memo(function DayCell({
+  day,
+  isToday,
+  isSelected,
+  isActive,
+}: {
+  day: HeatmapDay;
+  isToday: boolean;
+  isSelected: boolean;
+  isActive: boolean;
+}) {
+  const classNames = [
+    'heatmap-cell',
+    isToday ? 'is-today' : '',
+    isSelected ? 'is-selected' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <button
+      type="button"
+      className={classNames}
+      data-level={day.level}
+      data-date={day.date}
+      data-selected={isSelected ? 'true' : undefined}
+      tabIndex={isActive ? 0 : -1}
+      aria-label={describeDayForScreenReader(day, isToday)}
+      aria-current={isToday ? 'date' : undefined}
+    />
+  );
+});
+
+function ContributionHeatmapInner({
+  year,
+  weeks,
+  highlightDate,
+  selectedDate,
+  onSelectDay,
+}: ContributionHeatmapProps) {
+  const instructionsId = useId();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // Always call the latest onSelectDay without making it a dependency of every
+  // cell or invalidating the memoised heatmap on unrelated parent renders.
+  const onSelectDayRef = useRef(onSelectDay);
+  useEffect(() => {
+    onSelectDayRef.current = onSelectDay;
+  }, [onSelectDay]);
+
+  /** Last cell the user deliberately focused; drives the roving tabindex. */
+  const [focusDate, setFocusDate] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
   const months = monthLabels(year, weeks.length);
   const completed = countCompleted(weeks);
   const activeDays = countActiveDays(weeks);
   const summary =
     `Contribution heatmap for ${year}: ${completed} completed tasks across ` +
     `${activeDays} active days. Darker green means more tasks completed in a day.`;
+  const instructions =
+    'Use the arrow keys to move between days: Left and Right move by one week, ' +
+    'Up and Down move by one day, Home jumps to January 1, and End jumps to ' +
+    'December 31. Press Enter or Space to open the selected day.';
+  const yearText = String(year).padStart(4, '0');
+
+  // Quick lookup of real days in this year's grid (padding cells are null).
+  const dayMap = useMemo(() => {
+    const map = new Map<string, HeatmapDay>();
+    for (const week of weeks) {
+      for (const day of week) {
+        if (day) {
+          map.set(day.date, day);
+        }
+      }
+    }
+    return map;
+  }, [weeks]);
+
+  // Which single cell holds tabIndex=0: last focused date if it still exists
+  // in this year, else today (current year), else January 1.
+  const januaryFirst = `${yearText}-01-01`;
+  const fallbackDate =
+    highlightDate && dayMap.has(highlightDate)
+      ? highlightDate
+      : dayMap.has(januaryFirst)
+        ? januaryFirst
+        : (weeks.flat().find((day): day is HeatmapDay => day !== null)?.date ?? '');
+  const activeDate =
+    focusDate && dayMap.has(focusDate) ? focusDate : fallbackDate;
+
+  const hideTooltipFor = useCallback((date: string) => {
+    setTooltip((current) => (current && current.date === date ? null : current));
+  }, []);
+
+  const showTooltipFor = useCallback((date: string, element: HTMLElement) => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    const stageRect = stage.getBoundingClientRect();
+    const cellRect = element.getBoundingClientRect();
+    const stageWidth = stageRect.width || 720;
+    const rawX = cellRect.left - stageRect.left + cellRect.width / 2;
+    const maxX = Math.max(TOOLTIP_CLAMP_HALF, stageWidth - TOOLTIP_CLAMP_HALF);
+    const x = Math.min(Math.max(rawX, TOOLTIP_CLAMP_HALF), maxX);
+
+    // Top-row cells would push an above-tooltip into the month labels/header,
+    // so flip it below the cell when there is not enough room above.
+    const offsetTop = cellRect.top - stageRect.top;
+    const below = offsetTop < 64;
+    const y = below
+      ? cellRect.bottom - stageRect.top + 8
+      : cellRect.top - stageRect.top - 8;
+
+    setTooltip({ date, x, y, below });
+  }, []);
+
+  // Keep the active cell visible inside the horizontal scroller. On narrow
+  // screens the initial active day is today (far right), so the grid opens near
+  // the current week instead of January. On desktop nothing overflows and this
+  // is a no-op.
+  const ensureActiveCellVisible = useCallback(() => {
+    const scroller = scrollRef.current;
+    const cell = gridRef.current?.querySelector<HTMLButtonElement>(
+      `button[data-date="${activeDate}"]`,
+    );
+    if (!scroller || !cell) {
+      return;
+    }
+    const scrollerRect = scroller.getBoundingClientRect();
+    if (scrollerRect.width === 0) {
+      return;
+    }
+    const cellRect = cell.getBoundingClientRect();
+    const margin = 16;
+    if (cellRect.left < scrollerRect.left + margin) {
+      scroller.scrollLeft -= scrollerRect.left + margin - cellRect.left;
+    } else if (cellRect.right > scrollerRect.right - margin) {
+      scroller.scrollLeft += cellRect.right - (scrollerRect.right - margin);
+    }
+  }, [activeDate]);
+
+  useEffect(() => {
+    ensureActiveCellVisible();
+  }, [ensureActiveCellVisible]);
+
+  // Re-run when the scroller changes width (window resize, day panel shown or
+  // hidden, phone rotation). ResizeObserver is absent in jsdom, so guard it.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => ensureActiveCellVisible());
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [ensureActiveCellVisible]);
+
+  const focusCell = (date: string) => {
+    setFocusDate(date);
+    gridRef.current
+      ?.querySelector<HTMLButtonElement>(`button[data-date="${date}"]`)
+      ?.focus();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const date = dateFromEventTarget(event.target);
+    if (!date) {
+      return;
+    }
+
+    let target: string | null;
+    switch (event.key) {
+      case 'ArrowLeft':
+        target = addDaysIso(date, -7);
+        break;
+      case 'ArrowRight':
+        target = addDaysIso(date, 7);
+        break;
+      case 'ArrowUp':
+        target = addDaysIso(date, -1);
+        break;
+      case 'ArrowDown':
+        target = addDaysIso(date, 1);
+        break;
+      case 'Home':
+        target = januaryFirst;
+        break;
+      case 'End':
+        target = `${yearText}-12-31`;
+        break;
+      default:
+        return;
+    }
+
+    // These keys are ours even at a year boundary; preventDefault stops the
+    // page/window from scrolling while arrowing around the grid.
+    event.preventDefault();
+    if (target && dayMap.has(target)) {
+      focusCell(target);
+    }
+  };
+
+  const handleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const date = dateFromEventTarget(event.target);
+    if (!date) {
+      return;
+    }
+    // Selecting a day opens the panel, so the floating tooltip has done its job.
+    // Hiding it here also stops a tap on a phone from leaving a tooltip stuck
+    // over the grid while the pointer stays "over" the cell.
+    setTooltip(null);
+    setFocusDate(date);
+    onSelectDayRef.current(date);
+  };
+
+  const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
+    const date = dateFromEventTarget(event.target);
+    if (!date || !(event.target instanceof HTMLElement)) {
+      return;
+    }
+    showTooltipFor(date, event.target);
+    setFocusDate((previous) => (previous === date ? previous : date));
+  };
+
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const date = dateFromEventTarget(event.target);
+    if (date) {
+      hideTooltipFor(date);
+    }
+  };
+
+  const handlePointerOver = (event: PointerEvent<HTMLDivElement>) => {
+    const date = dateFromEventTarget(event.target);
+    if (date && event.target instanceof HTMLElement) {
+      showTooltipFor(date, event.target);
+    }
+  };
+
+  const handlePointerOut = (event: PointerEvent<HTMLDivElement>) => {
+    const date = dateFromEventTarget(event.target);
+    if (date) {
+      hideTooltipFor(date);
+    }
+  };
+
+  const tooltipDay = tooltip ? dayMap.get(tooltip.date) : undefined;
 
   return (
     <figure className="heatmap">
       <figcaption className="sr-only">{summary}</figcaption>
+      <p id={instructionsId} className="sr-only">
+        {instructions}
+      </p>
 
-      <div className="heatmap-scroll">
-        <div className="heatmap-inner">
-          {/* Month names sit over the week column where each month starts. */}
-          <div
-            className="heatmap-months"
-            aria-hidden="true"
-            style={{
-              gridTemplateColumns: `repeat(${weeks.length}, var(--cell))`,
-            }}
-          >
-            {months.map(({ label, column }) => (
-              <span key={label} style={{ gridColumnStart: column + 1 }}>
-                {label}
-              </span>
-            ))}
-          </div>
-
-          <div className="heatmap-body" aria-hidden="true">
-            <div className="heatmap-weekdays">
-              {WEEKDAY_LABELS.map((label, weekdayIndex) => (
-                <span key={weekdayIndex}>{label}</span>
+      <div className="heatmap-stage" ref={stageRef}>
+        <div
+          className="heatmap-scroll"
+          ref={scrollRef}
+          onScroll={() => {
+            if (tooltip) {
+              setTooltip(null);
+            }
+          }}
+        >
+          <div className="heatmap-inner">
+            {/* Month names sit over the week column where each month starts. */}
+            <div
+              className="heatmap-months"
+              aria-hidden="true"
+              style={{
+                gridTemplateColumns: `repeat(${weeks.length}, var(--cell))`,
+              }}
+            >
+              {months.map(({ label, column }) => (
+                <span key={label} style={{ gridColumnStart: column + 1 }}>
+                  {label}
+                </span>
               ))}
             </div>
 
-            <div className="heatmap-weeks">
-              {weeks.map((week, weekIndex) => (
-                <div className="heatmap-week" key={weekIndex}>
-                  {Array.from({ length: DAYS_PER_WEEK }, (_, weekdayIndex) => {
-                    const day = week[weekdayIndex] ?? null;
+            <div className="heatmap-body">
+              <div className="heatmap-weekdays" aria-hidden="true">
+                {WEEKDAY_LABELS.map((label, weekdayIndex) => (
+                  <span key={weekdayIndex}>{label}</span>
+                ))}
+              </div>
 
-                    if (!day) {
-                      // Padding cell before Jan 1 or after Dec 31: keeps the
-                      // seven-row rhythm without drawing a square.
+              <div
+                ref={gridRef}
+                className="heatmap-weeks"
+                role="group"
+                aria-label={`Days in ${year}`}
+                aria-describedby={instructionsId}
+                onClick={handleClick}
+                onKeyDown={handleKeyDown}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
+                onPointerOver={handlePointerOver}
+                onPointerOut={handlePointerOut}
+                onPointerLeave={() => setTooltip(null)}
+              >
+                {weeks.map((week, weekIndex) => (
+                  <div className="heatmap-week" key={weekIndex}>
+                    {Array.from({ length: DAYS_PER_WEEK }, (_, weekdayIndex) => {
+                      const day = week[weekdayIndex] ?? null;
+
+                      if (!day) {
+                        // Padding cell before Jan 1 or after Dec 31: keeps the
+                        // seven-row rhythm without drawing or focusing a square.
+                        return (
+                          <span
+                            className="heatmap-cell"
+                            data-empty="true"
+                            aria-hidden="true"
+                            key={`empty-${weekIndex}-${weekdayIndex}`}
+                          />
+                        );
+                      }
+
                       return (
-                        <span
-                          className="heatmap-cell"
-                          data-empty="true"
-                          key={`empty-${weekIndex}-${weekdayIndex}`}
+                        <DayCell
+                          key={day.date}
+                          day={day}
+                          isToday={day.date === highlightDate}
+                          // Today already has its ink ring and the panel is
+                          // visibly on Today; only a selected *other* day needs
+                          // the green halo.
+                          isSelected={
+                            day.date === selectedDate && day.date !== highlightDate
+                          }
+                          isActive={day.date === activeDate}
                         />
                       );
-                    }
-
-                    const isToday = day.date === highlightDate;
-
-                    return (
-                      <span
-                        className={
-                          isToday ? 'heatmap-cell is-today' : 'heatmap-cell'
-                        }
-                        data-level={day.level}
-                        data-date={day.date}
-                        key={day.date}
-                        title={describeDay(day, isToday)}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
+
+        {tooltip && tooltipDay ? (
+          <div
+            className={`heatmap-tooltip${tooltip.below ? ' is-below' : ''}`}
+            style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}
+            aria-hidden="true"
+          >
+            <strong>
+              {weekdayNameOf(tooltipDay.date)}, {formatReadableDate(tooltipDay.date)}
+              {tooltipDay.date === highlightDate ? ' · Today' : ''}
+            </strong>
+            <span>{describeCount(tooltipDay)}</span>
+          </div>
+        ) : null}
       </div>
     </figure>
   );
 }
+
+/**
+ * Memoised public component. Shallow props mean the wrapper skips re-renders
+ * only when year, weeks, highlight, selection, and the callback are unchanged;
+ * when `onSelectDay` changes the wrapper re-renders so its ref stays current,
+ * while unchanged `DayCell`s still bail out of rendering.
+ */
+export const ContributionHeatmap = memo(ContributionHeatmapInner);

@@ -12,9 +12,11 @@ import { createTauriBackend, isTauriRuntime } from './tauriBackend';
 import type { TaskBackend } from './types';
 
 export { BackendError, toBackendError, toUserMessage } from './errors';
+export { DAY_NOTE_MAX_CHARS } from './types';
 export type {
   BackendMode,
   CreateTaskInput,
+  DayNote,
   DaySummary,
   Task,
   TaskBackend,

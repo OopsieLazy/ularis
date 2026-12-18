@@ -10,8 +10,10 @@
  */
 import { levelForCompleted } from '../features/heatmap/heatmap';
 import { BackendError } from './errors';
+import { DAY_NOTE_MAX_CHARS } from './types';
 import type {
   CreateTaskInput,
+  DayNote,
   DaySummary,
   Task,
   TaskBackend,
@@ -20,6 +22,24 @@ import type {
 
 /** Mirrors `TITLE_MAX_CHARS` in `crates/core/src/validation.rs`. */
 const TITLE_MAX_CHARS = 200;
+
+/** Internal demo note row; mirrors the `day_notes` table shape. */
+interface DemoNoteRow {
+  date: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  deleted: boolean;
+}
+
+function toDayNote(row: DemoNoteRow): DayNote {
+  return {
+    date: row.date,
+    body: row.body,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
 
 /** Oldest first, then by id — identical to the core's ORDER BY. */
 function sortTasks(input: Iterable<Task>): Task[] {
@@ -72,6 +92,8 @@ function validateTitle(raw: string): string {
 export function createDemoBackend(): TaskBackend {
   const tasks = new Map<string, Task>();
   const deletedIds = new Set<string>();
+  /** One row per date, mirroring the primary-key + soft-delete design of core. */
+  const notes = new Map<string, DemoNoteRow>();
 
   function findActive(id: string): Task {
     const task = tasks.get(id);
@@ -174,6 +196,50 @@ export function createDemoBackend(): TaskBackend {
       };
       tasks.set(id, updated);
       return cloneTask(updated);
+    },
+
+    async getDayNote(date: string): Promise<DayNote | null> {
+      const row = notes.get(date);
+      if (!row || row.deleted) {
+        return null;
+      }
+      return toDayNote(row);
+    },
+
+    async saveDayNote(date: string, body: string): Promise<DayNote | null> {
+      if ([...body].length > DAY_NOTE_MAX_CHARS) {
+        throw new BackendError(
+          'validation',
+          `Daily note must be ${DAY_NOTE_MAX_CHARS} characters or fewer.`,
+        );
+      }
+
+      const existing = notes.get(date);
+      const now = nextTimestamp(existing?.updatedAt);
+
+      // Empty/whitespace-only body = clear: wipe text, keep tombstone row.
+      if (body.trim() === '') {
+        if (existing && !existing.deleted) {
+          notes.set(date, {
+            ...existing,
+            body: '',
+            updatedAt: now,
+            deleted: true,
+          });
+        }
+        return null;
+      }
+
+      // Upsert: keep created_at on edit/revive, matching core's ON CONFLICT.
+      const row: DemoNoteRow = {
+        date,
+        body,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+        deleted: false,
+      };
+      notes.set(date, row);
+      return toDayNote(row);
     },
 
     // A browser tab cannot resize itself; the panel simply opens in place.

@@ -1,14 +1,21 @@
 /**
- * App — the compact Tabular shell.
+ * App — the compact Tabular shell (Milestone 2).
  *
- * Layout (ADR 0002): a header with brand, year switcher, and Today-panel
- * toggle; below it the heatmap card (always visible, hero) and — when toggled
- * open — the right-hand Today panel. The desktop shell widens its window while
- * the panel is open and returns to 820 × 304 when it is hidden.
+ * Layout (ADR 0002/0003): header with brand, year switcher, and Today-panel
+ * toggle; below it the heatmap card (always visible, hero) and — when open —
+ * the right-hand Day panel. The panel shows Today's interactive task list and
+ * daily note by default, or a read-only task list + note for any day selected
+ * from the heatmap. The desktop window is 1140 × 420 while the panel is open
+ * and returns to the compact 820 × 304 heatmap-only size when hidden.
  *
- * Data flows through `useTaskData` and a `TaskBackend`:
- * - desktop (Tauri) → real local SQLite;
- * - plain browser / tests → in-memory demo, clearly badged "Demo · not saved".
+ * Date state:
+ * - `useToday` tracks the local calendar day and rolls over at midnight.
+ * - `pickedDate === null` means "follow Today"; a non-null value is an
+ *   explicitly selected day. That means midnight rollover automatically moves
+ *   the Today view (and its tasks, note, and heatmap highlight) to the new day,
+ *   while an explicitly opened past day stays put.
+ * - `viewedYear === null` follows the current year; arrow navigation pins an
+ *   explicit year.
  */
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -18,7 +25,7 @@ import {
 import {
   // NOTE: the component file is deliberately not named `Heatmap.tsx`. Next to
   // `heatmap.ts` that differs only in casing, which breaks on Windows/macOS.
-  Heatmap,
+  ContributionHeatmap,
 } from './features/heatmap/ContributionHeatmap';
 import {
   HEAT_LEVELS,
@@ -26,11 +33,13 @@ import {
   countActiveDays,
   countCompleted,
   levelForCompleted,
-  toLocalIsoDate,
   type HeatmapDay,
 } from './features/heatmap/heatmap';
-import { TodayPanel } from './features/tasks/TodayPanel';
+import { DayPanel } from './features/tasks/DayPanel';
+import { useDayNote } from './features/tasks/useDayNote';
+import { usePastDayTasks } from './features/tasks/usePastDayTasks';
 import { useTaskData } from './features/tasks/useTaskData';
+import { useToday } from './features/time/useToday';
 
 /** Reasonable navigation range for the heatmap; real limits come with sync. */
 const EARLIEST_YEAR = 2000;
@@ -138,13 +147,17 @@ interface AppProps {
 }
 
 export default function App({ backend = defaultBackend }: AppProps = {}) {
-  // Captured once when the app opens. Midnight rollover in a long-running
-  // window is scoped to Milestone 2; a fixed "today" is fine for M1.
-  const [today] = useState(() => new Date());
-  const currentYear = today.getFullYear();
-  const todayIso = toLocalIsoDate(today);
-  const [year, setYear] = useState(currentYear);
+  // Local calendar day, rolled over automatically at midnight (see useToday).
+  const { todayIso, currentYear } = useToday();
+
+  // `null` = follow Today; a string = an explicitly selected day.
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
+  // `null` = follow the current year; a number = user navigated to a year.
+  const [viewedYear, setViewedYear] = useState<number | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
+
+  const activeDate = pickedDate ?? todayIso;
+  const year = viewedYear ?? currentYear;
 
   const {
     tasks,
@@ -154,12 +167,17 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     pendingIds,
     undoTarget,
     dismissError,
+    reportError,
     addTask,
     toggleTask,
     updateTaskTitle,
     deleteTask,
     undoDelete,
   } = useTaskData(backend, todayIso, year);
+
+  const pastDay = usePastDayTasks(backend, activeDate, todayIso, reportError);
+  const note = useDayNote(backend, activeDate);
+  const { flush: flushNote } = note;
 
   // Convert core DaySummary rows into heatmap cells. While viewing the current
   // year, today's square is merged from the live task list so checking a task
@@ -200,23 +218,73 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     (task) => task.completedAt !== null,
   ).length;
 
-  const setPanelVisibility = useCallback(
-    (open: boolean) => {
-      setPanelOpen(open);
-      // Window resizing is cosmetic (ADR 0002): if it fails, the panel still
-      // opens or closes in the current window, so there is nothing to report.
-      void backend.setTaskPanelOpen(open).catch(() => undefined);
-    },
-    [backend],
-  );
+  /** Open the panel (if needed). Window resizing is cosmetic (ADR 0002). */
+  const openPanel = useCallback(() => {
+    setPanelOpen(true);
+    void backend.setTaskPanelOpen(true).catch(() => undefined);
+  }, [backend]);
+
+  /**
+   * Hide the panel, persist any unsaved note, and return the panel to its
+   * Today view so reopening always starts from today.
+   */
+  const closePanel = useCallback(() => {
+    void flushNote();
+    setPickedDate(null);
+    setPanelOpen(false);
+    void backend.setTaskPanelOpen(false).catch(() => undefined);
+  }, [backend, flushNote]);
 
   const handleTogglePanel = useCallback(() => {
-    setPanelVisibility(!panelOpen);
-  }, [panelOpen, setPanelVisibility]);
+    if (panelOpen) {
+      closePanel();
+    } else {
+      openPanel();
+    }
+  }, [closePanel, openPanel, panelOpen]);
 
-  const handleHidePanel = useCallback(() => {
-    setPanelVisibility(false);
-  }, [setPanelVisibility]);
+  /** Open the day panel for a clicked/activated heatmap day. */
+  const handleSelectDay = useCallback(
+    (date: string) => {
+      const nextPicked = date === todayIso ? null : date;
+      if (nextPicked !== pickedDate) {
+        // Persist the note for the day we are leaving before switching keys.
+        void flushNote();
+        setPickedDate(nextPicked);
+      }
+      if (!panelOpen) {
+        openPanel();
+      }
+    },
+    [flushNote, openPanel, panelOpen, pickedDate, todayIso],
+  );
+
+  const handleBackToToday = useCallback(() => {
+    if (pickedDate !== null) {
+      void flushNote();
+      setPickedDate(null);
+    }
+  }, [flushNote, pickedDate]);
+
+  const handleShiftYear = useCallback(
+    (delta: number) => {
+      const nextYear = Math.min(
+        LATEST_YEAR,
+        Math.max(EARLIEST_YEAR, year + delta),
+      );
+      if (nextYear === year) {
+        return;
+      }
+      if (pickedDate !== null) {
+        void flushNote();
+        setPickedDate(null);
+      }
+      // Returning to the current year restores "follow today's year" so a
+      // midnight rollover across New Year still advances the heatmap.
+      setViewedYear(nextYear === currentYear ? null : nextYear);
+    },
+    [currentYear, flushNote, pickedDate, year],
+  );
 
   const isFirstYear = year <= EARLIEST_YEAR;
   const isLastYear = year >= LATEST_YEAR;
@@ -273,7 +341,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           {backend.mode === 'demo' ? (
             <span
               className="mode-badge"
-              title="Browser demo: tasks live only in this tab and are not saved. Run the desktop app for real local storage."
+              title="Browser demo: tasks and notes live only in this tab and are not saved. Run the desktop app for real local storage."
             >
               Demo · not saved
             </span>
@@ -283,9 +351,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             <button
               type="button"
               className="icon-button"
-              onClick={() =>
-                setYear((value) => Math.max(EARLIEST_YEAR, value - 1))
-              }
+              onClick={() => handleShiftYear(-1)}
               disabled={isFirstYear}
               aria-label="Previous year"
             >
@@ -297,9 +363,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             <button
               type="button"
               className="icon-button"
-              onClick={() =>
-                setYear((value) => Math.min(LATEST_YEAR, value + 1))
-              }
+              onClick={() => handleShiftYear(1)}
               disabled={isLastYear}
               aria-label="Next year"
             >
@@ -313,6 +377,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             aria-pressed={panelOpen}
             aria-controls={panelOpen ? 'today-panel' : undefined}
             onClick={handleTogglePanel}
+            title={panelOpen ? 'Hide the day panel' : 'Show today and notes'}
           >
             <ListIcon />
             <span>Today</span>
@@ -341,10 +406,12 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             className="heatmap-card"
             aria-label={`Consistency for ${year}`}
           >
-            <Heatmap
+            <ContributionHeatmap
               year={year}
               weeks={weeks}
               highlightDate={year === currentYear ? todayIso : undefined}
+              selectedDate={activeDate}
+              onSelectDay={handleSelectDay}
             />
 
             <footer className="heatmap-footer">
@@ -377,8 +444,9 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           </section>
 
           {panelOpen ? (
-            <TodayPanel
+            <DayPanel
               todayIso={todayIso}
+              activeDate={activeDate}
               tasks={tasks}
               tasksLoaded={tasksLoaded}
               pendingIds={pendingIds}
@@ -394,7 +462,11 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               onUndoDelete={() => {
                 void undoDelete();
               }}
-              onHide={handleHidePanel}
+              pastTasks={pastDay.tasks}
+              pastTasksLoaded={pastDay.loaded}
+              note={note}
+              onBackToToday={handleBackToToday}
+              onHide={closePanel}
             />
           ) : null}
         </div>

@@ -1,0 +1,454 @@
+/**
+ * DayPanel — the hideable right-hand panel approved in ADR 0002 and extended
+ * for Milestone 2 (ADR 0003).
+ *
+ * Two views share one panel and the id `today-panel`:
+ * 1. **Today** (`activeDate === todayIso`): quick-add, today's interactive task
+ *    list (checkbox, inline edit, delete + Undo), and the collapsible daily note.
+ * 2. **Day detail** (any other date): a back button, a read-only list of that
+ *    day's tasks with completion count, and the same collapsible daily note.
+ *
+ * The panel is deliberately presentational: persistence and optimistic state
+ * live in `useTaskData`, `usePastDayTasks`, and `useDayNote`. The note section
+ * stays below the task list in normal flow; the Undo bar is now an in-flow row
+ * rather than an overlay so it can never cover the note editor.
+ */
+import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import type { Task } from '../../data/types';
+import { formatReadableDate, weekdayNameOf } from '../heatmap/heatmap';
+import { DayNoteEditor } from '../notes/DayNoteEditor';
+import type { DayNoteController } from './useDayNote';
+
+interface DayPanelProps {
+  /** Local today (`YYYY-MM-DD`). */
+  todayIso: string;
+  /** The date currently shown in the panel: today or a selected day. */
+  activeDate: string;
+  /** Today's tasks + pending toggles (interactive view). */
+  tasks: Task[];
+  tasksLoaded: boolean;
+  pendingIds: ReadonlySet<string>;
+  undoTarget: Task | null;
+  onAddTask: (title: string) => Promise<boolean>;
+  onToggleTask: (task: Task) => void;
+  onRenameTask: (id: string, title: string) => Promise<boolean>;
+  onDeleteTask: (task: Task) => void;
+  onUndoDelete: () => void;
+  /** Selected past day's tasks (read-only view). */
+  pastTasks: Task[];
+  pastTasksLoaded: boolean;
+  /** Daily note controller bound to `activeDate`. */
+  note: DayNoteController;
+  onBackToToday: () => void;
+  onHide: () => void;
+}
+
+/** Small inline icons keep the bundle free of an icon library. */
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
+      <path
+        d="M8 3.25v9.5M3.25 8h9.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+      <path
+        d="m3.5 8.4 3 3 6-6.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+      <path
+        d="M3.2 4.6h9.6M6.2 4.6V3.4c0-.4.3-.7.7-.7h2.2c.4 0 .7.3.7.7v1.2M4.6 4.6l.5 7.5c0 .5.4.9.9.9h4c.5 0 .9-.4.9-.9l.5-7.5M6.7 7v3.7M9.3 7v3.7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+      <path
+        d="m4 4 8 8M12 4l-8 8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ArrowLeftIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+      <path
+        d="M9.5 3.5 5 8l4.5 4.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** One interactive task row for the Today view. */
+interface TaskRowProps {
+  task: Task;
+  isEditing: boolean;
+  editTitle: string;
+  isPending: boolean;
+  onEditTitleChange: (value: string) => void;
+  onStartEdit: (task: Task) => void;
+  onSaveEdit: (event: FormEvent<HTMLFormElement>) => void;
+  onCancelEdit: () => void;
+  onToggle: (task: Task) => void;
+  onDelete: (task: Task) => void;
+}
+
+function TaskRow({
+  task,
+  isEditing,
+  editTitle,
+  isPending,
+  onEditTitleChange,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onToggle,
+  onDelete,
+}: TaskRowProps) {
+  const isComplete = task.completedAt !== null;
+
+  function handleEditKeys(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onCancelEdit();
+    }
+  }
+
+  return (
+    <li className={`task-row${isComplete ? ' is-complete' : ''}`}>
+      <input
+        type="checkbox"
+        className="task-checkbox"
+        checked={isComplete}
+        disabled={isPending}
+        onChange={() => onToggle(task)}
+        aria-label={
+          isComplete
+            ? `Mark "${task.title}" as not done`
+            : `Mark "${task.title}" as done`
+        }
+      />
+
+      {isEditing ? (
+        <form className="task-edit-form" onSubmit={onSaveEdit}>
+          <input
+            type="text"
+            className="task-edit-input"
+            value={editTitle}
+            onChange={(event) => onEditTitleChange(event.target.value)}
+            onKeyDown={handleEditKeys}
+            onFocus={(event) => event.currentTarget.select()}
+            maxLength={200}
+            autoFocus
+            aria-label="Edit task title"
+            title="Press Enter to save, Escape to cancel"
+          />
+          <button type="submit" className="edit-save" aria-label="Save title">
+            <CheckIcon />
+          </button>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="task-title"
+          onClick={() => onStartEdit(task)}
+          title="Click to edit"
+          aria-label={`Edit "${task.title}"`}
+        >
+          {task.title}
+        </button>
+      )}
+
+      <button
+        type="button"
+        className="task-delete"
+        onClick={() => onDelete(task)}
+        aria-label={`Delete "${task.title}"`}
+        title="Delete task"
+      >
+        <TrashIcon />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Read-only task row used in day detail. Non-interactive spans (instead of a
+ * disabled checkbox) keep the reading order clean for screen readers and avoid
+ * dead form controls.
+ */
+function PastTaskRow({ task }: { task: Task }) {
+  const isComplete = task.completedAt !== null;
+  return (
+    <li className={`task-row task-row--readonly${isComplete ? ' is-complete' : ''}`}>
+      <span className="task-state" aria-hidden="true">
+        {isComplete ? <CheckIcon /> : null}
+      </span>
+      <span className="sr-only">{isComplete ? 'Completed: ' : 'Open: '}</span>
+      <span className="task-title task-title--static">{task.title}</span>
+    </li>
+  );
+}
+
+export function DayPanel({
+  todayIso,
+  activeDate,
+  tasks,
+  tasksLoaded,
+  pendingIds,
+  undoTarget,
+  onAddTask,
+  onToggleTask,
+  onRenameTask,
+  onDeleteTask,
+  onUndoDelete,
+  pastTasks,
+  pastTasksLoaded,
+  note,
+  onBackToToday,
+  onHide,
+}: DayPanelProps) {
+  const isToday = activeDate === todayIso;
+  const [draft, setDraft] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+
+  const completedToday = tasks.filter((task) => task.completedAt !== null).length;
+  const todayProgress =
+    tasks.length === 0
+      ? tasksLoaded
+        ? 'no tasks yet'
+        : 'loading…'
+      : `${completedToday} of ${tasks.length} done`;
+
+  const completedPast = pastTasks.filter((task) => task.completedAt !== null).length;
+  const pastProgress = !pastTasksLoaded
+    ? 'loading…'
+    : pastTasks.length === 0
+      ? 'no tasks'
+      : `${completedPast} of ${pastTasks.length} done`;
+
+  const heading = isToday ? 'Today' : formatReadableDate(activeDate);
+  const weekday = weekdayNameOf(activeDate);
+  const subtitle = isToday
+    ? `${formatReadableDate(todayIso)} · ${todayProgress}`
+    : weekday
+      ? `${weekday} · ${pastProgress}`
+      : pastProgress;
+
+  async function handleAdd(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = draft.trim();
+    if (!title || isAdding) {
+      return;
+    }
+
+    setIsAdding(true);
+    const added = await onAddTask(title);
+    setIsAdding(false);
+
+    // Keep the typed text if saving failed so the user can retry.
+    if (added) {
+      setDraft('');
+    }
+  }
+
+  function startEditing(task: Task) {
+    setEditingId(task.id);
+    setEditTitle(task.title);
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setEditTitle('');
+  }
+
+  async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingId) {
+      return;
+    }
+    const saved = await onRenameTask(editingId, editTitle);
+    if (saved) {
+      cancelEditing();
+    }
+  }
+
+  function handleDelete(task: Task) {
+    // Deleting the row currently being edited must also clear edit mode;
+    // otherwise undoing the delete would restore the row mid-edit with stale text.
+    if (editingId === task.id) {
+      cancelEditing();
+    }
+    onDeleteTask(task);
+  }
+
+  return (
+    <aside
+      id="today-panel"
+      className="task-panel"
+      aria-labelledby="day-panel-title"
+    >
+      <header className="day-panel-header">
+        {!isToday ? (
+          <button
+            type="button"
+            className="back-button"
+            onClick={onBackToToday}
+            aria-label="Back to today"
+            title="Back to today"
+          >
+            <ArrowLeftIcon />
+            <span>Today</span>
+          </button>
+        ) : null}
+
+        <div className="day-panel-heading">
+          <h2 id="day-panel-title">{heading}</h2>
+          <p className="day-panel-subtitle">{subtitle}</p>
+        </div>
+
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onHide}
+          aria-label="Hide task panel"
+          title="Hide task panel"
+        >
+          <CloseIcon />
+        </button>
+      </header>
+
+      {isToday ? (
+        <>
+          <form className="quick-add" onSubmit={handleAdd}>
+            <input
+              type="text"
+              className="quick-add-input"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Add a task for today…"
+              aria-label="New task title"
+              maxLength={200}
+              autoFocus
+              autoComplete="off"
+              spellCheck
+              // Never disabled: disabling a focused input blurs it. Keeping it
+              // enabled while adding preserves Enter-to-add flow, and keeping
+              // it enabled during a midnight reload preserves focus. `useTaskData`
+              // merges any task created during a pending list refresh.
+            />
+            <button
+              type="submit"
+              className="quick-add-button"
+              disabled={!draft.trim() || isAdding}
+              aria-label="Add task"
+              title="Add task"
+            >
+              <PlusIcon />
+            </button>
+          </form>
+
+          <div className="task-list-region">
+            {tasksLoaded && tasks.length === 0 ? (
+              <p className="empty-state">
+                <strong>Nothing here yet.</strong>
+                Add one small thing to start the day.
+              </p>
+            ) : null}
+
+            {tasks.length > 0 ? (
+              <ul className="task-list">
+                {tasks.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    isEditing={editingId === task.id}
+                    editTitle={editTitle}
+                    isPending={pendingIds.has(task.id)}
+                    onEditTitleChange={setEditTitle}
+                    onStartEdit={startEditing}
+                    onSaveEdit={handleSaveEdit}
+                    onCancelEdit={cancelEditing}
+                    onToggle={onToggleTask}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </ul>
+            ) : null}
+          </div>
+
+          {undoTarget ? (
+            <div className="undo-bar" role="status">
+              <span className="undo-text">Task deleted.</span>
+              <button type="button" className="undo-button" onClick={onUndoDelete}>
+                Undo
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <div className="task-list-region">
+          {pastTasksLoaded && pastTasks.length === 0 ? (
+            <p className="empty-state">
+              <strong>No tasks on this day.</strong>
+              You can still leave a note below.
+            </p>
+          ) : null}
+
+          {pastTasks.length > 0 ? (
+            <ul
+              className="task-list"
+              aria-label={`Tasks for ${formatReadableDate(activeDate)}`}
+            >
+              {pastTasks.map((task) => (
+                <PastTaskRow key={task.id} task={task} />
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
+
+      <DayNoteEditor note={note} isToday={isToday} />
+    </aside>
+  );
+}

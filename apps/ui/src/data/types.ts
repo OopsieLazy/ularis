@@ -29,6 +29,21 @@ export interface DaySummary {
   heatLevel: HeatLevel;
 }
 
+/** A daily note as returned by the core (`DayNote` in Rust). */
+export interface DayNote {
+  /** Local calendar day the note belongs to (`YYYY-MM-DD`). */
+  date: string;
+  /** Note text exactly as written; active notes are never whitespace-only. */
+  body: string;
+  /** When this date's note row was first created (UTC ISO-8601). */
+  createdAt: string;
+  /** Last save/clear time (UTC ISO-8601). */
+  updatedAt: string;
+}
+
+/** Maximum daily-note length, mirroring `DAY_NOTE_MAX_CHARS` in core. */
+export const DAY_NOTE_MAX_CHARS = 10_000;
+
 /** Arguments for creating a task. `notes` is optional. */
 export interface CreateTaskInput {
   title: string;
@@ -63,7 +78,18 @@ export interface TaskBackend {
   deleteTask(id: string): Promise<void>;
   restoreTask(id: string): Promise<Task>;
   /**
-   * Tell the desktop shell to widen/narrow its window for the Today panel.
+   * Read the active daily note for a local date, or `null` when the day has no
+   * note (never written or previously cleared).
+   */
+  getDayNote(date: string): Promise<DayNote | null>;
+  /**
+   * Save a daily note for a local date. An empty or whitespace-only body
+   * clears that day's note, wiping its text and returning `null`; otherwise the
+   * stored note is returned. Bodies over `DAY_NOTE_MAX_CHARS` are rejected.
+   */
+  saveDayNote(date: string, body: string): Promise<DayNote | null>;
+  /**
+   * Tell the desktop shell to widen/narrow its window for the day panel.
    * A no-op in the browser demo.
    */
   setTaskPanelOpen(open: boolean): Promise<void>;

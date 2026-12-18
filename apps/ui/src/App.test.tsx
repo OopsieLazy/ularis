@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App';
 import {
@@ -8,6 +9,7 @@ import {
 } from './data/backend';
 import { createDemoBackend } from './data/demoBackend';
 import {
+  formatReadableDate,
   levelForCompleted,
   toLocalIsoDate,
   yearDates,
@@ -65,8 +67,24 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+function panelQueries() {
+  // Scoping queries to the single day panel avoids re-computing accessible
+  // names for 365 heatmap buttons on every task assertion.
+  return within(screen.getByRole('complementary'));
+}
+
+function headerQueries() {
+  // The app header is the first <header>; the day panel has its own inner
+  // header, so scope by class to keep header lookups unambiguous.
+  const header = document.querySelector<HTMLElement>('.app-header');
+  if (!header) {
+    throw new Error('App header is missing');
+  }
+  return within(header);
+}
+
 function taskCheckbox(title: string, done: boolean): HTMLInputElement {
-  return screen.getByRole('checkbox', {
+  return panelQueries().getByRole('checkbox', {
     name: done ? `Mark "${title}" as not done` : `Mark "${title}" as done`,
   }) as HTMLInputElement;
 }
@@ -126,14 +144,14 @@ describe('<App /> daily loop', () => {
     await screen.findByText('Nothing here yet.');
 
     const input = screen.getByLabelText('New task title');
-    const addButton = screen.getByRole('button', { name: 'Add task' });
+    const addButton = panelQueries().getByRole('button', { name: 'Add task' });
     expect((addButton as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(input, { target: { value: '  First small win  ' } });
     expect((addButton as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(addButton);
 
-    const titleButton = await screen.findByRole('button', {
+    const titleButton = await panelQueries().findByRole('button', {
       name: 'Edit "First small win"',
     });
     expect(titleButton.textContent).toBe('First small win');
@@ -173,7 +191,7 @@ describe('<App /> daily loop', () => {
     const titles = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
     const backend = await seedToday(titles);
     const { container } = render(<App backend={backend} />);
-    await screen.findByRole('button', { name: 'Edit "One"' });
+    await panelQueries().findByRole('button', { name: 'Edit "One"' });
 
     for (let index = 0; index < titles.length; index += 1) {
       const title = titles[index] ?? '';
@@ -214,7 +232,7 @@ describe('<App /> daily loop', () => {
     const gate = deferred<Task>();
     const backend = wrapBackend({ toggleTask: () => gate.promise }, base);
     const { container } = render(<App backend={backend} />);
-    await screen.findByRole('button', { name: 'Edit "Optimistic task"' });
+    await panelQueries().findByRole('button', { name: 'Edit "Optimistic task"' });
 
     expect(todayCell(container).dataset.level).toBe('0');
     fireEvent.click(taskCheckbox('Optimistic task', false));
@@ -239,9 +257,9 @@ describe('<App /> daily loop', () => {
   it('renames a task inline with Enter and cancels with Escape', async () => {
     const backend = await seedToday(['Draft title']);
     render(<App backend={backend} />);
-    await screen.findByRole('button', { name: 'Edit "Draft title"' });
+    await panelQueries().findByRole('button', { name: 'Edit "Draft title"' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit "Draft title"' }));
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Edit "Draft title"' }));
     const editInput = screen.getByLabelText('Edit task title') as HTMLInputElement;
     expect(editInput.value).toBe('Draft title');
 
@@ -249,16 +267,16 @@ describe('<App /> daily loop', () => {
     fireEvent.change(editInput, { target: { value: 'Discard me' } });
     fireEvent.keyDown(editInput, { key: 'Escape' });
     expect(screen.queryByLabelText('Edit task title')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Edit "Draft title"' })).toBeTruthy();
+    expect(panelQueries().getByRole('button', { name: 'Edit "Draft title"' })).toBeTruthy();
 
     // Enter (form submit) saves a trimmed title.
-    fireEvent.click(screen.getByRole('button', { name: 'Edit "Draft title"' }));
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Edit "Draft title"' }));
     const secondInput = screen.getByLabelText('Edit task title') as HTMLInputElement;
     fireEvent.change(secondInput, { target: { value: '  Final title  ' } });
     fireEvent.submit(secondInput.closest('form') as HTMLFormElement);
 
     expect(
-      await screen.findByRole('button', { name: 'Edit "Final title"' }),
+      await panelQueries().findByRole('button', { name: 'Edit "Final title"' }),
     ).toBeTruthy();
     expect(screen.queryByLabelText('Edit task title')).toBeNull();
     // Renaming does not complete the task, so the panel still shows 0 of 1 done.
@@ -268,7 +286,7 @@ describe('<App /> daily loop', () => {
   it('deletes a task, shows Undo, and restores it with its completion state', async () => {
     const backend = await seedToday(['Keep me']);
     const { container } = render(<App backend={backend} />);
-    await screen.findByRole('button', { name: 'Edit "Keep me"' });
+    await panelQueries().findByRole('button', { name: 'Edit "Keep me"' });
 
     fireEvent.click(taskCheckbox('Keep me', false));
     await waitFor(() => {
@@ -278,25 +296,60 @@ describe('<App /> daily loop', () => {
       expect(taskCheckbox('Keep me', true).disabled).toBe(false);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete "Keep me"' }));
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Delete "Keep me"' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Edit "Keep me"' })).toBeNull();
+      expect(panelQueries().queryByRole('button', { name: 'Edit "Keep me"' })).toBeNull();
     });
     expect(todayCell(container).dataset.level).toBe('0');
 
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain('Task deleted.');
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Undo' }));
 
     expect(
-      await screen.findByRole('button', { name: 'Edit "Keep me"' }),
+      await panelQueries().findByRole('button', { name: 'Edit "Keep me"' }),
     ).toBeTruthy();
     await waitFor(() => {
       expect(todayCell(container).dataset.level).toBe('1');
     });
     expect(taskCheckbox('Keep me', true).checked).toBe(true);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('keeps quick-add enabled while tasks load and merges the delayed list', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const base = createDemoBackend();
+    await base.createTask({ title: 'Existing task', taskDate: todayIso });
+    const existing = await base.listTasks(todayIso);
+    const listGate = deferred<Task[]>();
+    const backend = wrapBackend({ listTasks: () => listGate.promise }, base);
+
+    render(<App backend={backend} />);
+    const input = screen.getByLabelText('New task title') as HTMLInputElement;
+    // The input is never disabled: midnight reloads must not blur it.
+    expect(input.disabled).toBe(false);
+    expect(panelQueries().getByText(/loading…/i)).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: 'Added while loading' } });
+    fireEvent.click(
+      panelQueries().getByRole('button', { name: 'Add task' }),
+    );
+    expect(
+      await panelQueries().findByRole('button', {
+        name: 'Edit "Added while loading"',
+      }),
+    ).toBeTruthy();
+
+    // The delayed list response arrives with the pre-existing task; it must be
+    // merged with the task that was just added instead of overwriting it.
+    listGate.resolve(existing);
+    expect(
+      await panelQueries().findByRole('button', { name: 'Edit "Existing task"' }),
+    ).toBeTruthy();
+    expect(
+      panelQueries().getByRole('button', { name: 'Edit "Added while loading"' }),
+    ).toBeTruthy();
   });
 
   it('shows a dismissible error banner when the heatmap cannot load', async () => {
@@ -310,7 +363,7 @@ describe('<App /> daily loop', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not load the heatmap.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByText('Dismiss'));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
@@ -321,7 +374,7 @@ describe('<App /> panel and year controls', () => {
     render(<App backend={backend} />);
     await screen.findByText('Nothing here yet.');
 
-    const toggle = screen.getByRole('button', { name: 'Today' });
+    const toggle = headerQueries().getByRole('button', { name: 'Today' });
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(toggle.getAttribute('aria-controls')).toBe('today-panel');
 
@@ -342,7 +395,7 @@ describe('<App /> panel and year controls', () => {
     });
 
     // The close button inside the panel does the same as toggling off.
-    fireEvent.click(screen.getByRole('button', { name: 'Hide task panel' }));
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Hide task panel' }));
     expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull();
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     await waitFor(() => {
@@ -355,7 +408,7 @@ describe('<App /> panel and year controls', () => {
     const currentYear = new Date().getFullYear();
     await screen.findByText('Nothing here yet.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next year' }));
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Next year' }));
 
     expect(screen.getByText(String(currentYear + 1))).toBeTruthy();
     await waitFor(() => {
@@ -371,7 +424,7 @@ describe('<App /> panel and year controls', () => {
     // Today's panel still shows today even while browsing another year.
     expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Previous year' }));
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Previous year' }));
 
     expect(screen.getByText(String(currentYear))).toBeTruthy();
     await waitFor(() => {
@@ -382,5 +435,268 @@ describe('<App /> panel and year controls', () => {
         'no tasks yet',
       );
     });
+  });
+});
+
+/** Pick a date in the current year that is definitely not today. */
+function pickOtherDateInCurrentYear(): string {
+  const todayIso = toLocalIsoDate(new Date());
+  const year = todayIso.slice(0, 4);
+  const candidate = `${year}-01-01`;
+  return todayIso === candidate ? `${year}-12-31` : candidate;
+}
+
+function heatmapDayButton(container: HTMLElement, date: string): HTMLButtonElement {
+  const button = container.querySelector<HTMLButtonElement>(
+    `button.heatmap-cell[data-date="${date}"]`,
+  );
+  if (!button) {
+    throw new Error(`No heatmap button for ${date}`);
+  }
+  return button;
+}
+
+describe('<App /> day detail', () => {
+  it('opens a read-only past-day view and returns to Today', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const pastDate = pickOtherDateInCurrentYear();
+    const base = createDemoBackend();
+    const pastDone = await base.createTask({ title: 'Past win', taskDate: pastDate });
+    await base.createTask({ title: 'Past open', taskDate: pastDate });
+    await base.toggleTask(pastDone.id);
+    await base.createTask({ title: 'Today task', taskDate: todayIso });
+    const backend = wrapBackend({}, base);
+
+    const { container } = render(<App backend={backend} />);
+    await panelQueries().findByRole('button', { name: 'Edit "Today task"' });
+    const pastButton = heatmapDayButton(container, pastDate);
+    await waitFor(() => expect(pastButton.dataset.level).toBe('1'));
+
+    fireEvent.click(pastButton);
+
+    const headingName = formatReadableDate(pastDate);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: headingName }),
+    ).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: headingName })).toBeTruthy();
+    expect(panelQueries().getByRole('button', { name: 'Back to today' })).toBeTruthy();
+    expect(pastButton.classList.contains('is-selected')).toBe(true);
+    expect(screen.queryByLabelText('New task title')).toBeNull();
+
+    // Read-only rows show both tasks and the completion count; no edit/delete.
+    expect(await screen.findByText('Past win')).toBeTruthy();
+    expect(screen.getByText('Past open')).toBeTruthy();
+    expect(panelQueries().queryByRole('button', { name: 'Edit "Past win"' })).toBeNull();
+    expect(panelQueries().queryByRole('button', { name: 'Delete "Past win"' })).toBeNull();
+    expect(screen.getByText(/1 of 2 done/i)).toBeTruthy();
+
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Back to today' }));
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeTruthy();
+    expect(screen.getByLabelText('New task title')).toBeTruthy();
+    expect(panelQueries().getByRole('button', { name: 'Edit "Today task"' })).toBeTruthy();
+    expect(pastButton.classList.contains('is-selected')).toBe(false);
+    // Back on Today, no cell carries the extra selected halo.
+    expect(container.querySelector('.heatmap-cell.is-selected')).toBeNull();
+  });
+
+  it('opens the panel when a day is selected while the panel is hidden', async () => {
+    const backend = wrapBackend();
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Today' }));
+    expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull();
+    await waitFor(() => expect(backend.panelCalls).toEqual([false]));
+
+    const pastDate = pickOtherDateInCurrentYear();
+    fireEvent.click(heatmapDayButton(container, pastDate));
+
+    const headingName = formatReadableDate(pastDate);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: headingName }),
+    ).toBeTruthy();
+    expect(headerQueries().getByRole('button', { name: 'Today' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, true]));
+    expect(await screen.findByText('No tasks on this day.')).toBeTruthy();
+  });
+
+  it('returns to the Today view when the panel is hidden and reopened from day detail', async () => {
+    const { container } = render(<App backend={wrapBackend()} />);
+    await screen.findByText('Nothing here yet.');
+    const pastDate = pickOtherDateInCurrentYear();
+
+    fireEvent.click(heatmapDayButton(container, pastDate));
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: formatReadableDate(pastDate),
+      }),
+    ).toBeTruthy();
+
+    const toggle = headerQueries().getByRole('button', { name: 'Today' });
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('complementary')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
+  });
+
+  it('switching years closes a selected past-day view', async () => {
+    const { container } = render(<App backend={wrapBackend()} />);
+    await screen.findByText('Nothing here yet.');
+    const pastDate = pickOtherDateInCurrentYear();
+
+    fireEvent.click(heatmapDayButton(container, pastDate));
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: formatReadableDate(pastDate),
+      }),
+    ).toBeTruthy();
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Next year' }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Today' }),
+    ).toBeTruthy();
+    expect(container.querySelector('.heatmap-cell.is-selected')).toBeNull();
+  });
+});
+
+describe('<App /> daily notes', () => {
+  it('expands, autosaves on blur, shows a preview, survives a remount, and clears', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const backend = wrapBackend();
+    const { container, unmount } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    const toggle = panelQueries().getByRole('button', { name: /Daily note/i });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByLabelText('Daily note for today')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const textarea = (await screen.findByLabelText(
+      'Daily note for today',
+    )) as HTMLTextAreaElement;
+    await waitFor(() => expect(textarea.disabled).toBe(false));
+    expect(screen.getByRole('status').textContent).toBe('Notes save automatically');
+
+    const body = '  Slow is smooth.\nSmall wins add up.  ';
+    fireEvent.change(textarea, { target: { value: body } });
+    fireEvent.blur(textarea);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved'));
+    expect((await backend.getDayNote(todayIso))?.body).toBe(body);
+
+    // Collapsing keeps the draft in a one-line preview and flushes it.
+    fireEvent.click(toggle);
+    expect(screen.queryByLabelText('Daily note for today')).toBeNull();
+    expect(container.querySelector('.note-preview')?.textContent).toBe(
+      'Slow is smooth. Small wins add up.',
+    );
+
+    // Simulate a relaunch against the same in-memory store: the note is reloaded.
+    unmount();
+    const second = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+    const reopenedToggle = panelQueries().getByRole('button', { name: /Daily note/i });
+    expect(reopenedToggle.textContent).toContain('Slow is smooth. Small wins add up.');
+    fireEvent.click(reopenedToggle);
+    const reopenedTextarea = (await screen.findByLabelText(
+      'Daily note for today',
+    )) as HTMLTextAreaElement;
+    await waitFor(() => expect(reopenedTextarea.value).toBe(body));
+
+    // Clearing the textarea clears the stored note (soft delete in backend).
+    fireEvent.change(reopenedTextarea, { target: { value: '   ' } });
+    fireEvent.blur(reopenedTextarea);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved'));
+    expect(await backend.getDayNote(todayIso)).toBeNull();
+    fireEvent.click(reopenedToggle);
+    expect(second.container.querySelector('.note-preview')?.textContent).toBe(
+      'Add a note for today…',
+    );
+  });
+
+  it('is fully usable with the keyboard: arrows → Enter → Tab → type → save → reload', async () => {
+    const user = userEvent.setup();
+    const todayIso = toLocalIsoDate(new Date());
+    const currentYear = Number(todayIso.slice(0, 4));
+    const backend = wrapBackend();
+    const { container, unmount } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+    const targetDate =
+      todayIso === `${currentYear}-12-31`
+        ? `${currentYear}-01-01`
+        : `${currentYear}-12-31`;
+    const edgeKey = targetDate.endsWith('01-01') ? '{Home}' : '{End}';
+
+    // Focus the single tab stop in the grid (today), jump to the year edge.
+    const todayButton = heatmapDayButton(container, todayIso);
+    act(() => {
+      todayButton.focus();
+    });
+    await user.keyboard(edgeKey);
+    const targetButton = heatmapDayButton(container, targetDate);
+    expect(document.activeElement).toBe(targetButton);
+
+    // Enter opens that day's detail. The next tab stops are Back, Hide, Note.
+    await user.keyboard('{Enter}');
+    const headingName = formatReadableDate(targetDate);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: headingName }),
+    ).toBeTruthy();
+
+    await user.tab();
+    expect(panelQueries().getByRole('button', { name: 'Back to today' })).toBe(
+      document.activeElement,
+    );
+    await user.tab();
+    expect(panelQueries().getByRole('button', { name: 'Hide task panel' })).toBe(
+      document.activeElement,
+    );
+    await user.tab();
+    const noteToggle = panelQueries().getByRole('button', { name: /Daily note/i });
+    expect(noteToggle).toBe(document.activeElement);
+
+    await user.keyboard('{Enter}');
+    const textarea = (await screen.findByLabelText(
+      `Daily note for ${headingName}`,
+    )) as HTMLTextAreaElement;
+    await waitFor(() => expect(textarea.disabled).toBe(false));
+    expect(document.activeElement).toBe(textarea);
+
+    await user.keyboard('Written with the keyboard only.');
+    expect(textarea.value).toBe('Written with the keyboard only.');
+    fireEvent.blur(textarea);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved'));
+    expect((await backend.getDayNote(targetDate))?.body).toBe(
+      'Written with the keyboard only.',
+    );
+
+    // Collapse and remount: the preview is still there and can be reopened.
+    fireEvent.click(noteToggle);
+    expect(container.querySelector('.note-preview')?.textContent).toBe(
+      'Written with the keyboard only.',
+    );
+    unmount();
+    const relaunched = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    // After a relaunch the panel opens on Today; navigate back by keyboard only.
+    const relaunchedToday = heatmapDayButton(relaunched.container, todayIso);
+    act(() => {
+      relaunchedToday.focus();
+    });
+    await user.keyboard(edgeKey);
+    await user.keyboard('{Enter}');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: headingName }),
+    ).toBeTruthy();
+    const relaunchedToggle = await panelQueries().findByRole('button', { name: /Daily note/i });
+    expect(relaunchedToggle.textContent).toContain('Written with the keyboard only.');
   });
 });

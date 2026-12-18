@@ -70,6 +70,17 @@ const MONTH_NAMES = [
   'December',
 ] as const;
 
+/** Full weekday names, indexed like `getUTCDay()` (0 = Sunday). */
+const WEEKDAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
 /** A month label positioned at a zero-based week column. */
 export interface MonthLabel {
   label: string;
@@ -158,20 +169,57 @@ export function toLocalIsoDate(date: Date): string {
   return isoDate(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+/** Split and sanity-check a `YYYY-MM-DD` string; returns `null` if malformed. */
+function parseIsoParts(iso: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  return { year, month, day };
+}
+
 /** Turn `YYYY-MM-DD` into a readable label like `December 18, 2026`. */
 export function formatReadableDate(iso: string): string {
-  const [yearText, monthText, dayText] = iso.split('-');
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-
-  if (!year || !month || !day || month < 1 || month > 12) {
+  const parts = parseIsoParts(iso);
+  if (!parts) {
     // Defensive fallback: never crash the grid over one malformed label.
     return iso;
   }
 
-  const monthName = MONTH_NAMES[month - 1] ?? '';
-  return `${monthName} ${day}, ${year}`;
+  const monthName = MONTH_NAMES[parts.month - 1] ?? '';
+  return `${monthName} ${parts.day}, ${parts.year}`;
+}
+
+/** Weekday name for `YYYY-MM-DD`, e.g. `Friday`. Empty string if malformed. */
+export function weekdayNameOf(iso: string): string {
+  const parts = parseIsoParts(iso);
+  if (!parts) {
+    return '';
+  }
+  return WEEKDAY_NAMES[weekdayOf(parts.year, parts.month - 1, parts.day)] ?? '';
+}
+
+/**
+ * Add (or subtract) whole calendar days to a `YYYY-MM-DD` string using UTC
+ * date math, so daylight-saving changes never shift the result by an hour.
+ * Returns `null` when the input is malformed. Used by heatmap keyboard
+ * navigation (Left/Right = ±7 days, Up/Down = ±1 day).
+ */
+export function addDaysIso(iso: string, deltaDays: number): string | null {
+  const parts = parseIsoParts(iso);
+  if (!parts) {
+    return null;
+  }
+
+  const shifted = utcDate(parts.year, parts.month - 1, parts.day + deltaDays);
+  return isoDate(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate());
 }
 
 /**

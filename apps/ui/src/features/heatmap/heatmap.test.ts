@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDaysIso,
   buildHeatmapWeeks,
   countActiveDays,
   countCompleted,
@@ -9,6 +10,7 @@ import {
   levelForCompleted,
   monthLabels,
   toLocalIsoDate,
+  weekdayNameOf,
   weekdayOf,
   yearDates,
   type HeatmapDay,
@@ -83,6 +85,27 @@ describe('calendar helpers', () => {
   it('produces readable labels and falls back gracefully on bad input', () => {
     expect(formatReadableDate('2026-12-18')).toBe('December 18, 2026');
     expect(formatReadableDate('not-a-date')).toBe('not-a-date');
+    expect(formatReadableDate('2026-13-01')).toBe('2026-13-01');
+  });
+
+  it('names weekdays for tooltips and day-detail headings', () => {
+    expect(weekdayNameOf('2026-12-18')).toBe('Friday');
+    expect(weekdayNameOf('2026-12-17')).toBe('Thursday');
+    expect(weekdayNameOf('2028-02-29')).toBe('Tuesday');
+    expect(weekdayNameOf('not-a-date')).toBe('');
+  });
+
+  it('adds and subtracts calendar days across month, leap-year, and year edges', () => {
+    expect(addDaysIso('2026-12-18', 1)).toBe('2026-12-19');
+    expect(addDaysIso('2026-12-18', -1)).toBe('2026-12-17');
+    expect(addDaysIso('2026-12-18', 7)).toBe('2026-12-25');
+    expect(addDaysIso('2026-12-18', -7)).toBe('2026-12-11');
+    expect(addDaysIso('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDaysIso('2027-01-01', -1)).toBe('2026-12-31');
+    expect(addDaysIso('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addDaysIso('2028-02-29', 1)).toBe('2028-03-01');
+    expect(addDaysIso('2026-03-01', -1)).toBe('2026-02-28');
+    expect(addDaysIso('garbage', 1)).toBeNull();
   });
 });
 

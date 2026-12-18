@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { BackendError, toBackendError } from './errors';
 import type {
   CreateTaskInput,
+  DayNote,
   Task,
   TaskBackend,
   UpdateTaskInput,
@@ -64,6 +65,12 @@ export function createTauriBackend(): TaskBackend {
     deleteTask: (id: string): Promise<void> => call('delete_task', { id }),
 
     restoreTask: (id: string): Promise<Task> => call('restore_task', { id }),
+
+    getDayNote: (date: string): Promise<DayNote | null> =>
+      call('get_day_note', { date }),
+
+    saveDayNote: (date: string, body: string): Promise<DayNote | null> =>
+      call('save_day_note', { date, body }),
 
     setTaskPanelOpen: (open: boolean): Promise<void> =>
       call('set_task_panel_open', { open }),

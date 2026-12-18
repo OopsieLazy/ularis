@@ -1,0 +1,91 @@
+/**
+ * Automated accessibility smoke test using axe-core against real rendered
+ * markup (Today view + past-day detail + open note editor).
+ *
+ * jsdom has no layout or paint engine, so the `color-contrast` rule cannot run
+ * here and is disabled. Text contrast is verified with measured WCAG ratios in
+ * `docs/ux.md`; keyboard behaviour is covered by App/ContributionHeatmap tests.
+ */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import axe from 'axe-core';
+import { describe, expect, it } from 'vitest';
+import App from './App';
+import { createDemoBackend } from './data/demoBackend';
+import { formatReadableDate, toLocalIsoDate } from './features/heatmap/heatmap';
+
+async function expectNoAxeViolations(container: HTMLElement): Promise<void> {
+  const results = await axe.run(container, {
+    rules: {
+      'color-contrast': { enabled: false },
+    },
+  });
+
+  const summary = results.violations.map((violation) => {
+    const targets = violation.nodes
+      .map((node) => node.target.join(' '))
+      .join(', ');
+    return `${violation.id} [${violation.impact ?? 'unknown'}]: ${violation.help} -> ${targets}`;
+  });
+  expect(summary).toEqual([]);
+}
+
+describe('accessibility (axe-core, jsdom)', () => {
+  it('has no axe violations in the Today view with tasks and an open note editor', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const backend = createDemoBackend();
+    const task = await backend.createTask({
+      title: 'Ship the accessible note flow',
+      taskDate: todayIso,
+    });
+    await backend.toggleTask(task.id);
+
+    render(<App backend={backend} />);
+    await screen.findByRole('button', {
+      name: 'Edit "Ship the accessible note flow"',
+    });
+
+    // Expand the daily note editor so the textarea, status, and toggle are audited.
+    fireEvent.click(screen.getByRole('button', { name: /Daily note/i }));
+    const textarea = (await screen.findByLabelText(
+      'Daily note for today',
+    )) as HTMLTextAreaElement;
+    await waitFor(() => expect(textarea.disabled).toBe(false));
+    fireEvent.change(textarea, { target: { value: 'A short note for the audit.' } });
+
+    await expectNoAxeViolations(document.body);
+  }, 60_000);
+
+  it('has no axe violations in past-day detail with tasks and a saved note', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const year = todayIso.slice(0, 4);
+    const pastDate = todayIso === `${year}-01-01` ? `${year}-12-31` : `${year}-01-01`;
+    const backend = createDemoBackend();
+    const done = await backend.createTask({ title: 'Finished thing', taskDate: pastDate });
+    await backend.createTask({ title: 'Open thing', taskDate: pastDate });
+    await backend.toggleTask(done.id);
+    await backend.saveDayNote(pastDate, 'A saved reflection for this day.');
+
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    const pastButton = container.querySelector<HTMLButtonElement>(
+      `button.heatmap-cell[data-date="${pastDate}"]`,
+    );
+    if (!pastButton) {
+      throw new Error('Past day button missing');
+    }
+    fireEvent.click(pastButton);
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: formatReadableDate(pastDate),
+      }),
+    ).toBeTruthy();
+    expect(await screen.findByText('Finished thing')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Daily note/i }));
+    expect(await screen.findByLabelText(`Daily note for ${formatReadableDate(pastDate)}`)).toBeTruthy();
+
+    await expectNoAxeViolations(document.body);
+  }, 60_000);
+});

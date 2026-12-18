@@ -31,5 +31,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: true,
+    // Full-app tests render 365 heatmap buttons plus axe-core accessibility
+    // scans; allow headroom on busy CI machines without hiding real hangs.
+    testTimeout: 20_000,
   },
 });

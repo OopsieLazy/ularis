@@ -389,6 +389,13 @@ input {
   justify-content: center;
 }
 
+/* Positioning context for the single custom tooltip (which lives outside the
+   scroller so horizontal scrolling can never clip it). */
+.heatmap-stage {
+  position: relative;
+  min-width: 0;
+}
+
 /* Horizontal scrolling is the narrow-window fallback; on desktop it fits. */
 .heatmap-scroll {
   margin: -2px;
@@ -397,6 +404,7 @@ input {
   overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: #c7d4c9 transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
 .heatmap-inner {
@@ -458,19 +466,29 @@ input {
   flex: none;
 }
 
+/* Real days are <button> elements (keyboard focusable, roving tabindex);
+   padding cells are aria-hidden <span>s. Both share these visual rules. */
 .heatmap-cell {
   display: block;
   width: var(--cell);
   height: var(--cell);
+  padding: 0;
+  border: 0;
   border-radius: 2.5px;
   background: var(--heat-0);
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
   transition:
     transform 120ms ease,
-    outline-color 120ms ease;
+    outline-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .heatmap-cell[data-empty='true'] {
   background: transparent;
+  cursor: default;
+  pointer-events: none;
 }
 
 .heatmap-cell[data-level='0'] {
@@ -489,12 +507,19 @@ input {
   background: var(--heat-4);
 }
 
-/* Hovering a square gently enlarges it so the small target still feels alive.
-   The native `title` tooltip explains the exact date and count. */
-.heatmap-cell:not([data-empty='true']):hover {
+/* Hovering or focusing a square gently enlarges it so the small target feels
+   alive; the custom tooltip below the grid explains the exact date and count. */
+.heatmap-cell:not([data-empty='true']):hover,
+.heatmap-cell:not([data-empty='true']):focus-visible {
   position: relative;
-  z-index: 1;
-  transform: scale(1.25);
+  z-index: 5;
+  transform: scale(1.3);
+}
+
+.heatmap-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 
 /* Today's square gets an ink ring, not a different fill, so its true heat
@@ -504,6 +529,61 @@ input {
   z-index: 2;
   outline: 1.5px solid var(--ink);
   outline-offset: 1.5px;
+}
+
+/* The day currently open in the panel gets a green halo outside the cell.
+   It can sit alongside today's ink ring without hiding the heat level. */
+.heatmap-cell.is-selected {
+  position: relative;
+  z-index: 3;
+  box-shadow:
+    0 0 0 1.5px var(--surface),
+    0 0 0 3px var(--accent);
+}
+
+/* Single visual tooltip positioned by ContributionHeatmap (replaces native
+   `title`). Hidden from assistive tech because every button's aria-label
+   already contains the full date, weekday, count, and today marker. */
+.heatmap-tooltip {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 9px 6px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 10px 22px -12px rgb(23 36 28 / 60%);
+  transform: translate(-50%, -100%);
+  animation: tooltip-in 90ms ease-out;
+}
+
+.heatmap-tooltip.is-below {
+  transform: translate(-50%, 0);
+}
+
+.heatmap-tooltip strong {
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.heatmap-tooltip span {
+  color: #cfe0d3;
+  font-size: 10.5px;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Footer row: today's stat on the left, colour legend on the right. */
@@ -578,7 +658,7 @@ input {
 }
 
 /* --------------------------------------------------------------------------
-   Today panel (right side when open)
+   Day panel (right side when open): Today view or selected-day detail
    -------------------------------------------------------------------------- */
 
 .task-panel {
@@ -588,7 +668,7 @@ input {
   gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding: 12px 12px 10px;
+  padding: 13px 12px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -597,26 +677,29 @@ input {
     0 12px 28px -20px rgb(23 36 28 / 28%);
 }
 
-.task-panel-header {
+.day-panel-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
-.task-panel-heading {
+.day-panel-heading {
+  flex: 1;
   min-width: 0;
 }
 
-.task-panel-heading h2 {
+.day-panel-heading h2 {
   margin: 0;
+  overflow: hidden;
   font-size: 15px;
-  line-height: 1.15;
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.task-panel-subtitle {
+.day-panel-subtitle {
   margin: 2px 0 0;
   overflow: hidden;
   color: var(--muted);
@@ -626,9 +709,41 @@ input {
   white-space: nowrap;
 }
 
-.task-panel-header .icon-button {
+.day-panel-header .icon-button {
   flex: none;
   margin: -3px -3px 0 0;
+}
+
+/* "Today" back pill shown in the header while a past/future day is open. */
+.back-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 26px;
+  margin: -2px 0 0 -4px;
+  padding: 0 8px 0 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.back-button:hover {
+  background: #f2f7f3;
+  color: var(--ink);
+}
+
+.back-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Quick-add row: the input is the primary action of the panel. */
@@ -704,7 +819,9 @@ input {
 .task-title:focus-visible,
 .task-delete:focus-visible,
 .task-checkbox:focus-visible,
-.undo-button:focus-visible {
+.undo-button:focus-visible,
+.note-toggle:focus-visible,
+.note-retry:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -719,11 +836,6 @@ input {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #c7d4c9 transparent;
-}
-
-/* Keep the last row reachable above the overlaid Undo bar. */
-.task-list-region.has-undo {
-  padding-bottom: 34px;
 }
 
 .task-list {
@@ -794,6 +906,9 @@ input {
   color: var(--faint);
   text-decoration: line-through;
   text-decoration-color: #9ab0a1;
+  /* Keep the strike-through continuous across spaces; with skip-ink/default
+     Chromium can leave gaps over word spaces that read like stray dots. */
+  text-decoration-skip-ink: none;
 }
 
 .task-row.is-complete .task-title:hover {
@@ -866,6 +981,54 @@ input {
   background: var(--accent-strong);
 }
 
+/* Read-only rows in day detail: non-interactive spans so the reading order is
+   clean. Titles may wrap to show the full text. */
+.task-row--readonly {
+  align-items: flex-start;
+  cursor: default;
+}
+
+.task-row--readonly:hover {
+  background: transparent;
+}
+
+.task-state {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1.5px solid #c7d5cb;
+  border-radius: 4px;
+  color: #ffffff;
+}
+
+.task-row.is-complete .task-state {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.task-title--static {
+  display: block;
+  overflow: visible;
+  cursor: default;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.task-title--static:hover,
+.task-row.is-complete .task-title--static:hover {
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+
+.task-row.is-complete .task-title--static:hover {
+  color: var(--faint);
+}
+
 .empty-state {
   margin: 6px 2px 0;
   padding: 14px 12px;
@@ -885,27 +1048,26 @@ input {
   font-weight: 650;
 }
 
-/* Overlaid snackbar after delete. Dark pill, high contrast, 6-second lifetime. */
+/* In-flow Undo bar after delete. It sits between the task list and the note
+   section (not overlaid), so it can never cover the editor. Dark pill, high
+   contrast, 6-second lifetime. */
 .undo-bar {
-  position: absolute;
-  right: 11px;
-  bottom: 9px;
-  left: 11px;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 7px 6px 12px;
-  border-radius: 10px;
+  padding: 5px 6px 5px 11px;
+  border-radius: 9px;
   background: var(--ink);
   color: #f2f6f2;
   font-size: 12px;
-  box-shadow: 0 8px 20px -10px rgb(23 36 28 / 55%);
+  box-shadow: 0 6px 14px -10px rgb(23 36 28 / 45%);
 }
 
 .undo-button {
   flex: none;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border: 0;
   border-radius: 7px;
   background: #e8f3ea;
@@ -921,10 +1083,179 @@ input {
 }
 
 /* --------------------------------------------------------------------------
+   Collapsible daily note (shared by Today and day detail)
+   -------------------------------------------------------------------------- */
+
+.note-section {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 1px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.note-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 2px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.note-toggle:hover {
+  background: #f4f8f4;
+}
+
+.note-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #edf4ee;
+  color: var(--accent-strong);
+}
+
+.note-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.note-eyebrow {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.note-preview {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-preview.is-empty {
+  color: var(--faint);
+}
+
+.note-preview.is-error {
+  color: var(--danger);
+}
+
+.note-chevron {
+  flex: none;
+  color: var(--faint);
+  transition: transform 120ms ease;
+}
+
+.note-chevron.is-expanded {
+  transform: rotate(180deg);
+}
+
+.note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.note-textarea {
+  width: 100%;
+  min-height: 64px;
+  max-height: 112px;
+  padding: 8px 10px;
+  border: 1px solid #cfdcd2;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-y: auto;
+  resize: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.note-textarea::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.note-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 14%);
+}
+
+.note-textarea:disabled {
+  background: #f6f8f6;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.note-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 16px;
+}
+
+.note-status {
+  color: var(--faint);
+  font-size: 10.75px;
+  line-height: 1.3;
+}
+
+.note-status.is-ok {
+  color: var(--accent-strong);
+}
+
+.note-status.is-error {
+  color: var(--danger);
+}
+
+.note-retry {
+  flex: none;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(125 45 37 / 9%);
+  color: var(--danger);
+  font-size: 10.75px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.note-retry:hover {
+  background: rgb(125 45 37 / 16%);
+}
+
+/* --------------------------------------------------------------------------
    Narrow windows and phones
    -------------------------------------------------------------------------- */
 
-/* Below ~920 px the Today panel stacks under the heatmap and the page scrolls
+/* Below ~920 px the day panel stacks under the heatmap and the page scrolls
    vertically. The compact desktop layouts (820 and 1140 wide) stay side by side. */
 @media (max-width: 920px) {
   .workspace--panel-open {
@@ -937,7 +1268,7 @@ input {
   }
 
   .workspace--panel-open .task-panel {
-    height: 250px;
+    height: 380px;
   }
 }
 
@@ -977,10 +1308,95 @@ input {
     border-radius: 14px;
   }
 
-  /* When the grid is wider than the phone, let it start at the left edge so
-     the user can scroll through the year instead of seeing a clipped middle. */
+  .workspace--panel-open .task-panel {
+    height: 400px;
+  }
+
+  /* When the grid is wider than the phone, it scrolls horizontally; the
+     component scrolls the active day (today by default) into view. */
   .heatmap-inner {
     margin-inline: 0;
+  }
+
+  .heatmap-tooltip strong {
+    font-size: 11px;
+  }
+}
+
+/* Touch screens (phones/tablets): enlarge interactive targets to at least
+   ~40–44 px and use 16 px text in inputs so iOS does not zoom on focus.
+   The compact desktop pointer layout above is unaffected. */
+@media (pointer: coarse) {
+  .icon-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .panel-toggle {
+    height: 40px;
+    padding: 0 14px 0 12px;
+  }
+
+  .back-button {
+    height: 36px;
+    padding: 0 10px 0 6px;
+  }
+
+  .quick-add-input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .quick-add-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .task-row {
+    min-height: 40px;
+  }
+
+  .task-title {
+    padding: 8px 0;
+  }
+
+  .task-checkbox {
+    width: 20px;
+    height: 20px;
+  }
+
+  .task-delete {
+    width: 40px;
+    height: 40px;
+  }
+
+  .task-edit-input {
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .edit-save {
+    width: 40px;
+    height: 40px;
+  }
+
+  .note-toggle {
+    min-height: 44px;
+  }
+
+  .note-textarea {
+    min-height: 88px;
+    font-size: 16px;
+  }
+
+  .undo-button {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+
+  .note-retry {
+    min-height: 36px;
+    padding: 6px 10px;
   }
 }
 
