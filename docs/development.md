@@ -1,0 +1,196 @@
+# Development guide
+
+A beginner-friendly handbook for running, changing, and verifying Tabular.
+Everything here is runnable from the repository root.
+
+## 1. Toolchain
+
+| Tool | Minimum | Verified with (2026-12-18) |
+| --- | --- | --- |
+| Node.js | 20.19 (Vite 8 requirement) | 20.20.2 |
+| npm | 10 | 10.8.2 |
+| Rust / Cargo | 1.92 (Tauri 2.13 + rusqlite 0.44 MSRV) | 1.100.1 |
+| Git | any recent | 2.45.1 |
+
+Platform prerequisites:
+
+- **Windows:** Visual Studio 2022 Build Tools with the "Desktop development with
+  C++" workload, plus WebView2 Runtime (preinstalled on current Windows 10/11).
+  Icons generation and packaging use the Tauri CLI in `apps/desktop`.
+- **Linux (desktop + server):** Tauri's Debian/Ubuntu packages, e.g.
+  `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev
+  libayatana-appindicator3-dev librsvg2-dev libgtk-3-dev`. The server alone only
+  needs a Rust toolchain and a C compiler for bundled SQLite.
+- No Docker, database server, or global Tauri CLI is required; all tools are
+  dev dependencies or Cargo dependencies.
+
+## 2. First-time setup
+
+```bash
+git clone <repo-url> tabular
+cd tabular
+npm install          # installs UI + Tauri CLI and links workspaces
+```
+
+`npm install` creates `node_modules/` and uses the committed
+`package-lock.json`. `cargo` downloads Rust crates on the first check/build.
+
+## 3. Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev:ui` | Vite dev server at <http://localhost:1420> (browser preview) |
+| `npm run dev:desktop` | Runs Tauri dev: starts Vite, builds/launches the native window |
+| `npm run build:ui` | Type-checks (`tsc -b`) and builds `apps/ui/dist` |
+| `npm run preview:ui` | Serves the built UI with Vite preview |
+| `npm run build:desktop` | Full Tauri build including installers (M4 verifies installers) |
+| `npm run server` | Builds and starts Axum server on `127.0.0.1:4173` (debug) |
+| `npm run server:release` | Same server, optimized release binary |
+| `npm run lint` / `typecheck` / `test:ui` | Individual UI checks |
+| `npm run check:ui` | Lint → typecheck → tests → production build |
+| `npm run check:rust` | `cargo fmt --check` → clippy `-D warnings` → tests |
+| `npm run check` | Both suites (the full gate) |
+
+### Fast desktop build without installers (verified in M0)
+
+```bash
+npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
+# Binary: target/debug/tabular-desktop.exe (Windows) / target/debug/tabular-desktop (Linux)
+```
+
+This runs the UI production build, embeds `apps/ui/dist`, compiles the Tauri
+shell, and writes the executable without invoking installer tooling.
+
+### Server smoke test
+
+```powershell
+# Terminal: build the UI once, then start the server
+npm run build:ui
+npm run server
+```
+
+```bash
+# Another terminal
+curl http://127.0.0.1:4173/api/v1/health
+# {"status":"ok","service":"tabular-server","version":"0.0.1"}
+curl -I http://127.0.0.1:4173/
+curl http://127.0.0.1:4173/api/v1/nope
+# {"error":"not_found"} with HTTP 404
+```
+
+On Windows PowerShell use `Invoke-WebRequest -UseBasicParsing <url>`.
+
+Server environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `TABULAR_BIND` | `127.0.0.1:4173` | Listen address. Keep it loopback until M3 auth exists. |
+| `TABULAR_DB_PATH` | `tabular.db` (in current working directory) | SQLite file to open/create and migrate at startup. |
+| `TABULAR_WEB_DIR` | `apps/ui/dist` (relative to current working directory) | Built UI folder to serve. |
+| `RUST_LOG` | `info` | Tracing filter, e.g. `tabular_server=debug`. |
+
+> Running the server from outside the repo root without setting
+> `TABULAR_WEB_DIR` / `TABULAR_DB_PATH` will serve 404s or create `tabular.db`
+> wherever you launched it. Set both variables explicitly for services.
+
+## 4. Where data lives
+
+- **Desktop app:** `tabular.db` inside the per-app data directory for
+  `com.tabular.desktop`:
+  - Windows: `%APPDATA%\com.tabular.desktop\tabular.db`
+  - Linux: `~/.local/share/com.tabular.desktop/tabular.db`
+- **Server:** wherever `TABULAR_DB_PATH` points.
+- Neither file is committed (`*.db*` is ignored). Do not put test databases in
+  the repository.
+
+## 5. Verification expectations
+
+Before claiming a code task is done, run the checks listed in `deepseek.md` §7
+and update `docs/HANDOFF.md`. For M0 the full `npm run check` passed, plus:
+
+- Tauri `build --debug --no-bundle` succeeded and the binary launched, created
+  its SQLite database, and rendered the window (screenshot captured).
+- A live server smoke test confirmed `/api/v1/health` (200 JSON), `/` (200 HTML),
+  `/some/client/route` (200 SPA fallback), `/api/v1/nope` (404 JSON), and DB
+  creation/migration at startup.
+- UI production bundle sizes: see `docs/HANDOFF.md` (budget table in
+  `deepseek.md` §5).
+
+CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
+pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
+will confirm it.
+
+## 6. How to make common changes
+
+### Add a database migration
+
+1. Create `crates/core/migrations/000N_short_name.sql` (next number, forward-only;
+   never edit a released migration).
+2. Add a `Migration { version: N, name: "short_name", sql: include_str!(...) }`
+   entry to `MIGRATIONS` in `crates/core/src/storage/migrations.rs`.
+3. Update the migration tests (`fresh_database_gets_all_migrations_and_both_tables`
+   asserts version 1; add focused tests for new constraints).
+4. Run `cargo test -p tabular-core`.
+
+### Add a UI feature
+
+1. Put pure logic in `apps/ui/src/features/<feature>/<name>.ts` with a colocated
+   `<name>.test.ts` (Vitest).
+2. Keep components in `.tsx` files whose names do not differ only by case from
+   another file in the same folder (Windows/macOS portability).
+3. Use the CSS custom properties in `src/styles.css`; add new tokens there.
+4. Preserve the compact layout, keyboard focus rings, and heatmap priority.
+5. Run `npm run check:ui`.
+
+### Add a Tauri command (from Milestone 1)
+
+1. Put business logic in `crates/core`; commands only translate arguments and
+   errors.
+2. Register commands in `tauri::generate_handler![...]` in
+   `apps/desktop/src-tauri/src/lib.rs`.
+3. Add only the permissions/capabilities actually needed. Keep the production
+   CSP tight.
+4. Run `cargo clippy --workspace --all-targets -- -D warnings` and
+   `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`.
+
+### Regenerate desktop icons
+
+Edit `apps/desktop/app-icon.svg`, then from `apps/desktop`:
+
+```bash
+npm run tauri -- icon app-icon.svg
+```
+
+This writes desktop icons and mobile icon folders under
+`apps/desktop/src-tauri/icons/`. M0 committed only desktop icon assets
+(`android/` and `ios/` generated folders were removed because native mobile is
+not planned yet). Remember XML comments cannot contain `--`.
+
+### Add a server endpoint
+
+Nest it under the `/api` router in `crates/server/src/lib.rs`, return JSON
+errors (never SPA HTML), validate input at the boundary, call shared logic in
+`tabular-core`, and add an integration test using `tower::ServiceExt::oneshot`.
+Milestone 3 will introduce shared state (DB handle, auth) and must update this
+guide.
+
+## 7. Troubleshooting
+
+| Symptom | Likely cause / fix |
+| --- | --- |
+| `TS1149: File name ... differs ... only in casing` | Two files in one folder differ only by case. Rename one (see `ContributionHeatmap.tsx`). |
+| Tauri build fails looking for WebView2 / linker | Install Visual Studio Build Tools C++ workload (Windows) or WebKitGTK dev packages (Linux). |
+| `npm run dev:ui` says port 1420 is in use | Another Vite/Tauri dev process is running. Stop it; `strictPort` refuses to silently pick another port. |
+| Server returns 404 HTML page for `/` | `TABULAR_WEB_DIR` does not point at `apps/ui/dist`. Run `npm run build:ui` and set the variable. |
+| Server API path returns the UI | It should not: `/api/*` is nested before the static fallback. Check you are running the current build. |
+| Cargo warns about a newer schema version | Open the DB with a newer Tabular build or restore a backup; the core refuses to read unknown future schemas by design. |
+| Fonts/colours look different | Only system fonts are used; rendering varies slightly by OS. Palette tokens live in `apps/ui/src/styles.css`. |
+| `npm install` fails resolving a version | Check `package.json` against `npm view <pkg> versions`; versions were pinned to the tested set on 2026-12-18. Use the committed `package-lock.json`. |
+
+## 8. Working agreements
+
+- Read `deepseek.md` first, then `docs/HANDOFF.md` and `docs/roadmap.md`.
+- Only build what the owner-approved roadmap allows; ask before adding
+  dependencies, platforms, or scope.
+- Document decisions in ADRs; update handoff and roadmap status.
+- Do the senior-developer review after every code change.

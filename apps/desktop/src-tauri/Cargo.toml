@@ -1,0 +1,20 @@
+[package]
+name = "tabular-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Tabular desktop shell for Windows and Linux."
+publish = false
+
+[lib]
+# Tauri's mobile-ready layout: `main.rs` is a tiny launcher, all app logic lives
+# in this library so it can be reused by desktop and (later) mobile targets.
+name = "tabular_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+tabular-core.workspace = true
+tauri.workspace = true

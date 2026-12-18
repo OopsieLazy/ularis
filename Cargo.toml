@@ -1,0 +1,41 @@
+# Cargo workspace for every Rust component of Tabular.
+#
+# Members:
+#   - crates/core              shared domain rules + SQLite storage
+#   - crates/server            Axum server that hosts the web/PWA build
+#   - apps/desktop/src-tauri   Tauri 2 desktop shell for Windows and Linux
+#
+# Run `cargo test --workspace` from the repository root to verify all Rust code.
+
+[workspace]
+resolver = "2"
+members = [
+  "crates/core",
+  "crates/server",
+  "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.92"
+# License is intentionally omitted until the owner chooses one (see docs/HANDOFF.md).
+
+[workspace.dependencies]
+# Shared dependencies are pinned in one place so every crate uses the same
+# versions. Path crates are listed here too to keep member manifests short.
+axum = "0.8.9"
+chrono = { version = "0.4.46", features = ["serde"] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tabular-core = { path = "crates/core" }
+tauri = { version = "2.13.1" }
+tauri-build = { version = "2.8.1" }
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["fs"] }
+tracing = "0.1.0"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+uuid = { version = "1.29.3", features = ["serde", "v7"] }

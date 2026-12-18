@@ -1,0 +1,28 @@
+{
+  "name": "tabular",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A local-first, contribution-heatmap daily task tracker.",
+  "workspaces": [
+    "apps/ui",
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev:ui": "npm run dev --workspace @tabular/ui",
+    "dev:desktop": "npm run tauri --workspace @tabular/desktop -- dev",
+    "preview:ui": "npm run preview --workspace @tabular/ui",
+    "build:ui": "npm run build --workspace @tabular/ui",
+    "build:desktop": "npm run tauri --workspace @tabular/desktop -- build",
+    "lint": "npm run lint --workspace @tabular/ui",
+    "typecheck": "npm run typecheck --workspace @tabular/ui",
+    "test:ui": "npm run test --workspace @tabular/ui",
+    "check:ui": "npm run lint && npm run typecheck && npm run test:ui && npm run build:ui",
+    "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
+    "check": "npm run check:ui && npm run check:rust",
+    "server": "cargo run -p tabular-server",
+    "server:release": "cargo run --release -p tabular-server"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

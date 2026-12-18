@@ -1,0 +1,520 @@
+/* ==========================================================================
+   Tabular — global styles
+   --------------------------------------------------------------------------
+   Design goals, in priority order:
+     1. The heatmap is the hero and must fit a compact 820 × 340 desktop window.
+     2. Calm, warm-paper light theme with one job: make green progress feel good.
+     3. Small, fast, no external fonts or images required to paint the screen.
+   All colours and sizes live in custom properties below so later milestones
+   (real data, settings, mobile layout) can adjust them in one place.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Typography: system stacks keep startup instant and work offline. */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* Surfaces and text. */
+  --bg: #f2f5f1;
+  --surface: #ffffff;
+  --ink: #17241c;
+  --muted: #586a5e;
+  /* Faint labels (months, weekdays, legend) sit on white and still need to
+     pass WCAG AA 4.5:1 for normal text: #687a6e is 4.57:1 on #ffffff. */
+  --faint: #687a6e;
+  --line: #dde5dd;
+  --line-soft: #edf2ed;
+  --accent: #1c7a44;
+
+  /* Heatmap palette: level 0 (no green) → level 4 (darkest green).
+     The steps differ in lightness as well as hue so the scale remains
+     readable for the most common forms of colour-vision deficiency. */
+  --heat-0: #e9eee8;
+  --heat-1: #b7dfc0;
+  --heat-2: #7bc58c;
+  --heat-3: #3c9e59;
+  --heat-4: #176a3b;
+
+  /* Heatmap geometry. Changing --cell and --gap here resizes the whole grid. */
+  --cell: 10px;
+  --gap: 3px;
+  --weekday-width: 24px;
+
+  --radius-card: 16px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(900px 380px at 50% -12%, #ffffff 0%, transparent 70%),
+    linear-gradient(180deg, #f4f7f3 0%, var(--bg) 100%);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Visually hidden, still read by screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   App frame
+   -------------------------------------------------------------------------- */
+
+.app {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  flex: none;
+  display: block;
+}
+
+/* Fill the brand marks from the same tokens as the heatmap so they never
+   drift apart. */
+.brand-mark rect[data-level='0'] {
+  fill: var(--heat-0);
+}
+.brand-mark rect[data-level='1'] {
+  fill: var(--heat-1);
+}
+.brand-mark rect[data-level='2'] {
+  fill: var(--heat-2);
+}
+.brand-mark rect[data-level='3'] {
+  fill: var(--heat-3);
+}
+.brand-mark rect[data-level='4'] {
+  fill: var(--heat-4);
+}
+
+.brand-copy {
+  min-width: 0;
+}
+
+.brand-copy h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand-copy p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.preview-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid #d3dfd4;
+  border-radius: 999px;
+  background: #e8efe8;
+  color: #4d6154;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Year switcher: a compact pill with two icon buttons around the year. */
+.year-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(23 36 28 / 5%);
+}
+
+.year-label {
+  min-width: 50px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: #edf3ee;
+  color: var(--ink);
+}
+
+.icon-button:active:not(:disabled) {
+  background: #e2ebe3;
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.app-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Heatmap card
+   -------------------------------------------------------------------------- */
+
+.heatmap-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(23 36 28 / 4%),
+    0 12px 28px -20px rgb(23 36 28 / 28%);
+}
+
+.heatmap {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Horizontal scrolling is the phone fallback; on desktop the grid fits. */
+.heatmap-scroll {
+  margin: -2px;
+  padding: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d4c9 transparent;
+}
+
+.heatmap-inner {
+  display: grid;
+  grid-template-columns: var(--weekday-width) auto;
+  column-gap: 8px;
+  row-gap: 6px;
+  width: max-content;
+  margin-inline: auto;
+}
+
+.heatmap-months {
+  grid-column: 2;
+  display: grid;
+  column-gap: var(--gap);
+  height: 12px;
+  color: var(--faint);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.heatmap-months span {
+  grid-row: 1;
+  width: max-content;
+  white-space: nowrap;
+}
+
+.heatmap-body {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.heatmap-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  row-gap: var(--gap);
+  flex: none;
+  width: var(--weekday-width);
+  padding-right: 1px;
+  color: var(--faint);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: var(--cell);
+  text-align: right;
+}
+
+.heatmap-weeks {
+  display: flex;
+  gap: var(--gap);
+}
+
+.heatmap-week {
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  row-gap: var(--gap);
+  flex: none;
+}
+
+.heatmap-cell {
+  display: block;
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 2.5px;
+  background: var(--heat-0);
+  transition:
+    transform 120ms ease,
+    outline-color 120ms ease;
+}
+
+.heatmap-cell[data-empty='true'] {
+  background: transparent;
+}
+
+.heatmap-cell[data-level='0'] {
+  background: var(--heat-0);
+}
+.heatmap-cell[data-level='1'] {
+  background: var(--heat-1);
+}
+.heatmap-cell[data-level='2'] {
+  background: var(--heat-2);
+}
+.heatmap-cell[data-level='3'] {
+  background: var(--heat-3);
+}
+.heatmap-cell[data-level='4'] {
+  background: var(--heat-4);
+}
+
+/* Hovering a square gently enlarges it so the small target still feels alive.
+   The native `title` tooltip explains the exact date and count. */
+.heatmap-cell:not([data-empty='true']):hover {
+  position: relative;
+  z-index: 1;
+  transform: scale(1.25);
+}
+
+/* Today's square gets an ink ring, not a different fill, so its true heat
+   level stays readable. */
+.heatmap-cell.is-today {
+  position: relative;
+  z-index: 2;
+  outline: 1.5px solid var(--ink);
+  outline-offset: 1.5px;
+}
+
+/* Footer row: today's stat on the left, colour legend on the right. */
+.heatmap-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.today-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.today-stat strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.today-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 12%);
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--faint);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.legend-label {
+  margin: 0 2px;
+}
+
+.legend-cell {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  background: var(--heat-0);
+}
+
+.legend-cell[data-level='0'] {
+  background: var(--heat-0);
+}
+.legend-cell[data-level='1'] {
+  background: var(--heat-1);
+}
+.legend-cell[data-level='2'] {
+  background: var(--heat-2);
+}
+.legend-cell[data-level='3'] {
+  background: var(--heat-3);
+}
+.legend-cell[data-level='4'] {
+  background: var(--heat-4);
+}
+
+/* --------------------------------------------------------------------------
+   Narrow windows and phones
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .app {
+    padding: 12px 10px 14px;
+    gap: 10px;
+  }
+
+  /* On very narrow phones the year switcher wraps below the brand instead
+     of hiding the "Preview data" disclaimer. */
+  .app-header {
+    flex-wrap: wrap;
+  }
+
+  .brand-copy p {
+    display: none;
+  }
+
+  .header-actions {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .preview-badge {
+    padding: 3px 7px;
+    font-size: 9px;
+  }
+
+  .heatmap-card {
+    padding: 14px 12px 12px;
+    border-radius: 14px;
+    gap: 12px;
+  }
+
+  /* When the grid is wider than the phone, let it start at the left edge so
+     the user can scroll through the year instead of seeing a clipped middle. */
+  .heatmap-inner {
+    margin-inline: 0;
+  }
+}
+
+/* Respect users who prefer less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

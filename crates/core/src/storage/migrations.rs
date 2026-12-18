@@ -1,0 +1,170 @@
+//! Forward-only schema migrations.
+//!
+//! SQLite's built-in `user_version` pragma records how many migrations have
+//! been applied. To add a migration:
+//! 1. Create `crates/core/migrations/000N_short_name.sql`.
+//! 2. Append a `Migration` entry below with the next version number.
+//! 3. Never edit a released migration; add a new one instead.
+//!
+//! Each migration runs inside a transaction together with the version bump, so
+//! a failure leaves the database exactly as it was before that migration.
+
+use rusqlite::Connection;
+
+use crate::error::CoreError;
+
+struct Migration {
+    /// Monotonically increasing number; also the resulting `user_version`.
+    version: u32,
+    /// Short description used in error messages.
+    name: &'static str,
+    /// SQL file embedded into the binary at compile time.
+    sql: &'static str,
+}
+
+const MIGRATIONS: &[Migration] = &[Migration {
+    version: 1,
+    name: "initial_schema",
+    sql: include_str!("../../migrations/0001_initial_schema.sql"),
+}];
+
+/// Highest schema version understood by this build.
+pub(crate) fn latest_version() -> u32 {
+    MIGRATIONS.last().map_or(0, |migration| migration.version)
+}
+
+/// Apply every migration newer than the database's current `user_version`.
+///
+/// Returns `UnsupportedSchema` instead of touching a database that was created
+/// by a newer version of Tabular. That can happen if someone downgrades the
+/// app; refusing is safer than misreading new columns.
+pub(crate) fn migrate(conn: &mut Connection) -> Result<(), CoreError> {
+    let current: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let latest = latest_version();
+
+    if current > latest {
+        return Err(CoreError::UnsupportedSchema {
+            found: current,
+            supported: latest,
+        });
+    }
+
+    for migration in MIGRATIONS.iter().filter(|m| m.version > current) {
+        let tx = conn.transaction()?;
+
+        tx.execute_batch(migration.sql)
+            .map_err(|source| CoreError::Migration {
+                name: migration.name,
+                version: migration.version,
+                source,
+            })?;
+
+        // The pragma does not accept a bound parameter, so rusqlite formats
+        // the integer directly. `version` is a trusted compile-time constant.
+        tx.pragma_update(None, "user_version", migration.version)?;
+        tx.commit()?;
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn migrated_connection() -> Connection {
+        let mut conn = Connection::open_in_memory().expect("open in-memory database");
+        migrate(&mut conn).expect("apply migrations");
+        conn
+    }
+
+    #[test]
+    fn fresh_database_gets_all_migrations_and_both_tables() {
+        let conn = migrated_connection();
+
+        let version: u32 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("read schema version");
+        assert_eq!(version, latest_version());
+        assert_eq!(version, 1, "update this assertion when adding a migration");
+
+        let mut stmt = conn
+            .prepare(
+                "SELECT name FROM sqlite_master
+                 WHERE type = 'table' AND name IN ('tasks', 'day_notes')
+                 ORDER BY name",
+            )
+            .expect("prepare table query");
+        let tables: Vec<String> = stmt
+            .query_map([], |row| row.get(0))
+            .expect("query tables")
+            .map(|row| row.expect("read table name"))
+            .collect();
+
+        assert_eq!(tables, vec!["day_notes".to_owned(), "tasks".to_owned()]);
+    }
+
+    #[test]
+    fn running_migrations_twice_changes_nothing() {
+        let mut conn = migrated_connection();
+
+        migrate(&mut conn).expect("second run should be a no-op");
+
+        let version: u32 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("read schema version");
+        assert_eq!(version, latest_version());
+    }
+
+    #[test]
+    fn database_from_a_newer_build_is_rejected() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory database");
+        conn.pragma_update(None, "user_version", 999)
+            .expect("simulate a future schema");
+
+        let error = migrate(&mut conn).expect_err("must refuse a newer schema");
+
+        assert!(matches!(
+            error,
+            CoreError::UnsupportedSchema { found: 999, .. }
+        ));
+    }
+
+    #[test]
+    fn schema_rejects_blank_task_titles() {
+        let conn = migrated_connection();
+
+        let result = conn.execute(
+            "INSERT INTO tasks (id, title, task_date, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![
+                "0193a5b0-0000-7000-8000-000000000002",
+                "   ",
+                "2026-12-18",
+                "2026-12-18T08:00:00Z",
+                "2026-12-18T08:00:00Z",
+            ],
+        );
+
+        assert!(result.is_err(), "a whitespace-only title must be rejected");
+    }
+
+    #[test]
+    fn schema_accepts_a_valid_task() {
+        let conn = migrated_connection();
+
+        conn.execute(
+            "INSERT INTO tasks (id, title, notes, task_date, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![
+                "0193a5b0-0000-7000-8000-000000000003",
+                "Ship the skeleton",
+                "Small, tested first commit.",
+                "2026-12-18",
+                "2026-12-18T08:00:00Z",
+                "2026-12-18T08:00:00Z",
+            ],
+        )
+        .expect("valid task should be inserted");
+    }
+}

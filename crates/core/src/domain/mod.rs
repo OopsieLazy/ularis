@@ -1,0 +1,10 @@
+//! Plain data types shared between the core, the shells, and the UI.
+//!
+//! Serialisation uses camelCase keys so the JSON consumed by the TypeScript UI
+//! looks natural (`taskDate`, `heatLevel`) without a translation layer.
+
+pub mod day_summary;
+pub mod task;
+
+pub use day_summary::DaySummary;
+pub use task::Task;

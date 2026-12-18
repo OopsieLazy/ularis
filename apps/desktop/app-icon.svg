@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    Source icon for the Tauri icon generator (run from apps/desktop):
+      npm run tauri icon app-icon.svg
+    Regenerates every platform icon in src-tauri/icons/.
+    Design: dark rounded tile with a 3×3 contribution grid in bright greens so
+    the mark stays legible at 16–32 px in taskbars and phone home screens.
+  -->
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="#17241c"/>
+  <rect x="192" y="192" width="176" height="176" rx="44" fill="#4eb36e"/>
+  <rect x="424" y="192" width="176" height="176" rx="44" fill="#ffffff" fill-opacity="0.1"/>
+  <rect x="656" y="192" width="176" height="176" rx="44" fill="#8bd9a2"/>
+  <rect x="192" y="424" width="176" height="176" rx="44" fill="#2f8552"/>
+  <rect x="424" y="424" width="176" height="176" rx="44" fill="#d2f3da"/>
+  <rect x="656" y="424" width="176" height="176" rx="44" fill="#ffffff" fill-opacity="0.1"/>
+  <rect x="192" y="656" width="176" height="176" rx="44" fill="#ffffff" fill-opacity="0.1"/>
+  <rect x="424" y="656" width="176" height="176" rx="44" fill="#4eb36e"/>
+  <rect x="656" y="656" width="176" height="176" rx="44" fill="#8bd9a2"/>
+</svg>

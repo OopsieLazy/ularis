@@ -1,0 +1,20 @@
+[package]
+name = "tabular-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Self-hosted Axum server for Tabular: API plus the hosted web/PWA UI."
+publish = false
+
+[dependencies]
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tabular-core.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tower.workspace = true

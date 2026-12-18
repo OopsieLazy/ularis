@@ -1,0 +1,261 @@
+/**
+ * Pure heatmap helpers: scoring, calendar layout, and date formatting.
+ *
+ * Nothing here touches React or the DOM, which keeps the tricky calendar math
+ * easy to test. The grid is always Sunday-first, mirroring GitHub's
+ * contribution graph, with columns as weeks and rows as weekdays.
+ *
+ * IMPORTANT: `levelForCompleted` mirrors `heat_level_for` in
+ * `crates/core/src/heatmap.rs`. The Rust function is authoritative; this copy
+ * lets the Milestone 0 preview render before the UI is connected to real data.
+ */
+
+/** Green intensity: 0 = empty, 4 = darkest. */
+export type HeatLevel = 0 | 1 | 2 | 3 | 4;
+
+/** One calendar day and how much green it deserves. */
+export interface HeatmapDay {
+  /** Local calendar date in `YYYY-MM-DD` form. */
+  date: string;
+  /** Number of tasks completed that day. */
+  completed: number;
+  /** Green intensity, always derived from `completed`. */
+  level: HeatLevel;
+}
+
+/** Every possible heat level in display order (used by the legend). */
+export const HEAT_LEVELS: readonly HeatLevel[] = [0, 1, 2, 3, 4];
+
+/** Days per week; each column in the grid contains this many cells. */
+export const DAYS_PER_WEEK = 7;
+
+/**
+ * Weekday labels shown to the left of the grid. Index 0 is Sunday to match
+ * `Date#getUTCDay()`. Empty strings are days whose label GitHub also hides to
+ * keep the row uncluttered.
+ */
+export const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const;
+
+/** Short month names for the label row above the grid. */
+const MONTH_LABELS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/** Full month names used for screen-reader and tooltip dates. */
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+/** A month label positioned at a zero-based week column. */
+export interface MonthLabel {
+  label: string;
+  column: number;
+}
+
+/** A column of the heatmap (Sunday through Saturday), padded with `null`. */
+export type HeatmapWeek = ReadonlyArray<HeatmapDay | null>;
+
+/**
+ * Convert a count of completed tasks into a heat level.
+ *
+ * Fixed thresholds (0, 1, 2–3, 4–5, 6+) mean a productive day never makes
+ * earlier days look lighter. See `crates/core/src/heatmap.rs` for the table.
+ */
+export function levelForCompleted(completed: number): HeatLevel {
+  if (completed <= 0) {
+    return 0;
+  }
+  if (completed === 1) {
+    return 1;
+  }
+  if (completed <= 3) {
+    return 2;
+  }
+  if (completed <= 5) {
+    return 3;
+  }
+  return 4;
+}
+
+/**
+ * Build a UTC Date for pure calendar math. Using UTC (not local time) avoids
+ * daylight-saving transitions adding or removing an hour and shifting a day.
+ * `setUTCFullYear` is used instead of `Date.UTC` so years below 100 still work.
+ */
+function utcDate(year: number, monthIndex: number, day: number): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  date.setUTCHours(0, 0, 0, 0);
+  return date;
+}
+
+/** Weekday of a calendar date: 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(year: number, monthIndex: number, day: number): number {
+  return utcDate(year, monthIndex, day).getUTCDay();
+}
+
+/** Number of days in a month, accounting for leap years. */
+function daysInMonth(year: number, monthIndex: number): number {
+  // Day 0 of the next month is the last day of this month.
+  return utcDate(year, monthIndex + 1, 0).getUTCDate();
+}
+
+/** True for Gregorian leap years (2024 and 2028 yes; 2100 no). */
+export function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/** Format a local calendar date as `YYYY-MM-DD`. */
+export function isoDate(year: number, monthIndex: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${pad2(monthIndex + 1)}-${pad2(day)}`;
+}
+
+/**
+ * Every calendar date in a year, in order. Example for 2026:
+ * `['2026-01-01', '2026-01-02', …, '2026-12-31']`.
+ */
+export function yearDates(year: number): string[] {
+  const dates: string[] = [];
+  for (let month = 0; month < 12; month += 1) {
+    const count = daysInMonth(year, month);
+    for (let day = 1; day <= count; day += 1) {
+      dates.push(isoDate(year, month, day));
+    }
+  }
+  return dates;
+}
+
+/** Format a `Date` using the viewer's local calendar day as `YYYY-MM-DD`. */
+export function toLocalIsoDate(date: Date): string {
+  return isoDate(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Turn `YYYY-MM-DD` into a readable label like `December 18, 2026`. */
+export function formatReadableDate(iso: string): string {
+  const [yearText, monthText, dayText] = iso.split('-');
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+
+  if (!year || !month || !day || month < 1 || month > 12) {
+    // Defensive fallback: never crash the grid over one malformed label.
+    return iso;
+  }
+
+  const monthName = MONTH_NAMES[month - 1] ?? '';
+  return `${monthName} ${day}, ${year}`;
+}
+
+/**
+ * Lay out a full year as Sunday-first week columns.
+ *
+ * - Every day from January 1 to December 31 gets exactly one cell, even when
+ *   the caller only supplies days that have activity. Missing days become
+ *   zero-completion cells, which is what the grid must show for quiet days.
+ * - `null` entries pad the days before January 1 and after December 31 so
+ *   every column has seven cells.
+ * - Levels are always recomputed from `completed`, so inconsistent input can
+ *   never paint a day with the wrong shade.
+ *
+ * A year spans 53 or 54 columns; the grid uses the actual length.
+ */
+export function buildHeatmapWeeks(
+  year: number,
+  days: readonly HeatmapDay[] = [],
+): HeatmapWeek[] {
+  const byDate = new Map(days.map((day) => [day.date, day.completed]));
+  const firstWeekday = weekdayOf(year, 0, 1);
+
+  const cells: Array<HeatmapDay | null> = Array.from(
+    { length: firstWeekday },
+    () => null,
+  );
+
+  for (const date of yearDates(year)) {
+    const completed = byDate.get(date) ?? 0;
+    cells.push({ date, completed, level: levelForCompleted(completed) });
+  }
+
+  // Pad the final week so it also has seven slots.
+  while (cells.length % DAYS_PER_WEEK !== 0) {
+    cells.push(null);
+  }
+
+  const weeks: HeatmapWeek[] = [];
+  for (let index = 0; index < cells.length; index += DAYS_PER_WEEK) {
+    weeks.push(cells.slice(index, index + DAYS_PER_WEEK));
+  }
+  return weeks;
+}
+
+/**
+ * Place short month labels above the week where each month begins.
+ * Example: 2026 starts on a Thursday, so January appears over column 0 and
+ * February (which starts on a Sunday) appears over column 5.
+ */
+export function monthLabels(year: number, weekCount: number): MonthLabel[] {
+  if (weekCount <= 0) {
+    return [];
+  }
+
+  const labels: MonthLabel[] = [];
+  let dayOffset = weekdayOf(year, 0, 1); // leading null cells before Jan 1
+
+  for (let month = 0; month < 12; month += 1) {
+    const column = Math.min(Math.floor(dayOffset / DAYS_PER_WEEK), weekCount - 1);
+    labels.push({ label: MONTH_LABELS[month] ?? '', column });
+    dayOffset += daysInMonth(year, month);
+  }
+
+  return labels;
+}
+
+/** Sum of completed tasks across every real cell (ignores padding). */
+export function countCompleted(weeks: readonly HeatmapWeek[]): number {
+  let total = 0;
+  for (const week of weeks) {
+    for (const day of week) {
+      total += day?.completed ?? 0;
+    }
+  }
+  return total;
+}
+
+/** Number of days with at least one completed task. */
+export function countActiveDays(weeks: readonly HeatmapWeek[]): number {
+  let total = 0;
+  for (const week of weeks) {
+    for (const day of week) {
+      if (day && day.completed > 0) {
+        total += 1;
+      }
+    }
+  }
+  return total;
+}
