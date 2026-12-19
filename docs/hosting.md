@@ -220,7 +220,11 @@ Do not use this for daily phone use; use A or B.
 1. Open your HTTPS (or VPN HTTPS) URL on the phone.
 2. If the server requires a token, enter it on the Tabular unlock screen. The
    token is stored in this browser only (this is separate per browser/profile;
-   clearing site data or rotating the token asks again).
+   clearing site data or rotating the token asks again). This browser/profile
+   also remembers the Large/Compact heatmap size + Today panel layout in
+   localStorage `tabular.layout` (per device, not synced; clearing site data
+   resets to Large + panel open). The custom rounded desktop window frame is
+   Tauri-only and does not appear in the browser/PWA.
 3. **Install:** in Safari use Share → **Add to Home Screen**; in Chrome/Android
    use the browser menu → **Install app / Add to Home screen**. The installed
    app opens standalone at `/` using the manifest name/icon/theme colour.

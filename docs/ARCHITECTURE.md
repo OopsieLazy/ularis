@@ -1,8 +1,9 @@
 # Architecture
 
-> **Status:** Current through **M3.5 (auto-fit Large heatmap + Large/Compact
-> toggle, 2026-12-19)**, including M2.5 adaptive heat/per-task consistency and
-> Milestone 3 hosted web/PWA (2026-12-18); architecture accepted in
+> **Status:** Current through **M3.6 (layout-state persistence + custom desktop
+> widget frame, 2026-12-19)**, including M3.5 auto-fit Large heatmap +
+> Large/Compact toggle, M2.5 adaptive heat/per-task consistency, and Milestone 3
+> hosted web/PWA (2026-12-18); architecture accepted in
 > [`decisions/0001-architecture.md`](decisions/0001-architecture.md), M1 layout in
 > [`decisions/0002-m1-task-panel-layout.md`](decisions/0002-m1-task-panel-layout.md),
 > M2 day-panel/notes/accessibility decisions in
@@ -11,10 +12,14 @@
 > [`decisions/0004-adaptive-heat-and-routine-consistency.md`](decisions/0004-adaptive-heat-and-routine-consistency.md),
 > server API/auth/PWA in
 > [`decisions/0005-m3-server-api-auth-pwa.md`](decisions/0005-m3-server-api-auth-pwa.md),
-> and heatmap auto-fit/size toggle in
-> [`decisions/0006-heatmap-auto-fit-size-toggle.md`](decisions/0006-heatmap-auto-fit-size-toggle.md).
+> heatmap auto-fit/size toggle in
+> [`decisions/0006-heatmap-auto-fit-size-toggle.md`](decisions/0006-heatmap-auto-fit-size-toggle.md),
+> layout persistence in
+> [`decisions/0007-layout-state-persistence.md`](decisions/0007-layout-state-persistence.md),
+> and the custom desktop widget frame in
+> [`decisions/0008-custom-desktop-widget-frame.md`](decisions/0008-custom-desktop-widget-frame.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
-> (M4 sync, M5 packaging, M6 hardening).
+> (M4 sync, M5 packaging, M6 hardening). M4's sync ADR is next as **0009**.
 
 ## 1. What we are building
 
@@ -71,13 +76,16 @@ rewarding — especially for people with ADHD.
 
 Two ways to use Tabular, sharing one UI and one rulebook:
 
-1. **Desktop (primary):** a standalone Tauri window. With the hideable Day
-   panel open (launch default) it is 1140 × 420 px; hiding the panel returns it
-   to 820 × 304 px (heatmap + header only). The heatmap auto-fits square cells
-   to the white card in the default **Large** mode; the separate **Compact**
-   toggle hides the panel and shrinks to 820 × 304 with the fixed 10 px grid,
-   and **Large** restores the prior panel/window state (ADR 0006). It uses a
-   local SQLite file and needs no server.
+1. **Desktop (primary):** a standalone Tauri window with a frameless,
+   transparent rounded widget frame (ADR 0008): transparent 12 px shadow margin
+   + 28 px custom title rail/controls, rounded paper card, inset hairline, and
+   punch-out side notches. Logical window size is 1164 × 464 with the Day panel
+   open (launch default), 844 × 348 with the panel hidden or heatmap Compact,
+   min 384 × 344 — the inner card keeps the approved 1140 × 420 / 820 × 304
+   working geometry. Large/Compact and Today panel state persist in
+   localStorage and restore on launch (ADR 0007); Compact uses the fixed 10 px
+   grid, Large restores prior panel/window state and auto-fits square cells to
+   the card (ADR 0006). It uses a local SQLite file and needs no server.
 2. **Phone / browser:** the self-hosted server hosts the same built UI (with PWA
    manifest/service worker/offline shell) and the `/api/v1/*` JSON API. From an
    HTTPS origin (or localhost) the phone can install it to the home screen and
@@ -99,9 +107,9 @@ keeps its own SQLite database.
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M3.5 build) | ~83.9 KB gzipped JS, ~5.9 KB gzipped CSS, 0.5 KB gzipped HTML, no web fonts |
+| Size (M3.6 build) | ~88.9 KB gzipped JS, ~6.7 KB gzipped CSS, 0.5 KB gzipped HTML, no web fonts |
 
-Responsibilities (M2.5 + M3 + M3.5):
+Responsibilities (M2.5 + M3 + M3.5 + M3.6):
 
 - Render the compact shell: header (brand, ARIA Overview/Tasks tablist, optional
   demo badge, year switcher, **Large/Compact** heatmap-size toggle and
@@ -115,6 +123,23 @@ Responsibilities (M2.5 + M3 + M3.5):
   Compact mode keeps CSS-root 10 px / 3 px. The size toggle hides the panel and
   requests the compact window in Compact, restores remembered panel/window in
   Large; Today and selecting a day exit Compact when the panel needs to show.
+- **Layout persistence (ADR 0007):** `layoutPreference.ts` reads/writes one
+  validated localStorage entry (`tabular.layout` = `{heatmapSize, panelOpen}`)
+  with defaults Large + panel open and safe fallbacks when storage is blocked or
+  data corrupt. `App` initializes from it, saves on change, and requests the
+  compact desktop window once on launch when the stored layout is Compact or
+  panel-hidden; Large + panel-open makes no extra resize IPC. Selected year/day,
+  note editor, and active tab still reset on launch.
+- **Desktop-only widget frame (ADR 0008):** when `backend.mode === 'local'`,
+  `App` wraps content in `.desktop-stage` > `.app.app--desktop`, renders
+  `DesktopTitlebar` (28 px labelled region with drag zone `data-tauri-drag-region
+  ="deep"` and accessible Minimize / Maximize↔Restore / Close buttons) and 8
+  decorative pointer-only `DesktopResizeHandles` (4 px edges / 8 px corners),
+  tracks maximized state via `subscribeDesktopWindowMaximized`, and adds
+  `html.desktop-shell` (also synchronously in `main.tsx`) so CSS makes the window
+  body transparent, draws the rounded card/inset ring/drop-shadow/side-notch
+  mask, and switches maximized mode edge-to-edge. Browser/PWA/demo never render
+  these wrappers or classes.
 - **Tasks tab:** per-routine consistency cards (all-time %, Last 30 days,
   Current/Best streak, full-year binary mini heatmap, inline rename, two-step
   archive confirmation, add-daily-task input) backed by routine data loaded only
@@ -144,9 +169,12 @@ Key files:
 
 | Path | Purpose |
 | --- | --- |
-| `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / `heatmapSize` / remembered `panelOpen` state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard and asks shell for 1140×420 ↔ 820×304 |
+| `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / persisted `heatmapSize`+`panelOpen` state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard; desktop frame/titlebar/resize-handle integration; asks shell for open/compact sizes |
 | `src/Root.tsx` | Runtime entry: HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry) then `<App />` |
-| `src/main.tsx` | React mount + production browser-only service-worker registration |
+| `src/main.tsx` | React mount, synchronous Tauri `desktop-shell` class + production browser-only service-worker registration |
+| `src/features/layout/layoutPreference.ts` | Validated localStorage `tabular.layout` load/save/parse helpers (Large+panel default/fallback) |
+| `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription); safe no-ops outside Tauri |
+| `src/features/window/DesktopFrame.tsx` | `DesktopTitlebar` (drag zone + window controls) and `DesktopResizeHandles` presentational components |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
 | `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`), auto-fit geometry (`fitHeatmapMetrics`, `HeatmapSize`)/calendar helpers, weekday names, day arithmetic |
 | `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input, cards, rename, two-step archive confirm |
@@ -164,9 +192,9 @@ Key files:
 | `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, routine generation/consistency, adaptive summaries |
 | `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
-| `src/styles.css` | Design tokens, layout, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
+| `src/styles.css` | Design tokens, layout, desktop widget frame/mask/notches/titlebar/window controls/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 98 tests across 9 files (helpers incl. fit metrics, hooks, heatmap component sizing, backend HTTP/demo, Root token gate, App flows incl. size toggle, axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 109 tests across 11 files (helpers incl. fit metrics/layout preference, hooks, heatmap component sizing, backend HTTP/demo, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -181,19 +209,24 @@ were removed in M1; no placeholder data ships in the app.
 | Item | Value |
 | --- | --- |
 | Stack | Tauri 2.13 (Rust), WebView2 on Windows, WebKitGTK on Linux |
-| Window | 1140 × 420 default with Day panel open; 820 × 304 when panel hidden or heatmap Compact; min 360 × 300, resizable |
-| Local data | `tabular.db` in the OS app-data folder for `com.tabular.desktop` |
-| UI permissions | `core:default` only — no shell, fs, or network plugins |
+| Window | Frameless transparent rounded widget window (`decorations:false`, `transparent:true`, `shadow:false`): **1164 × 464** logical default with Day panel open; **844 × 348** when panel hidden or heatmap Compact; min **384 × 344**, resizable. Card is 1140×440 / 820×324 with 12 px transparent margin + 28 px title rail, preserving 1140×420 / 820×304 content geometry. |
+| Local data | `tabular.db` in the OS app-data folder for `com.tabular.desktop`; layout preference in WebView2 localStorage (`tabular.layout`) |
+| UI permissions | `core:default` plus exactly five window actions for the custom frame: `allow-start-dragging`, `allow-start-resize-dragging`, `allow-minimize`, `allow-toggle-maximize`, `allow-close`. No fs/shell/network/plugin permissions. |
 
-Current startup flow (Milestone 2):
+Current startup flow (M3.6):
 
-1. Tauri creates the main window (1140 × 420 default) and loads the embedded
-   `apps/ui/dist`.
+1. Tauri creates the frameless transparent main window (1164 × 464 logical
+   default, `decorations:false`, `transparent:true`, `shadow:false`) and loads
+   the embedded `apps/ui/dist`.
 2. `setup` resolves the app-data directory, creates it, and opens
    `tabular.db` through `tabular_core::Database::open`, which runs migrations.
 3. The connection is stored in Tauri managed state as `AppState { db:
    Mutex<Database> }` and lives for the whole app session. If opening or
    migrating fails, startup stops before a broken window is shown.
+4. `main.tsx` adds `html.desktop-shell` before React paints; `App` reads
+   `tabular.layout`; if stored layout is Compact or panel-hidden it asks
+   `set_task_panel_open(false)` once to restore the 844 × 348 window; Large +
+   panel-open uses the launch default directly.
 
 Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 
@@ -212,7 +245,7 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `create_routine({ title, startDate })` | `create_routine` | Creates daily routine + materializes start day |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
 | `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
-| `set_task_panel_open({ open })` | window API | Resizes to 1140 × 420 (open) or 820 × 304 (closed) |
+| `set_task_panel_open({ open })` | window API | Resizes to 1164 × 464 (open) or 844 × 348 (closed) outer logical widget window |
 
 `list_tasks` uses `Database::list_day_tasks(date)` so listing a day
 materializes that day's routine occurrences before returning active tasks; the
@@ -226,14 +259,19 @@ paths or SQL details never reach the UI. `parse_date` / `parse_task_id` reject
 malformed transport values before calling core.
 
 > Window sizes are defined in two places that must stay in sync:
-> `WINDOW_COMPACT` / `WINDOW_WITH_PANEL` in
-> `apps/desktop/src-tauri/src/lib.rs` and the default `width`/`height` in
-> `tauri.conf.json`.
+> `WINDOW_COMPACT = (844.0, 348.0)` / `WINDOW_WITH_PANEL = (1164.0, 464.0)` in
+> `apps/desktop/src-tauri/src/lib.rs` and the default `width`/`height` (plus
+> min sizes) in `tauri.conf.json`, together with the CSS widget margin (12 px)
+> and title rail (28 px) in `styles.css`. Browser/PWA layout is unaffected.
 
 Security posture:
 
-- `capabilities/default.json` grants only core window permissions to the
-  `main` window. Add permissions only when a feature truly needs them.
+- `capabilities/default.json` grants `core:default` plus five narrow window
+  permissions for the custom titlebar/resize controls (`start-dragging`,
+  `start-resize-dragging`, `minimize`, `toggle-maximize`, `close`) to the
+  `main` window. No filesystem, shell, network, or plugin permissions; window
+  wrappers in `desktopWindow.ts` no-op outside Tauri and catch failures. Add
+  permissions only when a feature truly needs them (ADR 0008).
 - Production CSP (`app.security.csp`) allows only self-hosted assets, Tauri IPC
   (`ipc:` / `http://ipc.localhost`), and inline styles (needed for grid
   positioning). `devCsp` is looser because Vite injects an inline React Refresh
@@ -452,7 +490,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │   ├── desktop/                 Tauri 2 shell
 │   │   ├── app-icon.svg         Icon source for `tauri icon`
 │   │   └── src-tauri/
-│   │       ├── capabilities/    Tauri v2 permissions (default: core only)
+│   │       ├── capabilities/    Tauri v2 permissions (core:default + 5 window chrome actions)
 │   │       ├── icons/           Generated platform icons (committed)
 │   │       ├── src/             main.rs launcher + lib.rs (state + task commands)
 │   │       ├── tauri.conf.json  Window, CSP, build hooks, bundle metadata
@@ -460,16 +498,18 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │   └── ui/                      Shared React UI (desktop + web/PWA)
 │       ├── public/              favicon.svg, manifest.webmanifest, sw.js, offline.html, icons/ (192/512)
 │       ├── src/
-│       │   ├── App.tsx          Shell, Overview/Tasks tabs, follow-today/year/panel state, heatmap + Day panel/board
+│       │   ├── App.tsx          Shell, tabs, follow-today/year/panel/layout state, heatmap + Day panel/board, desktop frame integration
 │       │   ├── Root.tsx         HTTP token gate + unreachable retry before App mounts
-│       │   ├── main.tsx         React mount + production browser SW registration
-│       │   ├── data/            TaskBackend contracts (tasks, notes, routines), Tauri/HTTP/demo adapters, errors
-│       │   ├── features/heatmap/  Keyboard grid + tooltip + pure adaptive/calendar helpers
+│       │   ├── main.tsx         React mount + Tauri desktop-shell class + production browser SW registration
+│       │   ├── data/            TaskBackend contracts/adapters, desktopWindow.ts Tauri window wrappers, errors
+│       │   ├── features/heatmap/  Keyboard grid + tooltip + pure adaptive/calendar/fit-metrics helpers
+│       │   ├── features/layout/   layoutPreference.ts localStorage load/save/parse for Large/Compact+panel
+│       │   ├── features/window/   DesktopFrame.tsx custom titlebar + resize handles
 │       │   ├── features/routines/ ConsistencyBoard, RoutineHeatmap, useRoutineData
 │       │   ├── features/tasks/    DayPanel, task hooks, useDayNote, past-day task loader
 │       │   ├── features/notes/    Collapsible DayNoteEditor
 │       │   ├── features/time/     Midnight rollover helpers + useToday
-│       │   └── styles.css       Design tokens + all layout, tabs/board, token gate, phone rules
+│       │   └── styles.css       Design tokens + layout, desktop widget frame/notches/titlebar, tabs/board, token gate, phone rules
 │       ├── index.html
 │       └── vite.config.ts       Vite + Vitest config (port 1420 for Tauri)
 ├── crates/
@@ -602,6 +642,33 @@ App state
   Tasks tab → resize(true); return Overview → resize(compact ? false : panelOpen)
 ```
 
+### M3.6 — layout persistence + custom desktop widget frame (implemented)
+
+```
+Layout preference (shared UI, browser/PWA + Tauri WebView2 profile)
+  localStorage['tabular.layout'] = {"heatmapSize":"large"|"compact","panelOpen":bool}
+  App lazy init ──▶ parse/validate per field; missing/corrupt/blocked → {large, true}
+  state change  ──▶ saveLayoutPreference
+  launch        ──▶ if stored compact || !panelOpen → backend.setTaskPanelOpen(false) once
+                    (Large + panel-open uses Tauri launch default; no resize IPC)
+  not persisted: selected year/day, note editor expansion, active tab
+
+Desktop frame (only backend.mode === 'local'; browser/PWA untouched)
+  main.tsx: isTauriRuntime() → html.desktop-shell (synchronous before React paints)
+  App
+    isDesktopShell ──▶ html.desktop-shell toggle + subscribeDesktopWindowMaximized
+    render .desktop-stage > .app.app--desktop
+      ├─ DesktopTitlebar: role=region "Window title bar"
+      │    drag zone data-tauri-drag-region="deep" (grip + Tabular, aria-hidden)
+      │    Window controls group: Minimize / Maximize↔Restore / Close buttons
+      │      └─ desktopWindow.ts → @tauri-apps/api/window (permissions: 5 actions)
+      ├─ DesktopResizeHandles: 8 aria-hidden divs (4 px edges/8 px corners) unless maximized
+      ├─ app-header + app-main (unchanged browser shell content)
+      └─ CSS mask-image radial notches at y=34 -> transparent stage -> desktop show-through
+  toggle maximize ──▶ window maximize/unmaximize + onResized/isMaximized
+    data-maximized=true ──▶ stage margin/shadow off; card radius/mask/inset ring off; handles removed
+```
+
 ### Milestone 3 — hosted web/PWA (implemented)
 
 ```
@@ -665,8 +732,11 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
   errors. Register it with `invoke_handler`. Do not add permissions/plugins
   unless required.
 - **Add a UI feature:** pure helpers go in the feature folder with colocated
-  tests; use design tokens in `styles.css`; keep the 820 × 304 compact layout
-  and the heatmap's priority.
+  tests; use design tokens in `styles.css`; keep the compact content layout
+  (browser 820 × 304 working geometry; desktop widget window 844 × 348) and the
+  heatmap's priority, and keep desktop-only frame code scoped to
+  `html.desktop-shell` / `backend.mode === 'local'` so browser/PWA stays
+  unchanged.
 - **Add an endpoint:** nest under `/api/v1`; validate input; return JSON errors;
   add an integration test; document auth requirements.
 
@@ -675,9 +745,10 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.6; **M0–M3 + owner-directed M2.5/M3.5 Done**; Sync at M4 next; Packaging M5; Hardening M6 | M4 Sync approved, not started (ADR 0007 first) |
-| M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; window 1140 × 420 open, 820 × 304 hidden; Overview/Tasks tabs (Tasks uses full width) | **Implemented** (ADR 0002/0003/0004) |
-| Heatmap sizing | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/requests 820×304 while remembering `panelOpen`; Today toggle unchanged | **Implemented** (ADR 0006); height-fill/zoom and persistence deferred |
+| Roadmap status | Approved v0.7; **M0–M3 + owner-directed M2.5/M3.5/M3.6 Done**; Sync at M4 next; Packaging M5; Hardening M6 | M4 Sync approved, not started (next ADR is 0009) |
+| M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×464 open / 844×348 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
+| Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
+| Desktop window chrome | Frameless transparent rounded widget window with custom drag title rail, accessible min/max/restore/close buttons, 8 pointer resize handles, inset ring, punch-out side notches; desktop-only; five window capability permissions; frame commit separately revertible | **Implemented** (ADR 0008); Linux frameless/transparency and native drag/resize playtest pending |
 | Adaptive heat + routines | Year-peak adaptive scale with floor 8; daily recurring tasks materialized as ordinary tasks + Tasks consistency grids; archive permanent | **Implemented** (ADR 0004); weekly/custom cadence deferred |
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |

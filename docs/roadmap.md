@@ -22,6 +22,15 @@
 > window to the heatmap-only 820 × 304 size while Large restores the prior
 > window/panel state.
 >
+> Owner-directed addition in v0.7 (2026-12-19 prompt): **persist the layout
+> state** (Large/Compact + Today panel open/closed across relaunches; ADR 0007)
+> and **custom rounded desktop widget window frame** (frameless transparent
+> rounded card, drag title rail with integrated minimize/restore/close, inset
+> hairline, punch-out side notches; ADR 0008) were added as M3.6. Layout
+> persistence was committed first (`9495760`) and the visual desktop-frame
+> experiment committed separately afterward (`4b356d7`) so the frame can be
+> reverted without losing remembered layout state.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -34,6 +43,7 @@
 | M2.5 | Adaptive heat & per-task consistency (owner-directed) | GitHub-like relative colour scale + Tasks tab consistency grid per daily task | **Done** (2026-12-18) |
 | M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | **Done** (2026-12-18) |
 | M3.5 | Heatmap auto-fit & size toggle (owner-directed) | Large square-cell heatmap fills the card; Large/Compact toggle with compact window | **Done** (2026-12-19) |
+| M3.6 | Layout persistence & custom desktop widget frame (owner-directed) | Remember Large/Compact + Today panel across launches; frameless rounded punch-out desktop window with custom title rail/controls | **Done** (2026-12-19) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
@@ -429,7 +439,98 @@ prior window/panel state. The Today panel toggle keeps its existing job.
 **Deliberately out of scope / follow-ups:** rectangular height-filling cells,
 zoom/pan beyond the existing phone horizontal scroller, persisting Large/Compact
 preference across launches, new desktop window dimensions (reuse 1140 × 420 /
-820 × 304). M4 sync's future ADR is now number **0007**.
+820 × 304). M4 sync's future ADR is now number **0009** (after 0007 layout
+persistence and 0008 desktop widget frame).
+
+---
+
+## M3.6 — Layout persistence & custom desktop widget frame ✅ Done (2026-12-19, owner-directed)
+
+**Goal (owner request in the 2026-12-19 prompt):** keep the Large/Compact and
+Today-panel layout states across relaunches, and restyle the desktop OS window
+chrome as a rounded widget with a punch-out-card border. Owner explicitly asked
+for a commit checkpoint before the window-chrome experiment so it can be
+reverted if not desired.
+
+**Owner choices from focused questions:** persist **layout state** (Large/Compact
++ Today panel open/closed; launch opens matching window size; year follows
+today, selected day/note/tab reset; Overview launches). The "OS taskbar" request
+meant a **custom desktop window frame** (frameless rounded widget window,
+custom draggable title rail with minimize/maximize/close, punch-out border), not
+an in-app dock; the border style is a **notched outer frame** (rounded outer
+card + inset border/shadow + subtle side cutouts in the existing green/paper
+palette).
+
+**Delivered**
+
+- [x] Checkpoint ordering: existing M3.5 state saved at `4a4ed76`; layout
+  persistence committed separately at `9495760` (ADR 0007); visual frame
+  experiment committed separately at `4b356d7` (ADR 0008). Reverting `4b356d7`
+  returns to the native-titlebar build while keeping remembered layout state.
+- [x] **Layout persistence (ADR 0007):** localStorage `tabular.layout` JSON
+  `{heatmapSize, panelOpen}`; safe per-field parsing + fallback to Large/panel
+  open on missing/corrupt/blocked storage; App lazy init + save effect; on
+  desktop relaunch requests `setTaskPanelOpen(false)` once only when stored
+  layout is Compact or panel hidden (Large+open uses launch default with no
+  extra IPC); tests for helper round-trip/fallback/blocked storage and 3 App
+  relaunch/persistence tests.
+- [x] **Custom desktop window frame (ADR 0008):** Tauri window
+  `decorations:false, transparent:true, shadow:false`, logical sizes updated to
+  **1164×464** with-panel / **844×348** compact / min **384×344** plus synced
+  Rust constants so inner content keeps the approved 1140×420 / 820×304 working
+  geometry (card 1140×440 / 820×324; main 1104×340 / 784×224). `desktopWindow.ts`
+  wrappers over `@tauri-apps/api/window` (minimize, toggle-maximize +
+  isMaximized, close, startResizeDragging, onResized) with minimal window
+  capability permissions (`start-dragging`, `start-resize-dragging`, `minimize`,
+  `toggle-maximize`, `close`) and no new Rust commands/plugins/network/CSP.
+- [x] **`DesktopTitlebar` + `DesktopResizeHandles`:** 28 px title rail (region
+  "Window title bar") with decorative grip + Tabular text in a
+  `data-tauri-drag-region="deep"` drag zone (built-in drag + double-click
+  maximize), labelled Minimize/Maximize↔Restore/Close buttons with focus/hover
+  states, and 8 invisible pointer-only resize handles (4 px edges / 8 px corners)
+  omitted when maximized. Rendered only when `backend.mode==='local'` (Tauri);
+  browser/PWA/demo layout unchanged.
+- [x] **Rounded punch-out card styling:** `html.desktop-shell` transparent
+  body; `.desktop-stage` 12 px transparent margin + CSS drop-shadow;
+  `.app.app--desktop` paper card radius 22 px with inset ring box-shadow (no
+  layout-consuming border), two 8 px semicircular side notches at y=34 px via
+  CSS mask `mask-composite: intersect` (fallback keeps card visible), inset
+  hairline `::after` clipped at notches, maximized edge-to-edge mode, and
+  desktop-shell flex overrides keeping compact card filling correctly under
+  the ≤920 px browser breakpoint. `main.tsx` adds desktop-shell class
+  synchronously in Tauri to avoid background flash.
+- [x] **Accessibility/tests:** 4th axe scan for desktop frame (caught window
+  controls needing a landmark region, fixed with title rail `role="region"
+  aria-label="Window title bar"`; zero violations with color-contrast
+  disabled). New DesktopFrame tests (3) + App desktop-shell test (1). Full suite
+  **109 UI tests across 11 files**; Rust unchanged **62 core + 5 desktop + 12
+  server + 3 doctests**; lint/typecheck/fmt/clippy clean; `npm run check` passed.
+  Build **88.90 KB gzip JS / 6.69 KB gzip CSS / 0.50 KB gzip HTML** (budgets
+  100/20 met; JS grew ~5 KB from M3.5 due persistence + @tauri window API —
+  monitor M4/M6 headroom).
+- [x] **Runtime verification (real Tauri/WebView2):** debug binary launched with
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` and
+  driven via CDP + WinAPI: initial 1164×464 geometry exact; Maximize →
+  1920×1040 work area with `data-maximized=true`, handles removed, label
+  Restore; Restore → 1164×464; drag-region double-click maximizes; Minimize →
+  `IsIconic=true`; Compact → 844×348/card 820×324/main 784×224, saved layout;
+  relaunch restores compact 844×348; Large → 1164×464 with panel; Close exits
+  process; no console errors. Seeded real `PrintWindow` captures composited
+  over neutral gradient/clip for `docs/assets/today-panel.png` and refreshed
+  `docs/assets/compact-heatmap.png`; seeded DB removed; final clean binary
+  launched from empty DB (1164×464) and left running for owner playtest.
+- [x] Docs: ADR 0007, ADR 0008, roadmap v0.7, README, ARCHITECTURE, UX,
+  development, HANDOFF, review `2026-12-19-layout-and-widget-frame-review.md`,
+  verify-tabular skill.
+
+**Known gaps / out of scope:** native pointer drag-move and edge/corner
+drag-resize not automated (callbacks/permissions tested, double-click maximize
+runtime verified; owner playtest covers); PrintWindow cannot capture alpha so
+screenshots were composited, actual desktop transparency relies on Tauri
+`transparent:true` + transparent CSS (owner visual check in running app); Linux
+frameless/transparent compositing unverified; layout preference per device
+(localStorage, not synced), Compact/panel-hidden relaunch shrinks after first
+mount; M4 sync's ADR is now **0009**.
 
 ---
 
@@ -525,3 +626,4 @@ Linux builds.
 | 2026-12-18 | **v0.4:** M2 completed and verified (day notes, day detail, keyboard heatmap/tooltip, midnight rollover, responsive/a11y pass). M3 is next. | Agent (owner said "continue on to next"); M3 remains approved/not started |
 | 2026-12-18 | **v0.5:** Owner requested adaptive GitHub-like heat scaling and a Tasks tab with per-task consistency heatmaps ("Go"), recorded as M2.5 owner-directed addition (ADR 0004). M2.5 and M3 completed and verified; M4 Sync is next. | Owner (2026-12-18 prompt); M2.5/M3 implemented and verified by agent |
 | 2026-12-19 | **v0.6:** Owner approved the current build and requested scaling the heatmap large within the white card plus a toggle for smaller heatmap/window. Focused answers chose auto-fit square cells + separate Large/Compact toggle (Compact hides panel and shrinks to 820 × 304; Large restores prior window/panel state; Today toggle unchanged). Recorded as owner-directed M3.5 (ADR 0006), implemented and verified; M4 Sync remains next. | Owner (2026-12-19 prompt + sizing answers); M3.5 implemented and verified by agent |
+| 2026-12-19 | **v0.7:** Owner requested keeping Large/Compact + panel layout states across relaunches and a stylized rounded-widget desktop OS frame with a punch-out-card border, explicitly asking for a checkpoint commit before the frame experiment. Focused answers chose layout-state persistence (Large/Compact + Today panel, matching launch window size) and a custom frameless rounded desktop window with a notched outer frame. Recorded as owner-directed M3.6 (ADR 0007 layout persistence, ADR 0008 desktop frame); committed separately (persistence `9495760`, frame `4b356d7`) and verified. M4 Sync remains next; its future ADR is 0009. | Owner (2026-12-19 prompt + frame/layout answers); M3.6 implemented and verified by agent |

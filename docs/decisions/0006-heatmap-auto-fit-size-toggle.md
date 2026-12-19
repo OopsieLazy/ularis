@@ -195,8 +195,9 @@ Today) and the page stays exactly 360 px wide.
   week layout).
 - Remembering preferred size/panel state across launches can be considered with
   M6 settings hardening.
-- M4 sync work should start with ADR 0007 (number shifted because this ADR took
-  0006).
+- M4 sync work should start with ADR **0009** (number shifted because 0006 is
+  this sizing ADR, 0007 layout persistence, and 0008 the custom desktop widget
+  frame).
 
 ## Verification
 
