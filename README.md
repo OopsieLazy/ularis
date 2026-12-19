@@ -22,10 +22,11 @@ people with ADHD.
 > small 10 px grid + heatmap-only compact window (restoring the prior
 > panel/window state on Large). Both the heatmap size and Today panel state are
 > remembered across relaunches, and the desktop app now wears a frameless
-> rounded widget window with a custom drag title rail, integrated window
-> controls, and a punch-out-card border with side notches. **Milestone 4 — sync
-> — is next** (approved, not started). Roadmap: M0–M3 + M2.5/M3.5/M3.6 done;
-> M4–M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
+> rounded widget window with header-integrated minimize/maximize-restore/close
+> controls on the same top line as the other buttons and a clean rounded card
+> border/inset hairline/shadow. **Milestone 4 — sync — is next** (approved, not
+> started). Roadmap: M0–M3 + M2.5/M3.5/M3.6 done; M4–M6 approved. See
+> [`docs/roadmap.md`](docs/roadmap.md).
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -36,12 +37,13 @@ people with ADHD.
 
 _Top: real desktop app (Tauri + local SQLite, seeded temporarily for the
 screenshot, `PrintWindow` capture composited over a neutral backdrop to show
-the transparent rounded margins/notches) with the custom widget title rail,
-punch-out side notches, Overview/Tasks tabs, Large auto-fit adaptive heatmap,
-Large/Compact + Today toggles, and Today panel with DAILY routine occurrences.
-Bottom left: the Tasks consistency board served by the real hosted server;
-bottom right: the hosted PWA at 360 px phone width. The unchanged browser/PWA
-header has no custom desktop titlebar. See also the refreshed Compact widget
+the transparent rounded margins) with the frameless rounded card, logo left and
+all controls on one top line — Overview/Tasks tabs, year switcher, Large/Compact
++ Today toggles, and integrated Minimize/Maximize/Close pill — Large auto-fit
+adaptive heatmap, and Today panel with DAILY routine occurrences. Bottom left:
+the Tasks consistency board served by the real hosted server; bottom right: the
+hosted PWA at 360 px phone width. The unchanged browser/PWA header has no
+desktop window-control pill or card frame. See also the refreshed Compact widget
 capture (`docs/assets/compact-heatmap.png`), token gate, and phone Tasks board
 in [`docs/assets/`](docs/assets/)._
 
@@ -49,17 +51,20 @@ in [`docs/assets/`](docs/assets/)._
 
 - **Standalone desktop app (Windows; Linux build target):** Tauri 2 window with
   an embedded local SQLite database. No browser tab and no server required.
-  Opens as a frameless rounded widget window (**1164 × 464** logical with the
-  12 px transparent shadow margin + 28 px title rail; **844 × 348** compact /
-  panel-hidden; min 384 × 344), preserving the approved **1140 × 420** (panel
-  open) / **820 × 304** (compact) content working geometry.
-  - **Custom rounded widget frame (M3.6, ADR 0008):** transparent window with
-    a floating paper card (rounded 22 px, soft CSS drop shadow), die-cut inset
-    hairline border, two subtle punch-out side notches at the titlebar seam,
-    slim draggable title rail (grip dots + "Tabular" + integrated
-    minimize/maximize-restore/close controls; double-click rail to maximize),
-    and invisible edge/corner drag-resize handles. Maximized mode fills the
-    work area edge-to-edge; browser/PWA keeps normal browser chrome. Desktop
+  Opens as a frameless rounded widget window (**1164 × 444** logical with the
+  12 px transparent shadow margin; **844 × 328** compact / panel-hidden; min
+  384 × 324), preserving the approved **1140 × 420** (panel open) / **820 × 304**
+  (compact) content working geometry.
+  - **Rounded widget frame with header-integrated controls (M3.6, ADR 0008
+    amended):** transparent window with a floating paper card (rounded 22 px,
+    soft CSS drop shadow), inset hairline/ring border, and no separate title
+    rail or notches. The existing header is the draggable title row: logo left,
+    then tabs/year/Large-Compact/Today, then a matching pill of circular
+    Minimize / Maximize↔Restore / Close buttons on the same line with the same
+    spacing/styling; drag the brand/empty header area to move and double-click
+    it to maximize. Invisible edge/corner drag-resize handles keep the frameless
+    window resizable; maximized mode fills the work area edge-to-edge.
+    Browser/PWA keeps normal browser chrome with no window-control pill. Desktop
     window permissions are limited to five window actions; CSP unchanged.
 - **Heatmap is the hero:**
   - 53/54 Sunday-first week columns, month + weekday labels, five-step green
@@ -182,9 +187,9 @@ apps/ui (React + TS + Vite)
   per-routine consistency stats + year grids).
 - **Desktop (`apps/desktop`, Tauri 2):** `Mutex<Database>` managed state, thin
   commands returning sanitised errors, frameless transparent rounded widget
-  window (1164 × 464 ↔ 844 × 348 logical; custom titlebar/resize handles;
-  content geometry preserved), capability restricted to `core:default` plus five
-  narrow window-control permissions.
+  window (1164 × 444 ↔ 844 × 328 logical; header-integrated window controls +
+  drag region, resize handles; content geometry preserved), capability
+  restricted to `core:default` plus five narrow window-control permissions.
 - **Server (`crates/server`, Axum):** `AppState` with `Mutex<Database>` used
   through `spawn_blocking`; token auth + rate limit + Origin/Host guard; strict
   security headers/CSP; JSON API for tasks/days/notes/routines; built UI/PWA
@@ -193,8 +198,8 @@ apps/ui (React + TS + Vite)
   [`docs/hosting.md`](docs/hosting.md).
 - **UI (`apps/ui`):** shared React interface, runtime transport selection,
   token gate, auto-fit adaptive heatmap with Large/Compact toggle + persisted
-  layout preference, Tauri-only desktop titlebar/resize handles, Tasks
-  consistency board, daily notes, keyboard accessibility, PWA assets.
+  layout preference, Tauri-only header window-control pill/resize handles,
+  Tasks consistency board, daily notes, keyboard accessibility, PWA assets.
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and ADRs
 [0001](docs/decisions/0001-architecture.md),
@@ -245,7 +250,7 @@ npm run check
 #   (62 core + 5 desktop + 12 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **88.90 KB gzip JS / 6.69 KB gzip CSS / 0.50 KB
+Current production UI build: **88.85 KB gzip JS / 6.40 KB gzip CSS / 0.49 KB
 gzip HTML** (budgets: 100 KB JS / 20 KB CSS). Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
 `~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at
@@ -275,14 +280,15 @@ databases are never committed.
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
 - [`docs/decisions/0006-heatmap-auto-fit-size-toggle.md`](docs/decisions/0006-heatmap-auto-fit-size-toggle.md) — auto-fit square-cell heatmap + Large/Compact toggle/window behavior
 - [`docs/decisions/0007-layout-state-persistence.md`](docs/decisions/0007-layout-state-persistence.md) — remembering Large/Compact + Today panel layout across launches
-- [`docs/decisions/0008-custom-desktop-widget-frame.md`](docs/decisions/0008-custom-desktop-widget-frame.md) — frameless rounded desktop widget frame, custom titlebar/controls/notches
+- [`docs/decisions/0008-custom-desktop-widget-frame.md`](docs/decisions/0008-custom-desktop-widget-frame.md) — frameless rounded desktop widget frame, header-integrated controls, card styling (amended after owner follow-up)
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current state, verification, next step
 - [`docs/reviews/2026-12-18-m3-hosted-pwa-review.md`](docs/reviews/2026-12-18-m3-hosted-pwa-review.md) — senior review of M2.5 + M3
 - [`docs/reviews/2026-12-19-heatmap-sizing-review.md`](docs/reviews/2026-12-19-heatmap-sizing-review.md) — senior review of M3.5 sizing/toggle follow-up
-- [`docs/reviews/2026-12-19-layout-and-widget-frame-review.md`](docs/reviews/2026-12-19-layout-and-widget-frame-review.md) — senior review of M3.6 layout persistence + custom desktop widget frame
+- [`docs/reviews/2026-12-19-layout-and-widget-frame-review.md`](docs/reviews/2026-12-19-layout-and-widget-frame-review.md) — senior review of M3.6 layout persistence + initial desktop widget frame
+- [`docs/reviews/2026-12-19-frame-header-integration-review.md`](docs/reviews/2026-12-19-frame-header-integration-review.md) — follow-up senior review: header-integrated window controls, no notches, reclaimed geometry
 
 ## License
 

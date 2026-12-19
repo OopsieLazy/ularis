@@ -23,7 +23,7 @@ Expected (as of M3.6 + M3.5 + M3 + M2.5):
 - Vitest: all tests pass (109 across 11 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M3.6: 88.90 KB JS / 6.69 KB CSS / 0.50 KB HTML gzip; ~11 KB JS headroom)
+  (M3.6 final: 88.85 KB JS / 6.40 KB CSS / 0.49 KB HTML gzip; ~11 KB JS headroom)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
 - `cargo test --workspace`: pass (62 core + 5 desktop + 12 server + 3 doctests)
@@ -57,22 +57,26 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
 3. Confirm there is **no** "Demo · not saved" badge (real backend is active) and
    the header shows **Overview / Tasks** tabs plus **Large / Compact** and
    **Today** controls on Overview. Inside the Tauri window the app should be
-   wrapped in the custom frameless rounded widget frame: 12 px transparent
-   margin, 22 px paper card with soft CSS shadow, inset hairline, two subtle
-   desktop-showing punch-out side notches at the titlebar seam, and a 28 px
-   title rail with grip dots + "Tabular" + Minimize / Maximize / Close controls.
-   Large + panel-open logical window is **1164 × 464** (card 1140 × 440, main
-   1104 × 340); Compact/panel-hidden is **844 × 348** (card 820 × 324, main
-   784 × 224). In default Large mode the heatmap's square cells should fill the
-   white card width with no horizontal scrollbar (~11.66 px cells / 2 px gap);
-   some vertical whitespace remains by design (owner chose square width-fit, ADR
-   0006). Browser/PWA has no title rail/frame wrapper.
+   wrapped in the custom frameless rounded card widget: 12 px transparent margin,
+   22 px paper card with soft CSS shadow, inset ring/hairline, **no** separate
+   title rail or notch cutouts. The existing header is the top row — logo left,
+   tabs/year/Large-Compact/Today, then a matching pill of circular **Minimize /
+   Maximize / Close** buttons at the far right (same vertical center, no overlap
+   or overflow at Large or Compact). Large + panel-open logical window is
+   **1164 × 444** (card 1140 × 420, main 1104 × 340); Compact/panel-hidden is
+   **844 × 328** (card 820 × 304, main 784 × 224). In default Large mode the
+   heatmap's square cells should fill the white card width with no horizontal
+   scrollbar (~11.66 px cells / 2 px gap); some vertical whitespace remains by
+   design (owner chose square width-fit, ADR 0006). Browser/PWA has no
+   window-control pill/header drag attr/card frame wrapper.
    - **Frame controls quick check:** Maximize fills the work area edge-to-edge
-     (margins/notches/ring/handles disappear; button becomes **Restore window**),
-     Restore returns to 1164 × 464; double-click drag zone toggles maximize;
-     dragging the drag zone moves the window; edge/corner invisible handles
-     resize; Minimize via button/taskbar; Close exits cleanly. If automation is
-     needed without foreground focus, launch with
+     (margins/shadow/radius/hairline/handles disappear; button becomes **Restore
+     window**), Restore returns to 1164 × 444; double-click the header
+     brand/logo toggles maximize (built-in `data-tauri-drag-region="deep"` on
+     the header); dragging the brand/empty header area moves the window while
+     header buttons and window controls still click; edge/corner invisible
+     handles resize; Minimize via button/taskbar; Close exits cleanly. If
+     automation is needed without foreground focus, launch with
      `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` and
      drive CDP (`//json/list` → page `http://tauri.localhost/`) + WinAPI
      `IsIconic`/rect checks (see HANDOFF §6).
@@ -86,20 +90,20 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
    read-only. Leave a note on that day, click Back to Today, and confirm it
    returns to the Today view.
 8. Test **Large / Compact**: clicking **Compact** hides the Day panel, shrinks
-   the widget window to **844 × 348** logical (card 820 × 324, main 784 × 224),
+   the widget window to **844 × 328** logical (card 820 × 304, main 784 × 224),
    switches the grid to the fixed 10 px / 3 px small cells, and presses Compact
    (`aria-pressed=true`). Clicking **Large** restores the prior panel/window
-   state (panel open and 1164 × 464 if it was open before Compact; hidden if
+   state (panel open and 1164 × 444 if it was open before Compact; hidden if
    not) with the fitted larger cells. With Compact active and the panel hidden,
    clicking **Today** should leave Compact and open the panel in Large mode;
    selecting a heatmap day from Compact should open day detail in Large mode.
    On Tasks, the size and Today toggles are hidden; entering Tasks widens the
-   window, returning to Overview restores Compact (844 × 348) or Large's
+   window, returning to Overview restores Compact (844 × 328) or Large's
    remembered panel state.
    - **Persisted layout check:** with Compact active (or Today hidden in Large),
      close/relaunch; the app should reopen in that layout and restore the
-     compact 844 × 348 footprint (Small titlebar/app frame intact). Large/Today
-     restores 1164 × 464 + panel. Layout lives in WebView2 localStorage key
+     compact 844 × 328 footprint (header controls/card frame intact). Large/Today
+     restores 1164 × 444 + panel. Layout lives in WebView2 localStorage key
      `tabular.layout` (e.g. `{"heatmapSize":"compact","panelOpen":true}`);
      deleting site data/app-data resets to Large + panel open. Selected
      year/day, note expansion, and tab reset by design.
@@ -111,7 +115,7 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
    Escape cancels). Archive with the inline two-step confirmation: card becomes
    muted **ARCHIVED**, today's open occurrence leaves Today, history stays.
 10. Toggle the header **Today** panel button on Overview; confirm the widget
-    window shrinks to **844 × 348** logical and returns to **1164 × 464**
+    window shrinks to **844 × 328** logical and returns to **1164 × 444**
     logical (the card/content area preserves the approved 1140 × 420 / 820 × 304
     working layout). Opening Tasks widens to the with-panel size; returning to
     Overview restores the panel-derived/Compact width.
@@ -127,12 +131,12 @@ are not foreground. **Capture gotchas:** the debug exe also owns a visible
 `ConsoleWindowClass` window, and `Process.MainWindowHandle` may point at it
 (capturing a black console). Enumerate visible windows for the process and pick
 the one with class **`Tauri Window`** / title `Tabular` (expected rect
-**1164 × 464** Large/panel-open or **844 × 348** compact/panel-hidden). The
-custom frameless frame is transparent around its rounded/notched card, and GDI
+**1164 × 444** Large/panel-open or **844 × 328** compact/panel-hidden). The
+custom frameless frame is transparent around its rounded card, and GDI
 `PrintWindow` renders that alpha as opaque black, so docs screenshots should be
-composited over a neutral gradient with a clip matching the card
-(x=12,y=12,w=1140/820,h=440/324, radius 22) minus the two side notch circles
-(radius 8 at window y=46) plus an approximate CSS-like shadow; the actual
+composited over a neutral gradient with a rounded-rect clip matching the card
+(x=12,y=12,w=1140/820,h=420/304, radius 22, no notch cutouts) plus an
+approximate CSS-like shadow; the actual
 running window relies on Tauri `transparent:true` + transparent CSS for real
 desktop show-through. Only send synthetic keys when you know Tabular is the
 foreground window — never while another app has focus. For visual/interaction

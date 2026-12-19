@@ -61,7 +61,7 @@ requested and stay session-only.
   `tauri.conf.json` at the with-panel size. If the stored layout is Compact or
   panel-hidden (`initialLayout.heatmapSize === 'compact' || !initialLayout.panelOpen`),
   App calls `backend.setTaskPanelOpen(false)` once on mount to restore the
-  compact window size (`844 × 348` logical with the M3.6 custom frame, which
+  compact window size (`844 × 328` logical with the M3.6 custom frame, which
   preserves the approved 820 × 304 content area). A stored Large + panel-open
   layout relies on the launch default and performs **no** extra resize IPC. In
   the browser/PWA `setTaskPanelOpen` is a harmless no-op because the page cannot
@@ -130,14 +130,14 @@ requested and stay session-only.
   call while Large remains active, opening Today widens/saves, third launch with
   Large+panel-open makes zero resize calls; corrupt saved JSON falls back to
   Large + panel open.
-- Live Tauri WebView2 CDP runtime: click Compact → window becomes `844 × 348`,
+- Live Tauri WebView2 CDP runtime: click Compact → window becomes `844 × 328`,
   compact grid, panel hidden, localStorage `{"heatmapSize":"compact","panelOpen":true}`;
-  stop/relaunch with remote debugging → app restores `844 × 348`, compact,
+  stop/relaunch with remote debugging → app restores `844 × 328`, compact,
   panel hidden, 8 resize handles, main content `784 × 224` (approved 820 × 304
-  card geometry); click Large → `1164 × 464`, panel visible, main
+  card geometry); click Large → `1164 × 444`, panel visible, main
   `1104 × 340`, layout `{"heatmapSize":"large","panelOpen":true}`; clear layout +
   click Close → process exits. No console issues.
 - Current overall gate: `npm run check` passed (109 UI tests across 11 files;
   62 core + 5 desktop + 12 server tests + 3 doctests; lint/typecheck/fmt/clippy
-  clean). Production UI build: 88.90 KB gzip JS / 6.69 KB gzip CSS / 0.50 KB
+  clean). Production UI build: 88.85 KB gzip JS / 6.40 KB gzip CSS / 0.49 KB
   gzip HTML (budgets 100 KB / 20 KB met).

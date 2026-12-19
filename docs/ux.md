@@ -35,12 +35,12 @@
 
 | Property | Value |
 | --- | --- |
-| Desktop widget window, Large + Day panel open (launch default) | **1164 × 464** logical px (12 px transparent shadow margin + 28 px custom title rail + 1140 × 440 paper card; inner working area matches 1140 × 420) |
-| Desktop widget window, Day panel hidden / Compact | **844 × 348** logical px (card 820 × 324; inner working area matches 820 × 304) |
-| Minimum desktop window | **384 × 344** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
+| Desktop widget window, Large + Day panel open (launch default) | **1164 × 444** logical px (12 px transparent shadow margin + 1140 × 420 paper card; card geometry equals the approved working area) |
+| Desktop widget window, Day panel hidden / Compact | **844 × 328** logical px (12 px transparent margin + 820 × 304 paper card; working area 820 × 304) |
+| Minimum desktop window | **384 × 324** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
 | Page max width (browser/PWA) | 1240 px, centered |
-| Desktop chrome | Frameless transparent rounded widget window (Tauri only): 28 px custom title rail inside the card (grip + decorative Tabular text drag zone; Minimize / Maximize↔Restore / Close buttons) above the normal app header. Browser/PWA keeps browser chrome and has no title rail. |
-| Header | Brand + tagline left; optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only) right |
+| Desktop chrome | Frameless transparent rounded card widget (Tauri only): 12 px transparent shadow margin around a rounded 22 px paper card with inset ring/hairline and CSS drop shadow (no separate title rail or notch cutouts). The existing app header is the draggable title row; a matching pill of circular Minimize / Maximize↔Restore / Close buttons sits at the right end of the header actions. Browser/PWA keeps browser chrome and has no desktop shell or window-control pill. |
+| Header | Brand + tagline left; optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the Window controls pill right |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically in browser/PWA; desktop shell keeps its main/tab/workspace filling the fixed card and lets main scroll if a window is dragged very small. Tasks cards stack one column. |
 | Phone header | ≤ 640 px: brand tagline hidden, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
@@ -65,59 +65,67 @@ Header controls, left to right at the right edge:
    shown on Overview only. **Large** (default) auto-fits square cells to fill the
    white heatmap card width; **Compact** switches to the fixed 10 px / 3 px
    grid, hides the Day panel (flushing the note and resetting selected day to
-   Today), and shrinks the desktop widget window to **844 × 348** logical (card
-   820 × 324; 820 × 304 content geometry). Compact remembers whether Today was
-   open; choosing **Large** restores that prior panel/window state. See "Sizing:
-   Large auto-fit and Compact" under §3 and ADR 0006.
+   Today), and shrinks the desktop widget window to **844 × 328** logical (card
+   820 × 304, matching the 820 × 304 content geometry). Compact remembers
+   whether Today was open; choosing **Large** restores that prior panel/window
+   state. See "Sizing: Large auto-fit and Compact" under §3 and ADR 0006.
 5. **Today toggle** — pill with list icon and "Today" (Overview only).
    `aria-pressed` reflects whether the panel is actually visible. In Large it
    shows/hides the panel; hiding flushes the note, returns the panel to Today,
-   and shrinks the desktop widget window to 844 × 348; opening widens it to
-   1164 × 464 (1140 × 420 content geometry). In Compact the panel is hidden, so
-   activating Today leaves Compact (switches to Large, opens the panel, widens
-   to 1164 × 464). `aria-controls` points at `#today-panel` only while it
-   exists.
+   and shrinks the desktop widget window to 844 × 328; opening widens it to
+   1164 × 444 (card 1140 × 420). In Compact the panel is hidden, so activating
+   Today leaves Compact (switches to Large, opens the panel, widens to 1164 ×
+   444). `aria-controls` points at `#today-panel` only while it exists.
+6. **Window controls pill (desktop app only)** — bordered pill group matching
+   the year-nav pill, placed at the far right of the header action row with the
+   same 8 px gap between groups. Three circular 26 px icon buttons matching the
+   header icon buttons: **Minimize window**, **Maximize window** (becomes
+   **Restore window** with a restore glyph when maximized), **Close window**
+   (soft red `--danger` hover on `#fdf1ef`); all have a visible 2 px accent
+   `:focus-visible` ring and hover states. Not rendered in browser/PWA/demo.
 
-### Desktop custom widget frame (Tauri only — ADR 0008)
+### Desktop custom widget frame (Tauri only — ADR 0008, amended)
 
 - **Window:** native OS title bar/borders are disabled; Tauri window is
   transparent with `shadow:false` and a CSS drop shadow instead. A 12 px
   transparent shadow margin surrounds a rounded **22 px** paper card (existing
   paper radial/linear background), with an inset 1 px sage ring
   (`#c7d5c9`) drawn via inset `box-shadow` so it does not consume content
-  layout.
-- **Punch-out notches & inset hairline:** two 8 px radius semicircular cutouts
-  on the left/right card edges centered at `y = 34 px` (the seam between the
-  28 px title rail and the 10 px gap before the app header), cut via CSS mask
-  radial gradients + `mask-composite: intersect` so the desktop shows through.
-  A second 1 px low-contrast hairline is inset 5 px with radius 17 px
-  (`::after`) and is clipped by the notches, reading like a die-cut punch-out
-  card. If `mask-composite` is unsupported the card still renders with rounded
-  corners/ring/shadow but no cutouts.
-- **Title rail (28 px, full-bleed):** labelled landmark region "Window title
-  bar". Left: a 6-dot low-contrast grip + muted "Tabular" text inside a
-  `data-tauri-drag-region="deep"` drag zone (`aria-hidden`; drag with pointer,
-  double-click toggles maximize via Tauri's built-in handling). Right:
-  `role="group" aria-label="Window controls"` with three 25 × 22 rounded icon
-  buttons — **Minimize window**, **Maximize window** (becomes **Restore window**
-  with a restore glyph when maximized), **Close window** (soft red `--danger`
-  hover on `#fdf1ef`); all have visible `:focus-visible` rings and hover
-  states. Controls sit outside the drag zone so they never start a drag.
+  layout. The card uses the same padding/gap rhythm as the browser app
+  (padding 14/18/18 px, gap 12 px), so its 1140 × 420 / 820 × 304 card size
+  equals the approved content working geometry; there is no separate title
+  rail and no punch-out notch cutout.
+- **Inset hairline:** a second 1 px low-contrast hairline is inset 5 px with
+  radius 17 px (`::after`), reading like a die-cut card outline around the
+  rounded card.
+- **Header as title row (no separate titlebar):** the normal app header is the
+  single top line — brand/logo on the left and tabs, year switcher,
+  Large/Compact, Today, then the Window controls pill on the right (existing
+  buttons naturally shift left to make room). In the desktop shell only, the
+  `<header>` carries `data-tauri-drag-region="deep"`: dragging the brand/logo
+  or empty header background moves the window and double-clicking there toggles
+  maximize via Tauri's built-in handling (its drag script ignores clickable
+  buttons/tabs, so all controls remain normal clicks). The brand shows a
+  grab/grabbing cursor motif and header text is non-selectable in the desktop
+  shell. The `Window controls` group (`role="group"`) holds the three 26 px
+  circular buttons described above; there is no duplicate "Tabular" title line
+  and no grip dots.
 - **Resizing:** eight invisible decorative (`aria-hidden`) pointer-only hit
   targets — 4 px strips along edges, 8 px corners — call native
-  resize-dragging. They are omitted when maximized; the titlebar leaves 12 px
-  right padding so the close button never overlaps the top-right handle.
+  resize-dragging. They are omitted when maximized; the 18 px card padding
+  and header rhythm leave the controls clear of the edge/corner handles.
   Keyboard users have the labelled maximize/restore, minimize, and close
   buttons plus OS window shortcuts (edge-resizing is pointer-only like OS
   window borders).
 - **Maximized:** `data-maximized="true"` on stage/card removes margins, shadow,
-  radius, mask, notches, inset hairline, and resize handles so the app fills the
-  monitor work area edge-to-edge; titlebar controls stay available and the
-  middle button says Restore window.
-- **Browser/PWA:** no title rail, no desktop-shell class, no wrapper changes;
-  the shared app header and existing layout stay exactly as before. Desktop
-  window controls use `@tauri-apps/api/window` behind five narrow capability
-  permissions and no-op outside Tauri.
+  radius, inset hairline, and resize handles so the app fills the monitor work
+  area edge-to-edge; header window controls stay available and the middle
+  button says Restore window.
+- **Browser/PWA:** no window controls pill, no header drag attribute, no
+  desktop-shell class, no wrapper changes; the shared app header and existing
+  layout stay exactly as before. Desktop window controls use
+  `@tauri-apps/api/window` behind five narrow capability permissions and no-op
+  outside Tauri.
 
 ### Day panel (300 px, right)
 
@@ -274,13 +282,13 @@ Sunday at the top, 53 or 54 columns per year.
 - **Compact:** no inline variables; CSS-root **10 px / 3 px** applies. Hides the
   Day panel (flushing notes and resetting selected day to Today), preserves the
   remembered Today-panel preference, and requests the desktop shell shrink to
-  **844 × 348** logical widget window (card 820 × 324; 820 × 304 content
-  geometry) via the existing command. In a browser tab the viewport itself
+  **844 × 328** logical widget window (12 px transparent margin + 820 × 304
+  paper card) via the existing command. In a browser tab the viewport itself
   cannot shrink; Compact hides the panel and switches to the small grid.
 - **Restore/exit rules:** Large restores remembered panel/window state; Today
   toggle or selecting a heatmap day from Compact leaves Compact so the panel can
   show; Tasks tab still requests full-width and returning to Overview restores
-  Compact (844 × 348 widget window) or Large's remembered panel state. Size and
+  Compact (844 × 328 widget window) or Large's remembered panel state. Size and
   Today toggles render only on Overview.
 - **Remembered layout (ADR 0007):** Large/Compact and Today panel open/closed
   are persisted in localStorage `tabular.layout` and restored on relaunch.
@@ -387,7 +395,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 | `--muted` on white | `#586a5e` / `#ffffff` | **5.77:1** | Secondary text, subtitles, input placeholders (quick-add is white) |
 | `--faint` on white | `#687a6e` / `#ffffff` | **4.57:1** | Month/weekday labels, legend, completed titles, note status/placeholder |
 | `--accent-strong` on white | `#145a32` / `#ffffff` | **8.27:1** | Pressed Today toggle / active Large·Compact size button (7.20:1 on its mint pill), Undo label (7.26:1 on its pill), "Saved" note status |
-| Window control icons | `--muted` `#586a5e` on paper `#f5f8f4` | **~5.4:1** | Desktop titlebar minimize/maximize/restore/close icons (≥ 3:1 UI graphics; close hover uses `--danger` on `#fdf1ef`) |
+| Window control icons | `--muted` `#586a5e` on white/paper `#ffffff`/`#f5f8f4` | **≥ 5.4:1** | Desktop header window-control pill minimize/maximize/restore/close icons (≥ 3:1 UI graphics; close hover uses `--danger` on `#fdf1ef`) |
 | `--danger` on white | `#7d2d25` / `#ffffff` | **9.23:1** | Note error status / Retry text (8.36:1 on the banner tint `#fdf1ef`) |
 | Demo badge | `#6d531e` / `#fbf3e2` | **6.54:1** | "Demo · not saved" |
 | Undo bar text | `#f2f6f2` / `#17241c` | **14.74:1** | "Task deleted." |
@@ -450,15 +458,15 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   on real rendered markup for (a) Today view with a completed task, an open note
   editor, and the Large/Compact + Today header controls, (b) day-detail view
   with completed/open tasks and a saved note, (c) Tasks consistency view with
-  routine cards, and (d) the desktop widget frame with its title rail/window
-  controls (local backend mode). All four scans report **zero violations** with
-  `color-contrast` disabled because jsdom has no paint/layout engine. The scan
-  logs a harmless jsdom "HTMLCanvasElement getContext not implemented" notice.
-  Contrast is covered by the measured ratios above (including active
-  Large/Compact using the accent-strong mint pill pair and window controls using
-  muted/danger tokens); keyboard behaviour by the tests below. The desktop scan
-  caught the window controls needing a labelled landmark; the title rail is now
-  `role="region" aria-label="Window title bar"`.
+  routine cards, and (d) the desktop widget frame with its header-integrated
+  window controls (local backend mode). All four scans report **zero
+  violations** with `color-contrast` disabled because jsdom has no paint/layout
+  engine. The scan logs a harmless jsdom "HTMLCanvasElement getContext not
+  implemented" notice. Contrast is covered by the measured ratios above
+  (including active Large/Compact using the accent-strong mint pill pair and
+  window controls using muted/danger tokens); keyboard behaviour by the tests
+  below. Integrated window controls now sit inside the existing header banner
+  landmark as a labelled group, so no separate titlebar landmark is needed.
 - **Keyboard-only automated flow:** heatmap focus → End/Home → Enter opens day
   detail → Tab through Back, Hide, Daily note → Enter expands and focuses the
   textarea → type → save → remount → keyboard-only return shows the saved note.
@@ -477,18 +485,20 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   heatmap-size control is a labelled `role="group"` ("Heatmap size") with
   `aria-pressed` buttons (Large/Compact) shown only on Overview; token gate
   inputs have visually hidden labels and errors use `role="alert"`. In the
-  Tauri desktop frame, the title rail is a labelled region "Window title bar",
-  its drag grip/title are decorative (`aria-hidden`), window controls form a
-  labelled group with explicit button labels ("Minimize window", "Maximize
-  window"/"Restore window", "Close window"), and the 8 resize handles are
-  decorative `aria-hidden` pointer-only divs (not tab stops).
+  Tauri desktop frame, window controls form a labelled `role="group"`
+  ("Window controls") nested inside the existing header banner landmark with
+  explicit button labels ("Minimize window", "Maximize window"/"Restore
+  window", "Close window"); the header drag region is built-in behavior with
+  no extra tab stops (buttons block dragging), the brand/logo remains the sole
+  `h1`, and the 8 resize handles are decorative `aria-hidden` pointer-only
+  divs (not tab stops).
 - **Focus management:** roving tabindex gives one heatmap tab stop; clicking a
   day leaves focus on the grid cell so the next Tab enters the Day panel's Back /
   Hide / note controls; note toggle stays mounted when collapsing. Switching
   Large/Compact keeps focus on the activated header size button (quick-add
-  autofocus is suppressed on that transition). Desktop titlebar controls come
-  before the app header in tab order; maximize↔restore updates the middle
-  button's accessible label.
+  autofocus is suppressed on that transition). Desktop window controls follow
+  the other header controls in tab order at the right end of the same line;
+  maximize↔restore updates the middle button's accessible label.
 - **Remaining limits:** native screen-reader session and real-device phone pass
   are still recommended (M5/M6); past-day tasks are read-only by design; note
   autosave debounce means a hard process kill within 500 ms of the last keystroke

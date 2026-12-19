@@ -132,47 +132,58 @@ doctests**. Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
-  frame with title rail/window controls; zero violations; `color-contrast`
+  frame with header-integrated window controls; zero violations; `color-contrast`
   disabled because jsdom has no paint engine), hook tests for note autosave/
   serialization/retry/date-switch flush, midnight rollover helper + `useToday`,
   heatmap keyboard/tooltip/component sizing tests, adaptive heat + auto-fit
   metrics helper tests, layoutPreference parse/round-trip/blocked-storage tests,
-  App persistence/relaunch tests, DesktopFrame titlebar/handles tests, App
-  desktop-shell-only test, Large/Compact state-machine tests, demo backend
-  routine consistency/archive test, HTTP adapter mocked-fetch tests, Root
-  token-gate tests, Tasks tab add/toggle/rename/archive + keyboard-tab tests,
-  and a keyboard-only App flow. The axe scan prints a harmless jsdom
+  App persistence/relaunch tests, DesktopFrame window-controls/handles tests,
+  App desktop-shell-only test (asserts no titlebar/drag-zone, header drag attr
+  only in local mode, controls nested in header actions, 8 handles, browser path
+  has none), Large/Compact state-machine tests, demo backend routine
+  consistency/archive test, HTTP adapter mocked-fetch tests, Root token-gate
+  tests, Tasks tab add/toggle/rename/archive + keyboard-tab tests, and a
+  keyboard-only App flow. The axe scan prints a harmless jsdom
   "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
   fail the run.
 - Tauri `build --debug --no-bundle` succeeds with the embedded final UI (hashes
-  `index-DIMzrzI_.css`, `index-Crb66uQX.js`) and real SQLite storage. The debug
-  binary opens as the frameless rounded widget window at **1164 × 464** logical
-  (card 1140 × 440 including 28 px title rail + 12 px transparent margins;
-  content main 1104 × 340) and shrinks/compacts to **844 × 348** (card
-  820 × 324; main 784 × 224). Config + capability additions validated: five
-  window permissions (`start-dragging`, `start-resize-dragging`, `minimize`,
-  `toggle-maximize`, `close`), no new Rust commands/plugins/network.
+  `index-BFh1DcJm.css`, `index-X6hhmbak.js`) and real SQLite storage. The debug
+  binary opens as the frameless rounded card widget at **1164 × 444** logical
+  (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
+  shrinks/compacts to **844 × 328** (12 px margin + 820 × 304 card; main
+  784 × 224). Config + capability additions validated: five window permissions
+  (`start-dragging`, `start-resize-dragging`, `minimize`, `toggle-maximize`,
+  `close`), no new Rust commands/plugins/network.
 - Live Tauri/WebView2 runtime check via `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
-  --remote-debugging-port=9223` + CDP/WinAPI: initial geometry exact; Maximize
-  button → 1920 × 1040 work area, `data-maximized=true`, handles removed, label
-  Restore window; Restore → 1164 × 464; drag-region double-click maximizes;
-  Minimize → `IsIconic=true`; Compact → 844 × 348 saved layout; relaunch with
-  persisted compact restores 844 × 348 compact panel hidden; Large click →
-  1164 × 464 panel visible; Close exits process; console issues none.
+  --remote-debugging-port=9223` + CDP/WinAPI on the refined frame: Large window
+  1164 × 444, card 1140 × 420, header 1104 × 36, main 1104 × 340, brand right
+  233 / actions x558..1134 (width 576) / window-control pill x1044..1134
+  (width 90) / Today x957..1036 all on one row with `headerFits=true` and
+  `controlsInActions=true`; `data-tauri-drag-region="deep"` on header, no
+  titlebar/drag-zone elements, computed `maskImage=none`, radius 22 px, 8
+  handles; Maximize button → 1920 × 1040 work area, `data-maximized=true`,
+  radius 0, handles removed, label Restore window; Restore → 1164 × 444;
+  trusted CDP double-click on header brand excludes maximize/restore works;
+  Compact → 844 × 328, card 820 × 304, main 784 × 224, brand right 226 /
+  actions x238..814 (12 px gap), window-control pill x724..814, header fits
+  with `docWidth=844`, radius 22 px, 8 handles, panel hidden; Compact layout
+  saved and relaunch restores 844 × 328; Large click → 1164 × 444 panel
+  visible; Close exits process; console issues none.
 - Browser-mode/UI behavior unchanged: earlier hosted CDP checks (token gate,
   adaptive levels, routine cards, 360 px layouts, service worker/offline shell)
-  remain covered by tests and the browser path has no desktop titlebar/wrapper;
-  headless sizing checks from M3.5 remain valid (Large 11.66 px / 2 px at 1140,
-  Compact 10 px / 3 px, 360 scroll fallback).
+  remain covered by tests and the browser path has no desktop shell/window
+  controls/wrapper; headless sizing checks from M3.5 remain valid (Large
+  11.66 px / 2 px at 1140, Compact 10 px / 3 px, 360 scroll fallback).
 - Manual desktop smoke history: M1 task loop, M2 notes/day detail, M3.5
-  auto-fit/Large-Compact, M3.6 custom frame controls/maximize/minimize/close/
-  drag-region double-click/Compact relaunch persistence verified via UI tests +
-  CDP + real `PrintWindow` captures; docs screenshots `today-panel.png` (Large)
-  and refreshed `compact-heatmap.png` captured from the seeded final Tauri
-  window then composited over a neutral backdrop/clip because GDI PrintWindow
+  auto-fit/Large-Compact, M3.6 custom frame controls/maximize/restore/minimize/
+  close/header-brand double-click/Compact relaunch persistence verified via UI
+  tests + CDP + real `PrintWindow` captures; docs screenshots `today-panel.png`
+  (Large 1164 × 444) and refreshed `compact-heatmap.png` (Compact 844 × 328)
+  captured from the seeded final Tauri window then composited over a neutral
+  backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: **88.90 KB gzip JS / 6.69 KB gzip CSS / 0.50 KB
-  gzip HTML** (raw 292.80 KB / 33.32 KB; budgets in `deepseek.md` §5: 100 KB /
+- UI production bundle sizes: **88.85 KB gzip JS / 6.40 KB gzip CSS / 0.49 KB
+  gzip HTML** (raw 292.53 KB / 31.95 KB; budgets in `deepseek.md` §5: 100 KB /
   20 KB met; JS ~11 KB headroom remains — monitor during M4/M6).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
@@ -183,21 +194,23 @@ will confirm it.
 
 1. Run `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`
    and launch `target/debug/tabular-desktop.exe`.
-2. The window opens as the frameless rounded widget at **1164 × 464** logical
-   (card 1140 × 440; 12 px transparent margin + 28 px title rail; main
-   1104 × 340) with the Day panel on Today and the quick-add input focused. No
-   "Demo" badge appears (real SQLite is active). Check the custom frame: paper
-   card with rounded corners/soft shadow, inset hairline ring, two subtle
-   desktop-showing notches on left/right edges at the titlebar seam, title rail
-   with grip dots + "Tabular" + Minimize / Maximize / Close buttons. Browser/PWA
-   does not show a title rail.
+2. The window opens as the frameless rounded card widget at **1164 × 444**
+   logical (12 px transparent margin + 1140 × 420 card; main 1104 × 340) with
+   the Day panel on Today and the quick-add input focused. No "Demo" badge
+   appears (real SQLite is active). Check the frame: paper card with rounded
+   corners/soft shadow, inset ring/hairline, **no** separate titlebar or notch
+   cutouts. The existing header is the top line — logo left, then tabs/year/
+   Large-Compact/Today, then a matching pill of circular Minimize / Maximize /
+   Close buttons at the far right; nothing overflows or overlaps at this width or
+   at Compact. Browser/PWA does not show a window-control pill or card frame.
 3. Test the frame: click **Maximize window** (window fills the work area
-   edge-to-edge; notches/margins/handles disappear; button becomes **Restore
-   window**); click Restore (back to 1164 × 464); double-click the drag zone
-   (toggles maximize); drag the drag zone to move the window; resize from the
-   invisible edge/corner handles; click **Minimize window** then restore from the
-   OS taskbar. **Close window** should exit cleanly (relaunch for the next
-   steps).
+   edge-to-edge; margins/shadow/radius/hairline/handles disappear; button becomes
+   **Restore window**); click Restore (back to 1164 × 444); double-click the
+   header brand/logo (toggles maximize via the `data-tauri-drag-region="deep"`
+   header); drag the brand/empty header area to move the window (header buttons
+   and window controls should still click normally); resize from the invisible
+   edge/corner handles; click **Minimize window** then restore from the OS
+   taskbar. **Close window** should exit cleanly (relaunch for the next steps).
 4. Type a task and press Enter. The row appears and the input stays focused.
    Type a second task and press Enter.
 5. Check the first task. Its checkbox turns green, the title gets a line
@@ -221,19 +234,19 @@ will confirm it.
 9. On Overview, confirm the grid fills the white card width in the default
    **Large** mode (cells larger than 10 px, no horizontal scrollbar). Click
    **Compact**: the Day panel disappears, the widget window shrinks to
-   **844 × 348** logical (card 820 × 324/main 784 × 224), the grid uses the
+   **844 × 328** logical (card 820 × 304/main 784 × 224), the grid uses the
    small 10 px cells, and the button shows pressed. Click **Large** again: the
-   panel/window state before Compact is restored at 1164 × 464. With the panel
+   panel/window state before Compact is restored at 1164 × 444. With the panel
    hidden, selecting a heatmap day or clicking Today from Compact opens the
    panel in Large mode.
 10. Click the header **Today** toggle on Overview. The panel disappears and the
-    window shrinks to 844 × 348. Click **Today** again to restore the panel and
-    1164 × 464. Opening Tasks widens the window; returning to Overview restores
+    window shrinks to 844 × 328. Click **Today** again to restore the panel and
+    1164 × 444. Opening Tasks widens the window; returning to Overview restores
     the panel-derived or Compact width.
 11. **Persisted layout:** with Compact active (or Today hidden in Large), close
     and relaunch. The app should reopen in Compact (or panel-hidden Large) with
-    the compact window footprint, and the titlebar/handles intact; clicking
-    Large (or Today) restores the panel and 1164 × 464. Clear WebView site data
+    the compact window footprint and the header controls/handles intact;
+    clicking Large (or Today) restores the panel and 1164 × 444. Clear WebView site data
     / remove `tabular.layout` from localStorage to reset layout defaults.
 12. Close and relaunch. Tasks, routines, notes (today and the other day), and
     checked state are still there. Clearing a note's textarea and waiting for
@@ -330,11 +343,11 @@ summaries, notes, routines, panel resize). To add another:
    CSP tight. Custom app commands need no extra capability; plugins do.
 5. If a command changes window size, update BOTH `tauri.conf.json` and the
    `WINDOW_*` constants in `lib.rs` so launch size and toggle size match
-   (currently **1164 × 464** open, **844 × 348** compact/panel-hidden with the
-   ADR 0008 widget frame; these include 12 px transparent margin + 28 px title
-   rail on each side and preserve the 1140 × 420 / 820 × 304 inner content
-   geometry). Also keep `--widget-margin`/`--titlebar-height` CSS variables in
-   sync if frame chrome height changes.
+   (currently **1164 × 444** open, **844 × 328** compact/panel-hidden with the
+   amended ADR 0008 card widget; these include 12 px transparent margin on each
+   side and the 1140 × 420 / 820 × 304 cards equal the working content
+   geometry). Also keep `--widget-margin` and the card padding/gap CSS in sync
+   if frame chrome changes.
 6. Run `cargo clippy --workspace --all-targets -- -D warnings` and
    `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`.
 
@@ -388,28 +401,33 @@ summaries, notes, routines, panel resize). To add another:
   extra IPC). Tests clear `LAYOUT_STORAGE_KEY` after each App test so persisted
   state cannot leak between tests. Selected year/day/tab/note expansion remain
   session-only.
-- **Desktop widget frame (ADR 0008, Tauri only):** `main.tsx` adds
+- **Desktop widget frame (ADR 0008, amended, Tauri only):** `main.tsx` adds
   `html.desktop-shell` synchronously in Tauri; `App` (`isDesktopShell =
   backend.mode === 'local'`) toggles the class, subscribes to maximize state
   via `subscribeDesktopWindowMaximized`, wraps content in `.desktop-stage` >
-  `.app.app--desktop`, and renders `DesktopTitlebar` (labelled region, drag zone
-  `data-tauri-drag-region="deep"`, accessible Minimize/Maximize↔Restore/Close
-  buttons) + 8 `DesktopResizeHandles` (4 px edges/8 px corners; removed when
+  `.app.app--desktop`, marks the normal `.app-header` with
+  `data-tauri-drag-region="deep"` (brand/empty area drags + double-click
+  maximizes; built-in clickable guard keeps header buttons normal clicks), and
+  renders `DesktopWindowControls` at the end of `.header-actions` (labelled
+  "Window controls" group with three circular 26 px Minimize /
+  Maximize↔Restore / Close buttons styled like the other header pill/icon
+  controls) + 8 `DesktopResizeHandles` (4 px edges/8 px corners; removed when
   maximized) wired to `data/desktopWindow.ts` wrappers (no-op/catch outside
   Tauri). CSS scoped to `html.desktop-shell`/`.app.app--desktop` makes body
   transparent, draws 12 px margin CSS drop shadow stage, rounded 22 px paper
-  card, inset ring `box-shadow`, two 8 px punch-out side notches at y=34 px via
-  `mask-image` + `mask-composite: intersect` (union fallback keeps card visible),
-  inset hairline `::after`, maximized edge-to-edge mode, and desktop-shell flex
-  overrides so Compact content fills the fixed card under the ≤920 media rule.
-  Window logical sizes live in `lib.rs` (`WINDOW_COMPACT=(844,348)`,
-  `WINDOW_WITH_PANEL=(1164,464)`), `tauri.conf.json` (`1164×464`,
-  min `384×344`, `decorations:false`, `transparent:true`, `shadow:false`), and
-  CSS margin (12 px)/titlebar (28 px) — keep them consistent so inner content
-  stays 1140×420/820×304. Capability permissions are limited to
+  card with browser-rhythm padding/gap (14/18/18 + 12) and inset ring
+  `box-shadow`, inset hairline `::after`, header drag affordance (brand grab
+  cursor/header user-select none), maximized edge-to-edge mode, and
+  desktop-shell flex overrides so Compact content fills the fixed card under the
+  ≤920 media rule. There is **no** titlebar/drag-zone/mask/notch markup or CSS.
+  Window logical sizes live in `lib.rs` (`WINDOW_COMPACT=(844,328)`,
+  `WINDOW_WITH_PANEL=(1164,444)`), `tauri.conf.json` (`1164×444`,
+  min `384×324`, `decorations:false`, `transparent:true`, `shadow:false`), and
+  CSS margin (12 px) + card padding/gap — keep them consistent so card size
+  equals 1140×420/820×304. Capability permissions are limited to
   `core:window:allow-start-dragging`, `allow-start-resize-dragging`,
   `allow-minimize`, `allow-toggle-maximize`, `allow-close`. Browser/PWA renders
-  no titlebar/wrapper/classes. Tests: `DesktopFrame.test.tsx`,
+  no window controls/drag attr/wrapper/classes. Tests: `DesktopFrame.test.tsx`,
   `layoutPreference.test.ts`, App desktop-shell/persistence tests, fourth axe
   scan; runtime features verified via WebView2 remote debugging (see HANDOFF).
 - **Hosted server/auth/PWA:** routes/handlers in `crates/server/src/lib.rs`
@@ -481,13 +499,13 @@ not planned yet). Remember XML comments cannot contain `--`.
 | PWA install/offline unavailable on phone | Plain `http://<lan-ip>` is not a secure context. Use HTTPS reverse proxy/Tailscale or localhost; see `docs/hosting.md`. |
 | Mini routine grids show blank/January on phone | Should be fixed by responsive 4 px cells at ≤640 px; verify CSS rebuild/version. `RoutineHeatmap` scrolls to newest weeks only if a tiny screen still overflows. |
 | Large heatmap doesn't grow / looks like small cells | Check the window/card width: square cells fill width up to 24 px and stay 10 px + horizontal scroll below the fitted minimum on phones/narrow cards. Ensure `fitHeatmapMetrics` receives measured stage width and `ContributionHeatmap` has `size="large"`; resizing the window or hiding the panel increases available width. |
-| Clicking Compact in a browser tab doesn't shrink the browser window | Expected: browser tabs cannot be resized by the page. Compact hides the Day panel and switches to the 10 px grid; the desktop Tauri window shrinks to 844 × 348 logical (820 × 304 content area). |
+| Clicking Compact in a browser tab doesn't shrink the browser window | Expected: browser tabs cannot be resized by the page. Compact hides the Day panel and switches to the 10 px grid; the desktop Tauri window shrinks to 844 × 328 logical (820 × 304 content area). |
 | Large/Compact or Today panel state not remembered | Layout is stored per browser/WebView2 profile in localStorage key `tabular.layout`; corrupt/blocked storage falls back to Large + panel open. Check site data isn't cleared/blocked; selected year/day/tab are intentionally not persisted. |
-| Desktop relaunch starts large then shrinks to Compact/panel-hidden | Expected: WebView2 local layout restores just after mount and calls `set_task_panel_open(false)` once; final geometry is 844 × 348 compact. Large + panel-open uses the launch default with no resize IPC. |
-| Custom titlebar/resize handles missing | Expected in browser/PWA/demo modes — the frame renders only when `backend.mode === 'local'` (Tauri) under `html.desktop-shell`. If missing in Tauri, check `main.tsx`/App class toggle and rebuilt embedded UI. |
+| Desktop relaunch starts large then shrinks to Compact/panel-hidden | Expected: WebView2 local layout restores just after mount and calls `set_task_panel_open(false)` once; final geometry is 844 × 328 compact. Large + panel-open uses the launch default with no resize IPC. |
+| Header window controls/resize handles missing | Expected in browser/PWA/demo modes — the frame renders only when `backend.mode === 'local'` (Tauri) under `html.desktop-shell`. If missing in Tauri, check `main.tsx`/App class toggle and rebuilt embedded UI. |
 | Window controls or resize handles do nothing in Tauri | Check `capabilities/default.json` still grants `core:window:allow-minimize`, `allow-toggle-maximize`, `allow-close`, `allow-start-dragging`, `allow-start-resize-dragging`; wrappers swallow errors, so inspect WebView2 devtools/console or test via CDP. Ensure handles aren't hidden by maximized state (`data-maximized=true`). |
-| PrintWindow screenshot shows black corners around the widget | GDI PrintWindow cannot capture window transparency; transparent margins render black. Use actual desktop capture or composite the rounded/notched clip over a neutral background for docs (see ADR 0008 verification). |
-| Linux transparency/frame looks wrong around corners | Frameless transparent windows depend on compositor support; Linux runtime/frame behavior is unverified (M5/M6). Revert frame commit `4b356d7` or try an opaque fallback if needed. |
+| PrintWindow screenshot shows black corners around the widget | GDI PrintWindow cannot capture window transparency; transparent margins render black. Use actual desktop capture or composite the rounded 22 px clip over a neutral background for docs (see ADR 0008 verification). |
+| Linux transparency/frame looks wrong around corners | Frameless transparent windows depend on compositor support; Linux runtime/frame behavior is unverified (M5/M6). Revert frame commits `4b356d7` + `b35e7b6` or try an opaque fallback if needed. |
 | Cargo warns about a newer schema version | Open the DB with a newer Tabular build or restore a backup; the core refuses to read unknown future schemas by design. |
 | Fonts/colours look different | Only system fonts are used; rendering varies slightly by OS. Palette tokens live in `apps/ui/src/styles.css`. |
 | `npm install` fails resolving a version | Check `package.json` against `npm view <pkg> versions`; versions were pinned to the tested set on 2026-12-18. Use the committed `package-lock.json`. |
