@@ -1,125 +1,851 @@
 //! # tabular-server
 //!
-//! A small self-hosted server that will:
-//! 1. serve the built React UI (`apps/ui/dist`) to any browser on the LAN or
-//!    internet, including phones as an installable PWA, and
-//! 2. expose the `/api/v1/*` JSON API backed by `tabular-core`.
+//! Self-hosted Tabular host: a small Axum server that serves the shared React
+//! UI (`apps/ui/dist`, including PWA assets) and the `/api/v1/*` JSON API backed
+//! by `tabular-core`. The desktop app and this server use the same core crate,
+//! so validation, timestamps, note clearing, routine materialisation, and
+//! consistency stats behave identically everywhere.
 //!
-//! Milestone 0 (this skeleton) only ships the health endpoint and static file
-//! hosting. Task endpoints arrive in Milestone 3 and sync endpoints in
-//! Milestone 5, as listed in `docs/roadmap.md`.
+//! ## Architecture (ADR 0004)
+//! - **One database behind a mutex**: `AppState { db: Arc<Mutex<Database>> }`.
+//!   A personal Tabular server has tiny traffic; serialising short SQLite calls
+//!   keeps transactions simple and avoids a second connection-management layer.
+//!   DB work runs on `spawn_blocking` so the async runtime is never blocked.
+//! - **Auth**: set `TABULAR_AUTH_TOKEN` (â‰¥ 16 characters). When set, every
+//!   `/api/v1/*` route except `GET /api/v1/health` requires
+//!   `Authorization: Bearer <token>`; comparisons are constant-time. Repeated
+//!   failures are rate-limited (10 per 60 s window â†’ HTTP 429). Without a token,
+//!   requests are allowed only when the bind address is loopback; `main.rs`
+//!   refuses to start on a non-loopback address without a token.
+//! - **Errors**: always JSON `{ "code": "...", "message": "..." }` matching the
+//!   desktop's `CommandError`, including malformed JSON, missing query params,
+//!   and oversized bodies (128 KiB limit). Storage errors are logged server-side
+//!   and replaced with a generic 500 message.
+//! - **Security headers**: every response gets a strict CSP (compatible with the
+//!   built UI + service worker), `X-Content-Type-Options: nosniff`,
+//!   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and
+//!   `Permissions-Policy`. API responses get `Cache-Control: no-store`.
+//! - **Same-origin only**: no CORS headers are sent; deploy the UI and API behind
+//!   the same origin (the server itself or a reverse proxy).
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use axum::{http::StatusCode, response::IntoResponse, routing::get, Json, Router};
-use serde::Serialize;
+use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Query, Request, State};
+use axum::http::request::Parts;
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, patch, post};
+use axum::{Json, Router};
+use chrono::NaiveDate;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tabular_core::{CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task};
 use tower_http::services::{ServeDir, ServeFile};
+use uuid::Uuid;
 
-/// Response returned by `GET /api/v1/health`.
+/// Maximum accepted JSON body size. Large enough for a maximal 10,000-character
+/// daily note even when JSON escaping expands it, small enough to stop abuse.
+const MAX_BODY_BYTES: usize = 128 * 1024;
+
+/// Minimum access-token length accepted by `AuthState`.
+pub const MIN_TOKEN_LENGTH: usize = 16;
+
+/// Failed auth attempts allowed per window before HTTP 429.
+const AUTH_MAX_FAILURES: u32 = 10;
+const AUTH_WINDOW: Duration = Duration::from_secs(60);
+
+// ---------------------------------------------------------------------------
+// State and authentication
+// ---------------------------------------------------------------------------
+
+#[derive(Debug)]
+struct AuthFailures {
+    window_start: Instant,
+    count: u32,
+}
+
+/// Access-control configuration shared by the auth middleware.
+#[derive(Clone)]
+struct AuthState {
+    token: Option<Arc<str>>,
+    failures: Arc<Mutex<AuthFailures>>,
+}
+
+impl AuthState {
+    /// Build auth state from an optional token. A supplied token must be at
+    /// least [`MIN_TOKEN_LENGTH`] characters after trimming surrounding space.
+    fn new(token: Option<String>) -> Result<Self, String> {
+        let token = match token {
+            Some(raw) => {
+                let trimmed = raw.trim();
+                if trimmed.chars().count() < MIN_TOKEN_LENGTH {
+                    return Err(format!(
+                        "TABULAR_AUTH_TOKEN must be at least {MIN_TOKEN_LENGTH} characters long."
+                    ));
+                }
+                Some(Arc::from(trimmed))
+            }
+            None => None,
+        };
+        Ok(Self {
+            token,
+            failures: Arc::new(Mutex::new(AuthFailures {
+                window_start: Instant::now(),
+                count: 0,
+            })),
+        })
+    }
+
+    fn required(&self) -> bool {
+        self.token.is_some()
+    }
+
+    fn check(&self, candidate: &str) -> bool {
+        match &self.token {
+            Some(expected) => constant_time_eq(candidate.as_bytes(), expected.as_bytes()),
+            None => true,
+        }
+    }
+
+    fn rate_limited(&self) -> bool {
+        let mut failures = self
+            .failures
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if failures.window_start.elapsed() >= AUTH_WINDOW {
+            failures.window_start = Instant::now();
+            failures.count = 0;
+        }
+        failures.count >= AUTH_MAX_FAILURES
+    }
+
+    fn record_failure(&self) {
+        let mut failures = self
+            .failures
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if failures.window_start.elapsed() >= AUTH_WINDOW {
+            failures.window_start = Instant::now();
+            failures.count = 0;
+        }
+        failures.count = failures.count.saturating_add(1);
+    }
+
+    fn record_success(&self) {
+        let mut failures = self
+            .failures
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        failures.count = 0;
+        failures.window_start = Instant::now();
+    }
+}
+
+/// Compare two byte slices without short-circuiting on the first mismatch.
+/// Length inequality is handled first because lengths differ visibly in the
+/// request; the secret's bytes are never leaked through timing.
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut difference = 0u8;
+    for (a, b) in left.iter().zip(right.iter()) {
+        difference |= a ^ b;
+    }
+    difference == 0
+}
+
+/// Shared application state: database + auth configuration.
+#[derive(Clone)]
+pub struct AppState {
+    db: Arc<Mutex<Database>>,
+    auth: AuthState,
+}
+
+impl AppState {
+    /// Create application state from an opened/migrated database and an
+    /// optional access token. Returns a configuration error message for a
+    /// too-short token.
+    pub fn new(database: Database, auth_token: Option<String>) -> Result<Self, String> {
+        Ok(Self {
+            db: Arc::new(Mutex::new(database)),
+            auth: AuthState::new(auth_token)?,
+        })
+    }
+
+    /// True when an access token is configured and API routes require it.
+    pub fn auth_required(&self) -> bool {
+        self.auth.required()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// JSON errors + extractors
+// ---------------------------------------------------------------------------
+
+/// JSON error response: `{ "code": "...", "message": "..." }`.
+struct ApiError {
+    status: StatusCode,
+    code: &'static str,
+    message: String,
+}
+
+impl ApiError {
+    fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            code,
+            message: message.into(),
+        }
+    }
+
+    fn internal() -> Self {
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            "The server could not complete that request. Your change was not saved.",
+        )
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (
+            self.status,
+            Json(json!({ "code": self.code, "message": self.message })),
+        )
+            .into_response()
+    }
+}
+
+impl From<CoreError> for ApiError {
+    fn from(error: CoreError) -> Self {
+        match error {
+            CoreError::Validation(message) => {
+                ApiError::new(StatusCode::BAD_REQUEST, "validation", message)
+            }
+            CoreError::NotFound { .. } => ApiError::new(
+                StatusCode::NOT_FOUND,
+                "notFound",
+                "That item no longer exists.",
+            ),
+            CoreError::Database(_)
+            | CoreError::Migration { .. }
+            | CoreError::UnsupportedSchema { .. }
+            | CoreError::CorruptData(_) => {
+                eprintln!("[tabular-server] storage error: {error}");
+                ApiError::internal()
+            }
+        }
+    }
+}
+
+/// `Json<T>` extractor whose rejections use Tabular's JSON error shape.
+struct ApiJson<T>(T);
+
+impl<S, T> FromRequest<S> for ApiJson<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned,
+{
+    type Rejection = ApiError;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self, Self::Rejection> {
+        match Json::<T>::from_request(request, state).await {
+            Ok(Json(value)) => Ok(ApiJson(value)),
+            Err(rejection) => {
+                let status = rejection.status();
+                if status == StatusCode::PAYLOAD_TOO_LARGE {
+                    Err(ApiError::new(
+                        StatusCode::PAYLOAD_TOO_LARGE,
+                        "payloadTooLarge",
+                        "Request body is too large.",
+                    ))
+                } else if status == StatusCode::UNSUPPORTED_MEDIA_TYPE {
+                    Err(ApiError::new(
+                        StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                        "validation",
+                        "Send JSON with Content-Type: application/json.",
+                    ))
+                } else {
+                    Err(ApiError::new(
+                        StatusCode::BAD_REQUEST,
+                        "validation",
+                        "Request body is missing or not valid JSON for this endpoint.",
+                    ))
+                }
+            }
+        }
+    }
+}
+
+/// `Query<T>` extractor whose rejections use Tabular's JSON error shape.
+struct ApiQuery<T>(T);
+
+impl<S, T> FromRequestParts<S> for ApiQuery<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        match Query::<T>::from_request_parts(parts, state).await {
+            Ok(Query(value)) => Ok(ApiQuery(value)),
+            Err(_) => Err(ApiError::new(
+                StatusCode::BAD_REQUEST,
+                "validation",
+                "Query parameters are missing or invalid.",
+            )),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Helper parsing + database bridge
+// ---------------------------------------------------------------------------
+
+fn parse_date(value: &str) -> Result<NaiveDate, ApiError> {
+    NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| {
+        ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "validation",
+            "Expected a date in YYYY-MM-DD format.",
+        )
+    })
+}
+
+fn parse_id(value: &str) -> Result<Uuid, ApiError> {
+    Uuid::parse_str(value).map_err(|_| {
+        ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "validation",
+            "That id is not valid.",
+        )
+    })
+}
+
+/// Run a synchronous database closure on Tokio's blocking pool while holding
+/// the shared connection lock inside that closure.
+async fn with_db<T, F>(state: &AppState, action: F) -> Result<T, ApiError>
+where
+    T: Send + 'static,
+    F: FnOnce(&mut Database) -> Result<T, CoreError> + Send + 'static,
+{
+    let db = state.db.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut guard = db.lock().map_err(|poisoned| {
+            drop(poisoned);
+            eprintln!("[tabular-server] database lock was poisoned by an earlier panic");
+            ApiError::internal()
+        })?;
+        action(&mut guard).map_err(ApiError::from)
+    })
+    .await
+    .map_err(|join_error| {
+        eprintln!("[tabular-server] database task failed: {join_error}");
+        ApiError::internal()
+    })?
+}
+
+// ---------------------------------------------------------------------------
+// Middleware
+// ---------------------------------------------------------------------------
+
+/// Require a bearer token on every API route except the public health probe
+/// when a token is configured. Also enforces the failure rate limit.
+async fn require_auth(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    // `nest("/api", ...)` may expose either the stripped or original path here,
+    // so allow both spellings for the public health probe and nothing else.
+    if path == "/api/v1/health" || path == "/v1/health" {
+        return next.run(request).await;
+    }
+    if !state.auth.required() {
+        return next.run(request).await;
+    }
+
+    if state.auth.rate_limited() {
+        return ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rateLimited",
+            "Too many access attempts. Wait a minute and try again.",
+        )
+        .into_response();
+    }
+
+    let candidate = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| {
+            let (scheme, token) = value.split_once(' ')?;
+            scheme
+                .eq_ignore_ascii_case("bearer")
+                .then_some(token.trim())
+        });
+
+    if candidate.is_some_and(|token| state.auth.check(token)) {
+        state.auth.record_success();
+        next.run(request).await
+    } else {
+        state.auth.record_failure();
+        ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "Access denied. Check your access token.",
+        )
+        .into_response()
+    }
+}
+
+/// Reject cross-origin browser API requests.
+///
+/// CORS response headers are already absent, so other websites cannot *read*
+/// API responses. This guard closes the remaining CSRF gap: a `POST` with no
+/// custom headers (for example `.../toggle`) is a CORS "simple request", which
+/// a browser still sends cross-site. When a request carries an `Origin`
+/// header, its host must match the `Host` header (same origin). Requests with
+/// no `Origin` (curl, native clients) are allowed; a reverse proxy should pass
+/// the original `Host` through (standard default in nginx/Caddy).
+async fn reject_cross_origin(request: Request, next: Next) -> Response {
+    if let Some(origin) = request.headers().get(header::ORIGIN) {
+        let origin_host = origin
+            .to_str()
+            .ok()
+            .and_then(|value| value.trim().split_once("://"))
+            .map(|(_, rest)| rest.split('/').next().unwrap_or("").to_ascii_lowercase());
+        let host = request
+            .headers()
+            .get(header::HOST)
+            .and_then(|value| value.to_str().ok())
+            .map(|value| value.trim().to_ascii_lowercase());
+
+        let allowed = matches!(
+            (origin_host, host),
+            (Some(origin), Some(host)) if !origin.is_empty() && origin == host
+        );
+        if !allowed {
+            return ApiError::new(
+                StatusCode::FORBIDDEN,
+                "forbidden",
+                "Cross-origin requests are not allowed. Open the Tabular UI from this server's address.",
+            )
+            .into_response();
+        }
+    }
+    next.run(request).await
+}
+async fn security_headers(request: Request, next: Next) -> Response {
+    let is_api = request.uri().path().starts_with("/api");
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+
+    // Strict CSP for the built SPA: scripts only from this origin, inline styles
+    // allowed because the heatmap positions cells/tooltip with style attributes,
+    // same-origin API/fetch, service worker + manifest from self.
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+             img-src 'self' data:; font-src 'self'; connect-src 'self'; \
+             manifest-src 'self'; worker-src 'self'; base-uri 'self'; \
+             form-action 'self'; frame-ancestors 'none'",
+        ),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        header::HeaderName::from_static("permissions-policy"),
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
+    );
+    if is_api {
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    response
+}
+
+// ---------------------------------------------------------------------------
+// Request bodies / queries
+// ---------------------------------------------------------------------------
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct HealthResponse {
     status: &'static str,
     service: &'static str,
     version: &'static str,
+    auth_required: bool,
 }
+
+#[derive(Debug, Deserialize)]
+struct DayQuery {
+    date: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct YearQuery {
+    year: i32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateTaskBody {
+    title: String,
+    #[serde(default)]
+    notes: String,
+    task_date: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateTaskBody {
+    title: String,
+    #[serde(default)]
+    notes: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SaveNoteBody {
+    body: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RoutineQuery {
+    year: i32,
+    today: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateRoutineBody {
+    title: String,
+    start_date: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RenameRoutineBody {
+    title: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchiveRoutineBody {
+    on_date: String,
+}
+
+// ---------------------------------------------------------------------------
+// Handlers
+// ---------------------------------------------------------------------------
+
+/// Public health probe; reports whether API routes require a bearer token.
+async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
+    Json(HealthResponse {
+        status: "ok",
+        service: "tabular-server",
+        version: env!("CARGO_PKG_VERSION"),
+        auth_required: state.auth.required(),
+    })
+}
+
+async fn auth_check() -> Json<Value> {
+    Json(json!({ "ok": true }))
+}
+
+async fn list_tasks(
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<DayQuery>,
+) -> Result<Json<Vec<Task>>, ApiError> {
+    let date = parse_date(&query.date)?;
+    let tasks = with_db(&state, move |db| db.list_day_tasks(date)).await?;
+    Ok(Json(tasks))
+}
+
+async fn create_task(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<CreateTaskBody>,
+) -> Result<(StatusCode, Json<Task>), ApiError> {
+    let date = parse_date(&body.task_date)?;
+    let task = with_db(&state, move |db| {
+        db.create_task(&body.title, &body.notes, date)
+    })
+    .await?;
+    Ok((StatusCode::CREATED, Json(task)))
+}
+
+async fn update_task(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<UpdateTaskBody>,
+) -> Result<Json<Task>, ApiError> {
+    let id = parse_id(&id)?;
+    let task = with_db(&state, move |db| {
+        db.update_task(id, &body.title, body.notes.as_deref())
+    })
+    .await?;
+    Ok(Json(task))
+}
+
+async fn toggle_task(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<Task>, ApiError> {
+    let id = parse_id(&id)?;
+    let task = with_db(&state, move |db| db.toggle_task(id)).await?;
+    Ok(Json(task))
+}
+
+async fn delete_task(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let id = parse_id(&id)?;
+    with_db(&state, move |db| db.delete_task(id)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn restore_task(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<Task>, ApiError> {
+    let id = parse_id(&id)?;
+    let task = with_db(&state, move |db| db.restore_task(id)).await?;
+    Ok(Json(task))
+}
+
+async fn list_day_summaries(
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<YearQuery>,
+) -> Result<Json<Vec<DaySummary>>, ApiError> {
+    let summaries = with_db(&state, move |db| db.list_day_summaries(query.year)).await?;
+    Ok(Json(summaries))
+}
+
+async fn get_day_note(
+    State(state): State<AppState>,
+    axum::extract::Path(date): axum::extract::Path<String>,
+) -> Result<Json<Option<DayNote>>, ApiError> {
+    let date = parse_date(&date)?;
+    let note = with_db(&state, move |db| db.get_day_note(date)).await?;
+    Ok(Json(note))
+}
+
+async fn save_day_note(
+    State(state): State<AppState>,
+    axum::extract::Path(date): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<SaveNoteBody>,
+) -> Result<Json<Option<DayNote>>, ApiError> {
+    let date = parse_date(&date)?;
+    let note = with_db(&state, move |db| db.save_day_note(date, &body.body)).await?;
+    Ok(Json(note))
+}
+
+async fn list_routines(
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<RoutineQuery>,
+) -> Result<Json<Vec<RoutineHeatmap>>, ApiError> {
+    let today = parse_date(&query.today)?;
+    let heatmaps = with_db(&state, move |db| {
+        db.list_routine_heatmaps(query.year, today)
+    })
+    .await?;
+    Ok(Json(heatmaps))
+}
+
+async fn create_routine(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<CreateRoutineBody>,
+) -> Result<(StatusCode, Json<Routine>), ApiError> {
+    let start_date = parse_date(&body.start_date)?;
+    let routine = with_db(&state, move |db| db.create_routine(&body.title, start_date)).await?;
+    Ok((StatusCode::CREATED, Json(routine)))
+}
+
+async fn rename_routine(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<RenameRoutineBody>,
+) -> Result<Json<Routine>, ApiError> {
+    let id = parse_id(&id)?;
+    let routine = with_db(&state, move |db| db.rename_routine(id, &body.title)).await?;
+    Ok(Json(routine))
+}
+
+async fn archive_routine(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<ArchiveRoutineBody>,
+) -> Result<Json<Routine>, ApiError> {
+    let id = parse_id(&id)?;
+    let on_date = parse_date(&body.on_date)?;
+    let routine = with_db(&state, move |db| db.archive_routine(id, on_date)).await?;
+    Ok(Json(routine))
+}
+
+/// JSON 404 for unknown API routes so clients never try to parse HTML as JSON.
+async fn api_not_found() -> impl IntoResponse {
+    ApiError::new(
+        StatusCode::NOT_FOUND,
+        "notFound",
+        "That API route does not exist.",
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Router construction
+// ---------------------------------------------------------------------------
 
 /// Build the complete server router.
 ///
-/// `web_dir` is the folder containing the built UI (`index.html` and
-/// `assets/`). Requests under `/api` always get JSON, never the SPA's
-/// `index.html`. Every other path is served from `web_dir`; unknown paths fall
-/// back to `index.html` with HTTP 200 so client-side routes survive a page
-/// refresh. (`ServeDir::not_found_service` would force the fallback to 404,
-/// which is why `.fallback(...)` is used here instead.)
-pub fn app(web_dir: PathBuf) -> Router {
+/// `web_dir` is the folder containing the built UI (`index.html`, `assets/`,
+/// PWA `manifest.webmanifest`, `sw.js`, and icons). Requests under `/api`
+/// always get JSON, never the SPA's `index.html`. Every other path is served
+/// from `web_dir`; unknown paths fall back to `index.html` with HTTP 200 so
+/// client-side routes survive refresh.
+pub fn app(state: AppState, web_dir: PathBuf) -> Router {
     let index_file = web_dir.join("index.html");
     let static_files = ServeDir::new(web_dir).fallback(ServeFile::new(index_file));
 
     let api = Router::new()
         .route("/v1/health", get(health))
-        .fallback(api_not_found);
+        .route("/v1/auth/check", get(auth_check))
+        .route("/v1/tasks", get(list_tasks).post(create_task))
+        .route("/v1/tasks/{id}", patch(update_task).delete(delete_task))
+        .route("/v1/tasks/{id}/toggle", post(toggle_task))
+        .route("/v1/tasks/{id}/restore", post(restore_task))
+        .route("/v1/days", get(list_day_summaries))
+        .route("/v1/notes/{date}", get(get_day_note).put(save_day_note))
+        .route("/v1/routines", get(list_routines).post(create_routine))
+        .route("/v1/routines/{id}", patch(rename_routine))
+        .route("/v1/routines/{id}/archive", post(archive_routine))
+        .fallback(api_not_found)
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(middleware::from_fn_with_state(state.clone(), require_auth))
+        .layer(middleware::from_fn(reject_cross_origin));
 
     Router::new()
         .nest("/api", api)
         .fallback_service(static_files)
-}
-
-async fn health() -> Json<HealthResponse> {
-    Json(HealthResponse {
-        status: "ok",
-        service: "tabular-server",
-        version: env!("CARGO_PKG_VERSION"),
-    })
-}
-
-/// JSON 404 for unknown API routes so clients never try to parse HTML as JSON.
-async fn api_not_found() -> impl IntoResponse {
-    (
-        StatusCode::NOT_FOUND,
-        Json(serde_json::json!({ "error": "not_found" })),
-    )
+        .layer(middleware::from_fn(security_headers))
+        .with_state(state)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{
-        body::{to_bytes, Body},
-        http::Request,
-    };
+    use axum::body::{to_bytes, Body};
+    use axum::http::Method;
+    use serde_json::json;
     use tower::ServiceExt;
 
-    fn test_request(uri: &str) -> Request<Body> {
-        Request::builder()
-            .uri(uri)
-            .body(Body::empty())
-            .expect("build request")
+    const DATE: &str = "2026-12-18";
+    const TODAY: &str = "2026-12-18";
+
+    fn test_state(auth_token: Option<&str>) -> AppState {
+        let database = Database::open_in_memory().expect("open in-memory database");
+        AppState::new(database, auth_token.map(str::to_owned)).expect("valid test state")
     }
 
-    async fn body_text(response: axum::response::Response) -> String {
-        let bytes = to_bytes(response.into_body(), 1024 * 1024)
-            .await
-            .expect("read body");
-        String::from_utf8(bytes.to_vec()).expect("body is utf-8")
+    fn test_app_with(auth_token: Option<&str>) -> Router {
+        app(
+            test_state(auth_token),
+            PathBuf::from("web-dir-that-does-not-exist"),
+        )
     }
 
-    #[tokio::test]
-    async fn health_endpoint_reports_ok() {
-        let router = app(PathBuf::from("web-dir-that-does-not-exist"));
+    fn test_app() -> Router {
+        test_app_with(None)
+    }
+
+    async fn send(
+        router: &Router,
+        method: Method,
+        uri: &str,
+        body: Option<Value>,
+        token: Option<&str>,
+    ) -> (StatusCode, axum::http::HeaderMap, Value) {
+        let mut builder = Request::builder().method(method).uri(uri);
+        if let Some(token) = token {
+            builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
+        }
+        let request = if let Some(body) = body {
+            builder
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("build request")
+        } else {
+            builder.body(Body::empty()).expect("build request")
+        };
 
         let response = router
-            .oneshot(test_request("/api/v1/health"))
+            .clone()
+            .oneshot(request)
             .await
             .expect("request should complete");
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = to_bytes(response.into_body(), 2 * 1024 * 1024)
+            .await
+            .expect("read body");
+        let value = if bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes)
+                .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()))
+        };
+        (status, headers, value)
+    }
 
-        assert_eq!(response.status(), StatusCode::OK);
+    fn assert_error(value: &Value, code: &str) {
+        assert_eq!(value["code"], code, "unexpected error payload: {value}");
+        assert!(
+            value["message"]
+                .as_str()
+                .is_some_and(|message| !message.is_empty()),
+            "error must include a user-facing message: {value}"
+        );
+    }
 
-        let body = body_text(response).await;
-        let json: serde_json::Value = serde_json::from_str(&body).expect("health returns JSON");
-        assert_eq!(json["status"], "ok");
-        assert_eq!(json["service"], "tabular-server");
-        assert_eq!(json["version"], env!("CARGO_PKG_VERSION"));
+    // ---- health, static hosting, security headers -------------------------
+
+    #[tokio::test]
+    async fn health_endpoint_is_public_and_reports_auth_state() {
+        let router = test_app();
+        let (status, _, body) = send(&router, Method::GET, "/api/v1/health", None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["status"], "ok");
+        assert_eq!(body["service"], "tabular-server");
+        assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(body["authRequired"], false);
+
+        let secured = test_app_with(Some("correct-horse-battery-staple"));
+        let (status, _, body) = send(&secured, Method::GET, "/api/v1/health", None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["authRequired"], true);
     }
 
     #[tokio::test]
     async fn unknown_api_routes_return_json_404() {
-        let router = app(PathBuf::from("web-dir-that-does-not-exist"));
-
-        let response = router
-            .oneshot(test_request("/api/v1/does-not-exist"))
-            .await
-            .expect("request should complete");
-
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        let json: serde_json::Value =
-            serde_json::from_str(&body_text(response).await).expect("404 body is JSON");
-        assert_eq!(json["error"], "not_found");
+        let router = test_app();
+        let (status, _, body) =
+            send(&router, Method::GET, "/api/v1/does-not-exist", None, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_error(&body, "notFound");
     }
 
     #[tokio::test]
-    async fn serves_the_spa_index_for_client_side_routes() {
-        // A unique throwaway folder avoids conflicts between parallel test runs.
+    async fn serves_the_spa_index_with_security_headers() {
         let web_dir =
             std::env::temp_dir().join(format!("tabular-server-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&web_dir);
@@ -130,14 +856,563 @@ mod tests {
         )
         .expect("write temp index");
 
-        let response = app(web_dir.clone())
-            .oneshot(test_request("/some/client/route"))
-            .await
-            .expect("request should complete");
+        let router = app(test_state(None), web_dir.clone());
+        let (status, headers, body) =
+            send(&router, Method::GET, "/some/client/route", None, None).await;
 
-        assert_eq!(response.status(), StatusCode::OK);
-        assert!(body_text(response).await.contains("Tabular test shell"));
+        assert_eq!(status, StatusCode::OK);
+        assert!(body
+            .as_str()
+            .unwrap_or_default()
+            .contains("Tabular test shell"));
+        assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert_eq!(headers[header::REFERRER_POLICY], "no-referrer");
+        assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY");
+        let csp = headers[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .expect("csp header");
+        assert!(csp.contains("default-src 'self'"));
+        assert!(csp.contains("connect-src 'self'"));
+        assert!(csp.contains("frame-ancestors 'none'"));
 
         std::fs::remove_dir_all(&web_dir).expect("clean up temp web dir");
+    }
+
+    // ---- auth -------------------------------------------------------------
+
+    #[tokio::test]
+    async fn cross_origin_api_requests_are_rejected_but_same_origin_and_cli_are_allowed() {
+        let router = test_app();
+
+        // Cross-site browser request (simple POST would otherwise reach the
+        // toggle handler): rejected with a JSON 403 before any handler runs.
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/days?year=2026")
+            .header(header::ORIGIN, "https://evil.example")
+            .header(header::HOST, "127.0.0.1:4173")
+            .body(Body::empty())
+            .expect("request");
+        let response = router.clone().oneshot(request).await.expect("response");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let bytes = to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .expect("body");
+        let payload: Value = serde_json::from_slice(&bytes).expect("json error");
+        assert_error(&payload, "forbidden");
+
+        // Missing Host with an Origin header is also rejected.
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/days?year=2026")
+            .header(header::ORIGIN, "http://127.0.0.1:4173")
+            .body(Body::empty())
+            .expect("request");
+        let response = router.clone().oneshot(request).await.expect("response");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+        // Same-origin browser request passes.
+        let request = Request::builder()
+            .method(Method::GET)
+            .uri("/api/v1/days?year=2026")
+            .header(header::ORIGIN, "http://127.0.0.1:4173")
+            .header(header::HOST, "127.0.0.1:4173")
+            .body(Body::empty())
+            .expect("request");
+        let response = router.clone().oneshot(request).await.expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+
+        // No Origin header (curl / native client) still works.
+        let (status, _, _) = send(&router, Method::GET, "/api/v1/days?year=2026", None, None).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[test]
+    fn token_length_is_validated_and_comparison_is_constant_time_style() {
+        assert!(AuthState::new(Some("too-short".to_owned())).is_err());
+        assert!(AuthState::new(Some("   short   ".to_owned())).is_err());
+        let auth = AuthState::new(Some("  0123456789abcdef  ".to_owned())).expect("valid token");
+        assert!(auth.required());
+        assert!(auth.check("0123456789abcdef"));
+        assert!(!auth.check("0123456789abcdeF"));
+        assert!(!auth.check(""));
+        assert!(!auth.check("0123456789abcdef-extra"));
+
+        assert!(constant_time_eq(b"same-bytes", b"same-bytes"));
+        assert!(!constant_time_eq(b"same-bytes", b"same-bytez"));
+        assert!(!constant_time_eq(b"short", b"longer"));
+    }
+
+    #[tokio::test]
+    async fn protected_routes_require_a_bearer_token() {
+        let token = "correct-horse-battery-staple";
+        let router = test_app_with(Some(token));
+
+        let (status, _, body) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={DATE}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_error(&body, "unauthorized");
+
+        let (status, _, body) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={DATE}"),
+            None,
+            Some("wrong-token-wrong-token"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_error(&body, "unauthorized");
+
+        let (status, headers, body) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={DATE}"),
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, json!([]));
+        assert_eq!(headers[header::CACHE_CONTROL], "no-store");
+
+        // The auth-check endpoint validates a token for the UI's token gate.
+        let (status, _, _) = send(&router, Method::GET, "/api/v1/auth/check", None, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, _, body) = send(
+            &router,
+            Method::GET,
+            "/api/v1/auth/check",
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["ok"], true);
+    }
+
+    #[tokio::test]
+    async fn repeated_failed_attempts_are_rate_limited_and_success_resets() {
+        let token = "correct-horse-battery-staple";
+        let router = test_app_with(Some(token));
+        let uri = format!("/api/v1/tasks?date={DATE}");
+
+        // Three failures then a success resets the counter.
+        for _ in 0..3 {
+            let (status, _, _) = send(
+                &router,
+                Method::GET,
+                &uri,
+                None,
+                Some("wrong-token-wrong-token"),
+            )
+            .await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+        }
+        let (status, _, _) = send(&router, Method::GET, &uri, None, Some(token)).await;
+        assert_eq!(status, StatusCode::OK);
+
+        // Nine more failures are still 401s; the tenth is accepted, the eleventh
+        // request is blocked with 429 even if it carries the right token.
+        for _ in 0..9 {
+            let (status, _, _) = send(
+                &router,
+                Method::GET,
+                &uri,
+                None,
+                Some("wrong-token-wrong-token"),
+            )
+            .await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+        }
+        let (status, _, _) = send(
+            &router,
+            Method::GET,
+            &uri,
+            None,
+            Some("wrong-token-wrong-token"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, _, body) = send(&router, Method::GET, &uri, None, Some(token)).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert_error(&body, "rateLimited");
+    }
+
+    // ---- tasks + heatmap API ----------------------------------------------
+
+    #[tokio::test]
+    async fn task_crud_toggle_summary_and_revival_flow() {
+        let router = test_app();
+
+        let (status, _, created) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({ "title": "  API task  ", "notes": "via http", "taskDate": DATE })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(created["title"], "API task");
+        assert_eq!(created["taskDate"], DATE);
+        assert_eq!(created["routineId"], Value::Null);
+        let id = created["id"].as_str().expect("task id").to_owned();
+
+        let (status, _, listed) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={DATE}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(listed.as_array().expect("array").len(), 1);
+        assert_eq!(listed[0]["title"], "API task");
+
+        let (status, _, toggled) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{id}/toggle"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(toggled["completedAt"].is_string());
+
+        let (status, _, summaries) =
+            send(&router, Method::GET, "/api/v1/days?year=2026", None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(summaries[0]["date"], DATE);
+        assert_eq!(summaries[0]["completed"], 1);
+        assert_eq!(summaries[0]["heatLevel"], 1);
+
+        let (status, _, updated) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/tasks/{id}"),
+            Some(json!({ "title": "Renamed via API" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(updated["title"], "Renamed via API");
+        assert_eq!(
+            updated["notes"], "via http",
+            "omitting notes preserves them"
+        );
+
+        let (status, _, body) = send(
+            &router,
+            Method::DELETE,
+            &format!("/api/v1/tasks/{id}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(body, Value::Null);
+
+        let (status, _, restored) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{id}/restore"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(restored["id"], id);
+        assert!(
+            restored["completedAt"].is_string(),
+            "restore keeps completion"
+        );
+    }
+
+    #[tokio::test]
+    async fn validation_and_malformed_requests_return_json_errors() {
+        let router = test_app();
+
+        let (status, _, body) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({ "title": "   ", "taskDate": DATE })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&body, "validation");
+
+        let (status, _, body) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({ "title": "Bad date", "taskDate": "18/12/2026" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&body, "validation");
+
+        // Malformed JSON body still produces the JSON error shape.
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/tasks")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from("{not json"))
+            .expect("request");
+        let response = router.clone().oneshot(request).await.expect("response");
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let bytes = to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .expect("body");
+        let payload: Value = serde_json::from_slice(&bytes).expect("json error");
+        assert_error(&payload, "validation");
+
+        // Missing query parameter â†’ JSON validation error.
+        let (status, _, body) = send(&router, Method::GET, "/api/v1/tasks", None, None).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&body, "validation");
+
+        // Unknown / invalid task id â†’ 400 validation; missing valid id â†’ 404.
+        let (status, _, body) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks/not-a-uuid/toggle",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&body, "validation");
+        let missing = Uuid::now_v7();
+        let (status, _, body) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{missing}/toggle"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_error(&body, "notFound");
+    }
+
+    #[tokio::test]
+    async fn oversized_json_bodies_are_rejected_with_json_413() {
+        let router = test_app();
+        let huge = "x".repeat(MAX_BODY_BYTES + 32);
+        let body = json!({ "title": huge, "taskDate": DATE }).to_string();
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/tasks")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .expect("request");
+        let response = router.clone().oneshot(request).await.expect("response");
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let bytes = to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .expect("body");
+        let payload: Value = serde_json::from_slice(&bytes).expect("json error");
+        assert_error(&payload, "payloadTooLarge");
+    }
+
+    // ---- daily notes API --------------------------------------------------
+
+    #[tokio::test]
+    async fn daily_notes_save_load_and_clear_over_http() {
+        let router = test_app();
+
+        let (status, _, body) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/notes/{DATE}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, Value::Null);
+
+        let (status, _, saved) = send(
+            &router,
+            Method::PUT,
+            &format!("/api/v1/notes/{DATE}"),
+            Some(json!({ "body": "  First line\nSecond line  " })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(saved["date"], DATE);
+        assert_eq!(saved["body"], "  First line\nSecond line  ");
+
+        let (status, _, loaded) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/notes/{DATE}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(loaded["body"], "  First line\nSecond line  ");
+
+        // Empty body clears: JSON null, and later GET is null too.
+        let (status, _, cleared) = send(
+            &router,
+            Method::PUT,
+            &format!("/api/v1/notes/{DATE}"),
+            Some(json!({ "body": "   " })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(cleared, Value::Null);
+        let (_, _, after) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/notes/{DATE}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(after, Value::Null);
+    }
+
+    // ---- routines API -----------------------------------------------------
+
+    #[tokio::test]
+    async fn routines_create_materialize_consistency_rename_and_archive_over_http() {
+        let router = test_app();
+
+        let (status, _, routine) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({ "title": "Exercise", "startDate": TODAY })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(routine["title"], "Exercise");
+        let id = routine["id"].as_str().expect("routine id").to_owned();
+
+        // Today's task list includes the generated occurrence.
+        let (status, _, tasks) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={TODAY}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let tasks = tasks.as_array().expect("tasks array");
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0]["routineId"], id);
+        let occurrence_id = tasks[0]["id"].as_str().expect("occurrence id").to_owned();
+
+        // Complete it, then read the consistency board.
+        let (status, _, completed) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{occurrence_id}/toggle"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(completed["completedAt"].is_string());
+
+        let (status, _, board) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/routines?year=2026&today={TODAY}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let cards = board.as_array().expect("board array");
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0]["routine"]["id"], id);
+        assert_eq!(cards[0]["stats"]["scheduledDays"], 1);
+        assert_eq!(cards[0]["stats"]["completedDays"], 1);
+        assert_eq!(cards[0]["stats"]["consistencyPercent"], 100);
+        assert_eq!(cards[0]["stats"]["currentStreak"], 1);
+        assert_eq!(cards[0]["stats"]["bestStreak"], 1);
+        assert_eq!(cards[0]["stats"]["last30CompletedDays"], 1);
+        assert_eq!(cards[0]["days"].as_array().expect("days").len(), 365);
+
+        // Rename propagates to today's occurrence.
+        let (status, _, renamed) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/routines/{id}"),
+            Some(json!({ "title": "Morning exercise" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(renamed["title"], "Morning exercise");
+        let (_, _, tasks) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={TODAY}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(tasks[0]["title"], "Morning exercise");
+
+        // Archive starting tomorrow: today's completed day stays in the stats.
+        let (status, _, archived) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/routines/{id}/archive"),
+            Some(json!({ "onDate": "2026-12-19" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(archived["archivedOn"], "2026-12-19");
+
+        let (_, _, board) = send(
+            &router,
+            Method::GET,
+            "/api/v1/routines?year=2026&today=2026-12-25",
+            None,
+            None,
+        )
+        .await;
+        let stats = &board[0]["stats"];
+        assert_eq!(stats["scheduledDays"], 1);
+        assert_eq!(stats["completedDays"], 1);
+        assert_eq!(
+            stats["currentStreak"], 0,
+            "archived routines have no current streak"
+        );
+        assert_eq!(board[0]["routine"]["archivedOn"], "2026-12-19");
+
+        // Tomorrow produces no new occurrence for the archived routine.
+        let (_, _, tomorrow_tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-19",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(tomorrow_tasks, json!([]));
     }
 }

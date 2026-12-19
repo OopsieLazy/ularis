@@ -2952,6 +2952,7 @@ name = "tabular-server"
 version = "0.0.1"
 dependencies = [
  "axum",
+ "chrono",
  "serde",
  "serde_json",
  "tabular-core",
@@ -2960,6 +2961,7 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
