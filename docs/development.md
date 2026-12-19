@@ -147,7 +147,7 @@ doctests**. Additional evidence:
   "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
   fail the run.
 - Tauri `build --debug --no-bundle` succeeds with the embedded final UI (hashes
-  `index-BFh1DcJm.css`, `index-X6hhmbak.js`) and real SQLite storage. The debug
+  `index-DGGfhQ54.css`, `index-BJtqnsGI.js`) and real SQLite storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
   shrinks/compacts to **844 × 328** (12 px margin + 820 × 304 card; main
@@ -161,14 +161,17 @@ doctests**. Additional evidence:
   (width 90) / Today x957..1036 all on one row with `headerFits=true` and
   `controlsInActions=true`; `data-tauri-drag-region="deep"` on header, no
   titlebar/drag-zone elements, computed `maskImage=none`, radius 22 px, 8
-  handles; Maximize button → 1920 × 1040 work area, `data-maximized=true`,
-  radius 0, handles removed, label Restore window; Restore → 1164 × 444;
-  trusted CDP double-click on header brand excludes maximize/restore works;
-  Compact → 844 × 328, card 820 × 304, main 784 × 224, brand right 226 /
-  actions x238..814 (12 px gap), window-control pill x724..814, header fits
-  with `docWidth=844`, radius 22 px, 8 handles, panel hidden; Compact layout
-  saved and relaunch restores 844 × 328; Large click → 1164 × 444 panel
-  visible; Close exits process; console issues none.
+  handles; after the brand cleanup the header brand is logo + single-line
+  "Tabular" only (no `<p>`/tagline, mark/title vertical centers equal at 0 px
+  delta, brand x30..128), actions Large x558..1134 / Compact x238..814
+  (brand gap 430 px / 110 px), header fits at both widths; Maximize button →
+  1920 × 1040 work area, `data-maximized=true`, radius 0, handles removed,
+  label Restore window; Restore → 1164 × 444; trusted CDP double-click on
+  header brand toggles maximize/restore; Compact → 844 × 328, card 820 × 304,
+  main 784 × 224, window-control pill x724..814, header fits with
+  `docWidth=844`, radius 22 px, 8 handles, panel hidden; Compact layout saved
+  and relaunch restores 844 × 328; Large click → 1164 × 444 panel visible;
+  Close exits process; console issues none.
 - Browser-mode/UI behavior unchanged: earlier hosted CDP checks (token gate,
   adaptive levels, routine cards, 360 px layouts, service worker/offline shell)
   remain covered by tests and the browser path has no desktop shell/window
@@ -182,8 +185,8 @@ doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: **88.85 KB gzip JS / 6.40 KB gzip CSS / 0.49 KB
-  gzip HTML** (raw 292.53 KB / 31.95 KB; budgets in `deepseek.md` §5: 100 KB /
+- UI production bundle sizes: **88.82 KB gzip JS / 6.38 KB gzip CSS / 0.49 KB
+  gzip HTML** (raw 292.42 KB / 31.81 KB; budgets in `deepseek.md` §5: 100 KB /
   20 KB met; JS ~11 KB headroom remains — monitor during M4/M6).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on

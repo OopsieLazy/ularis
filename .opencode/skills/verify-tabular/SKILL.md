@@ -23,7 +23,7 @@ Expected (as of M3.6 + M3.5 + M3 + M2.5):
 - Vitest: all tests pass (109 across 11 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M3.6 final: 88.85 KB JS / 6.40 KB CSS / 0.49 KB HTML gzip; ~11 KB JS headroom)
+  (M3.6 final + brand cleanup: 88.82 KB JS / 6.38 KB CSS / 0.49 KB HTML gzip; ~11 KB JS headroom)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
 - `cargo test --workspace`: pass (62 core + 5 desktop + 12 server + 3 doctests)
@@ -59,8 +59,10 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
    **Today** controls on Overview. Inside the Tauri window the app should be
    wrapped in the custom frameless rounded card widget: 12 px transparent margin,
    22 px paper card with soft CSS shadow, inset ring/hairline, **no** separate
-   title rail or notch cutouts. The existing header is the top row — logo left,
-   tabs/year/Large-Compact/Today, then a matching pill of circular **Minimize /
+   title rail or notch cutouts. The existing header is the top row — logo +
+   single-line **Tabular** title only (no tagline under the title; the title is
+   vertically centered beside the logo) on the left, tabs/year/Large-Compact/
+   Today, then a matching pill of circular **Minimize /
    Maximize / Close** buttons at the far right (same vertical center, no overlap
    or overflow at Large or Compact). Large + panel-open logical window is
    **1164 × 444** (card 1140 × 420, main 1104 × 340); Compact/panel-hidden is

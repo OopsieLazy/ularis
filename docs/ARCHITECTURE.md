@@ -111,11 +111,11 @@ keeps its own SQLite database.
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M3.6 build) | 88.85 KB gzipped JS, 6.40 KB gzipped CSS, 0.49 KB gzipped HTML, no web fonts |
+| Size (M3.6 build + brand cleanup) | 88.82 KB gzipped JS, 6.38 KB gzipped CSS, 0.49 KB gzipped HTML, no web fonts |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6):
 
-- Render the compact shell: header (brand, ARIA Overview/Tasks tablist, optional
+- Render the compact shell: header (brand mark + single-line Tabular title centered beside it, ARIA Overview/Tasks tablist, optional
   demo badge, year switcher, **Large/Compact** heatmap-size toggle and
   Today-panel toggle on Overview only), heatmap card with footer, and the
   hideable right-hand **Day panel** (Today view or selected-day detail) with its

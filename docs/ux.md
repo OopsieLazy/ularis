@@ -40,10 +40,10 @@
 | Minimum desktop window | **384 × 324** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
 | Page max width (browser/PWA) | 1240 px, centered |
 | Desktop chrome | Frameless transparent rounded card widget (Tauri only): 12 px transparent shadow margin around a rounded 22 px paper card with inset ring/hairline and CSS drop shadow (no separate title rail or notch cutouts). The existing app header is the draggable title row; a matching pill of circular Minimize / Maximize↔Restore / Close buttons sits at the right end of the header actions. Browser/PWA keeps browser chrome and has no desktop shell or window-control pill. |
-| Header | Brand + tagline left; optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the Window controls pill right |
+| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the Window controls pill right |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically in browser/PWA; desktop shell keeps its main/tab/workspace filling the fixed card and lets main scroll if a window is dragged very small. Tasks cards stack one column. |
-| Phone header | ≤ 640 px: brand tagline hidden, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
+| Phone header | ≤ 640 px: brand title stays single-line, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
 
 Header controls, left to right at the right edge:
 
@@ -436,10 +436,10 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   44 px with 16 px text (prevents iOS focus zoom); task rows ≥ 40 px,
   checkboxes 20 px, delete/save 40 px; note toggle ≥ 44 px; note textarea
   16 px text / ≥ 88 px tall; Undo and Retry ≥ 36 px.
-- **Header wrapping:** brand hides its tagline and header actions wrap right-
-  aligned so demo badge, year switcher, Large/Compact toggle, and Today toggle
-  stay reachable at 360 px (two action rows at 360). The brand row sits above
-  the action rows at phone width.
+- **Header wrapping:** the logo + single-line "Tabular" title stays compact and
+  header actions wrap right-aligned so demo badge, year switcher, Large/Compact
+  toggle, and Today toggle stay reachable at 360 px (two action rows at 360).
+  The brand row sits above the action rows at phone width.
 - Choosing a day while the panel is hidden opens the stacked panel below the
   heatmap; Back to Today restores Today.
 - **PWA/offline (M3):** manifest + 192/512 icons + standalone display; service
@@ -507,7 +507,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 ## 7. Copy tone
 
 - Encouraging, brief, never guilt-inducing.
-- Examples: "Small wins, one square at a time.", "Nothing here yet. Add one
+- Examples: "Nothing here yet. Add one
   small thing to start the day.", "No tasks on this day. You can still leave a
   note below.", "A line about today, a win, or something to remember…", "Today:
   1 of 2 tasks done", "Saved", "Demo · not saved", "One consistency grid per

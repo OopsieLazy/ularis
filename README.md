@@ -250,8 +250,9 @@ npm run check
 #   (62 core + 5 desktop + 12 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **88.85 KB gzip JS / 6.40 KB gzip CSS / 0.49 KB
-gzip HTML** (budgets: 100 KB JS / 20 KB CSS). Desktop data lives in
+Current production UI build: **88.82 KB gzip JS / 6.38 KB gzip CSS / 0.49 KB
+gzip HTML** (budgets: 100 KB JS / 20 KB CSS). The header brand is just the
+tiled logo mark + single-line "Tabular" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
 `~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at
 `TABULAR_DB_PATH` (default `tabular.db` in the server working directory). Local

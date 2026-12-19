@@ -39,6 +39,11 @@
 > (min 384×324) while preserving 1140×420/820×304 content geometry. Committed at
 > `b35e7b6`; ADR 0008 amended with history.
 >
+> Owner UI follow-up in v0.9 (2026-12-19 prompt): removed the header tagline
+> ("Small wins, one square at a time.") so the brand is just the logo mark +
+> single-line "Tabular" title, vertically centered beside the logo; no layout,
+> data, or behavior changes. Refreshed docs screenshots and handoff.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -657,3 +662,4 @@ Linux builds.
 | 2026-12-19 | **v0.6:** Owner approved the current build and requested scaling the heatmap large within the white card plus a toggle for smaller heatmap/window. Focused answers chose auto-fit square cells + separate Large/Compact toggle (Compact hides panel and shrinks to 820 × 304; Large restores prior window/panel state; Today toggle unchanged). Recorded as owner-directed M3.5 (ADR 0006), implemented and verified; M4 Sync remains next. | Owner (2026-12-19 prompt + sizing answers); M3.5 implemented and verified by agent |
 | 2026-12-19 | **v0.7:** Owner requested keeping Large/Compact + panel layout states across relaunches and a stylized rounded-widget desktop OS frame with a punch-out-card border, explicitly asking for a checkpoint commit before the frame experiment. Focused answers chose layout-state persistence (Large/Compact + Today panel, matching launch window size) and a custom frameless rounded desktop window with a notched outer frame. Recorded as owner-directed M3.6 (ADR 0007 layout persistence, ADR 0008 desktop frame); committed separately (persistence `9495760`, frame `4b356d7`) and verified. M4 Sync remains next; its future ADR is 0009. | Owner (2026-12-19 prompt + frame/layout answers); M3.6 implemented and verified by agent |
 | 2026-12-19 | **v0.8:** Owner follow-up on the frame: remove the separate titlebar and punch-out holes, shift the top button set and add Minimize/Maximize/Close onto that same header line with matching spacing/styling, keep logo left/buttons right, and keep rounded card styling. Integrated header window controls + header drag region, removed notch mask/titlebar vars, kept inset hairline/ring/shadow; window shrinks to 1164×444 / 844×328 (min 384×324) preserving 1140×420/820×304 content geometry. Committed `b35e7b6`; ADR 0008 amended, screenshots refreshed, 109 tests / 88.85 KB gzip JS pass, real WebView2 header-fit + controls runtime verified, clean final binary (PID 24740) left running. | Owner (2026-12-19 follow-up prompt); refinement implemented and verified by agent |
+| 2026-12-19 | **v0.9:** Owner UI cleanup: remove tagline under "Tabular" and vertically center single-line title beside the logo. Removed `<p>`/brand-copy CSS, direct h1 in `.brand` flex row, regression assertions, docs/UX copy updated; 109 tests pass, 88.82 KB gzip JS / 6.38 KB gzip CSS, real Tauri brand geometry verified (mark/title center delta 0, header fits at 1164×444 and 844×328), screenshots refreshed, clean binary PID 27652 left running. | Owner (2026-12-19 prompt); cleanup implemented and verified by agent |

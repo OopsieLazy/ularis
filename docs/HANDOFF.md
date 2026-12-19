@@ -5,7 +5,8 @@
 > without chat history.
 
 **Last updated:** 2026-12-19 (M3.6 layout persistence + custom desktop widget
-frame completion, owner follow-up refinement / owner playtest session)
+frame completion, owner follow-up refinement, v0.9 brand cleanup / owner
+playtest session)
 **Branch:** `main`
 **Current milestone:** **M3.6 Layout persistence & custom desktop widget frame —
 Done (verified)**, an owner-directed follow-up on top of **M3.5 Auto-fit Large
@@ -20,11 +21,12 @@ same day after owner follow-up)
 **Next milestone:** M4 Sync — approved, not started (ADR **0009** first; ADRs
 0007 layout persistence and 0008 desktop widget frame were used by M3.6)
 **Running app:** The final `target/debug/tabular-desktop.exe` was rebuilt from
-the final M3.6 UI (embedded hashes `index-BFh1DcJm.css` /
-`index-X6hhmbak.js`, five window-chrome permissions, frameless transparent
-rounded card widget with header-integrated window controls), launched from a
+the current UI after the v0.9 brand cleanup (embedded hashes
+`index-DGGfhQ54.css` / `index-BJtqnsGI.js`, five window-chrome permissions,
+frameless transparent rounded card widget with header-integrated window
+controls and logo + single-line centered "Tabular" title), launched from a
 clean empty local DB at 1164 × 444 Large + panel open, and left running for the
-owner's playtest (**PID 24740**; do not assume it is safe to kill if you
+owner's playtest (**PID 27652**; do not assume it is safe to kill if you
 continue in a later session; relaunch with a build command). Local DB path:
 `%APPDATA%\com.tabular.desktop\tabular.db`; layout preference lives in the
 WebView2 localStorage (`tabular.layout`), not the DB.
@@ -468,17 +470,17 @@ layout-persistence checkpoint as requested.
 | `npm run lint` | Pass (0 problems) |
 | `npm run typecheck` | Pass (`tsc -b`) |
 | `npm run test:ui` | **109 passed** / 11 files (heatmap 21, backend 10, httpBackend 8, ContributionHeatmap 12, layoutPreference 3, useDayNote 8, rollover 6, DesktopFrame 3, App 29, Root 5, axe 4); 4 axe scans zero violations with `color-contrast` disabled; harmless jsdom canvas notice printed |
-| `npm run build:ui` | Pass; CSS 31.95 KB raw / **6.40 KB gzip**; JS 292.53 KB raw / **88.85 KB gzip**; HTML 0.99 KB raw / **0.49 KB gzip** (budgets 100 KB / 20 KB met; JS ~11 KB headroom remains, monitor M4/M6) |
+| `npm run build:ui` | Pass; CSS 31.81 KB raw / **6.38 KB gzip**; JS 292.42 KB raw / **88.82 KB gzip**; HTML 0.99 KB raw / **0.49 KB gzip** (budgets 100 KB / 20 KB met; JS ~11 KB headroom remains, monitor M4/M6) |
 | `cargo fmt --all --check` | Pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
 | `cargo test --workspace` | Pass: **62 core + 5 desktop + 12 server** unit tests, **3 core doctests** |
 | `npm run check` | Passed end-to-end after final M3.6 code (UI → Rust). PowerShell pipes can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check"` if in doubt |
-| Tauri `build --debug --no-bundle` | Pass after final M3.6 code; embedded hashes `index-BFh1DcJm.css`, `index-X6hhmbak.js`; binary `target/debug/tabular-desktop.exe`; frameless transparent window config + five capability permissions validated |
+| Tauri `build --debug --no-bundle` | Pass after v0.9 brand cleanup; embedded hashes `index-DGGfhQ54.css`, `index-BJtqnsGI.js`; binary `target/debug/tabular-desktop.exe`; frameless transparent window config + five capability permissions validated |
 | Live Tauri/WebView2 runtime via remote debugging CDP | Launched debug exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223`, connected to actual `http://tauri.localhost/` page (refined frame, seeded): initial window **1164 × 444**, card at (12,12) **1140 × 420**, main 1104 × 340; header (30,26) 1104 × 36, brand right 233, actions x558..1134 width 576, `DesktopWindowControls` pill x1044..1134 width 90, Today x957..1036, all same row (`headerFits=true`, `controlsInActions=true`), `dragRegion="deep"`, no titlebar/drag-zone elements, computed `maskImage=none`, radius 22 px, 8 handles, `html.desktop-shell` true, transparent body, layout key written. Maximize button click → inner/outer 1920 × 1040 (screen work area 1920 × 1040), card fills, radius 0, `data-maximized=true`, handles 0, label "Restore window"; Restore → 1164 × 444; trusted `Input.dispatchMouseEvent` double-click on header brand/logo → maximizes (built-in drag region works with integrated header); Minimize → WinAPI `IsIconic=true` then restored via ShowWindow; Close button click in clear-close run → process count 1→0; console issues none. Compact: window 844 × 328, card 820 × 304, main 784 × 224, header 784 wide, brand right 226 / actions x238..814 (12 px gap), controls pill x724..814, `headerFits=true`, `docWidth=844`, radius 22 px, 8 handles, panel hidden, layout saved compact/true; back Large → 1164 × 444. |
 | Layout persistence runtime (Tauri) | Compact click (seeded app) → window 844 × 328, compact grid, panel hidden, layout key saved compact/panelOpen true; stopped/relaunched with remote debugging → restored compact 844 × 328 compact grid/panel-hidden from stored layout; Large click → 1164 × 444, panel visible, layout large/panelOpen true; clearing layout key + Close worked; corrupt/blocked storage covered by unit/App tests |
 | Real desktop render | Seeded throwaway local DB via server HTTP API (dynamic local date 2026-12-19: Exercise 83% 40/48, Read 10 pages 69% 20/29), launched final refined M3.6 binary, enumerated class `Tauri Window` / title `Tabular`, `PrintWindow(hwnd, hdc, 2)` captured Large 1164 × 444 and Compact 844 × 328; composited over neutral gradient with rounded 22 px clip (no notch cutouts) because GDI renders transparent margins black → `docs/assets/today-panel.png`, refreshed `docs/assets/compact-heatmap.png`; seeded DB deleted afterwards |
 | Browser/PWA & server | Browser/PWA hosted CDP checks from M3/M3.5 remain the latest hosted evidence and were not re-run after M3.6 because the browser render path is unchanged except the persisted-layout helper; full UI suite (109 tests incl. Root/HTTP/a11y/persistence) passes and the browser-mode App test confirms no desktop stage/window controls/drag attr/handles. Server/Cargo code untouched; 12 server tests pass; M3 live smoke remains valid. |
-| Owner playtest launch | Seeded screenshot DB deleted; final refined M3.6 binary launched from clean empty local DB at 1164 × 444 Large/panel-open (PID 24740; 49 KB empty schema) and **left running** (no demo badge; window title Tabular) |
+| Owner playtest launch | Seeded screenshot DB deleted; final v0.9 binary launched from clean empty local DB at 1164 × 444 Large/panel-open (PID 27652; 49 KB empty schema) and **left running** (no demo badge; window title Tabular) |
 | CI on GitHub | **Not run** |
 
 **Not verified / known gaps**
@@ -507,10 +509,10 @@ layout-persistence checkpoint as requested.
   panel-hidden relaunch opens at Tauri's default size then shrinks to 844 × 328
   just after mount; selected year/day, note editor expansion, and active tab
   remain session-only.
-- **Bundle headroom:** JS is now 88.85 KB gzip (up from 83.90 KB in M3.5;
-  persistence ~0.2 KB, `@tauri-apps/api/window` + frame logic ~4.8 KB) within
-  the 100 KB budget (~11 KB left); CSS 6.40 KB gzip ≤ 20 KB. Monitor during M4
-  sync/M6.
+- **Bundle headroom:** JS is now 88.82 KB gzip (v0.9 brand cleanup removed
+  ~0.03 KB; up from 83.90 KB in M3.5 due persistence ~0.2 KB + `@tauri-apps/
+  api/window`/frame logic ~4.8 KB) within the 100 KB budget (~11 KB left); CSS
+  6.38 KB gzip ≤ 20 KB. Monitor during M4 sync/M6.
 - **Previous gaps still open:** physical phone install-to-home-screen/real-device
   touch/PWA test; HTTPS reverse-proxy deployment on a real Linux host; Linux
   desktop/server runtime; CI on GitHub; native screen-reader session;
@@ -865,3 +867,4 @@ persistence), and 0008 (desktop widget frame) are already used.
 | 2026-12-19 | Owner-directed M3.5 auto-fit Large heatmap + Large/Compact toggle (ADR 0006): pure `fitHeatmapMetrics` helper + layout-effect/ResizeObserver sizing, App `heatmapSize` state remembering `panelOpen`, header segmented control, CSS clamp/toggle/coarse/phone rules, 9 new UI tests (98 total), headless Edge sizing checks at 1140/1400/800/360, hosted seeded server/CDP rerun + refreshed screenshots, real Tauri rebuild + `PrintWindow` seeded screenshot, ADR 0006 + roadmap v0.6 + sizing review + architecture/UX/development/README/skill/handoff updates, clean final binary launched and left running for owner playtest | **M3.5 Done**; M4 Sync next (ADR 0007) |
 | 2026-12-19 | Owner-directed M3.6 layout persistence (`9495760`, ADR 0007) + custom desktop widget frame (`4b356d7`, ADR 0008) after requested checkpoint: localStorage `tabular.layout` persist/restore Large/Compact+panel with safe fallback and one-time compact launch resize; frameless transparent Tauri window 1164×464/844×348 preserving content geometry, five window permissions, `desktopWindow.ts` wrappers, `DesktopTitlebar` (drag region, accessible min/max/restore/close), 8 pointer resize handles, CSS transparent stage/drop shadow/rounded 22px paper card/inset ring/punch-out side notches/maximized edge-to-edge/compact flex fixes; 109 UI tests/11 files incl. 4 axe scans, runtime WebView2 CDP verification (geometry, maximize/restore, drag double-click, minimize, compact persistence relaunch, Large restore, close, zero console errors), real seeded Large+Compact `PrintWindow` screenshots composited over neutral backdrop, ADR 0007+0008, roadmap v0.7/M3.6, README/ARCHITECTURE/UX/development/skill/handoff updates, 2026-12-19 review, final clean binary launched (PID 24740) and left running for owner playtest | **M3.6 Done**; M4 Sync next (ADR 0009); frame visually revertible |
 | 2026-12-19 | Owner follow-up on frame (`b35e7b6`, roadmap v0.8): removed separate 28px title rail and punch-out notch mask; existing `.app-header` is now the title/drag row (`data-tauri-drag-region="deep"` only in desktop shell, brand grab cursor), `DesktopWindowControls` appended to `.header-actions` as a year-nav-style pill with 26px circular Minimize/Maximize↔Restore/Close buttons matching `.icon-button`; card keeps rounded 22px paper/inset ring/inset hairline/drop shadow, padding/gap back to browser rhythm, logical windows shrink to 1164×444 Large+panel / 844×328 Compact (min 384×324) preserving 1140×420/820×304 card geometry; constants `lib.rs` + `tauri.conf.json` synced; DesktopFrame/App/a11y tests updated (109/11 files pass), full `npm run check` + Tauri debug build pass (CSS 31.95 KB/6.40 gzip, JS 292.53 KB/88.85 gzip, HTML 0.99 KB/0.49 gzip; hashes `index-BFh1DcJm.css`/`index-X6hhmbak.js`); real WebView2 runtime verified header same-row fit at Large/Compact, controls in header, no titlebar/mask, maximize/restore, header-brand double-click maximize, Compact 844×328 + persisted relaunch, Large 1164×444, close exits, zero console errors; seeded `PrintWindow` Large/Compact captures refreshed docs screenshots composited with rounded 22px clip (no notches); ADR 0008 amended, ADR 0007 sizes, roadmap v0.8, README/ARCHITECTURE/UX/development/skill/handoff, follow-up review `2026-12-19-frame-header-integration-review.md`; clean final binary launched from empty DB at 1164×444 (PID 24740) left running for owner playtest | **M3.6 Done (amended)**; M4 Sync next (ADR 0009); frame spans `4b356d7`+`b35e7b6`, revertible |
+| 2026-12-19 | Owner UI cleanup (roadmap v0.9): removed header tagline "Small wins, one square at a time." and `.brand-copy` wrapper/CSS; `<h1>Tabular</h1>` now sits directly in the `.brand` flex row vertically centered beside the logo mark; regression assertion in App shell test; docs/UX copy changed; `npm run check` passed (109 UI/11 files, 62 core + 5 desktop + 12 server + 3 doctests; build CSS 31.81 KB/6.38 gzip, JS 292.42 KB/88.82 gzip, HTML 0.99 KB/0.49 gzip; hashes `index-DGGfhQ54.css`/`index-BJtqnsGI.js`); Tauri debug build + real WebView2 CDP verified brand text "Tabular", no `<p>`, mark/title vertical center delta 0 px, header fits at Large 1164×444 (brand x30..128, actions x558..1134, gap 430) and Compact 844×328 (actions x238..814, gap 110), dragRegion deep, zero console errors; seeded PrintWindow desktop captures + hosted-server m3-visual refreshed all docs screenshots; seeded DB deleted; clean final binary launched from empty DB at 1164×444 (PID 27652) left running for owner playtest | **M3.6 Done + v0.9 brand cleanup**; M4 Sync next (ADR 0009); frame spans `4b356d7`+`b35e7b6`, revertible |
