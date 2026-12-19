@@ -1,12 +1,13 @@
 ---
 name: verify-tabular
-description: Use after any code or config change in Tabular (before committing or ending a work chunk) to run the full UI + Rust checks, build the embedded desktop binary, smoke-test real persistence, and record honest evidence in the handoff/review.
+description: Use after any code or config change in Tabular (before committing or ending a work chunk) to run the full UI + Rust checks, build the embedded desktop binary, smoke-test the hosted server/PWA and real persistence, and record honest evidence in the handoff/review.
 ---
 
 # Verify Tabular
 
-This skill captures the verification routine proven in Milestones 0 and 1.
-It does not replace `deepseek.md`; if anything here conflicts with it, `deepseek.md` wins.
+This skill captures the verification routine proven across Milestones 0–3
+(including owner-directed M2.5). It does not replace `deepseek.md`; if anything
+here conflicts with it, `deepseek.md` wins.
 
 ## 1. Run the full automated gate
 
@@ -16,18 +17,21 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M2):
+Expected (as of M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (66 across 7 files; two axe-core scans print a harmless
+- Vitest: all tests pass (89 across 9 files; 3 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M2: 78.04 KB JS / 4.31 KB CSS gzip)
+  (M3: 83.34 KB JS / 5.79 KB CSS / 0.49 KB HTML gzip)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (46 core + 5 desktop + 3 server + 2 doctests)
+- `cargo test --workspace`: pass (62 core + 5 desktop + 12 server + 3 doctests)
 
-If anything fails, fix it before going further. Never write "passes" for a command you did not run.
+If anything fails, fix it before going further. Never write "passes" for a
+command you did not run. PowerShell pipelines can surface axe's stderr notice
+with a nonzero pipeline status; use `cmd /c "npm run check > %TEMP%\log 2>&1"`
+if in doubt.
 
 ## 2. Build the real desktop binary (no installers)
 
@@ -38,18 +42,20 @@ npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
 Expected tail: `Built application at: .../target/debug/tabular-desktop.exe`
 (Windows) or `target/debug/tabular-desktop` (Linux).
 
-This verifies the production UI build, embedded assets, CSP, icons, and Tauri config.
+This verifies the production UI build, embedded assets, CSP, icons, and Tauri
+config.
 
 ## 3. Desktop smoke test (real SQLite)
 
-Only needed when task/note UI, Tauri commands, storage, or window sizing
-changed. Use the checklist in `docs/development.md` → "Manual desktop smoke
-checklist". Minimum for a task/note-flow change:
+Only needed when task/note/routine UI, Tauri commands, storage, adaptive heat,
+or window sizing changed. Use the checklist in `docs/development.md` → "Manual
+desktop smoke checklist". Minimum for a task/note/routine-flow change:
 
 1. Back up or remove `%APPDATA%\com.tabular.desktop\tabular.db` if you need a clean
    test (it is local-only and git-ignored). Never delete a real user's data unknowingly.
 2. Launch `target/debug/tabular-desktop.exe`.
-3. Confirm there is **no** "Demo · not saved" badge (real backend is active).
+3. Confirm there is **no** "Demo · not saved" badge (real backend is active) and
+   the header shows **Overview / Tasks** tabs.
 4. Add two tasks with Enter; the input must stay focused for the second task.
 5. Complete one task; confirm today's square turns green and the footer updates.
 6. Expand **Daily note**, type, wait ~0.5 s for "Saved"; collapse and confirm the
@@ -59,37 +65,110 @@ checklist". Minimum for a task/note-flow change:
    the day-detail header has a "‹ Today" back pill, and the task list is
    read-only. Leave a note on that day, click Back to Today, and confirm it
    returns to the Today view.
-8. Toggle the header **Today** panel button; confirm the window shrinks to
-   820 × 304 and returns to **1140 × 420** (outer sizes on Windows at 100%
-   scale: 836 × 343 / 1156 × 459).
-9. Close and relaunch; confirm tasks and both notes persisted.
+8. Switch to **Tasks**, add a daily task ("Exercise"): a card appears with an
+   all-time meta line, three stat boxes, and a compact full-year grid. Back on
+   **Overview**, today's list shows the occurrence with a **DAILY** badge and no
+   per-copy edit/delete; checking it updates Today and the Tasks card stats
+   (100%, 1/1 days, 1-day streak) after returning. Rename inline (Enter saves,
+   Escape cancels). Archive with the inline two-step confirmation: card becomes
+   muted **ARCHIVED**, today's open occurrence leaves Today, history stays.
+9. Toggle the header **Today** panel button on Overview; confirm the window
+   shrinks to **820 × 304** inner and returns to **1140 × 420** inner (outer
+   sizes on Windows at 100% scale: 836 × 343 / **1156 × 459**). Opening Tasks
+   widens to the with-panel size; returning to Overview restores the
+   panel-derived size.
+10. Close and relaunch; confirm tasks, routine occurrences, and notes persisted.
+11. Adaptive heat sanity check: with a seeded/real day of >8 completed tasks in
+    the year, smaller days in that year should render lighter (e.g. peak 10 → 10
+    tasks level 4, 5 tasks level 3, 3 tasks level 2, 2 tasks level 1); with no
+    day above 8 the original thresholds remain.
 
-On Windows you can drive this manually, with `WScript.Shell.SendKeys` +
-`user32.dll` mouse clicks, or with `PrintWindow(hwnd, hdc, 2)` for clean
-screenshots of windows that are not foreground. Only send synthetic keys when
-you know Tabular is the foreground window — never while another app has focus.
-For visual-only checks of layout/interactions, headless Edge with CDP against
-`vite preview` is a safe alternative (demo backend, clearly badged). PrintWindow
-captures the outer window incl. title bar and borders; for CopyFromScreen crops
-the content area is the outer size minus ~8 px borders each side and the title bar.
+On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
+are not foreground. **Capture gotcha:** the debug exe also owns a visible
+`ConsoleWindowClass` window, and `Process.MainWindowHandle` may point at it
+(capturing a black console). Enumerate visible windows for the process and pick
+the one with class **`Tauri Window`** / title `Tabular` (expected outer
+1156 × 459). Only send synthetic keys when you know Tabular is the foreground
+window — never while another app has focus. For visual/interaction checks,
+headless Edge with CDP against the built UI + server (or `?demo=1` in a dev
+build) is a safe alternative. PrintWindow captures the outer window incl. title
+bar and borders.
 
-## 4. Clean up smoke-test artifacts
+## 4. Hosted server + PWA smoke (M3)
+
+Build UI (`npm run build:ui`) and server (`cargo build -p tabular-server`), then
+use a **throwaway DB outside the repo** and a non-production port in a temp
+folder. Never run the smoke against real user data.
+
+Automated server tests already cover API/auth/security; live smoke on Windows
+should confirm the wiring and real process behavior:
+
+1. **Loopback no token:** `TABULAR_DB_PATH=<temp>.db`,
+   `TABULAR_WEB_DIR=<repo>/apps/ui/dist`, `TABULAR_BIND=127.0.0.1:4174`, no
+   `TABULAR_AUTH_TOKEN`. `GET /api/v1/health` → `authRequired:false`; `/` → 200
+   HTML with CSP/nosniff/no-referrer/frame headers; manifest → 200
+   `application/manifest+json`; `sw.js` → 200 `text/javascript`; icon 192 → 200
+   `image/png`; unknown `/api/v1/nope` → 404 JSON `{code:"notFound",message:…}`;
+   create task/toggle/note/routine via HTTP works and `GET /tasks?date=` includes
+   routine occurrences; `GET /routines?year=&today=` returns stats + 365 days;
+   API `Cache-Control: no-store`.
+2. **Non-loopback guard:** run with `TABULAR_BIND=0.0.0.0:4175` and no token →
+   process exits quickly (code 2) with `refusing to listen on non-loopback
+   address … without TABULAR_AUTH_TOKEN`; it must not stay listening.
+3. **Token mode:** restart with a ≥16-char `TABULAR_AUTH_TOKEN`; health reports
+   `authRequired:true`; `curl` without token → 401 JSON `unauthorized`; with
+   `Authorization: Bearer <token>` → 200; wrong token repeated shows rate limit
+   429 after 10 failures. Cross-origin check: API request with
+   `Origin: https://evil.example` + matching Host → 403 JSON `forbidden`.
+4. **PWA/headless Edge/CDP (optional but high-value for UI/PWA changes):** use a
+   temp Edge profile with `--headless=new --remote-debugging-port=9222`, seed
+   the temp DB through the HTTP API (routines started in the past + toggled
+   occurrences + 10/5/3-completed one-off days to exercise adaptive levels +
+   note), navigate to the server URL:
+   - token gate shown; wrong token rejected with inline alert; right token
+     stored in localStorage and app mounts;
+   - Overview heatmap adaptive levels (peak day 4, 5 → 3, 3 → 2, today 2 → 1),
+     no demo badge;
+   - Tasks tab cards show title/meta/stats/grid summary and inline rename/archive
+     work;
+   - 360 × 780 touch emulation: both Overview and Tasks have
+     `documentElement.scrollWidth === window.innerWidth === 360`,
+     `(pointer: coarse)` true, header controls visible/wrapped, full-year mini
+     grids visible (no blank Jan scroller), steps-on-coarse targets; screenshots
+     saved only to `docs/assets/` if intentionally updating docs;
+   - service worker `navigator.serviceWorker.ready` active and
+     `navigator.serviceWorker.controller` true after one reload; emulate network
+     offline (`Network.emulateNetworkConditions offline:true`) and reload → cached
+     shell loads and shows Root's "could not reach its server" copy; back online
+     and reload → app mounts.
+   - **PWA install caveat:** service worker/install requires HTTPS or localhost.
+     Plain LAN HTTP loads the UI online but cannot cache the shell/install; docs
+     must keep saying so (`docs/hosting.md`).
+5. **CSP/routine/PWA check:** confirm browser console has no CSP violations and
+   `style-src 'self' 'unsafe-inline'` still lets heatmap grid positioning render.
+   Clean up temp DB, Edge profile, and processes outside the repo afterwards.
+
+## 5. Clean up smoke-test artifacts
 
 - Remove test `tabular.db` from `%APPDATA%\com.tabular.desktop` if you created it
   only for verification, unless the owner wants to keep the sample data.
-- Do not leave temporary screenshots or logs in the repository; docs images go
-  in `docs/assets/`.
+- Do not leave temporary screenshots, CDP scripts, or logs in the repository;
+  docs images go in `docs/assets/` (only intentional refreshed screenshots).
+- Temp scripts belong under `%TEMP%/opencode` (or the OS temp folder), never in
+  the repo; ensure no local DB, secret/token, or test artifact is staged.
 
-## 5. Record evidence
+## 6. Record evidence
 
 Before committing or ending the work chunk:
 
 1. Add/update a senior-developer review in `docs/reviews/` (see `deepseek.md` §8).
 2. Update `docs/HANDOFF.md`: what changed, exact verification results, what was
    NOT verified, next step, new gotchas.
-3. Update `docs/roadmap.md` checkboxes/status only for genuinely completed items.
-4. Update affected docs/screenshots (architecture, UX, development, README).
-   When the owner asks to leave the app running for playtest, launch the freshly
-   built binary at the end and do **not** stop it.
+3. Update `docs/roadmap.md` checkboxes/status only for genuinely completed items;
+   owner-directed additions must be recorded in the approval log.
+4. Update affected docs/screenshots (architecture, UX, development, hosting,
+   README, ADRs). When the owner asks to leave the app running for playtest,
+   launch the freshly built binary at the end and do **not** stop it; report the
+   actual launch state honestly.
 5. Make small conventional commits so the history stays readable when a remote
    is added.

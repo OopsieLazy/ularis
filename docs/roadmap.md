@@ -10,6 +10,11 @@
 > Packaging and hardening shift to M5 and M6. The M1 right-hand task panel was
 > also approved (see ADR 0002).
 >
+> Owner-directed addition in v0.5 (2026-12-18 prompt): **adaptive GitHub-like
+> heat scaling** and a **Tasks tab with per-task consistency grids** were added
+> as M2.5 and completed alongside M3 (ADR 0004). The owner's prompt approved
+> both features directly; M3's scope was otherwise unchanged.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -19,7 +24,8 @@
 | M0 | Foundation | Repo, rules, architecture, compiling skeleton, heatmap preview | **Done** (2026-12-18) |
 | M1 | Offline daily loop | Real tasks, local storage, live heatmap, quick-add, right-hand Today panel | **Done** (2026-12-18) |
 | M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | **Done** (2026-12-18) |
-| M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | Approved |
+| M2.5 | Adaptive heat & per-task consistency (owner-directed) | GitHub-like relative colour scale + Tasks tab consistency grid per daily task | **Done** (2026-12-18) |
+| M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | **Done** (2026-12-18) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
@@ -191,7 +197,58 @@ flush on Tauri close-requested, server task/note API + auth + PWA (M3), sync
 
 ---
 
-## M3 — Hosted web/PWA for phone (Approved - not started)
+## M2.5 — Adaptive heat & per-task consistency ✅ Done (2026-12-18, owner-directed)
+
+**Goal (owner request in the 2026-12-18 prompt):** make the overall heatmap
+naturally lighten older smaller days as the yearly peak grows (like GitHub's
+contribution graph), and add a tab that shows each individual task's consistency
+heatmap so the owner can see whether they are actually completing it.
+
+**Delivered** (design in ADR 0004; implemented across commits `fbb034b`,
+`f63f72d` and the Tasks-tab/UI follow-ups)
+
+- [x] Adaptive heat scale in core (`heat_scale`, `heat_level_for`): `scale =
+      max(yearPeak, 8)` with ≥75%→4, ≥50%→3, ≥25%→2, any >0→1; floor 8 keeps
+      the original low-volume thresholds (1/2–3/4–5/6+). Integer ratios; yearly
+      scope; live today count joins the peak; TS mirror updated for optimistic
+      recoloring/demo. `buildHeatmapWeeks` accepts explicit `yearPeak` so the
+      adaptive levels are actually rendered.
+- [x] Core routines: migration 0002 `routines` + `tasks.routine_id` + partial
+      unique index; daily recurring definitions lazily materialized as ordinary
+      tasks via `list_day_tasks`; create/rename/archive (permanent, soft-deletes
+      open occurrences from archive date, preserves completed history);
+      consistency stats + 365/366-day flags computed in core; shared
+      `Routine`/`RoutineDay`/`RoutineHeatmap`/`RoutineStats` domain types.
+- [x] Desktop: `list_routine_heatmaps`, `create_routine`, `rename_routine`,
+      `archive_routine` commands; `list_tasks` materializes today's occurrences.
+- [x] UI Tasks tab: header ARIA tablist (Overview / Tasks, arrow/Home/End
+      keys); `ConsistencyBoard` cards with rename, two-step inline archive
+      confirmation, all-time %, Last 30 days, Current streak, Best streak, and
+      compact full-year `RoutineHeatmap` (`role="img"` summary + per-cell titles;
+      fits 360 px via 4 px cells); Today shows routine occurrences with a DAILY
+      badge and no per-copy edit/delete; Today toggle belongs to Overview only;
+      keyboard focus stays on the tab returning to Overview; routine data loads
+      only on the Tasks tab and refreshes Today after mutations.
+- [x] Demo backend mirrors routine generation/consistency and adaptive
+      summaries; HTTP/desktop adapters expose the same contract.
+- [x] Tests: adaptive helper tests + App-level peak test; demo routine test;
+      Tasks tab add/toggle/rename/archive + keyboard-tab App tests; axe scan
+      with routine cards; core routine/adaptive tests; server full routine HTTP
+      test. Final totals: 89 UI / 62 core / 12 server + 3 doctests.
+- [x] Verification: seeded server + headless Edge/CDP confirmed levels Dec 1=4
+      (peak 10), Dec 5=3 (5 tasks), Dec 10=2 (3 tasks), today=1 (2 tasks),
+      Tasks cards (Exercise 83%, 40/48 days, 25/30 last30, 11-day streak; Read
+      10 pages 69%, 20/29, 3-day streak), 360 px no horizontal overflow, real
+      desktop PrintWindow screenshot refreshed.
+- [x] Docs: ADR 0004, ARCHITECTURE, UX, README, HANDOFF, review, skill.
+
+**Deliberately out of scope / follow-ups:** weekly or custom cadence routines,
+unarchiving, pause schedules, per-task intensity (grid is binary done/missed),
+per-task history notes; sync of routines in M4.
+
+---
+
+## M3 — Hosted web/PWA for phone ✅ Done (2026-12-18)
 
 **Goal:** run one small server on a Linux PC (or Windows PC) and use Tabular from
 a phone as an installable web app, without exposing data to the public internet.
@@ -219,15 +276,85 @@ for v1; it reuses the shared UI and needs no separate mobile codebase.
 - Ops docs: systemd unit for Linux, Windows Task Scheduler notes, reverse proxy
   / VPN guidance, backup notes for the server DB.
 
-**Exit criteria**
+**Delivered** (design in ADR 0005; ops in `docs/hosting.md`)
 
-- Phone on the same LAN loads the UI over HTTP(S), installs it to the home
-  screen, and can add/complete tasks and notes against the server.
-- Binding to a non-loopback address without auth is impossible or clearly
-  blocked per ADR.
-- API integration tests + UI tests with a mocked fetch transport pass; smoke
-  script documented.
-- Web/PWA budgets from `deepseek.md` §5 are measured and met.
+- [x] Server state/DB: `AppState { Arc<Mutex<Database>>, AuthState }`; DB work in
+      `spawn_blocking`; poisoned lock handled; single serialized connection (no
+      pool/WAL in M3, rationale documented in ADR 0005); shares `tabular-core`.
+- [x] API: `/api/v1/health`, `/auth/check`, `/tasks` (GET day materializes
+      routines via `list_day_tasks`, POST create), `/tasks/{id}` PATCH/DELETE,
+      `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}`
+      GET/PUT (`null` clears), `/routines` GET/POST, `/routines/{id}` PATCH,
+      `/routines/{id}/archive` POST. JSON errors `{code,message}` for validation,
+      notFound, unauthorized, rateLimited, forbidden, payloadTooLarge, internal;
+      malformed JSON/query/media type/unknown API maps JSON; 128 KiB body limit;
+      storage errors sanitized + logged server-side; static SPA fallback never
+      catches `/api`.
+- [x] Security: ADR 0005. `TABULAR_AUTH_TOKEN` trimmed ≥16 chars; loopback
+      allowed without token, **non-loopback startup refused without token**;
+      Bearer auth on every route except public health; constant-time compare;
+      failure rate limit 10/60 s → 429 (success resets); never logs token;
+      strict CSP + nosniff/no-referrer/DENY/Permissions-Policy + API no-store;
+      no CORS; Origin/Host guard rejects cross-site simple POSTs with 403;
+      optional auth UX validates stored token and clears stale ones on 401.
+- [x] UI transport: `TaskBackend` extended with routines; `httpBackend` over
+      same-origin fetch with bearer header, null-note handling, mapped errors,
+      localStorage token helpers; `Root` token gate (health probe, token entry,
+      validation, stale-token handling, unreachable retry); runtime selection
+      Tauri → HTTP in production browser; Vite dev / `?demo=1` → clearly badged
+      demo backend. Mocked-fetch tests (8) + Root tests (5).
+- [x] PWA: `manifest.webmanifest` (standalone, theme colour, 192/512 icons +
+      maskable), `index.html` links/meta, `sw.js` (network-first navigation with
+      cached shell fallback, cache-first same-origin static assets, never caches
+      `/api`/non-GET/cross-origin), `offline.html` first-visit fallback, SW only
+      registered in production non-Tauri builds. Icons reuse desktop mark.
+- [x] Mobile/phone polish: phone header wraps (`max-width: 100%`) so tabs/year/
+      Today do not overflow at 360 px; Tasks board single column; routine
+      full-year grids fit with 4 px cells and labels wrap; verified both
+      Overview and Tasks at 360 px with `scrollWidth = innerWidth = 360`,
+      `(pointer: coarse)` true, plus 1140×459 desktop server screenshots.
+- [x] Ops docs: `docs/hosting.md` — build, env vars, token generation, Linux
+      systemd unit + hardening, Windows Task Scheduler wrapper, Caddy/nginx
+      HTTPS reverse-proxy and Tailscale/VPN guidance, Host-preservation rule,
+      phone install steps, backup/restore, upgrades, troubleshooting.
+- [x] Verification: server **12 tests** (auth config/constant-time, protected
+      routes + bearer, rate limit, Origin/Host guard, JSON 404, static security
+      headers, task CRUD/toggle/revive, validation/malformed JSON/query/ids,
+      oversized body 413 JSON, note save/clear, routine over-HTTP flow); live
+      debug server smoke on Windows (health authRequired true/false, 401 vs 200,
+      0.0.0.0 without token config error, manifest/SW/icon MIME, custom headers,
+      full task/toggle/note/routine flow); headless Edge/CDP against built UI +
+      real server with seeded throwaway DB (token gate wrong/right, stored token
+      + reload, adaptive levels, routine cards, service worker active/allowing
+      offline cached-shell unreachable screen, back online remount). UI **89
+      tests across 9 files**; production build **83.34 KB gzip JS / 5.79 KB gzip
+      CSS / 0.49 KB gzip HTML** (budgets 100 KB / 20 KB met). `npm run check`
+      passed. Desktop `build --debug --no-bundle` succeeded; real desktop
+      screenshot refreshed.
+- [x] Docs: ADR 0005, hosting, ARCHITECTURE, UX, development, README, roadmap,
+      HANDOFF, review.
+
+**Exit-criteria status and honest gaps**
+
+- Phone on the same LAN loads the UI over HTTP(S), can be installed as a PWA
+  from an HTTPS/localhost origin, and can add/complete tasks and notes against
+  the server: implemented and verified with headless Edge/CDP at phone widths
+  against the real server (including token gate and service worker/offline
+  shell). **Physical phone home-screen install and real-device touch were not
+  exercised** (documented; recommended in M6/manual pass). Plain LAN HTTP works
+  online but cannot register SW/install a PWA by browser rule — `hosting.md`
+  explains HTTPS/VPN options.
+- Non-loopback binding without auth is blocked: enforced in `main.rs` before
+  binding (exit code 2) and verified live.
+- API integration tests + mocked-fetch UI tests pass; live smoke steps
+  documented in `development.md`/`hosting.md`.
+- Web/PWA budgets measured and met (83.34 KB gzip JS ≤ 100 KB; 5.79 KB gzip CSS
+  ≤ 20 KB).
+- Not verified: HTTPS reverse proxy on a real Linux host, Linux runtime,
+  remote GitHub CI, startup/memory/RSS budgets, native screen reader.
+- Known trade-offs: single shared token + global auth-failure limiter; service
+  worker is shell-only (no offline writes until M4 sync); one serialized DB
+  connection; routine/past-day GET materialization side effect.
 
 ---
 
@@ -321,3 +448,4 @@ Linux builds.
 | 2026-12-18 | **v0.2:** M1–M6 approved. M1 layout: Today list panel on the right with hide/open toggle (ADR 0002). Sync elevated to M4. Open-source intent confirmed (SPDX license TBD). PWA remains the default phone approach pending owner confirmation. | Owner (2026-12-18 prompt) |
 | 2026-12-18 | **v0.3:** PWA phone approach confirmed by owner ("yeah #3 good"). M2 started. | Owner (2026-12-18 follow-up prompt) |
 | 2026-12-18 | **v0.4:** M2 completed and verified (day notes, day detail, keyboard heatmap/tooltip, midnight rollover, responsive/a11y pass). M3 is next. | Agent (owner said "continue on to next"); M3 remains approved/not started |
+| 2026-12-18 | **v0.5:** Owner requested adaptive GitHub-like heat scaling and a Tasks tab with per-task consistency heatmaps ("Go"), recorded as M2.5 owner-directed addition (ADR 0004). M2.5 and M3 completed and verified; M4 Sync is next. | Owner (2026-12-18 prompt); M2.5/M3 implemented and verified by agent |

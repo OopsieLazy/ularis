@@ -5,26 +5,32 @@
 Tabular is a local-first daily task tracker built around a GitHub-style
 contribution heatmap. Finish a task, your day's square gets greener. Leave a
 short note about the day, click any square to revisit it, and keep the whole
-thing running in a compact desktop window. It is designed to be small, fast,
-calm, and gently motivating — especially for people with ADHD.
+thing running in a compact desktop window or installable web app on your phone.
+It is designed to be small, fast, calm, and gently motivating — especially for
+people with ADHD.
 
-> **Project status: Milestone 2 (Notes, heatmap depth & accessibility) complete
-> — 2026-12-18.**
-> The desktop app stores tasks and daily notes in local SQLite, draws real data
-> on a keyboard-accessible heatmap, and ships a hideable Day panel (Today view,
-> read-only day detail, and an autosaving daily note). **Milestone 3 — hosted
-> web/PWA for phone — is next**: the server currently serves only `/api/v1/health`
-> and static UI, with no task/note API or auth yet. Roadmap: M0/M1/M2 done;
-> M3–M6 approved and not started. See [`docs/roadmap.md`](docs/roadmap.md).
+> **Project status: Milestone 3 (hosted web/PWA for phone) + owner-directed
+> M2.5 (adaptive heat & per-task consistency) complete — 2026-12-18.**
+> The desktop app stores tasks, daily notes, and daily recurring tasks in local
+> SQLite. The self-hosted Rust server exposes the same core through a
+> token-protected `/api/v1` API, serves the shared UI with PWA manifest/service
+> worker/offline shell, and refuses to bind non-loopback without an access
+> token. **Milestone 4 — sync — is next** (approved, not started). Roadmap:
+> M0–M3 + M2.5 done; M4–M6 approved. See
+> [`docs/roadmap.md`](docs/roadmap.md).
 
-![Tabular desktop app with the Day panel open beside the contribution heatmap](docs/assets/today-panel.png)
+![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
 <p align="center">
-  <img src="docs/assets/phone-view.png" width="300" alt="Tabular at 360 px phone width in the browser demo, showing the heatmap above the Today panel with a saved note preview" />
+  <img src="docs/assets/tasks-consistency.png" width="520" alt="Tabular Tasks tab showing per-daily-task consistency cards with all-time percentage, last 30 days, streaks, and compact full-year heatmaps" />
+  <img src="docs/assets/phone-view.png" width="220" alt="Tabular hosted PWA at 360 px phone width with the heatmap above the Today panel" />
 </p>
 
-_The phone-width layout above is the shared UI running in the clearly badged
-browser demo (in-memory data); the real hosted PWA + API arrive in Milestone 3._
+_Top: real desktop app (Tauri + local SQLite, seeded temporarily for the
+screenshot) showing the Overview/Tasks tabs, adaptive heatmap, and Today panel
+with DAILY routine occurrences. Bottom left: the Tasks consistency board served
+by the real hosted server; bottom right: the hosted PWA at 360 px phone width.
+See also the token gate and phone Tasks board in [`docs/assets/`](docs/assets/)._
 
 ## What works today
 
@@ -33,9 +39,14 @@ browser demo (in-memory data); the real hosted PWA + API arrive in Milestone 3._
   Opens at **1140 × 420** with the Day panel; hiding it returns to the compact
   **820 × 304** heatmap-only tracker.
 - **Heatmap is the hero:**
-  - 53/54 Sunday-first week columns, month + weekday labels, fixed five-step
-    green scale, today ink ring, annual stats, and a green halo on a selected
-    past day.
+  - 53/54 Sunday-first week columns, month + weekday labels, five-step green
+    scale, today ink ring, annual stats, and a green halo on a selected past day.
+  - **Adaptive GitHub-like colour scale:** relative to the displayed year's
+    busiest day with a low-volume floor of 8 (`scale = max(yearPeak, 8)`;
+    ≥75%→4, ≥50%→3, ≥25%→2, any>0→1). A new/light year keeps the original
+    1 / 2–3 / 4–5 / 6+ bands; as the peak rises above 8, earlier smaller days
+    lighten (5 tasks is level 3 at peak 10 and level 2 at peak 20). Exact counts
+    always appear in tooltips/aria labels and footer totals.
   - **Keyboard accessible:** the grid is one tab stop; ArrowLeft/Right move by
     week, ArrowUp/Down by day, Home/End jump to Jan 1/Dec 31, Enter/Space opens
     the focused day. Year boundaries clamp without scrolling the page.
@@ -49,7 +60,24 @@ browser demo (in-memory data); the real hosted PWA + API arrive in Milestone 3._
     with rollback + calm error banner if saving fails);
   - click a title to edit inline (Enter/Save, Escape cancels);
   - delete with a six-second **Undo** (soft delete + restore, same task ID);
-  - closed days never reorder as tasks complete.
+  - routine occurrences show a small **DAILY** badge and are toggled like any
+    task (rename/archive on Tasks tab, no per-copy edit/delete).
+- **Tasks tab — per-task consistency (owner-directed M2.5):**
+  - header ARIA tablist switches between **Overview** and **Tasks**
+    (ArrowLeft/Right/Home/End keys); the Today toggle belongs to Overview;
+  - add a **daily recurring task** ("Exercise", "Read 10 pages", …) — it appears
+    in Today every day from its start date with a generated occurrence;
+  - each card shows **all-time consistency % (completed/scheduled days)**,
+    **Last 30 days** (percent + completed/scheduled), **Current streak** (with
+    grace for an open today), **Best streak**, and a compact full-year binary
+    grid (green = done, pale = missed, outlined = future, ring = today open,
+    transparent = unscheduled);
+  - inline rename updates active occurrences/history; archive uses a two-step
+    inline confirmation, stops future occurrences permanently, removes today's
+    open occurrence, and keeps completed history visible on a muted archived
+    card;
+  - the grid is decorative for assistive tech (`role="img"` summary + per-cell
+    native titles), sized to fit a full year in a 360 px phone card.
 - **Day detail + daily notes:**
   - select any heatmap square by click or keyboard to see that day's read-only
     tasks, weekday, completion count, and note in the same panel. A `‹ Today`
@@ -65,45 +93,77 @@ browser demo (in-memory data); the real hosted PWA + API arrive in Milestone 3._
 - **Midnight rollover:** a window left open across local midnight follows the
   new day automatically (DST-safe timer + focus/visibility resync; duplicate
   day events ignored) without losing quick-add focus or dropping an unsaved note.
-- **Phone-width/touch CSS:** at ≤ 920 px the panel stacks below the heatmap;
-  coarse pointers get ~40–44 px targets and 16 px input text; at 360 px the page
-  never scrolls horizontally and the heatmap scroller opens near today.
-- **Local-first storage:** bundled SQLite, numbered migrations, UUIDv7 IDs, UTC
-  timestamps, soft-delete tombstones for tasks and notes — sync-ready for M4.
-- **Browser demo mode:** running the UI in a plain browser tab uses an in-memory
-  backend clearly badged **"Demo · not saved"** (tasks and notes live only in
-  the tab). Real data is never faked.
+- **Self-hosted server + phone/PWA (M3):**
+  - `crates/server` (Axum) serves the built shared UI/PWA assets and a `/api/v1`
+    JSON API backed by the same `tabular-core` rules for tasks, adaptive yearly
+    summaries, daily notes (clear/revive), and routines/consistency;
+  - **auth:** shared `TABULAR_AUTH_TOKEN` bearer auth (trimmed ≥16 chars).
+    Loopback (`127.0.0.1`/`::1`) works without a token for local convenience;
+    **non-loopback binds refuse to start without a token**. Constant-time token
+    comparison, failure rate limit (10/60 s → 429), no token logging, strict CSP
+    + nosniff/no-referrer/frame-deny/Permissions-Policy headers, API
+    `no-store`, 128 KiB body limit, JSON `{code,message}` errors everywhere, no
+    CORS, and an Origin/Host guard rejecting cross-site browser API requests;
+  - **token gate:** production browser/PWA shows a clean unlock screen when the
+    server requires auth, validates saved tokens on every load (stale token
+    cleared on rotation/401), stores the token only in that browser's
+    localStorage, and offers a friendly retry screen when unreachable;
+  - **PWA:** manifest, 192/512 icons, theme colour, service worker that caches
+    the app shell/static assets and **never caches `/api/*`**, offline page plus
+    a truthful unreachable screen on offline reload; registered only in
+    production browser builds (not Tauri/dev);
+  - **mobile polish:** phone layout stacks the Day panel and Tasks cards;
+    header actions wrap cleanly at 360 px; coarse pointers get ~40–44 px targets
+    and 16 px input text; no horizontal page overflow on Overview or Tasks.
+- **Local-first storage:** bundled SQLite, numbered forward-only migrations
+  (0001 tasks/notes, 0002 routines/`tasks.routine_id`), UUIDv7 IDs, UTC
+  timestamps, soft-delete tombstones for tasks/notes — sync-ready for M4.
+- **Browser demo mode:** Vite dev or `?demo=1` uses an in-memory backend clearly
+  badged **"Demo · not saved"** (tasks, notes, routines live only in that tab).
+  Production browser builds always talk to the real server, never fake data.
 - **No telemetry, no accounts, no third-party analytics.**
 
 ## Architecture in one minute
 
 ```
 apps/ui (React + TS + Vite)
-   │  TaskBackend interface: tasks, summaries, daily notes, panel toggle
-   ├─ Tauri window ──▶ tauriBackend (invoke) ──▶ apps/desktop commands ─┐
-   ├─ plain browser ─▶ demoBackend (in-memory, "Demo · not saved")      │
-   └─ future M3 ─────▶ httpBackend (fetch /api/v1) ──▶ crates/server ───┤
-                                                                        ▼
-                                          crates/core (domain, validation,
-                                          SQLite migrations + task/note repos)
+   │  TaskBackend interface: tasks, summaries, daily notes, routines, panel toggle
+   ├─ Tauri window ─────▶ tauriBackend (invoke) ──▶ apps/desktop commands ─┐
+   ├─ Vite dev / ?demo ─▶ demoBackend (in-memory, "Demo · not saved")       │
+   └─ prod browser/PWA ─▶ Root token gate ─▶ httpBackend (fetch /api/v1) ───┤
+                                                                           ▼
+                                             crates/server (Axum): auth, headers,
+                                             static + PWA hosting ──▶ crates/core
+                                                                           │
+                                  crates/core (domain, adaptive heat, SQLite
+                                  migrations + task/note/routine repos) ◀──┘
 ```
 
-- **Core (`crates/core`):** all business rules and SQL. Fixed heat scoring
-  (0, 1, 2–3, 4–5, 6+ completed tasks → levels 0–4), title/notes/daily-note
-  validation, task CRUD, soft delete + restore, yearly summaries, daily-note
-  UPSERT + clear/revive.
-- **Desktop (`apps/desktop`, Tauri 2):** `Mutex<Database>` in managed state,
-  thin commands returning sanitised errors, 1140 × 420 ↔ 820 × 304 window
-  resizing, capability limited to `core:default`, strict production CSP.
-- **Server (`crates/server`, Axum):** loopback-only on `127.0.0.1:4173`; serves
-  `/api/v1/health` and the built UI with SPA fallback. Task/note endpoints,
-  auth, and PWA assets arrive in M3.
+- **Core (`crates/core`):** all business rules and SQL — adaptive heat scoring
+  (`heat_scale`, `heat_level_for`), title/notes/daily-note validation, task CRUD
+  + soft delete/restore, daily notes UPSERT + clear/revive, daily routines
+  (lazy occurrence materialization via `list_day_tasks`, rename/archive,
+  per-routine consistency stats + year grids).
+- **Desktop (`apps/desktop`, Tauri 2):** `Mutex<Database>` managed state, thin
+  commands returning sanitised errors, 1140 × 420 ↔ 820 × 304 window resizing,
+  capability restricted to `core:default`.
+- **Server (`crates/server`, Axum):** `AppState` with `Mutex<Database>` used
+  through `spawn_blocking`; token auth + rate limit + Origin/Host guard; strict
+  security headers/CSP; JSON API for tasks/days/notes/routines; built UI/PWA
+  hosting with SPA fallback. Operations (systemd, Windows Task Scheduler,
+  HTTPS reverse proxy/VPN, backups, phone install) are in
+  [`docs/hosting.md`](docs/hosting.md).
+- **UI (`apps/ui`):** shared React interface, runtime transport selection,
+  token gate, adaptive heatmap, Tasks consistency board, daily notes, keyboard
+  accessibility, PWA assets.
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and ADRs
 [0001](docs/decisions/0001-architecture.md),
 [0002](docs/decisions/0002-m1-task-panel-layout.md),
-[0003](docs/decisions/0003-m2-day-panel-notes-accessibility.md) for the full
-picture and trade-offs.
+[0003](docs/decisions/0003-m2-day-panel-notes-accessibility.md),
+[0004](docs/decisions/0004-adaptive-heat-and-routine-consistency.md),
+[0005](docs/decisions/0005-m3-server-api-auth-pwa.md) for the full picture and
+trade-offs.
 
 ## Quick start
 
@@ -119,11 +179,16 @@ npm run dev:desktop
 
 # Or try the UI alone in a browser (in-memory demo, clearly labelled)
 npm run dev:ui
+# explicit demo in any dev build: append ?demo=1
 
-# Build the shared UI, then run the self-hosted server (health + static UI for now)
+# Build the shared UI + run the self-hosted server (serves /api/v1 + PWA assets)
 npm run build:ui
 npm run server
-# → http://127.0.0.1:4173
+# → http://127.0.0.1:4173  (health: /api/v1/health)
+
+# Phone / LAN / remote access requires a token (and HTTPS/VPN for PWA install):
+# TABULAR_AUTH_TOKEN="$(openssl rand -hex 32)" TABULAR_BIND=0.0.0.0:4173 npm run server
+# Read docs/hosting.md first — recommends loopback + HTTPS reverse proxy/Tailscale.
 
 # Fast embedded-UI desktop build without installers
 npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
@@ -133,13 +198,16 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = UI lint + typecheck + Vitest (66 tests; includes axe-core scans) + production build
+# = UI lint + typecheck + Vitest (89 tests; includes 3 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
+#   (62 core + 5 desktop + 12 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **78.04 KB gzip JS / 4.31 KB gzip CSS** (budgets:
-100 KB / 20 KB). Desktop data lives in `%APPDATA%\com.tabular.desktop\tabular.db`
-on Windows or `~/.local/share/com.tabular.desktop/tabular.db` on Linux. Local
+Current production UI build: **83.34 KB gzip JS / 5.79 KB gzip CSS / 0.49 KB
+gzip HTML** (budgets: 100 KB JS / 20 KB CSS). Desktop data lives in
+`%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
+`~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at
+`TABULAR_DB_PATH` (default `tabular.db` in the server working directory). Local
 databases are never committed.
 
 ## Repository map
@@ -147,25 +215,27 @@ databases are never committed.
 | Path | What lives there |
 | --- | --- |
 | `deepseek.md` | Operating rules every contributor and agent reads first |
-| `apps/ui/` | Shared React UI: keyboard heatmap, `TaskBackend` adapters, Day panel, note editor, rollover, tests |
-| `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note commands, window config, CSP, icons |
-| `crates/core/` | Domain models, heat scoring, validation, SQLite storage + migrations + task/note repos |
-| `crates/server/` | Axum health API + static UI hosting (M3 adds the task/note API, auth, PWA) |
-| `docs/` | Architecture, roadmap, UX, development guide, skills, ADRs, handoff, reviews |
+| `apps/ui/` | Shared React UI: adaptive keyboard heatmap, `TaskBackend` adapters (Tauri/HTTP/demo), token gate, Day panel, Tasks consistency board, note editor, rollover, PWA assets, tests |
+| `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine commands, window config, CSP, icons |
+| `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001/0002 + task/note/routine repos |
+| `crates/server/` | Axum `/api/v1` API, token auth/rate limit/Origin guard, security headers, static UI/PWA hosting, integration tests |
+| `docs/` | Architecture, roadmap, UX, hosting guide, development guide, skills, ADRs, handoff, reviews |
 | `.opencode/skills/` | Repo-scoped agent skills (indexed in `docs/skills.md`) |
 | `.github/workflows/ci.yml` | CI definition for UI + Rust checks (not yet run on GitHub) |
 
 ## Documentation
 
 - [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model
-- [`docs/roadmap.md`](docs/roadmap.md) — M0–M2 done; M3–M6 approved, not started
-- [`docs/decisions/0003-m2-day-panel-notes-accessibility.md`](docs/decisions/0003-m2-day-panel-notes-accessibility.md) — M2 Day panel/notes/keyboard heatmap decisions
-- [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, keyboard model, palette + CVD check, accessibility
-- [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklist
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
+- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5 done; M4–M6 approved, M4 sync next
+- [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
+- [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
+- [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
+- [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
+- [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current state, verification, next step
-- [`docs/reviews/2026-12-18-m2-notes-accessibility-review.md`](docs/reviews/2026-12-18-m2-notes-accessibility-review.md) — senior review of M2
+- [`docs/reviews/2026-12-18-m3-hosted-pwa-review.md`](docs/reviews/2026-12-18-m3-hosted-pwa-review.md) — senior review of M2.5 + M3
 
 ## License
 

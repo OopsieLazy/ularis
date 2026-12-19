@@ -1,12 +1,17 @@
 # Architecture
 
-> **Status:** Current through **Milestone 2 (Notes, heatmap depth & accessibility,
-> 2026-12-18)**; architecture accepted in
+> **Status:** Current through **M2.5 (adaptive heat & per-task consistency) and
+> Milestone 3 (hosted web/PWA, 2026-12-18)**; architecture accepted in
 > [`decisions/0001-architecture.md`](decisions/0001-architecture.md), M1 layout in
 > [`decisions/0002-m1-task-panel-layout.md`](decisions/0002-m1-task-panel-layout.md),
-> and M2 day-panel/notes/accessibility decisions in
-> [`decisions/0003-m2-day-panel-notes-accessibility.md`](decisions/0003-m2-day-panel-notes-accessibility.md).
-> Parts marked **Planned** are not implemented yet; their milestone is noted.
+> M2 day-panel/notes/accessibility decisions in
+> [`decisions/0003-m2-day-panel-notes-accessibility.md`](decisions/0003-m2-day-panel-notes-accessibility.md),
+> adaptive heat/routine consistency in
+> [`decisions/0004-adaptive-heat-and-routine-consistency.md`](decisions/0004-adaptive-heat-and-routine-consistency.md),
+> and server API/auth/PWA in
+> [`decisions/0005-m3-server-api-auth-pwa.md`](decisions/0005-m3-server-api-auth-pwa.md).
+> Parts marked **Planned** are not implemented yet; their milestone is noted
+> (M4 sync, M5 packaging, M6 hardening).
 
 ## 1. What we are building
 
@@ -38,7 +43,7 @@ rewarding — especially for people with ADHD.
 ```
                         ┌──────────────────────────────────────────────┐
                         │  apps/ui  — shared React + TypeScript UI     │
-                        │  (heatmap, quick-add, today's tasks, notes)  │
+                        │  (heatmap, quick-add, tasks, notes, Tasks)   │
                         └───────────────┬──────────────────────────────┘
                                         │ built once into apps/ui/dist
                  ┌──────────────────────┴───────────────────────┐
@@ -47,14 +52,14 @@ rewarding — especially for people with ADHD.
    │ apps/desktop (Tauri 2)      │              │ crates/server (Axum)             │
    │ Windows / Linux standalone  │              │ Self-hosted on Linux / Windows   │
    │                             │              │                                  │
-   │ UI embedded in the binary   │              │ Serves apps/ui/dist to phones    │
-   │ Tauri commands (M1, live)   │              │ and browsers                     │
-   │            │                │              │ /api/v1/* JSON API               │
+   │ UI embedded in the binary   │              │ Serves apps/ui/dist + PWA assets │
+   │ tauriBackend → IPC commands │              │ httpBackend → /api/v1/* JSON API │
+   │            │                │              │ Bearer token + Origin/Host guard │
    │            ▼                │              │            │                     │
    │   crates/core (shared)      │              │            ▼                     │
    │            │                │              │   crates/core (shared)           │
    │            ▼                │              │            │                     │
-   │   SQLite (local file)       │              │   SQLite (server file)           │
+   │   SQLite (local file)       │              │   SQLite (server file, Mutex)    │
    └─────────────────────────────┘              └──────────────────────────────────┘
                  ▲                                              ▲
                  │          Planned Milestone 4: sync          │
@@ -67,14 +72,17 @@ Two ways to use Tabular, sharing one UI and one rulebook:
    panel open (launch default) it is 1140 × 420 px; hiding the panel returns it
    to 820 × 304 px (heatmap + header only). It uses a local SQLite file and needs
    no server.
-2. **Phone / browser:** open the self-hosted server from a phone on the same
-   network (or via the owner's VPN/reverse proxy). The server hosts the same UI
-   and, from Milestone 3, the API. It can be installed to the home screen as a
-   PWA — the owner confirmed this v1 phone approach on 2026-12-18.
+2. **Phone / browser:** the self-hosted server hosts the same built UI (with PWA
+   manifest/service worker/offline shell) and the `/api/v1/*` JSON API. From an
+   HTTPS origin (or localhost) the phone can install it to the home screen and
+   enter the server access token once when the server requires auth. The owner
+   confirmed this installable-PWA approach on 2026-12-18 (no native wrapper for
+   v1).
 
 A desktop app and a server can later sync with each other (Milestone 4, elevated
 in priority by the owner on 2026-12-18) so the same history appears everywhere.
-Sync is an enhancement; the desktop never depends on it.
+Sync is an enhancement; the desktop never depends on it, and each side currently
+keeps its own SQLite database.
 
 ## 3. Components
 
@@ -84,47 +92,67 @@ Sync is an enhancement; the desktop never depends on it.
 | --- | --- |
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
-| Output | `apps/ui/dist` (embedded in Tauri; served by Axum) |
-| Size (M2 build) | ~78.0 KB gzipped JS, ~4.3 KB gzipped CSS, no web fonts |
+| Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
+| Size (M3 build) | ~83.3 KB gzipped JS, ~5.8 KB gzipped CSS, 0.5 KB gzipped HTML, no web fonts |
 
-Responsibilities (Milestone 2):
+Responsibilities (M2.5 + M3):
 
-- Render the compact shell: header (brand, optional demo badge, year switcher,
-  Today-panel toggle), heatmap card with footer, and the hideable right-hand
-  **Day panel** (Today view or selected-day detail) with its collapsible daily
-  note editor (ADR 0002/0003).
+- Render the compact shell: header (brand, ARIA Overview/Tasks tablist, optional
+  demo badge, year switcher, Today-panel toggle on Overview only), heatmap card
+  with footer, and the hideable right-hand **Day panel** (Today view or
+  selected-day detail) with its collapsible daily note editor (ADR 0002/0003).
+- **Tasks tab:** per-routine consistency cards (all-time %, Last 30 days,
+  Current/Best streak, full-year binary mini heatmap, inline rename, two-step
+  archive confirmation, add-daily-task input) backed by routine data loaded only
+  while the tab is active (ADR 0004).
 - Keyboard-accessible heatmap: 365+ day buttons with roving tabindex, arrow /
   Home / End navigation, one custom hover/focus tooltip, screen-reader
-  instructions and today/selected markers.
+  instructions and today/selected markers. Adaptive levels relative to the
+  year's peak (floor 8).
 - Track the local day with `useToday` so midnight rollover refreshes Today's
   tasks, note, and heatmap highlight without losing focus.
 - Keep all rendering logic for desktop and web in one place.
 - Talk to the core only through `TaskBackend` (`src/data/types.ts`). Runtime
   selection lives in `src/data/backend.ts`:
   - Tauri window → `tauriBackend.ts` (`invoke` commands in Rust);
-  - plain browser tab / tests → `demoBackend.ts`, a clearly badged in-memory
-    "Demo · not saved" transport (the hosted HTTP transport arrives in M3).
-- Components never run SQL and never call `invoke` directly.
+  - Vite dev or `?demo=1` → `demoBackend.ts`, a clearly badged in-memory
+    "Demo · not saved" transport (mirrors tasks, notes, routines, adaptive
+    summaries);
+  - production browser/PWA → `httpBackend.ts` (same-origin `/api/v1` fetch with
+    bearer token header when stored), gated by `Root.tsx`'s token/unreachable
+    screen (`health` probe → `auth/check` → mount app; stale tokens validated
+    and cleared).
+- Components never run SQL and never call `invoke`/`fetch` directly.
+- Register `/sw.js` in production non-Tauri builds only; the service worker
+  caches the app shell/static assets and never caches `/api/*` (see §3.4).
 
 Key files:
 
 | Path | Purpose |
 | --- | --- |
-| `src/App.tsx` | Layout, follow-today / picked-date / year / panel state; composes heatmap + Day panel |
+| `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / panel state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard |
+| `src/Root.tsx` | Runtime entry: HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry) then `<App />` |
+| `src/main.tsx` | React mount + production browser-only service-worker registration |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip |
-| `src/features/heatmap/heatmap.ts` | Pure scoring/calendar helpers, weekday names, day arithmetic, optimistic level helper |
-| `src/features/tasks/DayPanel.tsx` | Today view (quick-add, task rows, edit, delete + Undo) and read-only day detail |
-| `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh |
+| `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`)/calendar helpers, weekday names, day arithmetic |
+| `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input, cards, rename, two-step archive confirm |
+| `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
+| `src/features/routines/useRoutineData.ts` | Keyed routine board loading (only on Tasks tab) + create/rename/archive/reload |
+| `src/features/tasks/DayPanel.tsx` | Today view (quick-add, task rows, edit, delete + Undo, routine DAILY badge without per-copy edit/delete) and read-only day detail; `autoFocusQuickAdd` control |
+| `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `refreshTasks` after routine changes |
 | `src/features/tasks/usePastDayTasks.ts` | Keyed read-only task fetch for a selected non-today day |
 | `src/features/tasks/useDayNote.ts` | Note load/autosave (500 ms debounce), serialized saves, flush/retry/clear |
 | `src/features/notes/DayNoteEditor.tsx` | Collapsible "Daily note" row, textarea, status/retry, collapsed preview |
 | `src/features/time/dayRollover.ts`, `useToday.ts` | DST-safe midnight helpers and focus/visibility-aware day tracking |
-| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `TaskBackend`, `DAY_NOTE_MAX_CHARS` |
-| `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks, summaries, notes, panel toggle) + runtime detection |
-| `src/data/demoBackend.ts` | In-memory browser-demo/test adapter, including note clear/revive |
+| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `TaskBackend`, `DAY_NOTE_MAX_CHARS` |
+| `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks, summaries, notes, routines, panel toggle) + runtime detection |
+| `src/data/httpBackend.ts` | Hosted HTTP adapter (`/api/v1`), token localStorage helpers, auth probe/check, error normalisation |
+| `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, routine generation/consistency, adaptive summaries |
+| `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
-| `src/styles.css` | Design tokens, layout, tooltip, note editor, touch/coarse-pointer rules |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 66 tests across 7 files (helpers, hooks, heatmap component, App flows, axe scans) |
+| `src/styles.css` | Design tokens, layout, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
+| `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 89 tests across 9 files (helpers, hooks, heatmap component, backend HTTP/demo, Root token gate, App flows, axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -163,10 +191,19 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `toggle_task({ id })` | `toggle_task` | Returns task with new `completedAt` |
 | `delete_task({ id })` | `delete_task` | Soft delete (tombstone kept) |
 | `restore_task({ id })` | `restore_task` | Undo a soft delete |
-| `list_day_summaries({ year })` | `list_day_summaries(i32)` | Grouped completed counts + heat levels |
+| `list_day_summaries({ year })` | `list_day_summaries(i32)` | Grouped completed counts + adaptive heat levels |
 | `get_day_note({ date })` | `get_day_note(NaiveDate)` | Active note for the day, or `null` |
 | `save_day_note({ date, body })` | `save_day_note(NaiveDate, &str)` | Upsert (or clear/wipe when blank); returns the stored note or `null` |
+| `list_routine_heatmaps({ year, today })` | `list_routine_heatmaps` | Per-routine year grids + consistency stats |
+| `create_routine({ title, startDate })` | `create_routine` | Creates daily routine + materializes start day |
+| `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
+| `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
 | `set_task_panel_open({ open })` | window API | Resizes to 1140 × 420 (open) or 820 × 304 (closed) |
+
+`list_tasks` uses `Database::list_day_tasks(date)` so listing a day
+materializes that day's routine occurrences before returning active tasks; the
+Tasks tab asks the shell to widen while open and restores the panel-derived
+width on return.
 
 `CommandError { code, message }` is returned to JS on failure. Validation and
 not-found messages are user-facing; database/corruption/migration errors are
@@ -203,13 +240,15 @@ Everything that must behave identically on desktop and server lives here.
 | `domain::Task` | Task shape: UUID, title, notes, local `taskDate`, UTC timestamps |
 | `domain::DaySummary` | One heatmap square: date, completed count, heat level |
 | `domain::DayNote` | One local date's note: `date`, `body`, UTC timestamps |
-| `heatmap` | Fixed scoring rule `heat_level_for(completed)` → 0..4 |
+| `domain::Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap` | Daily recurring task definition, per-day scheduled/completed flags, consistency stats, year grid + routine |
+| `heatmap` | Adaptive scoring `heat_scale(year_peak) = max(peak, 8)` and `heat_level_for(completed, year_peak)` → 0..4 |
 | `validation` | `validate_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
-| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` |
+| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` (0001 tasks/notes, 0002 routines/`tasks.routine_id`) |
 | `storage::codec` | Shared SQLite date (`YYYY-MM-DD`) and UTC timestamp (ms RFC 3339) encoding |
-| `storage::task_repo` | Task CRUD, soft delete/restore, toggle, yearly summaries |
+| `storage::task_repo` | Task CRUD, soft delete/restore, toggle, yearly adaptive summaries |
 | `storage::day_note_repo` | `get_day_note`, `save_day_note` upsert + soft-delete clear/revive |
+| `storage::routine_repo` | Routine create/rename/archive/list, idempotent daily materialization, `list_day_tasks`, per-routine heatmaps/stats |
 | `error::CoreError` | Typed errors: database, migration, schema, validation, not-found, corrupt data |
 
 Design rules:
@@ -234,8 +273,18 @@ Design rules:
   cursor. `update_task(id, title, None)` preserves notes.
 - **Year summaries count by owning day:** `list_day_summaries(year)` groups
   completed, non-deleted tasks by `task_date`; quiet days are omitted (UI fills
-  zero-squares). Corrupt stored dates surface as `CoreError::CorruptData` rather
-  than being dropped.
+  zero-squares). Each day's `heatLevel` uses the year's peak with the 8-task
+  floor (ADR 0004). Corrupt stored dates surface as `CoreError::CorruptData`
+  rather than being dropped.
+- **Routines materialize lazily:** `materialize_routine_tasks(date)` inserts one
+  open task row per routine scheduled that day (`start_date <= date <
+  archived_on`, `archived_on IS NULL` = active) inside a transaction using
+  `INSERT OR IGNORE` against the partial unique index. `list_day_tasks(date)` =
+  materialize + `list_tasks(date)`; the raw `list_tasks` stays pure. Archiving
+  sets `archived_on` (exclusive), soft-deletes open occurrences on/after that
+  date, keeps completed history, and is permanent. Stats (all-time %, current
+  streak with today grace, best streak, rolling 30-day window) and 365/366-day
+  grids are computed in core.
 - **One active daily note per date:** `day_notes.date` is the primary key.
   `save_day_note` validates length (≤ 10,000 chars), preserves non-empty text
   exactly, and runs in a transaction. An empty/whitespace-only body **clears**
@@ -245,31 +294,59 @@ Design rules:
   `INSERT … ON CONFLICT(date) DO UPDATE … RETURNING` statement. Clearing a day
   with no note is a no-op and creates no row.
 
-### 3.4 `crates/server` — self-hosted API + web host
+### 3.4 `crates/server` — self-hosted API + web/PWA host
 
 | Item | Value |
 | --- | --- |
-| Stack | Axum 0.8, Tokio, tower-http, tracing |
-| Default bind | `127.0.0.1:4173` (loopback only) |
-| Current routes | `GET /api/v1/health`, static UI hosting with SPA fallback, JSON 404 for unknown `/api/*` |
-| Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `RUST_LOG` |
+| Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
+| Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `TABULAR_AUTH_TOKEN` is set) |
+| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST, `/routines/{id}` PATCH, `/routines/{id}/archive` POST; static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
+| Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `TABULAR_AUTH_TOKEN`, `RUST_LOG` |
+| State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
+| Tests | 12 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines |
 
-Request handling order:
+Request handling order and middleware:
 
-1. `/api/*` is matched by the nested API router. Unknown API paths return
-   `404 {"error":"not_found"}` so clients never parse HTML as JSON.
+1. `/api` is a nested router with `DefaultBodyLimit` 128 KiB, the
+   `reject_cross_origin` Origin/Host guard (cross-site browser requests get JSON
+   403 `forbidden`; no-Origin CLI clients allowed), and `require_auth` (public
+   `GET /api/v1/health`; every other API route requires `Authorization: Bearer
+   <token>` when a token is configured; failure counter rate-limits to 429 after
+   10 failures per 60 s window, reset on success). Unknown API paths return
+   JSON 404 `{code:"notFound",message:...}` so clients never parse HTML.
 2. Everything else is served from `TABULAR_WEB_DIR` by `ServeDir`.
-3. Missing files fall back to `index.html` with HTTP 200 so client-side routes
-   survive refresh. (`not_found_service` would force 404 on the fallback; do not
-   use it here.)
+3. Missing files fall back to `index.html` with HTTP 200 so SPA routes survive
+   refresh. `index.html`, `manifest.webmanifest`, `sw.js`, `offline.html`, and
+   icons are served as static files.
+4. `security_headers` middleware wraps all responses: strict CSP (self scripts,
+   inline styles allowed for grid positioning, self connect/img/font/manifest/
+   worker, `frame-ancestors 'none'`), nosniff, no-referrer, `X-Frame-Options:
+   DENY`, Permissions-Policy, and `Cache-Control: no-store` on `/api`.
 
-Server startup opens and migrates the database so configuration mistakes fail
-immediately, then binds the listener. **The server currently has no mutating API
-and no auth; it only serves health + static files on loopback (through M2).**
-Milestone 3 adds the task/note API and must add authentication before documenting
-any non-loopback exposure, plus security headers, request limits, and PWA assets.
+Server startup opens and migrates the database, refuses non-loopback binding
+without a token (exit code 2), validates token length (≥16 trimmed chars), then
+binds and serves. Errors are always JSON `{code,message}` (malformed JSON,
+missing/invalid query params, bad ids/dates, media type, oversized body 413,
+unauthorized 401, rateLimited 429, forbidden 403, notFound 404, sanitized
+internal 500). Secrets/tokens are never logged and CORS headers are never sent.
+See `docs/hosting.md` for systemd/Task Scheduler/reverse proxy/VPN/backup
+operations and ADR 0005 for the security decision record.
 
-## 4. Data model (migration 0001)
+### 3.5 PWA assets and offline behaviour
+
+- `apps/ui/public/manifest.webmanifest` (standalone, theme/background
+  `#f2f5f1`, 192/512 icons incl. maskable) and `index.html` manifest/theme/
+  apple-touch-icon links.
+- `sw.js` is registered by `main.tsx` only when `import.meta.env.PROD` and not
+  in Tauri. It pre-caches the shell/offline page, serves navigations
+  network-first with cached `/index.html` fallback (then `offline.html` on a
+  never-loaded device), caches same-origin static GET assets cache-first, and
+  **never caches `/api/*`, non-GET, or cross-origin requests**.
+- Offline reload shows the cached app shell and `Root`'s honest server-
+  unreachable screen; task/note writes require connectivity (until M4 sync).
+- PWA install/service worker require HTTPS or localhost (`docs/hosting.md`).
+
+## 4. Data model (migrations 0001 + 0002)
 
 ```
 tasks
@@ -281,6 +358,7 @@ tasks
   created_at    TEXT NOT NULL      UTC ISO-8601
   updated_at    TEXT NOT NULL      UTC ISO-8601, bumped on every change
   deleted_at    TEXT NULL          soft-delete tombstone for future sync
+  routine_id    TEXT NULL          migration 0002: owning routine for daily occurrences (NULL = one-off task)
 
 day_notes
   date          TEXT PK            local day 'YYYY-MM-DD'
@@ -289,10 +367,25 @@ day_notes
   updated_at    TEXT NOT NULL
   deleted_at    TEXT NULL
 
+routines                                   -- migration 0002
+  id            TEXT PK            UUIDv7 generated on the device
+  title         TEXT NOT NULL      trimmed length 1..200 (CHECK)
+  start_date    TEXT NOT NULL      first scheduled local day (inclusive)
+  archived_on   TEXT NULL          first unscheduled day (exclusive); NULL = active
+  created_at    TEXT NOT NULL      UTC ISO-8601
+  updated_at    TEXT NOT NULL      UTC ISO-8601
+  deleted_at    TEXT NULL          soft-delete tombstone (reserved; archive is the UI path)
+
 indexes
   idx_tasks_active_date ON tasks(task_date) WHERE deleted_at IS NULL
   idx_tasks_updated_at  ON tasks(updated_at)
+  idx_tasks_routine_date ON tasks(routine_id, task_date) WHERE routine_id IS NOT NULL AND deleted_at IS NULL
+  idx_tasks_routine_day_unique UNIQUE ON tasks(routine_id, task_date) WHERE routine_id IS NOT NULL AND deleted_at IS NULL
+  idx_routines_updated_at ON routines(updated_at)
 ```
+
+Migration 0002 adds the nullable `routine_id` column in place so every existing
+one-off task keeps `routine_id = NULL` and all earlier queries continue to work.
 
 **Date and time invariants**
 
@@ -305,21 +398,37 @@ indexes
   `new Date().toISOString().slice(0, 10)` (which is UTC and wrong after local
   evening in western time zones).
 
-**Heat scoring (fixed, mirrored in Rust and TypeScript)**
+**Heat scoring (adaptive, mirrored in Rust and TypeScript — ADR 0004)**
 
-| Completed tasks | Level |
+`scale = max(yearPeak, 8)`, where `yearPeak` is the busiest day's completed count
+in the displayed calendar year and 8 is the low-volume floor:
+
+| Completed tasks that day | Level |
 | --- | --- |
 | 0 | 0 |
-| 1 | 1 |
-| 2–3 | 2 |
-| 4–5 | 3 |
-| 6+ | 4 |
+| > 0 and < 25% of scale | 1 |
+| ≥ 25% and < 50% of scale | 2 |
+| ≥ 50% and < 75% of scale | 3 |
+| ≥ 75% of scale (always the peak day) | 4 |
 
-Rust (`crates/core/src/heatmap.rs`) is authoritative. Loaded heatmap data uses
-the `heatLevel` returned by core in `DaySummary`. The TypeScript copy in
-`heatmap.ts` (`levelForCompleted`) is used only for (a) optimistic recolouring
-of today's square while a toggle is in flight and (b) the in-memory browser
-demo/test backend; the two copies must stay identical (both are unit-tested).
+With peak ≤ 8 this reproduces the original fixed thresholds (1→1, 2–3→2, 4–5→3,
+6+→4). As the year's peak rises above 8, earlier smaller days lighten (5 tasks
+is level 3 at peak 10 and level 2 at peak 20). Ratios use integer
+cross-multiplication. Rust (`crates/core/src/heatmap.rs`: `heat_scale`,
+`heat_level_for`) is authoritative; `list_day_summaries(year)` computes the
+year's peak and bakes `heatLevel` into `DaySummary`. The TypeScript mirror in
+`heatmap.ts` is used by the browser demo/test backend and by the App to merge
+today's live task count into the year's peak for optimistic recolouring;
+`buildHeatmapWeeks(year, days, yearPeak)` recomputes levels with that explicit
+peak so adaptive colours are what the grid renders (both copies unit-tested).
+
+**Per-routine consistency grid (binary, ADR 0004)**
+
+Each daily routine card shows a full-year mini grid: green = completed, pale
+green-grey = scheduled and missed, outlined pale = future scheduled, ink-ring =
+today still open, transparent = unscheduled. Stats come from core
+`scheduledDays/completedDays/consistencyPercent/currentStreak/bestStreak/
+last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 
 ## 5. Folder map
 
@@ -335,23 +444,26 @@ demo/test backend; the two copies must stay identical (both are unit-tested).
 │   │       ├── tauri.conf.json  Window, CSP, build hooks, bundle metadata
 │   │       └── Cargo.toml
 │   └── ui/                      Shared React UI (desktop + web/PWA)
-│       ├── public/              favicon.svg
+│       ├── public/              favicon.svg, manifest.webmanifest, sw.js, offline.html, icons/ (192/512)
 │       ├── src/
-│       │   ├── App.tsx          Shell, follow-today/year/panel state, heatmap + Day panel
-│       │   ├── data/            TaskBackend contracts (tasks, notes), Tauri + demo adapters, errors
-│       │   ├── features/heatmap/  Keyboard grid + tooltip + pure calendar/scoring helpers
+│       │   ├── App.tsx          Shell, Overview/Tasks tabs, follow-today/year/panel state, heatmap + Day panel/board
+│       │   ├── Root.tsx         HTTP token gate + unreachable retry before App mounts
+│       │   ├── main.tsx         React mount + production browser SW registration
+│       │   ├── data/            TaskBackend contracts (tasks, notes, routines), Tauri/HTTP/demo adapters, errors
+│       │   ├── features/heatmap/  Keyboard grid + tooltip + pure adaptive/calendar helpers
+│       │   ├── features/routines/ ConsistencyBoard, RoutineHeatmap, useRoutineData
 │       │   ├── features/tasks/    DayPanel, task hooks, useDayNote, past-day task loader
 │       │   ├── features/notes/    Collapsible DayNoteEditor
 │       │   ├── features/time/     Midnight rollover helpers + useToday
-│       │   └── styles.css       Design tokens + all layout
+│       │   └── styles.css       Design tokens + all layout, tabs/board, token gate, phone rules
 │       ├── index.html
 │       └── vite.config.ts       Vite + Vitest config (port 1420 for Tauri)
 ├── crates/
 │   ├── core/                    Domain + SQLite
-│   │   ├── migrations/          Numbered forward-only SQL files
-│   │   └── src/                 domain, heatmap, validation, storage, error
-│   └── server/                  Axum health API + static host (M3 adds task API)
-├── docs/                        Architecture, roadmap, ADRs, UX, skills, handoff, reviews
+│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id (forward-only)
+│   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine), error
+│   └── server/                  Axum API (/api/v1 tasks/notes/days/routines + auth) + static/PWA host
+├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, skills, handoff, reviews
 ├── .opencode/skills/            Repo-scoped agent skills (indexed in docs/skills.md)
 ├── .github/workflows/ci.yml     CI pipeline (defined; not yet run remotely)
 ├── Cargo.toml                   Rust workspace + shared dependency versions
@@ -438,18 +550,66 @@ Keyboard heatmap (ContributionHeatmap)
   larger targets and 16 px input text. Fresh 360 px loads initialize the
   heatmap scroller near today.
 
-### Milestone 3 — hosted web/PWA
+### M2.5 — adaptive heatmap and routine consistency (implemented)
 
 ```
-Phone browser ──HTTP──▶ Axum
-                         ├── /            apps/ui/dist (PWA assets)
-                         ├── /api/v1/*    JSON API ──▶ tabular-core ──▶ SQLite
-                         └── auth check   (required before non-loopback use)
+listDaySummaries(year) ──▶ [{date, completed, heatLevel}]   (core peak + floor 8)
+App merges live today's completed count ──▶ yearPeak
+  └─ buildHeatmapWeeks(year, days, yearPeak) ──▶ adaptive cells (old days lighten as peak rises)
+
+Tasks tab (useRoutineData keyed by {backend, year, today}; only loads when active)
+  listRoutineHeatmaps({year, today}) ──▶ cards (stats + 365/366 day flags)
+  add / rename / archive ──▶ core mutation ──▶ reload board ──▶ refreshTasks()
+       └─ archiving soft-deletes open occurrences from onDate; history stays
+
+GET /tasks?date= (desktop list_tasks command + HTTP) ──▶ list_day_tasks(date)
+  └─ materialize routine occurrences (idempotent INSERT OR IGNORE) ──▶ active tasks
 ```
 
-The UI selects its transport at runtime: inside Tauri it calls `invoke`; in a
-browser it calls `/api/v1`. Endpoint shapes and auth are decided by ADRs in
-Milestone 3 (see roadmap).
+### Milestone 3 — hosted web/PWA (implemented)
+
+```
+Build: npm run build:ui → apps/ui/dist (index.html, hashed JS/CSS, manifest, sw.js, offline.html, icons)
+Server: TABULAR_BIND / TABULAR_DB_PATH / TABULAR_WEB_DIR / TABULAR_AUTH_TOKEN
+  startup: open+migrate DB; refuse non-loopback bind without token; validate token length
+  request: security_headers → static ServeDir/SPA fallback  OR  /api nested router
+             ├─ DefaultBodyLimit 128 KiB
+             ├─ reject_cross_origin (Origin host must match Host; else 403 forbidden)
+             ├─ require_auth (public health; Bearer token on all other routes; 10 failures/60 s → 429)
+             └─ handler → with_db (spawn_blocking + Mutex<Database>) → tabular-core → SQLite
+  errors: JSON {code, message}; storage errors logged + sanitized internal 500
+```
+
+Browser/PWA startup (production browser build):
+
+```
+main.tsx registers /sw.js (production + non-Tauri)
+Root
+  ├─ fetchServerAuthInfo() → GET /api/v1/health {authRequired}
+  │    ├─ health unreachable → friendly retry screen ("Try again")
+  │    ├─ !authRequired → mount App
+  │    ├─ authRequired, no saved token → token gate
+  │    └─ authRequired, saved token → checkToken(saved) → valid: mount App
+  │         └─ invalid/401: clear saved token, show gate with explanation
+  └─ App backend = httpBackend: same-origin /api/v1 fetch, Authorization: Bearer <token> when stored
+       └─ 401 clears stored token + asks to reload/re-enter; network errors surface retryable banner
+```
+
+Service worker (`sw.js`):
+
+```
+fetch:
+  non-GET or cross-origin or /api/* → not intercepted (live server, honest errors)
+  navigate → network-first; cache successful /index.html; on failure cached shell else offline.html
+  static same-origin GET → cache-first; on miss fetch and cache successful same-origin copies
+install/activate: pre-cache shell+offline assets; skipWaiting + clients.claim; old SHELL_CACHE deleted
+```
+
+Offline reload with a cached shell shows the app shell plus Root's
+server-unreachable screen; back online reloads normally. PWA install/service
+worker need HTTPS or localhost; see `docs/hosting.md` for reverse proxy/VPN and
+ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
+`?demo=1` in-memory demo (badged); production browser `/api/v1` fetch.
 
 ### Milestone 4 — sync (proposed, not designed in detail yet)
 
@@ -474,14 +634,16 @@ Milestone 3 (see roadmap).
 - **Add an endpoint:** nest under `/api/v1`; validate input; return JSON errors;
   add an integration test; document auth requirements.
 
-## 8. Open architecture decisions (owner input needed)
+## 8. Architecture decisions status / open items
 
-| Topic | Current position | Needed by |
+| Topic | Current position | Next |
 | --- | --- | --- |
-| Phone delivery | Installable PWA from the self-hosted server — **confirmed by owner 2026-12-18**; no native wrapper planned for v1 | Milestone 3 |
-| Roadmap approval | Approved v0.2/v0.3; **M1 and M2 Done**, M3 next; Sync at M4; Packaging M5; Hardening M6 | Approved |
-| M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; window 1140 × 420 open, 820 × 304 hidden | **Implemented** (ADR 0002 + 0003) |
-| Server auth model | Loopback only so far; auth required before LAN exposure | Milestone 3 |
-| Sync conflict policy | Not designed; all prerequisites (UUID/timestamps/tombstones) exist, including note tombstones | Milestone 4 |
-| Web client transport | The `TaskBackend` interface now includes tasks, summaries, and notes; HTTP adapter + auth token flow not designed yet | Milestone 3 |
+| Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
+| Roadmap status | Approved v0.5; **M0–M3 (incl. owner-directed M2.5) Done**; Sync at M4 next; Packaging M5; Hardening M6 | M4 Sync approved, not started |
+| M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; window 1140 × 420 open, 820 × 304 hidden; Overview/Tasks tabs (Tasks uses full width) | **Implemented** (ADR 0002/0003/0004) |
+| Adaptive heat + routines | Year-peak adaptive scale with floor 8; daily recurring tasks materialized as ordinary tasks + Tasks consistency grids; archive permanent | **Implemented** (ADR 0004); weekly/custom cadence deferred |
+| Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
+| Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
+| Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M4/M6 if profiling shows read contention |
+| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR first |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

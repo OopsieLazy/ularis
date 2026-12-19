@@ -1,0 +1,313 @@
+# Hosting Tabular for phone and web
+
+This guide is for running the small self-hosted Tabular server so a phone (or
+desktop browser) can use the same shared UI as an installable web app. It is
+written for a single owner on a home PC, LAN, or private VPN — **not** for
+exposing Tabular to the public internet.
+
+For architecture and security rationale see
+[`decisions/0005-m3-server-api-auth-pwa.md`](decisions/0005-m3-server-api-auth-pwa.md).
+For local development commands see [`development.md`](development.md).
+
+## 1. What you need
+
+- A Windows or Linux PC that stays on (or wakes) when you want to use Tabular
+  from your phone.
+- Rust toolchain to build (or a built `tabular-server` binary).
+- Node.js + npm to build the shared UI once (`npm run build:ui`) so the server
+  has web assets to serve.
+- A phone on the same LAN/Wi-Fi, or connected via a VPN such as Tailscale.
+- **HTTPS or localhost for PWA install/offline shell.** Browsers only register
+  service workers and offer "Install app"/"Add to Home Screen" PWA behavior in a
+  secure context. `http://localhost` / `127.0.0.1` counts as secure; plain
+  `http://192.168.x.x` does **not**. Over plain LAN HTTP the UI still works
+  online, but it cannot cache the shell/offline screen or install as a proper
+  PWA. See §5 for HTTPS options.
+
+## 2. Build
+
+From the repository root:
+
+```bash
+npm install
+npm run build:ui                       # writes apps/ui/dist (HTML, JS, CSS, manifest, sw.js, icons)
+cargo build --release -p tabular-server
+# Linux:   target/release/tabular-server
+# Windows: target\release\tabular-server.exe
+```
+
+Keep the `apps/ui/dist` folder next to the binary (or point
+`TABULAR_WEB_DIR` at it). Do **not** edit `apps/ui/dist` by hand; rebuild it.
+
+## 3. Configure (environment variables)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `TABULAR_BIND` | `127.0.0.1:4173` | Listen address. Loopback is local-only. For LAN/phone exposure choose a specific address or `0.0.0.0:4173` / `:4173`, **with a token** (required — the server refuses to start on a non-loopback address without `TABULAR_AUTH_TOKEN`). |
+| `TABULAR_DB_PATH` | `tabular.db` (working directory) | SQLite file to open/create and migrate at startup. Point this at a persistent data folder, not the repo. |
+| `TABULAR_WEB_DIR` | `apps/ui/dist` (working directory) | Folder with the built UI/PWA assets. |
+| `TABULAR_AUTH_TOKEN` | unset | Shared access token. Required for non-loopback binds; strongly recommended for any phone/network use. After trimming, must be **at least 16 characters**; use a long random token (32+ random bytes hex/base64). |
+| `RUST_LOG` | `info` | Optional tracing filter, e.g. `tabular_server=debug`. |
+
+Generate a token:
+
+```bash
+# Linux/macOS
+openssl rand -hex 32
+
+# Windows PowerShell
+-join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
+```
+
+Keep the token out of the repository, shell history where possible, screenshots,
+and chat messages. Store it in a permissions-restricted env file (systemd
+`EnvironmentFile` with mode 600) or user environment. Changing it and
+restarting the server rotates access; browsers clear the stale token on the
+next load/401 and ask for the new one.
+
+**Do not put the token in a URL, query string, or reverse-proxy access log.**
+The web app sends it as `Authorization: Bearer <token>` on same-origin requests.
+
+## 4. Run on Linux (systemd)
+
+Example layout:
+
+```text
+/opt/tabular/tabular-server          # release binary
+/opt/tabular/dist/                   # apps/ui/dist copied here
+/var/lib/tabular/tabular.db          # server database
+/etc/tabular/tabular.env             # secrets + env vars, chmod 600, owned by root:tabular
+```
+
+`/etc/tabular/tabular.env` (example — replace the token; bind loopback when a
+reverse proxy terminates HTTPS on the same machine, as recommended):
+
+```ini
+TABULAR_BIND=127.0.0.1:4173
+TABULAR_DB_PATH=/var/lib/tabular/tabular.db
+TABULAR_WEB_DIR=/opt/tabular/dist
+TABULAR_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
+RUST_LOG=info
+```
+
+If you want the phone to connect directly over the LAN/Tailscale without a
+reverse proxy, set `TABULAR_BIND=0.0.0.0:4173` (or the specific interface IP).
+Without a token the server will refuse to start; keep the token set. Remember
+plain LAN HTTP works online but does not install/offline-cache as a PWA — use
+§5 for a proper HTTPS origin.
+
+`/etc/systemd/system/tabular.service`:
+
+```ini
+[Unit]
+Description=Tabular self-hosted server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tabular
+Group=tabular
+WorkingDirectory=/opt/tabular
+EnvironmentFile=/etc/tabular/tabular.env
+ExecStart=/opt/tabular/tabular-server
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/tabular
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable and start:
+
+```bash
+sudo useradd --system --home /var/lib/tabular --shell /usr/sbin/nologin tabular
+sudo mkdir -p /var/lib/tabular /opt/tabular /etc/tabular
+# copy binary + dist as above; set ownership/permissions
+sudo chown tabular:tabular /var/lib/tabular
+sudo chown root:root /etc/tabular/tabular.env && sudo chmod 600 /etc/tabular/tabular.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now tabular
+sudo systemctl status tabular
+curl -s http://127.0.0.1:4173/api/v1/health
+# {"status":"ok","service":"tabular-server","version":"0.0.1","authRequired":true}
+```
+
+Check logs with `journalctl -u tabular -f`. Request logs are not emitted by
+default; tokens are never logged.
+
+## 5. Reach it from your phone safely
+
+Pick one of these. All keep the server off the public internet.
+
+### Option A (recommended): private HTTPS reverse proxy on the LAN
+
+On the same PC/VM/LXC that runs Tabular, put a reverse proxy such as Caddy in
+front of `127.0.0.1:4173` and give the phone an HTTPS URL.
+
+- **Caddy** (e.g. internal TLS or a LAN DNS name; example with a local CA /
+  internal issuer, adjust to your setup):
+
+  ```caddyfile
+  https://tabular.home.arpa {
+      tls internal
+      reverse_proxy 127.0.0.1:4173
+  }
+  ```
+
+  Caddy passes the original `Host` header through by default, which the
+  server's same-origin guard requires. Install Caddy's root certificate on the
+  phone (or use a publicly trusted certificate for a hostname you control with
+  DNS challenge) so the phone trusts the HTTPS origin. With Caddy's `tls
+  internal`, the phone must trust Caddy's local CA before PWA install/offline
+  caching works.
+- **nginx**: proxy to `http://127.0.0.1:4173` and **preserve** `Host
+  $http_host` (or `Host $host` matching the external port), e.g.:
+
+  ```nginx
+  server {
+      listen 443 ssl;
+      server_name tabular.home.arpa;
+      # ssl_certificate / ssl_certificate_key ...
+      location / {
+          proxy_pass http://127.0.0.1:4173;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      }
+  }
+  ```
+
+  If the proxy rewrites `Host` to something different from the browser's
+  `Origin`, API mutations are rejected with 403 `forbidden` by design. No CORS
+  headers should be added.
+
+If you keep Tabular bound to `127.0.0.1`, **still set
+`TABULAR_AUTH_TOKEN`** because the proxy exposes the app to the phone/LAN.
+
+### Option B: Tailscale / WireGuard / private VPN
+
+A private VPN like Tailscale lets only your devices reach the server and can
+provide HTTPS on a `*.ts.net` name (`tailscale serve` / MagicDNS). Two common
+patterns:
+
+1. Tabular bound to `127.0.0.1:4173`, `tailscale serve` proxying HTTPS to the
+   local port (preserves the external `Host`), and your phone signed into the
+   tailnet. Keep a token set.
+2. Tabular bound to the tailnet interface address with a token; HTTP works
+   online but PWA install/offline still needs HTTPS, so prefer pattern 1.
+
+Do not port-forward Tabular to the public internet.
+
+### Option C: plain HTTP on the LAN (online only)
+
+For quick testing only: bind `0.0.0.0:4173` with a token and open
+`http://<pc-lan-ip>:4173/` on the phone. It loads the hosted UI and talks to the
+live API, but:
+- the token crosses the LAN in cleartext HTTP — avoid on untrusted Wi-Fi;
+- browsers will not register the service worker or install it as a PWA from a
+  plain LAN HTTP origin; no offline screen/cached shell.
+
+Do not use this for daily phone use; use A or B.
+
+### First phone visit / install
+
+1. Open your HTTPS (or VPN HTTPS) URL on the phone.
+2. If the server requires a token, enter it on the Tabular unlock screen. The
+   token is stored in this browser only (this is separate per browser/profile;
+   clearing site data or rotating the token asks again).
+3. **Install:** in Safari use Share → **Add to Home Screen**; in Chrome/Android
+   use the browser menu → **Install app / Add to Home screen**. The installed
+   app opens standalone at `/` using the manifest name/icon/theme colour.
+4. Load it once online so the service worker can cache the app shell. Later
+   offline launches show the cached shell with an honest "could not reach its
+   server / Your tasks and notes are safe on the server" screen; reconnect and
+   reload. Toggling/notes need the server (offline writes/sync are M4).
+5. If the browser address bar has no install option on a plain `http://<lan-ip>`
+   URL, that is expected — switch to an HTTPS origin (§5 A/B).
+
+## 6. Run on Windows (Task Scheduler)
+
+Simplest reliable approach: create a small wrapper `start-tabular.cmd` (outside
+the repo, e.g. `C:\Tabular\start-tabular.cmd`) that sets env vars and starts the
+exe; point Task Scheduler at the wrapper:
+
+```bat
+@echo off
+set TABULAR_BIND=127.0.0.1:4173
+set TABULAR_DB_PATH=C:\TabularData\tabular.db
+set TABULAR_WEB_DIR=C:\Tabular\dist
+set TABULAR_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
+set RUST_LOG=info
+"C:\Tabular\tabular-server.exe"
+```
+
+- Restrict file permissions on the wrapper/secret folder to your user.
+- For LAN/phone use, put HTTPS in front (Caddy for Windows or a VPN) and keep
+  Tabular bound to loopback; if you bind a LAN address directly, the token is
+  required and plain HTTP is online-only (§5 C).
+- Task Scheduler: Create Task → **Run whether user is logged on or not** →
+  trigger **At startup** → action starts `C:\Tabular\start-tabular.cmd` with
+  **Start in** `C:\Tabular` → Settings: restart on failure / do not stop after
+  3 days. Avoid running two instances against the same DB file.
+- Allow the chosen port through Windows Firewall only for the private network
+  profile if the phone connects directly; with a reverse proxy on the same PC
+  only the proxy port needs a private-profile rule.
+
+## 7. Backups and restore
+
+The server keeps everything in one SQLite file (`TABULAR_DB_PATH`), same schema
+as the desktop build.
+
+1. Stop the server (desktop and server are separate databases until M4 sync —
+   back up each independently if you use both).
+2. Copy `tabular.db` to a safe/versioned location (a timestamped folder outside
+   the app folder is fine). If you ever enable WAL/SQLite sidecar files
+   (`tabular.db-wal`, `tabular.db-shm`), copy them together or checkpoint first;
+   the current server uses default journal mode so a stopped copy of
+   `tabular.db` is sufficient.
+3. Restart.
+
+Restore: stop the server, put the backup `tabular.db` at `TABULAR_DB_PATH`
+(remove any stale `-wal`/`-shm` files), start the server. Migrations run
+automatically on startup. If the DB has a newer schema version than the binary,
+core refuses to open it rather than risk corruption — restore a matching
+backup or upgrade the server.
+
+Backups are plaintext task/note data; store them somewhere private. Do not
+commit `*.db*` to git.
+
+## 8. Upgrade checklist
+
+1. Back up `tabular.db` (§7).
+2. Stop the service (`sudo systemctl stop tabular` / stop the scheduled task).
+3. Rebuild or replace `tabular-server` and copy the fresh `apps/ui/dist`.
+4. Start the service; check `/api/v1/health` and open the app on phone/desktop
+   browser. Migrations (e.g. 0002 routines) upgrade existing DBs in place on
+   first open.
+5. If a service-worker shell strategy changed, bump `SHELL_CACHE` in
+   `apps/ui/public/sw.js` before building the UI so old cached shells are
+   evicted. Hashed JS/CSS changes are picked up automatically by the
+   network-first navigation.
+6. Hard-reload/reopen the phone PWA once online if it seems stale.
+
+## 9. Troubleshooting
+
+| Symptom | Likely cause / fix |
+| --- | --- |
+| Server exits immediately with `configuration error: refusing to listen on non-loopback address ... without TABULAR_AUTH_TOKEN` | You bound a LAN address without a token. Set a ≥16-char `TABULAR_AUTH_TOKEN` or switch to `127.0.0.1`. |
+| Server exits with `TABULAR_AUTH_TOKEN must be at least 16 characters long` | Token too short after trimming whitespace. Use a long random token. |
+| Browser shows blank/404 at `/` | `TABULAR_WEB_DIR` doesn't point at `apps/ui/dist`; run `npm run build:ui` and fix the path. |
+| API returns HTML instead of JSON | You hit an old binary or wrong URL; `/api/*` should always be JSON. Check version in `/api/v1/health`. |
+| Phone shows "This server is protected" repeatedly | Wrong token, or token rotated on server. Reload the page and enter the current token; a stale saved token is cleared automatically after 401. |
+| 403 `forbidden` with "Cross-origin requests are not allowed" after adding a reverse proxy | Proxy rewrites `Host` so it no longer matches the browser's `Origin`. Pass the original `Host` (nginx `$http_host`, Caddy default). Do not add CORS headers. |
+| 429 `rateLimited` after failed attempts | 10 failed auth attempts within 60 s; wait a minute and retry with the correct token. |
+| PWA doesn't install / no offline screen on phone | Origin is not HTTPS/localhost (plain LAN HTTP), or the phone doesn't trust the proxy's local CA. Use a trusted HTTPS origin or VPN HTTPS. |
+| Offline launch works but turning online shows old UI | Phone cached old `sw.js`/shell; reopen online and reload. Bump `SHELL_CACHE` in `sw.js` and redeploy if needed. |
+| Only 127.0.0.1 works, phone can't connect | Server bound loopback and no proxy/VPN is exposing it, or firewall blocks the port. Bind the LAN interface with a token or use reverse proxy/VPN. |
+| `database is locked` under rare concurrent use | One personal server is serialized behind a mutex; ensure you didn't point two server processes at the same DB file. |

@@ -44,7 +44,7 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run build:ui` | Type-checks (`tsc -b`) and builds `apps/ui/dist` |
 | `npm run preview:ui` | Serves the built UI with Vite preview |
 | `npm run build:desktop` | Full Tauri build including installers (M4 verifies installers) |
-| `npm run server` | Builds and starts Axum server on `127.0.0.1:4173` (debug) |
+| `npm run server` | Builds and starts Axum server on `127.0.0.1:4173` (debug) serving `apps/ui/dist` |
 | `npm run server:release` | Same server, optimized release binary |
 | `npm run lint` / `typecheck` / `test:ui` | Individual UI checks |
 | `npm run check:ui` | Lint → typecheck → tests → production build |
@@ -61,10 +61,10 @@ npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
 This runs the UI production build, embeds `apps/ui/dist`, compiles the Tauri
 shell, and writes the executable without invoking installer tooling.
 
-### Server smoke test
+### Server smoke test (M3 API + PWA)
 
 ```powershell
-# Terminal: build the UI once, then start the server
+# Terminal: build the UI once, then start the server on loopback (no token needed for local-only)
 npm run build:ui
 npm run server
 ```
@@ -72,26 +72,45 @@ npm run server
 ```bash
 # Another terminal
 curl http://127.0.0.1:4173/api/v1/health
-# {"status":"ok","service":"tabular-server","version":"0.0.1"}
-curl -I http://127.0.0.1:4173/
+# {"status":"ok","service":"tabular-server","version":"0.0.1","authRequired":false}
+curl -I http://127.0.0.1:4173/            # 200 HTML + CSP/nosniff/referrer/frame headers
+curl -I http://127.0.0.1:4173/manifest.webmanifest
+curl -I http://127.0.0.1:4173/sw.js
 curl http://127.0.0.1:4173/api/v1/nope
-# {"error":"not_found"} with HTTP 404
+# {"code":"notFound","message":"That API route does not exist."} with HTTP 404
+curl 'http://127.0.0.1:4173/api/v1/days?year=2026'
+# []
 ```
 
-On Windows PowerShell use `Invoke-WebRequest -UseBasicParsing <url>`.
+To smoke auth locally, set `TABULAR_AUTH_TOKEN` (≥16 chars) in the server
+environment before starting; `health` then reports `"authRequired":true`, an
+unauthenticated `GET /api/v1/tasks?date=2026-12-18` returns 401 JSON
+`{"code":"unauthorized",...}`, and the same request with header
+`Authorization: Bearer <token>` returns 200 `[]`. Browser/PWA smoke:
+`http://127.0.0.1:4173/` (or localhost) shows the token gate; production build
+is required for service-worker/offline test (`npm run dev:ui` is the badged
+in-memory demo). For LAN/phone HTTPS, reverse proxy/VPN, systemd/Task Scheduler,
+backups and install steps see [`hosting.md`](hosting.md).
+
+On Windows PowerShell use `Invoke-WebRequest -UseBasicParsing <url>` or
+`Invoke-RestMethod` with `-Headers @{ Authorization = 'Bearer <token>' }`.
 
 Server environment variables:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `TABULAR_BIND` | `127.0.0.1:4173` | Listen address. Keep it loopback until M3 auth exists. |
+| `TABULAR_BIND` | `127.0.0.1:4173` | Listen address. Loopback can run without a token; **non-loopback refuses to start without `TABULAR_AUTH_TOKEN`**. |
 | `TABULAR_DB_PATH` | `tabular.db` (in current working directory) | SQLite file to open/create and migrate at startup. |
-| `TABULAR_WEB_DIR` | `apps/ui/dist` (relative to current working directory) | Built UI folder to serve. |
+| `TABULAR_WEB_DIR` | `apps/ui/dist` (relative to current working directory) | Built UI/PWA folder to serve. |
+| `TABULAR_AUTH_TOKEN` | unset | Shared bearer token (trimmed ≥16 chars required when set; required for non-loopback bind). Rotate by changing and restarting; browsers re-prompt. |
 | `RUST_LOG` | `info` | Tracing filter, e.g. `tabular_server=debug`. |
 
 > Running the server from outside the repo root without setting
 > `TABULAR_WEB_DIR` / `TABULAR_DB_PATH` will serve 404s or create `tabular.db`
 > wherever you launched it. Set both variables explicitly for services.
+> Reverse proxies must preserve the original `Host` header (standard nginx/Caddy
+> defaults) so the API's same-origin Origin/Host guard keeps accepting browser
+> mutations.
 
 ## 4. Where data lives
 
@@ -106,37 +125,44 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M2, 2026-12-18): `npm run check`
-passed — **66 UI tests** across 7 files, **46 core + 5 desktop + 3 server** unit
-tests, **2 doctests**. Additional M2 evidence:
+and update `docs/HANDOFF.md`. Latest full run (M2.5 + M3, 2026-12-18):
+`npm run check` passed — **89 UI tests** across 9 files, **62 core + 5 desktop +
+12 server** unit tests, **3 doctests**. Additional M2.5/M3 evidence:
 
-- UI tests include `axe-core` scans of Today and day-detail views (zero
-  violations; `color-contrast` disabled because jsdom has no paint engine),
-  hook tests for note autosave/serialization/retry/date-switch flush, midnight
-  rollover helper + `useToday` tests, heatmap keyboard/tooltip component tests,
+- UI tests include 3 `axe-core` scans (Today + note editor; day detail + note;
+  Tasks consistency board with routine cards; zero violations;
+  `color-contrast` disabled because jsdom has no paint engine), hook tests for
+  note autosave/serialization/retry/date-switch flush, midnight rollover helper
+  + `useToday`, heatmap keyboard/tooltip/component tests, adaptive heat helper
+  + App-level peak-lightening test, demo backend routine consistency/archive
+  test, HTTP adapter mocked-fetch tests (route/method/body/token/error/network),
+  Root token-gate tests (health probe, wrong/right token, stale saved token,
+  unreachable retry), Tasks tab add/toggle/rename/archive + keyboard-tab tests,
   and a keyboard-only App flow from grid → day detail → note → save → reload.
   The axe scan prints a harmless jsdom "HTMLCanvasElement getContext not
   implemented" notice to stderr; it does not fail the run.
-- Tauri `build --debug --no-bundle` succeeds with the embedded UI and real
-  SQLite storage. The M2 binary opens at **1140 × 420** and hides to
+- Tauri `build --debug --no-bundle` succeeds with the embedded UI (final hashes
+  `index-BCOy-WWR.css`, `index-w81pSksp.js`) and real SQLite storage. The debug
+  binary opens at **1140 × 420** inner / 1156 × 459 outer and hides to
   **820 × 304**.
-- Production build + headless Edge/CDP visual pass (demo backend) at
-  1140 × 459, 820 × 304, and 360 × 780 verified the Today note editor, saved
-  status/preview, Jan 1 day detail, past-day note, custom tooltip, compact
-  view, stacked mobile layout, and no horizontal page overflow at 360 px. A
-  fresh 360 px load reports `scrollLeft = 392` (of max 404) with active day =
-  today and `(pointer: coarse)` matched.
-- M1 native desktop smoke (still valid for the task loop): add two tasks via
-  keyboard, complete one, hide/reopen the panel (inner 820 × 304 ↔ 1140 × 340
-  before the M2 height increase), relaunch and confirm persistence. The M2
-  note/day-detail flow was not re-driven through native mouse/keys automation;
-  it is covered by core/desktop/UI tests plus the headless-browser visual pass
-  and is ready for owner playtesting in the running app.
-- M0 server smoke confirmed `/api/v1/health` (200 JSON), `/` (200 HTML),
-  `/some/client/route` (200 SPA fallback), `/api/v1/nope` (404 JSON), and DB
-  creation/migration at startup. The server still has only this M0 surface.
-- UI production bundle sizes: **78.04 KB gzip JS / 4.31 KB gzip CSS** (budgets
-  in `deepseek.md` §5: 100 KB / 20 KB).
+- Production build + headless Edge/CDP pass against the real debug server with a
+  seeded throwaway DB (token mode, 1140 × 459 and 360 × 780) verified: token gate
+  shown + wrong token rejected + right token stored; adaptive levels Dec 1=4,
+  Dec 5=3, Dec 10=2, today=1; Tasks cards (Exercise 83%/40-of-48/25-of-30/11-day
+  streak, Read 10 pages 69%/20-of-29/3-day streak); Overview and Tasks both
+  `scrollWidth = innerWidth = 360`, `(pointer: coarse)` true; service worker
+  registered/active/controlling; offline reload shows cached shell + truthful
+  unreachable screen; back online mounts app. Live server smoke also confirmed
+  non-loopback bind without token refuses to start, health `authRequired`
+  true/false, 401 vs 200 bearer, and static manifest/SW/icon MIME + security
+  headers.
+- Manual desktop smoke history: M1 task loop (add/toggle/hide/show/relaunch
+  persistence) and M2 notes/day detail verified via tests + CDP + real
+  PrintWindow; M2.5/M3 real desktop seeded screenshot refreshed
+  (`docs/assets/today-panel.png`) with the new Overview/Tasks tabs and Today
+  routine rows (DAILY badges).
+- UI production bundle sizes: **83.34 KB gzip JS / 5.79 KB gzip CSS / 0.49 KB
+  gzip HTML** (budgets in `deepseek.md` §5: 100 KB / 20 KB).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
@@ -160,14 +186,26 @@ will confirm it.
    Home/End jump to Jan 1/Dec 31, Enter opens the focused day. In day detail the
    header shows a `‹ Today` pill, the date, and a read-only task list + note.
    Type a note on that day, click `‹ Today`, and confirm the Today view returns.
-7. Click the header **Today** toggle. The panel disappears and the window
-   shrinks to 820 × 304. Click **Today** again to restore the panel and
-   1140 × 420.
-8. Close and relaunch. Tasks, notes (today and the other day), and checked state
-   are still there. Clearing a note's textarea and waiting for Saved removes it.
-9. Try editing a task title (click it, change, Enter), deleting a task (trash →
-   Undo bar → Undo), and switching years.
-10. Data is at `%APPDATA%\com.tabular.desktop\tabular.db`. To reset test data,
+7. Switch the header tab to **Tasks**: add a daily task ("Exercise") in the
+   board toolbar → a card appears with 0% all-time and an outlined future/today
+   grid. Switch back to **Overview** → today's task list contains "Exercise"
+   with a **DAILY** badge, no edit/delete icons, and a working checkbox. Check
+   it; return to Tasks → card shows 100% (1/1 days), current streak 1 day, and
+   today's square green with ink ring. Rename inline (pencil → Enter), archive
+   with the inline two-step confirmation → card becomes muted "ARCHIVED", today's
+   open occurrence disappears, history stays.
+8. Click the header **Today** toggle on Overview. The panel disappears and the
+   window shrinks to 820 × 304. Click **Today** again to restore the panel and
+   1140 × 420. Opening Tasks widens the window; returning to Overview restores
+   the panel-derived width.
+9. Close and relaunch. Tasks, routines, notes (today and the other day), and
+   checked state are still there. Clearing a note's textarea and waiting for
+   Saved removes it.
+10. Try editing a one-off task title (click it, change, Enter), deleting a
+    task (trash → Undo bar → Undo), and switching years. With more than 8
+    completed tasks on one day, smaller days in the same year render lighter
+    (adaptive scale).
+11. Data is at `%APPDATA%\com.tabular.desktop\tabular.db`. To reset test data,
     close the app and delete that folder (it is not in the repo).
 
 ## 6. How to make common changes
@@ -175,11 +213,13 @@ will confirm it.
 ### Add a database migration
 
 1. Create `crates/core/migrations/000N_short_name.sql` (next number, forward-only;
-   never edit a released migration).
+   never edit a released migration). Current migrations: 0001 tasks/day_notes,
+   0002 routines/`tasks.routine_id`.
 2. Add a `Migration { version: N, name: "short_name", sql: include_str!(...) }`
    entry to `MIGRATIONS` in `crates/core/src/storage/migrations.rs`.
-3. Update the migration tests (`fresh_database_gets_all_migrations_and_both_tables`
-   asserts version 1; add focused tests for new constraints).
+3. Update the migration tests (fresh DB asserts the latest version; add focused
+   tests for new constraints and upgrade-from-previous-version where
+   relevant — e.g. 0002 leaves existing one-off tasks untouched).
 4. Run `cargo test -p tabular-core`.
 
 ### Add a UI feature
@@ -192,39 +232,54 @@ will confirm it.
 4. Preserve the compact layout, keyboard focus rings, and heatmap priority.
 5. Run `npm run check:ui`.
 
-### UI data flow (Milestones 1–2)
+### UI data flow (Milestones 1–3)
 
-- Components never call `invoke` directly. They use `TaskBackend` methods
-  through hooks:
-  - `useTaskData` — today's tasks + yearly summaries + optimistic mutations;
+- Components never call `invoke`/`fetch` directly. They use `TaskBackend`
+  methods through hooks:
+  - `useTaskData` — today's tasks + yearly adaptive summaries + optimistic
+    mutations, plus `refreshTasks()` called after routine add/rename/archive;
   - `usePastDayTasks` — read-only tasks for a selected non-today day;
   - `useDayNote` — daily note load, 500 ms debounced autosave, serialized save
     chain, flush/retry/clear, keyed by `{backend, date}`;
+  - `useRoutineData` — Tasks board load only when active, keyed by
+    `{backend, year, today}`, create/rename/archive reload;
   - `useToday` — local day tracking plus midnight rollover.
 - `createBackend()` in `apps/ui/src/data/backend.ts` picks:
   - `tauriBackend.ts` inside Tauri (`__TAURI_INTERNALS__` present);
-  - `demoBackend.ts` in a plain browser/test (clearly badged "Demo · not saved";
-    tasks and notes live only in memory).
+  - `demoBackend.ts` in Vite dev or `?demo=1` (clearly badged "Demo · not
+    saved"; tasks, notes, routines live only in memory);
+  - `httpBackend.ts` in production browser/PWA builds (same-origin `/api/v1`
+    fetch, bearer token from localStorage when stored); `Root.tsx` handles the
+    token gate/unreachable screen before mounting `App`.
 - JS argument names to Tauri commands are camelCase (`taskDate`) and map to
   snake_case Rust parameters (`task_date`). Command names stay snake_case.
-- Milestone 3 adds an HTTP adapter implementing the same `TaskBackend`
-  interface (tasks, summaries, notes, note save); no component rewrite needed.
+- **Adaptive heatmap rendering:** `App` merges loaded summaries with today's
+  live completed count, computes `yearPeak`, and passes it to
+  `buildHeatmapWeeks(year, days, yearPeak)`. Do not drop the third argument or
+  adaptive levels silently revert to the fixed table. `levelForCompleted`
+  mirrors `crates/core/src/heatmap.rs`; keep both copies identical.
 - Heatmap cells/notes rely on delegated events + memoised `DayCell`s. Keep the
   exported `ContributionHeatmap`'s `onSelectDay` prop fresh: do not write custom
   memo comparators that ignore it (the delegated click handler reads it via a
   ref updated by an effect).
+- **Routine mutations:** update `server`/`api` and Tauri together; core
+  `list_day_tasks` materializes occurrences for shell-facing day lists while raw
+  `list_tasks` stays pure. `useRoutineData` mutations reload the board before
+  resolving so App can sequence `refreshTasks()`; keep that order so Overview
+  never shows a stale routine occurrence/title.
 
 ### Add a Tauri command
 
 The current commands live in `apps/desktop/src-tauri/src/lib.rs` (task CRUD,
-summaries, `get_day_note`, `save_day_note`, panel resize). To add another:
+summaries, notes, routines, panel resize). To add another:
 
 1. Put business logic in `crates/core`; commands only translate arguments and
    errors (`CommandError { code, message }`).
 2. Register commands in `tauri::generate_handler![...]`.
-3. Add matching methods to `TaskBackend` in `apps/ui/src/data/types.ts` and both
-   adapters (`tauriBackend.ts`, `demoBackend.ts`). Add UI tests for both success
-   and failure paths.
+3. Add matching methods to `TaskBackend` in `apps/ui/src/data/types.ts` and all
+   three adapters (`tauriBackend.ts`, `httpBackend.ts`, `demoBackend.ts`), plus
+   the HTTP endpoint in `crates/server` and its server + mocked-fetch UI tests.
+   Add UI tests for both success and failure paths.
 4. Add only the permissions/capabilities actually needed. Keep the production
    CSP tight. Custom app commands need no extra capability; plugins do.
 5. If a command changes window size, update BOTH `tauri.conf.json` and the
@@ -250,6 +305,24 @@ summaries, `get_day_note`, `save_day_note`, panel resize). To add another:
   (`Home`/`End`, ±1/±7 arrows, clamping, Enter/Space, tooltip show/hide, roving
   tabindex). Keep `aria-label`s complete because the tooltip is decorative
   (`aria-hidden`). Keep only one cell at `tabIndex=0`.
+- **Adaptive heat / routines:** scoring lives in `crates/core/src/heatmap.rs`
+  (`heat_scale`, `heat_level_for`); stats/schedules in
+  `storage/routine_repo.rs` + `domain/routine.rs`. Mirror TS changes in
+  `features/heatmap/heatmap.ts` and `data/demoBackend.ts`; keep `yearPeak`
+  passed to `buildHeatmapWeeks`. Routine UI is `ConsistencyBoard` +
+  `RoutineHeatmap` + `useRoutineData`; `RoutineHeatmap` is one `role="img"` (no
+  per-cell tab stops) and shrinks to 4 px cells at ≤640 px so the full year fits
+  a phone card. Archive is permanent by design; don't add unarchive without an
+  ADR update.
+- **Hosted server/auth/PWA:** routes/handlers in `crates/server/src/lib.rs`
+  mirror `data/httpBackend.ts`; auth env/token rules in `main.rs`/`AuthState`.
+  Keep token comparisons constant-time, no token logging/URLs, JSON errors
+  `{code,message}`, same-origin Origin/Host guard, security headers, and body
+  limit intact. Run `cargo test -p tabular-server`; smoke live via
+  `docs/hosting.md`. Service-worker changes: never cache `/api/*`/non-GET, bump
+  `SHELL_CACHE` when shell strategy changes. `Root.tsx` token gate validates
+  saved tokens and clears invalid ones; keep `httpBackend.test.ts` route/body
+  assertions in sync with server routes.
 - **Rollover:** pure helpers in `features/time/dayRollover.ts`; timers/focus
   resync in `useToday.ts`. App uses `pickedDate === null` to mean "follow
   Today" and `viewedYear === null` to mean "follow current year"; preserve those
@@ -273,11 +346,27 @@ not planned yet). Remember XML comments cannot contain `--`.
 
 ### Add a server endpoint
 
-Nest it under the `/api` router in `crates/server/src/lib.rs`, return JSON
-errors (never SPA HTML), validate input at the boundary, call shared logic in
-`tabular-core`, and add an integration test using `tower::ServiceExt::oneshot`.
-Milestone 3 will introduce shared state (DB handle, auth) and must update this
-guide.
+1. Put domain/storage logic in `crates/core` (shared with desktop), not in the
+   handler.
+2. Add a route under the `/api` nested router in `crates/server/src/lib.rs`,
+   using `ApiJson`/`ApiQuery` (plus `parse_id`/`parse_date` for path values)
+   and returning `Result<Json<_>, ApiError>` so errors stay JSON
+   `{code,message}`, never SPA HTML. Keep handlers thin: parse transport values, call `with_db(&state,
+   move |db| …)`, map into the response. Remember `require_auth`,
+   `reject_cross_origin`, the 128 KiB `DefaultBodyLimit`, and security headers
+   wrap the whole `/api` router; keep health/auth/check public/protected rules
+   intact.
+3. Extend the request/response body structs with camelCase serde matching
+   `apps/ui/src/data/httpBackend.ts`; map core `Validation`/`NotFound`/`CoreError`
+   through `ApiError` (storage errors sanitized + logged, never leaked).
+4. Add a `TaskBackend` method in `types.ts` and implement it in
+   `tauriBackend.ts` (plus desktop command), `httpBackend.ts` (route/body +
+   mocked-fetch test), and `demoBackend.ts`. Update `demoBackend` tests.
+5. Add a `tower::ServiceExt::oneshot` integration test in `crates/server` covering
+   success, validation failure, JSON error shape, and auth behavior; update
+   `docs/ARCHITECTURE.md` route/table + ADR 0005 if security semantics change.
+   Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D
+   warnings`, `cargo test --workspace`, and `npm run check`.
 
 ## 7. Troubleshooting
 
@@ -288,6 +377,11 @@ guide.
 | `npm run dev:ui` says port 1420 is in use | Another Vite/Tauri dev process is running. Stop it; `strictPort` refuses to silently pick another port. |
 | Server returns 404 HTML page for `/` | `TABULAR_WEB_DIR` does not point at `apps/ui/dist`. Run `npm run build:ui` and set the variable. |
 | Server API path returns the UI | It should not: `/api/*` is nested before the static fallback. Check you are running the current build. |
+| Server exits immediately: "refusing to listen on non-loopback address … without TABULAR_AUTH_TOKEN" | Deliberate safety gate. Set a ≥16-char random `TABULAR_AUTH_TOKEN`, or bind `127.0.0.1` and put HTTPS/VPN in front (see `docs/hosting.md`). |
+| Browser shows token gate repeatedly / 401 after rotating token | Old token was cleared on 401; reload and enter the new token. Token is stored per browser/localStorage. |
+| 403 `forbidden` "Cross-origin requests are not allowed" behind reverse proxy | Proxy rewrote `Host` so it differs from browser `Origin`. Preserve original Host (Caddy default; nginx `proxy_set_header Host $http_host`). Don't add CORS headers. |
+| PWA install/offline unavailable on phone | Plain `http://<lan-ip>` is not a secure context. Use HTTPS reverse proxy/Tailscale or localhost; see `docs/hosting.md`. |
+| Mini routine grids show blank/January on phone | Should be fixed by responsive 4 px cells at ≤640 px; verify CSS rebuild/version. `RoutineHeatmap` scrolls to newest weeks only if a tiny screen still overflows. |
 | Cargo warns about a newer schema version | Open the DB with a newer Tabular build or restore a backup; the core refuses to read unknown future schemas by design. |
 | Fonts/colours look different | Only system fonts are used; rendering varies slightly by OS. Palette tokens live in `apps/ui/src/styles.css`. |
 | `npm install` fails resolving a version | Check `package.json` against `npm view <pkg> versions`; versions were pinned to the tested set on 2026-12-18. Use the committed `package-lock.json`. |

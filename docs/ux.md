@@ -1,9 +1,11 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **Milestone 2** — real local tasks + daily notes, hideable Day
-> panel (Today + read-only day detail), keyboard-accessible heatmap with custom
-> tooltip, midnight rollover, and a 360 px/touch pass. See ADR 0002 and ADR 0003.
+> Current state: **M2.5 + Milestone 3** — adaptive year-peak heat colour scale,
+> Tasks tab with per-daily-task consistency grids, real tasks/notes, hideable
+> Day panel (Today + read-only day detail), keyboard heatmap + tooltip, midnight
+> rollover, hosted HTTP server + token gate, installable PWA/offline shell, and
+> 360 px/touch pass. See ADR 0002, 0003, 0004, and 0005.
 
 ## 1. Feel
 
@@ -34,22 +36,30 @@
 | Desktop window, Day panel hidden | **820 × 304** logical px (heatmap-only) |
 | Minimum window | 360 × 300; resizable |
 | Page max width | 1240 px, centered |
-| Header | Brand + tagline left; optional demo badge, year switcher, **Today** toggle right |
-| Main | Heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap |
-| Stack breakpoint | ≤ 920 px: panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically |
+| Header | Brand + tagline left; optional demo badge, Overview/Tasks tablist, year switcher, **Today** toggle (Overview only) right |
+| Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
+| Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically; Tasks cards stack one column |
+| Phone header | ≤ 640 px: brand tagline hidden, header actions wrap within the viewport (`max-width: 100%`); Today wraps under the tabs/year at 360 px so nothing clips or widens the page |
 
 Header controls, left to right at the right edge:
 
-1. **"Demo · not saved" badge** — only in a plain browser/test build using the
-   in-memory demo backend. Never shown in the desktop app or with real hosted-API
-   data. Copy explicitly says tasks and notes are not saved.
-2. **Year switcher** — `‹ 2026 ›` pill, range 2000–2100. Changing year reloads
-   heatmap summaries, flushes the note, and resets a selected past day so the
-   panel returns to Today.
-3. **Today toggle** — pill with list icon and "Today". `aria-pressed` shows
-   whether the panel is open; `aria-controls` points at `#today-panel` while it
-   exists. Hiding flushes the note, returns the panel to Today, and shrinks the
-   window to 820 × 304; opening widens it to 1140 × 420.
+1. **Overview / Tasks tablist** — rounded pill with two ARIA tabs (roving
+   tabindex; ArrowLeft/Right/Home/End switch and move focus). Overview shows the
+   heatmap + Day panel and the Today toggle; Tasks shows the consistency board
+   (the Today toggle is not rendered there). Switching to Tasks flushes any
+   pending note; returning to Overview via the tab keeps focus on the tab rather
+   than auto-focusing quick-add.
+2. **"Demo · not saved" badge** — only in a Vite dev tab or explicit `?demo=1`
+   browser session using the in-memory demo backend. Never shown in the desktop
+   app, token gate, or production hosted server UI. Copy says tasks and notes are
+   not saved.
+3. **Year switcher** — `‹ 2026 ›` pill, range 2000–2100. Changing year reloads
+   heatmap summaries (and routine grids on the Tasks tab), flushes the note, and
+   resets a selected past day so the panel returns to Today.
+4. **Today toggle** — pill with list icon and "Today" (Overview only).
+   `aria-pressed` shows whether the panel is open; `aria-controls` points at
+   `#today-panel` while it exists. Hiding flushes the note, returns the panel to
+   Today, and shrinks the window to 820 × 304; opening widens it to 1140 × 420.
 
 ### Day panel (300 px, right)
 
@@ -62,7 +72,7 @@ The panel has one DOM container and two views:
 | Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; close icon button (`Hide task panel`) |
 | Quick-add | Text input (max 200) + square "+" button. Enter/click adds. Input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
 | Empty state | Dashed card: "Nothing here yet. / Add one small thing to start the day." after loading completes. |
-| Task row | Checkbox (16 px, accent green) · title button · trash button (24 px) |
+| Task row | Checkbox (16 px, accent green) · title button · trash button (24 px). Routine occurrences show a small **DAILY** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
 | Completed row | Checked box, muted + strike-through title (continuous line); stays in place |
 | Inline edit | Clicking the title opens a focused, selected input + green check button. Enter/check saves; Escape cancels; blank titles error and keep the input open. Notes are preserved. |
 | Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task. |
@@ -101,6 +111,61 @@ The panel has one DOM container and two views:
   wipes the body, keeps a tombstone, and returns `null`; the preview returns to
   the empty prompt. Note clears are not undoable.
 - Motion: chevron rotates 120 ms; all motion disabled under reduced-motion.
+
+### Tasks tab — per-daily-task consistency (`ConsistencyBoard`)
+
+- **Toolbar:** "Daily tasks" heading, "One consistency grid per daily task.
+  Green means done." copy, and a wide quick-add input + "+" button
+  ("Add a daily task to track…" / `aria-label` "New daily task title"). Enter or
+  "+" creates a daily routine starting today; the draft clears only on success.
+  The new occurrence appears in Today with the DAILY badge.
+- **Cards:** two columns on wide screens (one on phones); archived cards move to
+  the end, muted, with an **ARCHIVED** pill. Each active card shows:
+  - title (`<h3>`), rename icon button (accessible name `Rename "…"`), archive
+    icon button (`Archive "…"`); archived cards hide those actions;
+  - meta line: `Daily · {percent}% all-time ({completed}/{scheduled} days)` (or
+    `Daily · no scheduled days yet`);
+  - three stat boxes: **Last 30 days** (percent + completed/scheduled sub),
+    **Current streak** ("N day(s)", archived "—"), **Best streak** ("N day(s)");
+  - compact full-year consistency grid.
+- **Inline rename:** opens a selected input with green check submit; Enter
+  saves, Escape cancels; blank/invalid titles show the shared banner error and
+  keep the editor open.
+- **Archive:** two-step inline confirmation (`role="group"`,
+  `aria-label="Confirm archive"`): "Stop tracking future days? History stays
+  visible." with Archive / Cancel. Confirming stops the schedule from today
+  onward, removes today's open occurrence from Today, keeps completed history,
+  and shows the muted archived card. No browser confirm dialogs.
+- **Mini grid (`RoutineHeatmap`):** green = completed, pale grey-green = missed
+  scheduled day, outlined pale = future scheduled day, ink ring = today still
+  open, transparent = not scheduled. 7 px cells / 2 px gap on desktop; ≤ 640 px
+  reduces to 4 px / 1 px so a full 53/54-week year fits a phone card (~270 px)
+  without horizontal scrolling; a tiny-screen fallback starts scrolled to the
+  newest weeks. Cell `title`s give the date + state for mouse users. The grid is
+  a single `role="img"` with an aria summary
+  (`Consistency for {title} in {year}: X of Y scheduled days completed (Z%). …`)
+  rather than 365 extra tab stops per task.
+- **Empty/loading:** "Loading daily tasks…", or dashed empty card "No daily tasks
+  yet." with guidance to add one above.
+
+### Hosted token gate (`Root` in production browser/PWA builds)
+
+- Shown before `<App />` mounts when the server reports `authRequired` from
+  `/api/v1/health` and no valid token is saved. Centered card with brand mark,
+  "Tabular" heading, copy "This server is protected. Enter its access token to
+  unlock your tasks and notes.", password input labelled "Access token",
+  **Unlock** button (disabled until non-empty or while checking), and hint that
+  the token is stored only in this browser and never shown in the address bar.
+- Wrong token shows an inline red `role="alert"` error and stays on the gate;
+  network/storage failures show sanitised messages. A valid token is saved to
+  this browser's localStorage and mounts the app. On later loads a saved token
+  is validated with `/api/v1/auth/check`; if the server rotated/removed it, the
+  token is cleared and the gate explains it is no longer accepted. Any later
+  401 from an API call also clears the stored token and asks for reload/re-entry.
+- If the server cannot be reached, the gate shows a friendly unreachable card
+  ("Tabular could not reach its server… check network or VPN") with **Try
+  again**, never a blank page. Offline reload of the cached PWA shell shows this
+  same honest screen.
 
 ### Error banner
 
@@ -153,21 +218,35 @@ Sunday at the top, 53 or 54 columns per year.
   current week instead of January. On desktop nothing overflows and nothing
   scrolls.
 
-### Scoring (fixed thresholds)
+### Scoring (adaptive year-peak scale with floor — ADR 0004)
+
+`scale = max(yearPeak, 8)` where `yearPeak` is the busiest day's completed count
+in the displayed calendar year and 8 is the low-volume floor:
 
 | Completed tasks that day | Level | Colour token | Hex |
 | --- | --- | --- | --- |
 | 0 | 0 | `--heat-0` | `#e9eee8` |
-| 1 | 1 | `--heat-1` | `#b7dfc0` |
-| 2–3 | 2 | `--heat-2` | `#7bc58c` |
-| 4–5 | 3 | `--heat-3` | `#3c9e59` |
-| 6+ | 4 | `--heat-4` | `#176a3b` |
+| > 0 and < 25% of scale | 1 | `--heat-1` | `#b7dfc0` |
+| ≥ 25% and < 50% of scale | 2 | `--heat-2` | `#7bc58c` |
+| ≥ 50% and < 75% of scale | 3 | `--heat-3` | `#3c9e59` |
+| ≥ 75% of scale (peak day) | 4 | `--heat-4` | `#176a3b` |
 
-Why fixed: a relative scale makes yesterday's green fade when tomorrow is more
-productive. Fixed levels keep every square a permanent, honest record of that
-day. The table lives authoritatively in `crates/core/src/heatmap.rs`; the
-TypeScript copy in `apps/ui/src/features/heatmap/heatmap.ts` is used only for
-optimistic recolouring of today's square and the browser-demo/test backend.
+With peak ≤ 8 the bands land on the original fixed thresholds (1→1, 2–3→2,
+4–5→3, 6+→4). Once a day exceeds 8, the year's peak drives the gradient — for
+example 5 tasks is level 3 at peak 10 and level 2 at peak 20, mimicking
+GitHub's contribution graph as daily volume rises. Ratios use integer
+cross-multiplication; today's live completed count joins the peak so toggling
+can lighten earlier days immediately. Totals are shown in the footer, but peak
+drives colour; share the same year scope. Rust
+(`crates/core/src/heatmap.rs`) is authoritative; the TS mirror in
+`apps/ui/src/features/heatmap/heatmap.ts` is used for optimistic live
+recolouring + demo and passed explicitly as `yearPeak` into
+`buildHeatmapWeeks`. Tooltips/aria labels always give the exact count, so colour
+is never the only meaning.
+
+Per-task consistency grids are **binary** (completed green / missed pale /
+future outlined / today ring / unscheduled transparent) with exact stats beside
+them; they do not use the adaptive intensity bands.
 
 ### Colour-blind verification (computed 2026-12-18)
 
@@ -221,11 +300,18 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 - **≤ 920 px:** workspace becomes one column; Day panel sits under the heatmap at
   380 px (400 px at ≤ 640 px) and the page scrolls. The `.task-panel` never
   forces horizontal page overflow; the heatmap scrolls inside its own region.
-- **Fresh 360 px load (verified in headless Edge with touch emulation):**
-  - document width = 360 px = viewport width (no horizontal page scroll);
-  - heatmap scroller is 722 px wide in a 318 px viewport and opens at
-    `scrollLeft = 392` of max 404 with active day = today (near the latest week);
-  - `(pointer: coarse)` matched and touch-target rules applied.
+- **Fresh 360 px load (verified in headless Edge with touch emulation against
+  the real hosted server, Overview and Tasks tabs):**
+  - document width = 360 px = viewport width (no horizontal page scroll) on
+    both tabs; `window.innerWidth` is 360 (header actions wrap Today cleanly
+    under the tabs/year switcher instead of overflowing);
+  - Overview heatmap scroller opens near today's week; the fresh phone-view
+    screenshot shows the current week and the Today panel below;
+  - Tasks cards stack in one column; each full-year routine grid fits inside
+    its card with 4 px cells (no horizontal scrollbar) and stat labels wrap
+    instead of truncating;
+  - `(pointer: coarse)` matched and touch-target rules applied (36 px tabs,
+    44 px add button/input, 38 px rename/archive actions, 16 px inputs).
 - **Coarse-pointer targets:** header icon buttons 36 px; Today toggle/back pill
   40/36 px; quick-add input & Add button 44 px with 16 px text (prevents iOS
   focus zoom); task rows ≥ 40 px, checkboxes 20 px, delete/save 40 px; note
@@ -235,18 +321,27 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   360 px. The brand row sits above the action row at phone width.
 - Choosing a day while the panel is hidden opens the stacked panel below the
   heatmap; Back to Today restores Today.
-- The PWA manifest, service worker, install icons, and offline shell arrive in
-  M3. Native mobile wrappers are not planned for v1 (owner confirmed PWA).
+- **PWA/offline (M3):** manifest + 192/512 icons + standalone display; service
+  worker pre-caches the shell/offline page, serves navigations network-first
+  (cached shell fallback, then `offline.html`), caches same-origin static GET
+  cache-first, and never caches `/api/*`. An offline launch with a cached shell
+  shows the honest "could not reach its server" retry screen; task/note writes
+  need connectivity (M4 sync will add offline capture). PWA install/service
+  worker require HTTPS or localhost — plain LAN HTTP works online only; see
+  `docs/hosting.md`. Native mobile wrappers are not planned for v1 (owner
+  confirmed PWA).
 
 ## 6. Accessibility verification
 
-- **Automated axe-core scan (M2):** `src/a11y.test.tsx` runs axe on real rendered
-  markup for (a) Today view with a completed task and an open note editor and
-  (b) day-detail view with completed/open tasks and a saved note. Both scans
-  report **zero violations** with `color-contrast` disabled because jsdom has no
-  paint/layout engine. The scan logs a harmless jsdom "HTMLCanvasElement
-  getContext not implemented" notice. Contrast is covered by the measured ratios
-  above; keyboard behaviour by the tests below.
+- **Automated axe-core scan (M2/M2.5):** `src/a11y.test.tsx` runs axe on real
+  rendered markup for (a) Today view with a completed task and an open note
+  editor, (b) day-detail view with completed/open tasks and a saved note, and
+  (c) Tasks consistency view with routine cards. All three scans report **zero
+  violations** with `color-contrast` disabled because jsdom has no paint/layout
+  engine. The scan logs a harmless jsdom "HTMLCanvasElement getContext not
+  implemented" notice. Contrast is covered by the measured ratios above plus
+  the new badge/gate using existing ink/muted/accent-strong tokens; keyboard
+  behaviour by the tests below.
 - **Keyboard-only automated flow:** heatmap focus → End/Home → Enter opens day
   detail → Tab through Back, Hide, Daily note → Enter expands and focuses the
   textarea → type → save → remount → keyboard-only return shows the saved note.
@@ -256,7 +351,13 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   label; group instructions via `aria-describedby`; figure caption summarises the
   year; note toggle exposes `aria-expanded`/`aria-controls`; textarea has a
   date-specific label and is described by the live status text; error banner uses
-  `role="alert"`; Undo bar uses `role="status"`.
+  `role="alert"`; Undo bar uses `role="status"`. Header view tabs use
+  `role="tablist"/"tab"/"tabpanel"`, `aria-selected`, `aria-controls`, roving
+  tabindex and ArrowLeft/Right/Home/End; routine cards are labelled articles
+  with h3 titles, rename/archive buttons have explicit names, archive
+  confirmation is an inline `role="group"` named "Confirm archive";
+  `RoutineHeatmap` is one `role="img"` with a complete summary label; token gate
+  inputs have visually hidden labels and errors use `role="alert"`.
 - **Focus management:** roving tabindex gives one heatmap tab stop; clicking a
   day leaves focus on the grid cell so the next Tab enters the Day panel's Back /
   Hide / note controls; note toggle stays mounted when collapsing.
@@ -271,5 +372,9 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 - Examples: "Small wins, one square at a time.", "Nothing here yet. Add one
   small thing to start the day.", "No tasks on this day. You can still leave a
   note below.", "A line about today, a win, or something to remember…", "Today:
-  1 of 2 tasks done", "Saved", "Demo · not saved".
+  1 of 2 tasks done", "Saved", "Demo · not saved", "One consistency grid per
+  daily task. Green means done.", "Stop tracking future days? History stays
+  visible.", "This server is protected. Enter its access token to unlock your
+  tasks and notes.", "Tabular could not reach its server. Check that the server
+  is running and that this device is on the same network or VPN."
 - Avoid: streak shaming, "you failed", "nothing done", exclamation-heavy hype.
