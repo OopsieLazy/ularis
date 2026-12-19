@@ -591,12 +591,15 @@ describe('<App /> heatmap size toggle', () => {
 });
 
 describe('<App /> desktop shell frame', () => {
-  it('renders the custom titlebar and resize handles only for the Tauri/local backend', async () => {
+  it('integrates the custom window controls into the header line only for the Tauri/local backend', async () => {
     const browserView = render(<App backend={wrapBackend()} />);
     await screen.findByText('Nothing here yet.');
     expect(document.querySelector('.desktop-stage')).toBeNull();
     expect(screen.queryByRole('group', { name: 'Window controls' })).toBeNull();
     expect(document.querySelector('.desktop-resize-handle')).toBeNull();
+    expect(
+      document.querySelector('.app-header')?.getAttribute('data-tauri-drag-region'),
+    ).toBeNull();
     browserView.unmount();
 
     const desktopBackend = wrapBackend({ mode: 'local' });
@@ -604,10 +607,15 @@ describe('<App /> desktop shell frame', () => {
     await screen.findByText('Nothing here yet.');
     expect(document.documentElement.classList.contains('desktop-shell')).toBe(true);
     expect(desktopView.container.querySelector('.desktop-stage .app.app--desktop')).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Window controls' })).toBeTruthy();
+    // No separate title rail; the existing app header is the draggable title row
+    // and the window controls live in its action group with the other buttons.
+    expect(desktopView.container.querySelector('.desktop-titlebar')).toBeNull();
+    expect(desktopView.container.querySelector('.desktop-drag-zone')).toBeNull();
+    const header = desktopView.container.querySelector<HTMLElement>('.app-header');
+    expect(header?.getAttribute('data-tauri-drag-region')).toBe('deep');
     expect(
-      desktopView.container.querySelector('.desktop-drag-zone')?.getAttribute('data-tauri-drag-region'),
-    ).toBe('deep');
+      header?.querySelector('.header-actions [role="group"][aria-label="Window controls"]'),
+    ).toBeTruthy();
     expect(
       desktopView.container.querySelectorAll('.desktop-resize-handle'),
     ).toHaveLength(8);
@@ -623,9 +631,10 @@ describe('<App /> desktop shell frame', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Minimize window' }));
     fireEvent.click(screen.getByRole('button', { name: 'Maximize window' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close window' }));
-    // Header controls still work inside the custom frame.
+    // Existing header controls share the same line inside the widget card.
     expect(headerQueries().getByRole('tab', { name: 'Tasks' })).toBeTruthy();
     expect(headerQueries().getByRole('button', { name: 'Large' })).toBeTruthy();
+    expect(headerQueries().getByRole('button', { name: 'Today' })).toBeTruthy();
     desktopView.unmount();
     expect(document.documentElement.classList.contains('desktop-shell')).toBe(false);
   });

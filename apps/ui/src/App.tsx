@@ -63,7 +63,7 @@ import { useTaskData } from './features/tasks/useTaskData';
 import { useToday } from './features/time/useToday';
 import {
   DesktopResizeHandles,
-  DesktopTitlebar,
+  DesktopWindowControls,
 } from './features/window/DesktopFrame';
 
 /** Reasonable navigation range for the heatmap; real limits come with sync. */
@@ -583,15 +583,10 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
 
   const content = (
     <>
-      {isDesktopShell ? (
-        <DesktopTitlebar
-          maximized={windowMaximized}
-          onMinimize={handleWindowMinimize}
-          onToggleMaximize={handleWindowToggleMaximize}
-          onClose={handleWindowClose}
-        />
-      ) : null}
-      <header className="app-header">
+      <header
+        className="app-header"
+        data-tauri-drag-region={isDesktopShell ? 'deep' : undefined}
+      >
         <div className="brand">
           <BrandMark />
           <div className="brand-copy">
@@ -697,6 +692,15 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                 <span>Today</span>
               </button>
             </>
+          ) : null}
+
+          {isDesktopShell ? (
+            <DesktopWindowControls
+              maximized={windowMaximized}
+              onMinimize={handleWindowMinimize}
+              onToggleMaximize={handleWindowToggleMaximize}
+              onClose={handleWindowClose}
+            />
           ) : null}
         </div>
       </header>

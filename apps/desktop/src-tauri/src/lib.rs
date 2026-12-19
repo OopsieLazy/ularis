@@ -19,18 +19,18 @@ use tauri::{Manager, State};
 use uuid::Uuid;
 
 /// Outer logical window size for the compact heatmap-only layout. Since the
-/// frameless transparent widget frame (ADR 0008) adds 12 px transparent shadow
-/// margin on every side plus a 28 px custom title rail, 844 x 348 leaves the
-/// inner app content at the approved 820 x 304 (the browser/compact design
-/// size). Must match `tauri.conf.json`'s initial with-panel size minus the
-/// panel delta.
-const WINDOW_COMPACT: (f64, f64) = (844.0, 348.0);
+/// frameless transparent widget card (ADR 0008, amended 2026-12-19) adds a
+/// 12 px transparent shadow margin on every side (no separate title rail; the
+/// app header is the drag/window-control row), 844 x 328 leaves the inner app
+/// card at the approved 820 x 304 working geometry. Must match
+/// `tauri.conf.json`'s initial size minus the panel delta.
+const WINDOW_COMPACT: (f64, f64) = (844.0, 328.0);
 
 /// Outer logical window size when the day panel is open (launch default).
-/// Includes 24 px shadow margins + the 28 px custom title rail so the app's
-/// content layout keeps the approved 1140 x 420 working area (ADR 0003/0008).
-/// Must match `tauri.conf.json`'s default width/height.
-const WINDOW_WITH_PANEL: (f64, f64) = (1164.0, 464.0);
+/// Includes 24 px shadow margins (no extra title-rail height) so the rounded
+/// card keeps the approved 1140 x 420 working area (ADR 0003/0008). Must match
+/// `tauri.conf.json`'s default width/height.
+const WINDOW_WITH_PANEL: (f64, f64) = (1164.0, 444.0);
 
 /// Shared application state managed by Tauri.
 ///

@@ -1,19 +1,21 @@
 /**
- * Custom desktop widget chrome (ADR 0008) — rendered only inside the Tauri
+ * Custom desktop widget controls (ADR 0008) — rendered only inside the Tauri
  * shell (`backend.mode === 'local'`), never in the browser/PWA.
  *
- * - `DesktopTitlebar`: slim draggable rail above the app header with a subtle
- *   grip/title on the left (Tauri's built-in `data-tauri-drag-region="deep"`
- *   handles drag and double-click maximize) and accessible minimize / maximize
- *   (or restore) / close buttons on the right.
- * - `DesktopResizeHandles`: invisible 4 px edge / 8 px corner hit targets that
- *   call `startResizeDragging` so the frameless rounded window stays resizable
- *   everywhere. Hidden while maximized; pointer-only (not tab stops).
+ * The separate title rail was removed in the owner follow-up: the existing app
+ * header is the title row (logo on the left, controls on the right; that header
+ * carries `data-tauri-drag-region="deep"` in App, while Tauri's drag script
+ * ignores its clickable buttons/links). `DesktopWindowControls` is appended to
+ * the header action row with the same pill-group spacing/styling as the other
+ * top controls, giving integrated minimize / maximize-restore / close buttons.
+ *
+ * `DesktopResizeHandles` renders eight invisible edge/corner hit targets so the
+ * frameless rounded card stays resizable; removed while maximized.
  */
 import type { MouseEvent } from 'react';
 import type { DesktopResizeDirection } from '../../data/desktopWindow';
 
-interface DesktopTitlebarProps {
+interface DesktopWindowControlsProps {
   maximized: boolean;
   onMinimize: () => void;
   onToggleMaximize: () => void;
@@ -22,7 +24,7 @@ interface DesktopTitlebarProps {
 
 function MinimizeIcon() {
   return (
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
       <path
         d="M3.5 8.5h9"
         fill="none"
@@ -36,7 +38,7 @@ function MinimizeIcon() {
 
 function MaximizeIcon() {
   return (
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
       <rect
         x="3.8"
         y="3.8"
@@ -53,7 +55,7 @@ function MaximizeIcon() {
 
 function RestoreIcon() {
   return (
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
       <path
         d="M5.6 5.6V4.5c0-.7.6-1.3 1.3-1.3h4.4c.7 0 1.3.6 1.3 1.3v4.4c0 .7-.6 1.3-1.3 1.3h-1.1M4.7 5.4h5.6c.7 0 1.3.6 1.3 1.3v4.6c0 .7-.6 1.3-1.3 1.3H4.7c-.7 0-1.3-.6-1.3-1.3V6.7c0-.7.6-1.3 1.3-1.3Z"
         fill="none"
@@ -67,7 +69,7 @@ function RestoreIcon() {
 
 function CloseIcon() {
   return (
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
       <path
         d="m4.3 4.3 7.4 7.4M11.7 4.3l-7.4 7.4"
         fill="none"
@@ -79,55 +81,41 @@ function CloseIcon() {
   );
 }
 
-export function DesktopTitlebar({
+export function DesktopWindowControls({
   maximized,
   onMinimize,
   onToggleMaximize,
   onClose,
-}: DesktopTitlebarProps) {
+}: DesktopWindowControlsProps) {
   return (
-    <div
-      className="desktop-titlebar"
-      role="region"
-      aria-label="Window title bar"
-    >
-      <div
-        className="desktop-drag-zone"
-        data-tauri-drag-region="deep"
-        aria-hidden="true"
+    <div className="window-controls" role="group" aria-label="Window controls">
+      <button
+        type="button"
+        className="window-control"
+        aria-label="Minimize window"
+        title="Minimize"
+        onClick={onMinimize}
       >
-        <span className="desktop-grip" />
-        <span className="desktop-title-text">Tabular</span>
-      </div>
-      <div className="window-controls" role="group" aria-label="Window controls">
-        <button
-          type="button"
-          className="window-control"
-          aria-label="Minimize window"
-          title="Minimize"
-          onClick={onMinimize}
-        >
-          <MinimizeIcon />
-        </button>
-        <button
-          type="button"
-          className="window-control"
-          aria-label={maximized ? 'Restore window' : 'Maximize window'}
-          title={maximized ? 'Restore' : 'Maximize'}
-          onClick={onToggleMaximize}
-        >
-          {maximized ? <RestoreIcon /> : <MaximizeIcon />}
-        </button>
-        <button
-          type="button"
-          className="window-control window-control--close"
-          aria-label="Close window"
-          title="Close"
-          onClick={onClose}
-        >
-          <CloseIcon />
-        </button>
-      </div>
+        <MinimizeIcon />
+      </button>
+      <button
+        type="button"
+        className="window-control"
+        aria-label={maximized ? 'Restore window' : 'Maximize window'}
+        title={maximized ? 'Restore' : 'Maximize'}
+        onClick={onToggleMaximize}
+      >
+        {maximized ? <RestoreIcon /> : <MaximizeIcon />}
+      </button>
+      <button
+        type="button"
+        className="window-control window-control--close"
+        aria-label="Close window"
+        title="Close"
+        onClick={onClose}
+      >
+        <CloseIcon />
+      </button>
     </div>
   );
 }

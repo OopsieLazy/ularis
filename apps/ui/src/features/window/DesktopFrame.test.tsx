@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DesktopResizeHandles, DesktopTitlebar } from './DesktopFrame';
+import { DesktopResizeHandles, DesktopWindowControls } from './DesktopFrame';
 
-describe('<DesktopTitlebar />', () => {
-  it('renders accessible window controls, a drag region, and calls handlers', () => {
+describe('<DesktopWindowControls />', () => {
+  it('renders accessible window controls with the header pill group and calls handlers', () => {
     const onMinimize = vi.fn();
     const onToggleMaximize = vi.fn();
     const onClose = vi.fn();
-    const { container } = render(
-      <DesktopTitlebar
+    render(
+      <DesktopWindowControls
         maximized={false}
         onMinimize={onMinimize}
         onToggleMaximize={onToggleMaximize}
@@ -16,12 +16,8 @@ describe('<DesktopTitlebar />', () => {
       />,
     );
 
-    const dragZone = container.querySelector('.desktop-drag-zone');
-    expect(dragZone?.getAttribute('data-tauri-drag-region')).toBe('deep');
-    // The decorative grip/title must not become extra screen-reader noise.
-    expect(dragZone?.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByRole('group', { name: 'Window controls' })).toBeTruthy();
-
+    const group = screen.getByRole('group', { name: 'Window controls' });
+    expect(group.classList.contains('window-controls')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Minimize window' }));
     fireEvent.click(screen.getByRole('button', { name: 'Maximize window' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close window' }));
@@ -32,7 +28,7 @@ describe('<DesktopTitlebar />', () => {
 
   it('switches the middle control to Restore window when maximized', () => {
     render(
-      <DesktopTitlebar
+      <DesktopWindowControls
         maximized
         onMinimize={vi.fn()}
         onToggleMaximize={vi.fn()}
