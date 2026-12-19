@@ -43,7 +43,8 @@ export interface TaskData {
   dismissError: () => void;
   /** Show a user-safe message in the shared error banner (used by sibling hooks). */
   reportError: (message: string) => void;
-  addTask: (title: string) => Promise<boolean>;
+  /** Add a task for `taskDate` (defaults to today). Future dates stay off Today's list. */
+  addTask: (title: string, taskDate?: string) => Promise<boolean>;
   toggleTask: (task: Task) => Promise<void>;
   updateTaskTitle: (id: string, title: string) => Promise<boolean>;
   deleteTask: (task: Task) => Promise<void>;
@@ -233,7 +234,7 @@ export function useTaskData(
   }, [backend, todayIso]);
 
   const addTask = useCallback(
-    async (title: string): Promise<boolean> => {
+    async (title: string, taskDate = todayIso): Promise<boolean> => {
       const trimmed = title.trim();
       if (!trimmed) {
         return false;
@@ -242,9 +243,13 @@ export function useTaskData(
       try {
         const created = await backend.createTask({
           title: trimmed,
-          taskDate: todayIso,
+          taskDate,
         });
-        updateTasks((previous) => upsertSorted(previous, created));
+        // Only today's list lives in this hook; a task scheduled for another
+        // day will appear when that day is opened (or becomes Today).
+        if (created.taskDate === todayIso) {
+          updateTasks((previous) => upsertSorted(previous, created));
+        }
         setError(null);
         return true;
       } catch (addError: unknown) {

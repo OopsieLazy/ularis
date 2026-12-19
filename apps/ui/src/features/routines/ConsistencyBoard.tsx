@@ -1,26 +1,33 @@
 /**
  * ConsistencyBoard — the Tasks tab's per-task consistency view.
  *
- * Each daily recurring task ("routine") gets a compact card with:
+ * Each recurring task ("routine") gets a compact card with:
  * - its title (rename via pencil button),
- * - all-time completion rate and a "Daily" meta line,
+ * - all-time completion rate and a schedule meta line ("Daily" or weekdays),
  * - rolling 30-day completion rate, current streak, and best streak,
  * - a mini contribution heatmap for the selected year (RoutineHeatmap).
  *
- * The toolbar's quick-add creates a **daily** routine starting today; it shows
- * up in Today immediately and can be checked off there like any other task.
+ * The toolbar's quick-add creates a routine starting today, with a weekday
+ * picker (all days selected by default = daily); it shows up in Today only on
+ * its scheduled days and can be checked off there like any other task.
  * Archiving is permanent and uses a two-step inline confirmation (no blocking
  * browser dialogs); archived cards move to the end, muted, with history intact.
  */
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { RoutineHeatmap } from '../../data/types';
 import { RoutineHeatmap as RoutineHeatmapView } from './RoutineHeatmap';
+import {
+  ALL_WEEKDAYS,
+  WEEKDAY_OPTIONS,
+  formatWeekdaySchedule,
+  toggleWeekday,
+} from './schedule';
 
 interface ConsistencyBoardProps {
   todayIso: string;
   /** `null` while loading for the active year. */
   heatmaps: RoutineHeatmap[] | null;
-  onAddRoutine: (title: string) => Promise<boolean>;
+  onAddRoutine: (title: string, weekdays: readonly number[]) => Promise<boolean>;
   onRenameRoutine: (id: string, title: string) => Promise<boolean>;
   onArchiveRoutine: (id: string) => Promise<boolean>;
 }
@@ -100,10 +107,11 @@ function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProp
   const [busy, setBusy] = useState(false);
 
   const titleId = `routine-title-${routine.id}`;
+  const scheduleLabel = formatWeekdaySchedule(routine.weekdays);
   const meta =
     stats.scheduledDays === 0
-      ? 'Daily · no scheduled days yet'
-      : `Daily · ${stats.consistencyPercent}% all-time (${stats.completedDays}/${stats.scheduledDays} days)`;
+      ? `${scheduleLabel} · no scheduled days yet`
+      : `${scheduleLabel} · ${stats.consistencyPercent}% all-time (${stats.completedDays}/${stats.scheduledDays} days)`;
 
   const last30Percent =
     stats.last30ScheduledDays > 0
@@ -168,7 +176,7 @@ function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProp
                 onFocus={(event) => event.currentTarget.select()}
                 maxLength={200}
                 autoFocus
-                aria-label="Edit daily task title"
+                aria-label="Edit recurring task title"
                 title="Press Enter to save, Escape to cancel"
               />
               <button
@@ -196,7 +204,7 @@ function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProp
               className="routine-action"
               onClick={startEditing}
               aria-label={`Rename "${routine.title}"`}
-              title="Rename daily task"
+              title="Rename recurring task"
             >
               <EditIcon />
             </button>
@@ -283,18 +291,22 @@ export function ConsistencyBoard({
 }: ConsistencyBoardProps) {
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([
+    ...ALL_WEEKDAYS,
+  ]);
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = draft.trim();
-    if (!title || adding) {
+    if (!title || adding || selectedWeekdays.length === 0) {
       return;
     }
     setAdding(true);
-    const added = await onAddRoutine(title);
+    const added = await onAddRoutine(title, selectedWeekdays);
     setAdding(false);
     if (added) {
       setDraft('');
+      setSelectedWeekdays([...ALL_WEEKDAYS]);
     }
   }
 
@@ -302,8 +314,8 @@ export function ConsistencyBoard({
     <section className="consistency-board" aria-labelledby="consistency-heading">
       <header className="consistency-toolbar">
         <div className="consistency-heading">
-          <h2 id="consistency-heading">Daily tasks</h2>
-          <p>One consistency grid per daily task. Green means done.</p>
+          <h2 id="consistency-heading">Recurring tasks</h2>
+          <p>One consistency grid per recurring task. Green means done.</p>
         </div>
         <form className="routine-add" onSubmit={handleAdd}>
           <input
@@ -311,18 +323,40 @@ export function ConsistencyBoard({
             className="routine-add-input"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Add a daily task to track…"
-            aria-label="New daily task title"
+            placeholder="Add a recurring task to track…"
+            aria-label="New recurring task title"
             maxLength={200}
             autoComplete="off"
             spellCheck
           />
+          <div className="weekday-picker" role="group" aria-label="Days scheduled">
+            {WEEKDAY_OPTIONS.map((option) => {
+              const selected = selectedWeekdays.includes(option.value);
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  className="weekday-option"
+                  aria-pressed={selected}
+                  aria-label={option.label}
+                  title={option.label}
+                  onClick={() =>
+                    setSelectedWeekdays((previous) =>
+                      toggleWeekday(previous, option.value),
+                    )
+                  }
+                >
+                  {option.short}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="submit"
             className="routine-add-button"
-            disabled={!draft.trim() || adding}
-            aria-label="Add daily task"
-            title="Add daily task"
+            disabled={!draft.trim() || adding || selectedWeekdays.length === 0}
+            aria-label="Add recurring task"
+            title="Add recurring task"
           >
             <PlusIcon />
           </button>
@@ -330,13 +364,14 @@ export function ConsistencyBoard({
       </header>
 
       {heatmaps === null ? (
-        <p className="board-loading">Loading daily tasks…</p>
+        <p className="board-loading">Loading recurring tasks…</p>
       ) : heatmaps.length === 0 ? (
         <div className="board-empty">
-          <strong>No daily tasks yet.</strong>
+          <strong>No recurring tasks yet.</strong>
           <span>
-            Add one above and it will appear in Today every day. Check it off to
-            turn each day&apos;s square green and watch your streaks grow.
+            Add one above, pick its days, and it will appear in Today only on
+            those days. Check it off to turn each scheduled day&apos;s square
+            green and watch your streaks grow.
           </span>
         </div>
       ) : (

@@ -232,16 +232,22 @@ fn list_routine_heatmaps(
     Ok(db.list_routine_heatmaps(year, today)?)
 }
 
-/// Create a daily recurring task starting on `start_date` (the UI passes today).
+/// Create a recurring task starting on `start_date` (the UI passes today).
+/// `weekdays` is an optional ISO weekday list (1 = Monday … 7 = Sunday); when
+/// omitted the routine is scheduled daily.
 #[tauri::command]
 fn create_routine(
     state: State<'_, AppState>,
     title: String,
     start_date: String,
+    weekdays: Option<Vec<u8>>,
 ) -> Result<Routine, CommandError> {
     let start_date = parse_date(&start_date)?;
     let mut db = state.lock()?;
-    Ok(db.create_routine(&title, start_date)?)
+    Ok(match weekdays {
+        Some(weekdays) => db.create_routine_with_weekdays(&title, start_date, &weekdays)?,
+        None => db.create_routine(&title, start_date)?,
+    })
 }
 
 /// Rename a routine and every non-deleted occurrence of it.

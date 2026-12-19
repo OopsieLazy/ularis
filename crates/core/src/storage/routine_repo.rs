@@ -25,7 +25,10 @@ use chrono::{Days, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
-use crate::domain::{Routine, RoutineDay, RoutineHeatmap, RoutineStats};
+use crate::domain::{
+    mask_contains_date, weekdays_from_mask, weekdays_to_mask, Routine, RoutineDay, RoutineHeatmap,
+    RoutineStats, ALL_WEEKDAYS,
+};
 use crate::error::CoreError;
 use crate::validation::validate_title;
 
@@ -34,13 +37,15 @@ use super::codec::{
 };
 use super::Database;
 
-const ROUTINE_COLUMNS: &str = "id, title, start_date, archived_on, created_at, updated_at";
+const ROUTINE_COLUMNS: &str =
+    "id, title, start_date, archived_on, weekdays_mask, created_at, updated_at";
 
 struct RoutineRow {
     id: String,
     title: String,
     start_date: String,
     archived_on: Option<String>,
+    weekdays_mask: i64,
     created_at: String,
     updated_at: String,
 }
@@ -52,8 +57,9 @@ impl RoutineRow {
             title: row.get(1)?,
             start_date: row.get(2)?,
             archived_on: row.get(3)?,
-            created_at: row.get(4)?,
-            updated_at: row.get(5)?,
+            weekdays_mask: row.get(4)?,
+            created_at: row.get(5)?,
+            updated_at: row.get(6)?,
         })
     }
 
@@ -66,6 +72,13 @@ impl RoutineRow {
             .as_deref()
             .map(parse_stored_date)
             .transpose()?;
+        let mask = u8::try_from(self.weekdays_mask).map_err(|_| {
+            CoreError::CorruptData(format!(
+                "invalid routine weekdays mask {}",
+                self.weekdays_mask
+            ))
+        })?;
+        let weekdays = weekdays_from_mask(mask)?;
         let created_at = parse_stored_timestamp(&self.created_at, "created_at")?;
         let updated_at = parse_stored_timestamp(&self.updated_at, "updated_at")?;
         Ok(Routine {
@@ -73,6 +86,7 @@ impl RoutineRow {
             title: self.title,
             start_date,
             archived_on,
+            weekdays,
             created_at,
             updated_at,
         })
@@ -102,7 +116,7 @@ fn find_routine(conn: &Connection, id: Uuid) -> Result<Option<Routine>, CoreErro
 fn materialize_on(conn: &Connection, date: NaiveDate) -> Result<usize, CoreError> {
     let date_text = format_date(date);
     let mut statement = conn.prepare(
-        "SELECT id, title
+        "SELECT id, title, weekdays_mask
          FROM routines
          WHERE deleted_at IS NULL
            AND start_date <= ?1
@@ -110,14 +124,21 @@ fn materialize_on(conn: &Connection, date: NaiveDate) -> Result<usize, CoreError
          ORDER BY created_at ASC, id ASC",
     )?;
 
-    let routines: Vec<(String, String)> = statement
-        .query_map(params![date_text], |row| Ok((row.get(0)?, row.get(1)?)))?
+    let routines: Vec<(String, String, i64)> = statement
+        .query_map(params![date_text], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     drop(statement);
 
     let now = format_timestamp(now_utc());
     let mut created = 0usize;
-    for (routine_id, title) in routines {
+    for (routine_id, title, mask) in routines {
+        let mask = u8::try_from(mask)
+            .map_err(|_| CoreError::CorruptData(format!("invalid routine weekdays mask {mask}")))?;
+        if !mask_contains_date(mask, date) {
+            continue;
+        }
         let changed = conn.execute(
             "INSERT OR IGNORE INTO tasks
                 (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
@@ -136,17 +157,44 @@ fn materialize_on(conn: &Connection, date: NaiveDate) -> Result<usize, CoreError
     Ok(created)
 }
 
-/// True when `date` falls inside a routine's scheduled span.
-fn is_scheduled(routine: &Routine, date: NaiveDate) -> bool {
-    date >= routine.start_date && routine.archived_on.is_none_or(|archived| date < archived)
+/// Previous selected weekday strictly before `date` (looks back at most 7 days).
+fn previous_scheduled_day(mask: u8, date: NaiveDate) -> Option<NaiveDate> {
+    (1..=7u64)
+        .filter_map(|days| date.checked_sub_days(Days::new(days)))
+        .find(|candidate| mask_contains_date(mask, *candidate))
 }
 
-fn day_count_inclusive(start: NaiveDate, end: NaiveDate) -> u32 {
-    if end < start {
-        0
+/// Latest selected weekday on or before `date`.
+fn last_scheduled_day_on_or_before(mask: u8, date: NaiveDate) -> Option<NaiveDate> {
+    if mask_contains_date(mask, date) {
+        Some(date)
     } else {
-        (end.signed_duration_since(start).num_days() + 1) as u32
+        previous_scheduled_day(mask, date)
     }
+}
+
+/// Count selected weekdays in the inclusive range `start..=end`.
+fn scheduled_days_between(mask: u8, start: NaiveDate, end: NaiveDate) -> u32 {
+    if end < start {
+        return 0;
+    }
+    let total = (end.signed_duration_since(start).num_days() + 1) as u64;
+    let full_weeks = total / 7;
+    let remainder = total % 7;
+    let mut count = full_weeks * u64::from(mask.count_ones());
+    let Some(mut cursor) = start.checked_add_days(Days::new(full_weeks * 7)) else {
+        return count as u32;
+    };
+    for _ in 0..remainder {
+        if mask_contains_date(mask, cursor) {
+            count += 1;
+        }
+        match cursor.succ_opt() {
+            Some(next) => cursor = next,
+            None => break,
+        }
+    }
+    count as u32
 }
 
 impl Database {
@@ -160,7 +208,23 @@ impl Database {
         title: &str,
         start_date: NaiveDate,
     ) -> Result<Routine, CoreError> {
+        self.create_routine_with_weekdays(title, start_date, &ALL_WEEKDAYS)
+    }
+
+    /// Create a recurring task starting on `start_date` and scheduled on the
+    /// selected ISO weekdays (1 = Monday … 7 = Sunday).
+    ///
+    /// `start_date` still defines the earliest day in the span; if it falls on
+    /// an unselected weekday, the first occurrence is created on the next
+    /// matching scheduled day instead.
+    pub fn create_routine_with_weekdays(
+        &mut self,
+        title: &str,
+        start_date: NaiveDate,
+        weekdays: &[u8],
+    ) -> Result<Routine, CoreError> {
         let title = validate_title(title)?;
+        let mask = weekdays_to_mask(weekdays)?;
         let now = now_utc();
         let now_text = format_timestamp(now);
         let routine = Routine {
@@ -168,6 +232,7 @@ impl Database {
             title,
             start_date,
             archived_on: None,
+            weekdays: weekdays_from_mask(mask)?,
             created_at: now,
             updated_at: now,
         };
@@ -175,12 +240,14 @@ impl Database {
         let tx = self.conn.transaction()?;
         tx.execute(
             "INSERT INTO routines
-                (id, title, start_date, archived_on, created_at, updated_at, deleted_at)
-             VALUES (?1, ?2, ?3, NULL, ?4, ?4, NULL)",
+                (id, title, start_date, archived_on, weekdays_mask, created_at, updated_at,
+                 deleted_at)
+             VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?5, NULL)",
             params![
                 routine.id.to_string(),
                 routine.title,
                 format_date(start_date),
+                i64::from(mask),
                 now_text,
             ],
         )?;
@@ -339,17 +406,21 @@ impl Database {
 
         let start = routine.start_date;
         let archive = routine.archived_on;
+        let mask = weekdays_to_mask(&routine.weekdays)?;
         // Last scheduled day: yesterday if archived, otherwise today.
         let cutoff = match archive {
             Some(archived_on) => today.min(archived_on.pred_opt().unwrap_or(archived_on)),
             None => today,
         };
-        let scheduled_days = day_count_inclusive(start, cutoff);
+        let scheduled_days = scheduled_days_between(mask, start, cutoff);
 
         let completed_days = if scheduled_days == 0 {
             0
         } else {
-            completed_set.range(start..=cutoff).count() as u32
+            completed_set
+                .range(start..=cutoff)
+                .filter(|date| mask_contains_date(mask, **date))
+                .count() as u32
         };
 
         let consistency_percent = if scheduled_days == 0 {
@@ -360,35 +431,41 @@ impl Database {
         };
 
         // Current streak: archived routines have no "current" run. For active
-        // routines, today gets grace — if not finished yet, the run ending
-        // yesterday still counts; once today is completed it extends by one.
+        // routines, today gets grace — if today is scheduled and not finished
+        // yet, the run ending on the previous scheduled day still counts; once
+        // today is completed it extends by one. Unscheduled days are skipped, so
+        // a Mon/Wed/Fri routine's streak counts scheduled occurrences.
         let mut current_streak = 0u32;
         if archive.is_none() && scheduled_days > 0 {
-            let mut cursor = if completed_set.contains(&cutoff) {
-                Some(cutoff)
-            } else {
-                cutoff.pred_opt()
-            };
-            while let Some(day) = cursor {
-                if day < start || !completed_set.contains(&day) {
-                    break;
+            if let Some(last_scheduled) = last_scheduled_day_on_or_before(mask, cutoff) {
+                let mut cursor =
+                    if last_scheduled == cutoff && !completed_set.contains(&last_scheduled) {
+                        previous_scheduled_day(mask, last_scheduled)
+                    } else {
+                        Some(last_scheduled)
+                    };
+                while let Some(day) = cursor {
+                    if day < start || !completed_set.contains(&day) {
+                        break;
+                    }
+                    current_streak += 1;
+                    cursor = previous_scheduled_day(mask, day);
                 }
-                current_streak += 1;
-                cursor = day.pred_opt();
             }
         }
 
-        // Best streak: longest consecutive calendar-day run among completed
-        // scheduled days in history.
+        // Best streak: longest run of consecutive scheduled occurrences (the
+        // previous scheduled date must be the immediately preceding completion).
         let mut best_streak = 0u32;
         let mut run = 0u32;
         let mut previous: Option<NaiveDate> = None;
         if scheduled_days > 0 {
             for date in completed_set.range(start..=cutoff) {
-                let consecutive = match previous {
-                    Some(prev) => date.signed_duration_since(prev).num_days() == 1,
-                    None => false,
-                };
+                if !mask_contains_date(mask, *date) {
+                    continue;
+                }
+                let consecutive =
+                    previous.is_some_and(|prev| previous_scheduled_day(mask, *date) == Some(prev));
                 run = if consecutive { run + 1 } else { 1 };
                 best_streak = best_streak.max(run);
                 previous = Some(*date);
@@ -402,8 +479,11 @@ impl Database {
         let (last30_scheduled_days, last30_completed_days) =
             if scheduled_days > 0 && window_end >= effective_start {
                 (
-                    day_count_inclusive(effective_start, window_end),
-                    completed_set.range(effective_start..=window_end).count() as u32,
+                    scheduled_days_between(mask, effective_start, window_end),
+                    completed_set
+                        .range(effective_start..=window_end)
+                        .filter(|date| mask_contains_date(mask, **date))
+                        .count() as u32,
                 )
             } else {
                 (0, 0)
@@ -424,8 +504,8 @@ impl Database {
         while cursor <= year_end {
             days.push(RoutineDay {
                 date: cursor,
-                scheduled: is_scheduled(&routine, cursor),
-                completed: completed_set.contains(&cursor),
+                scheduled: routine.is_scheduled_on(cursor),
+                completed: completed_set.contains(&cursor) && mask_contains_date(mask, cursor),
             });
             match cursor.succ_opt() {
                 Some(next) => cursor = next,
@@ -854,5 +934,91 @@ mod tests {
         assert_eq!(heatmap.days.len(), 366);
         assert_eq!(heatmap.days[59].date, date);
         assert!(heatmap.days[59].scheduled);
+    }
+
+    #[test]
+    fn weekday_routines_materialize_and_score_only_on_selected_days() {
+        let mut database = in_memory_database();
+        // 2026-12-14 is a Monday; select Mon/Wed/Fri.
+        let monday = day(2026, 12, 14);
+        let routine = database
+            .create_routine_with_weekdays("Gym", monday, &[5, 1, 3])
+            .expect("weekday routine");
+        assert_eq!(routine.weekdays, vec![1, 3, 5]);
+
+        // Create materializes Monday only; Tuesday is unscheduled.
+        assert_eq!(database.list_day_tasks(monday).expect("monday").len(), 1);
+        assert!(database
+            .list_day_tasks(day(2026, 12, 15))
+            .expect("tuesday")
+            .is_empty());
+
+        // Complete Monday and Wednesday; leave Friday (today) open.
+        for date in [monday, day(2026, 12, 16)] {
+            let tasks = database.list_day_tasks(date).expect("scheduled day");
+            assert_eq!(tasks.len(), 1);
+            database.toggle_task(tasks[0].id).expect("complete");
+        }
+        let friday = day(2026, 12, 18);
+        let friday_tasks = database.list_day_tasks(friday).expect("friday");
+        assert_eq!(friday_tasks.len(), 1);
+
+        let heatmap = database
+            .get_routine_heatmap(routine.id, 2026, friday)
+            .expect("heatmap");
+        assert_eq!(heatmap.stats.scheduled_days, 3, "Mon, Wed, Fri only");
+        assert_eq!(heatmap.stats.completed_days, 2);
+        assert_eq!(heatmap.stats.consistency_percent, 67);
+        assert_eq!(heatmap.stats.current_streak, 2, "today (Fri) gets grace");
+        assert_eq!(heatmap.stats.best_streak, 2);
+        assert_eq!(heatmap.stats.last30_scheduled_days, 3);
+        assert_eq!(heatmap.stats.last30_completed_days, 2);
+
+        let dec14 = heatmap
+            .days
+            .iter()
+            .find(|d| d.date == monday)
+            .expect("Dec 14");
+        assert!(dec14.scheduled && dec14.completed);
+        let dec15 = heatmap
+            .days
+            .iter()
+            .find(|d| d.date == day(2026, 12, 15))
+            .expect("Dec 15");
+        assert!(!dec15.scheduled && !dec15.completed);
+        let dec18 = heatmap
+            .days
+            .iter()
+            .find(|d| d.date == friday)
+            .expect("Dec 18");
+        assert!(dec18.scheduled && !dec18.completed);
+
+        // Completing Friday extends the consecutive scheduled streak to 3.
+        database
+            .toggle_task(friday_tasks[0].id)
+            .expect("complete friday");
+        let done = database
+            .get_routine_heatmap(routine.id, 2026, friday)
+            .expect("heatmap");
+        assert_eq!(done.stats.current_streak, 3);
+        assert_eq!(done.stats.best_streak, 3);
+    }
+
+    #[test]
+    fn weekday_routine_rejects_empty_or_out_of_range_days() {
+        let mut database = in_memory_database();
+        let date = day(2026, 12, 14);
+        assert!(matches!(
+            database.create_routine_with_weekdays("Bad", date, &[]),
+            Err(CoreError::Validation(_))
+        ));
+        assert!(matches!(
+            database.create_routine_with_weekdays("Bad", date, &[0]),
+            Err(CoreError::Validation(_))
+        ));
+        assert!(matches!(
+            database.create_routine_with_weekdays("Bad", date, &[8]),
+            Err(CoreError::Validation(_))
+        ));
     }
 }

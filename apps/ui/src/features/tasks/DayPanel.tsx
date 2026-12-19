@@ -29,7 +29,8 @@ interface DayPanelProps {
   tasksLoaded: boolean;
   pendingIds: ReadonlySet<string>;
   undoTarget: Task | null;
-  onAddTask: (title: string) => Promise<boolean>;
+  /** Add a task for `taskDate` (today by default, or a future day). */
+  onAddTask: (title: string, taskDate: string) => Promise<boolean>;
   onToggleTask: (task: Task) => void;
   onRenameTask: (id: string, title: string) => Promise<boolean>;
   onDeleteTask: (task: Task) => void;
@@ -150,7 +151,7 @@ function TaskRow({
   onDelete,
 }: TaskRowProps) {
   const isComplete = task.completedAt !== null;
-  // Occurrences of daily routines are managed from the Tasks tab: here the
+  // Occurrences of recurring routines are managed from the Tasks tab: here the
   // user checks them off, but cannot rename/delete an individual day's copy.
   const isRoutine = task.routineId !== null;
 
@@ -197,10 +198,10 @@ function TaskRow({
       ) : isRoutine ? (
         <span
           className="task-title task-title--static task-title--routine"
-          title="Daily task — rename or archive it in the Tasks tab"
+          title="Recurring task — rename or archive it in the Tasks tab"
         >
           <span className="task-title-text">{task.title}</span>
-          <span className="routine-badge">Daily</span>
+          <span className="routine-badge">Routine</span>
         </span>
       ) : (
         <button
@@ -245,7 +246,7 @@ function PastTaskRow({ task }: { task: Task }) {
       <span className="task-title task-title--static">
         {task.title}
         {task.routineId !== null ? (
-          <span className="routine-badge routine-badge--inline">Daily</span>
+          <span className="routine-badge routine-badge--inline">Routine</span>
         ) : null}
       </span>
     </li>
@@ -273,9 +274,13 @@ export function DayPanel({
 }: DayPanelProps) {
   const isToday = activeDate === todayIso;
   const [draft, setDraft] = useState('');
+  const [scheduleDate, setScheduleDate] = useState<string | null>(null);
+  const [scheduleNotice, setScheduleNotice] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  // Null follows today (so a midnight rollover keeps the default current).
+  const taskDateDraft = scheduleDate ?? todayIso;
 
   const completedToday = tasks.filter((task) => task.completedAt !== null).length;
   const todayProgress =
@@ -306,14 +311,25 @@ export function DayPanel({
     if (!title || isAdding) {
       return;
     }
+    const taskDate = taskDateDraft || todayIso;
+    if (taskDate < todayIso) {
+      setScheduleNotice('Choose today or a future date.');
+      return;
+    }
 
     setIsAdding(true);
-    const added = await onAddTask(title);
+    const added = await onAddTask(title, taskDate);
     setIsAdding(false);
 
     // Keep the typed text if saving failed so the user can retry.
     if (added) {
       setDraft('');
+      setScheduleDate(null);
+      setScheduleNotice(
+        taskDate === todayIso
+          ? null
+          : `Task added for ${formatReadableDate(taskDate)}.`,
+      );
     }
   }
 
@@ -385,33 +401,63 @@ export function DayPanel({
 
       {isToday ? (
         <>
-          <form className="quick-add" onSubmit={handleAdd}>
-            <input
-              type="text"
-              className="quick-add-input"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="Add a task for today…"
-              aria-label="New task title"
-              maxLength={200}
-              autoFocus={autoFocusQuickAdd}
-              autoComplete="off"
-              spellCheck
-              // Never disabled: disabling a focused input blurs it. Keeping it
-              // enabled while adding preserves Enter-to-add flow, and keeping
-              // it enabled during a midnight reload preserves focus. `useTaskData`
-              // merges any task created during a pending list refresh.
-            />
-            <button
-              type="submit"
-              className="quick-add-button"
-              disabled={!draft.trim() || isAdding}
-              aria-label="Add task"
-              title="Add task"
-            >
-              <PlusIcon />
-            </button>
-          </form>
+          <div className="quick-add-area">
+            <form className="quick-add" onSubmit={handleAdd}>
+              <input
+                type="text"
+                className="quick-add-input"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Add a task for today…"
+                aria-label="New task title"
+                maxLength={200}
+                autoFocus={autoFocusQuickAdd}
+                autoComplete="off"
+                spellCheck
+                // Never disabled: disabling a focused input blurs it. Keeping it
+                // enabled while adding preserves Enter-to-add flow, and keeping
+                // it enabled during a midnight reload preserves focus. `useTaskData`
+                // merges any task created during a pending list refresh.
+              />
+              <button
+                type="submit"
+                className="quick-add-button"
+                disabled={!draft.trim() || isAdding}
+                aria-label="Add task"
+                title={taskDateDraft === todayIso ? 'Add task' : `Add task for ${formatReadableDate(taskDateDraft)}`}
+              >
+                <PlusIcon />
+              </button>
+            </form>
+            <div className="quick-add-schedule">
+              <label className="quick-add-date-label" htmlFor="quick-add-date">
+                Day
+              </label>
+              <input
+                id="quick-add-date"
+                type="date"
+                className="quick-add-date"
+                value={taskDateDraft}
+                min={todayIso}
+                onChange={(event) => {
+                  setScheduleDate(event.target.value || null);
+                  setScheduleNotice(null);
+                }}
+                aria-label="Task date"
+                title="Schedule this task for today or a future day"
+              />
+              <span className="quick-add-date-hint" aria-live="polite">
+                {taskDateDraft === todayIso
+                  ? 'Today'
+                  : formatReadableDate(taskDateDraft)}
+              </span>
+            </div>
+            {scheduleNotice ? (
+              <p className="quick-add-notice" role="status">
+                {scheduleNotice}
+              </p>
+            ) : null}
+          </div>
 
           <div className="task-list-region">
             {tasksLoaded && tasks.length === 0 ? (

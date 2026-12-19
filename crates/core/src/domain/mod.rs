@@ -10,5 +10,8 @@ pub mod task;
 
 pub use day_note::DayNote;
 pub use day_summary::DaySummary;
-pub use routine::{Routine, RoutineDay, RoutineHeatmap, RoutineStats};
+pub use routine::{
+    mask_contains_date, weekdays_from_mask, weekdays_to_mask, Routine, RoutineDay, RoutineHeatmap,
+    RoutineStats, ALL_WEEKDAYS,
+};
 pub use task::Task;

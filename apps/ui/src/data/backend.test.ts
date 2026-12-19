@@ -178,6 +178,64 @@ describe('demo backend (browser-only preview transport)', () => {
     });
   });
 
+  it('schedules weekday routines only on selected days and mirrors core stats', async () => {
+    const backend = createDemoBackend();
+    // 2026-12-14 is a Monday; select Mon/Wed/Fri.
+    const routine = await backend.createRoutine({
+      title: 'Gym',
+      startDate: '2026-12-14',
+      weekdays: [5, 1, 3],
+    });
+    expect(routine.weekdays).toEqual([1, 3, 5]);
+
+    expect(await backend.listTasks('2026-12-15')).toEqual([]);
+    for (const date of ['2026-12-14', '2026-12-16']) {
+      const tasks = await backend.listTasks(date);
+      expect(tasks).toHaveLength(1);
+      await backend.toggleTask(tasks[0]!.id);
+    }
+    expect(await backend.listTasks('2026-12-18')).toHaveLength(1);
+
+    const board = await backend.listRoutineHeatmaps({
+      year: 2026,
+      today: '2026-12-18',
+    });
+    expect(board[0]?.stats).toEqual({
+      scheduledDays: 3,
+      completedDays: 2,
+      consistencyPercent: 67,
+      currentStreak: 2,
+      bestStreak: 2,
+      last30ScheduledDays: 3,
+      last30CompletedDays: 2,
+    });
+    expect(
+      board[0]?.days.find((day) => day.date === '2026-12-15')?.scheduled,
+    ).toBe(false);
+
+    await expect(
+      backend.createRoutine({
+        title: 'Bad',
+        startDate: '2026-12-14',
+        weekdays: [],
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+  });
+
+  it('keeps one-off tasks scheduled for another day off today until that date', async () => {
+    const backend = createDemoBackend();
+    const future = '2026-12-25';
+    const created = await backend.createTask({
+      title: 'Call family',
+      taskDate: future,
+    });
+    expect(created.taskDate).toBe(future);
+    expect(await backend.listTasks('2026-12-18')).toEqual([]);
+    expect((await backend.listTasks(future)).map((task) => task.id)).toEqual([
+      created.id,
+    ]);
+  });
+
   it('validates routine titles and rejects archiving before the start date', async () => {
     const backend = createDemoBackend();
     await expect(

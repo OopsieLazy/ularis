@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ContributionHeatmap } from './ContributionHeatmap';
-import { buildHeatmapWeeks, type HeatmapDay } from './heatmap';
+import {
+  buildHeatmapWeeks,
+  type HeatmapDay,
+  type ScheduleDayInfo,
+} from './heatmap';
 
 const YEAR = 2026;
 const TODAY = '2026-12-18';
@@ -23,6 +27,7 @@ function renderHeatmap(overrides: Partial<{
   highlightDate: string | undefined;
   selectedDate: string | undefined;
   size: 'large' | 'compact';
+  scheduleDays: ReadonlyMap<string, ScheduleDayInfo>;
   onSelectDay: (date: string) => void;
 }> = {}) {
   const days: HeatmapDay[] = [{ date: TODAY, completed: 3, level: 2 }];
@@ -39,6 +44,7 @@ function renderHeatmap(overrides: Partial<{
         'selectedDate' in overrides ? overrides.selectedDate : TODAY
       }
       size={overrides.size}
+      scheduleDays={overrides.scheduleDays}
       onSelectDay={onSelectDay}
     />,
   );
@@ -75,6 +81,30 @@ describe('<ContributionHeatmap /> rendering and semantics', () => {
     expect(jan1.tabIndex).toBe(-1);
     expect(jan1.getAttribute('aria-label')).toBe(
       'Thursday, January 1, 2026: no completed tasks',
+    );
+  });
+
+  it('shows secondary schedule markers with tooltip and screen-reader detail', async () => {
+    const user = userEvent.setup();
+    const scheduleDays = new Map<string, ScheduleDayInfo>([
+      [TODAY, { scheduled: 2, completed: 1 }],
+      ['2026-12-17', { scheduled: 1, completed: 0 }],
+      ['2026-12-19', { scheduled: 1, completed: 0 }],
+    ]);
+    const { container } = renderHeatmap({ scheduleDays });
+
+    const today = dayButton(container, TODAY);
+    expect(today.dataset.schedule).toBe('partial');
+    expect(today.getAttribute('aria-label')).toBe(
+      'Friday, December 18, 2026: 3 tasks completed; 2 scheduled recurring tasks, 1 completed (today)',
+    );
+    expect(dayButton(container, '2026-12-17').dataset.schedule).toBe('missed');
+    expect(dayButton(container, '2026-12-19').dataset.schedule).toBe('upcoming');
+    expect(dayButton(container, '2026-12-16').dataset.schedule).toBeUndefined();
+
+    await user.hover(dayButton(container, '2026-12-17'));
+    expect(container.querySelector('.heatmap-tooltip')?.textContent).toContain(
+      '1 scheduled recurring task, none completed yet',
     );
   });
 

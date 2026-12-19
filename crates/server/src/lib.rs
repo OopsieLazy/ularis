@@ -532,6 +532,8 @@ struct RoutineQuery {
 struct CreateRoutineBody {
     title: String,
     start_date: String,
+    #[serde(default)]
+    weekdays: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -668,7 +670,11 @@ async fn create_routine(
     ApiJson(body): ApiJson<CreateRoutineBody>,
 ) -> Result<(StatusCode, Json<Routine>), ApiError> {
     let start_date = parse_date(&body.start_date)?;
-    let routine = with_db(&state, move |db| db.create_routine(&body.title, start_date)).await?;
+    let routine = with_db(&state, move |db| match body.weekdays {
+        Some(weekdays) => db.create_routine_with_weekdays(&body.title, start_date, &weekdays),
+        None => db.create_routine(&body.title, start_date),
+    })
+    .await?;
     Ok((StatusCode::CREATED, Json(routine)))
 }
 
@@ -1414,5 +1420,61 @@ mod tests {
         )
         .await;
         assert_eq!(tomorrow_tasks, json!([]));
+    }
+
+    #[tokio::test]
+    async fn scheduled_routines_accept_weekdays_and_skip_unscheduled_days_over_http() {
+        let router = test_app();
+
+        let (status, _, routine) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({
+                "title": "Gym",
+                "startDate": "2026-12-14",
+                "weekdays": [1, 3, 5]
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(routine["weekdays"], json!([1, 3, 5]));
+
+        // Monday 2026-12-14 is scheduled; Tuesday 2026-12-15 is not.
+        let (_, _, monday_tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-14",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(monday_tasks.as_array().expect("monday tasks").len(), 1);
+        let (_, _, tuesday_tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-15",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(tuesday_tasks, json!([]));
+
+        // Empty weekday selections are rejected with the standard JSON error.
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({
+                "title": "Bad",
+                "startDate": "2026-12-14",
+                "weekdays": []
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
     }
 }

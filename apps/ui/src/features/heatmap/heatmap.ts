@@ -25,6 +25,44 @@ export interface HeatmapDay {
   level: HeatLevel;
 }
 
+/** How many recurring-task occurrences are scheduled/completed on a day. */
+export interface ScheduleDayInfo {
+  scheduled: number;
+  completed: number;
+}
+
+/** Accessible secondary marker state for a scheduled recurring-task day. */
+export type ScheduleCellState = 'done' | 'partial' | 'missed' | 'open' | 'upcoming';
+
+/**
+ * Decide the secondary schedule marker for one day. The main green heat level
+ * still encodes completed task count; this marker only adds non-colour-only
+ * schedule context (filled dot = all scheduled routines done, half dot = some,
+ * hollow/missed = none, dashed = upcoming).
+ */
+export function scheduleCellStateFor(
+  date: string,
+  info: ScheduleDayInfo | undefined,
+  highlightDate: string | undefined,
+): ScheduleCellState | undefined {
+  if (!info || info.scheduled <= 0) {
+    return undefined;
+  }
+  if (info.completed >= info.scheduled) {
+    return 'done';
+  }
+  if (info.completed > 0) {
+    return 'partial';
+  }
+  if (highlightDate && date > highlightDate) {
+    return 'upcoming';
+  }
+  if (highlightDate && date === highlightDate) {
+    return 'open';
+  }
+  return 'missed';
+}
+
 /** Every possible heat level in display order (used by the legend). */
 export const HEAT_LEVELS: readonly HeatLevel[] = [0, 1, 2, 3, 4];
 

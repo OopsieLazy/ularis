@@ -56,11 +56,14 @@ import {
   fitHeatmapMetrics,
   formatReadableDate,
   monthLabels,
+  scheduleCellStateFor,
   weekdayNameOf,
   type HeatmapDay,
   type HeatmapFitMetrics,
   type HeatmapSize,
   type HeatmapWeek,
+  type ScheduleCellState,
+  type ScheduleDayInfo,
 } from './heatmap';
 
 interface ContributionHeatmapProps {
@@ -81,6 +84,11 @@ interface ContributionHeatmapProps {
    * keeps the original fixed 10 px cells for the small heatmap + compact window.
    */
   size?: HeatmapSize;
+  /**
+   * Optional per-day scheduled/completed recurring-task counts for the
+   * secondary schedule marker (ADR 0009). Missing days have no marker.
+   */
+  scheduleDays?: ReadonlyMap<string, ScheduleDayInfo>;
   /** Called when a day is activated by click, Enter, or Space. */
   onSelectDay: (date: string) => void;
 }
@@ -92,14 +100,41 @@ interface TooltipState {
   below: boolean;
 }
 
+/** Human-readable schedule marker line shared by tooltip and screen readers. */
+function describeSchedule(
+  info: ScheduleDayInfo,
+  state: ScheduleCellState | undefined,
+): string {
+  const total = `${info.scheduled} scheduled recurring ${info.scheduled === 1 ? 'task' : 'tasks'}`;
+  if (info.completed >= info.scheduled) {
+    return `${total}, all completed`;
+  }
+  if (info.completed > 0) {
+    return `${total}, ${info.completed} completed`;
+  }
+  if (state === 'upcoming') {
+    return `${total}, upcoming`;
+  }
+  return `${total}, none completed yet`;
+}
+
 /** Accessible label for one day button. */
-function describeDayForScreenReader(day: HeatmapDay, isToday: boolean): string {
+function describeDayForScreenReader(
+  day: HeatmapDay,
+  isToday: boolean,
+  scheduleInfo?: ScheduleDayInfo,
+  scheduleState?: ScheduleCellState,
+): string {
   const dateLabel = `${weekdayNameOf(day.date)}, ${formatReadableDate(day.date)}`;
   const countLabel =
     day.completed === 0
       ? 'no completed tasks'
       : `${day.completed} ${day.completed === 1 ? 'task' : 'tasks'} completed`;
-  return `${dateLabel}: ${countLabel}${isToday ? ' (today)' : ''}`;
+  const scheduleLabel =
+    scheduleInfo && scheduleInfo.scheduled > 0
+      ? `; ${describeSchedule(scheduleInfo, scheduleState)}`
+      : '';
+  return `${dateLabel}: ${countLabel}${scheduleLabel}${isToday ? ' (today)' : ''}`;
 }
 
 /** Human-readable count line shared by the tooltip. */
@@ -127,11 +162,15 @@ const DayCell = memo(function DayCell({
   isToday,
   isSelected,
   isActive,
+  scheduleInfo,
+  scheduleState,
 }: {
   day: HeatmapDay;
   isToday: boolean;
   isSelected: boolean;
   isActive: boolean;
+  scheduleInfo?: ScheduleDayInfo;
+  scheduleState?: ScheduleCellState;
 }) {
   const classNames = [
     'heatmap-cell',
@@ -148,8 +187,14 @@ const DayCell = memo(function DayCell({
       data-level={day.level}
       data-date={day.date}
       data-selected={isSelected ? 'true' : undefined}
+      data-schedule={scheduleState}
       tabIndex={isActive ? 0 : -1}
-      aria-label={describeDayForScreenReader(day, isToday)}
+      aria-label={describeDayForScreenReader(
+        day,
+        isToday,
+        scheduleInfo,
+        scheduleState,
+      )}
       aria-current={isToday ? 'date' : undefined}
     />
   );
@@ -211,6 +256,7 @@ function ContributionHeatmapInner({
   highlightDate,
   selectedDate,
   size = 'large',
+  scheduleDays,
   onSelectDay,
 }: ContributionHeatmapProps) {
   const instructionsId = useId();
@@ -235,7 +281,8 @@ function ContributionHeatmapInner({
   const activeDays = countActiveDays(weeks);
   const summary =
     `Contribution heatmap for ${year}: ${completed} completed tasks across ` +
-    `${activeDays} active days. Darker green means more tasks completed in a day.`;
+    `${activeDays} active days. Darker green means more tasks completed in a day. ` +
+    'A small dot marks days with scheduled recurring tasks.';
   const instructions =
     'Use the arrow keys to move between days: Left and Right move by one week, ' +
     'Up and Down move by one day, Home jumps to January 1, and End jumps to ' +
@@ -424,6 +471,11 @@ function ContributionHeatmapInner({
   };
 
   const tooltipDay = tooltip ? dayMap.get(tooltip.date) : undefined;
+  const tooltipScheduleInfo = tooltip ? scheduleDays?.get(tooltip.date) : undefined;
+  const tooltipScheduleState =
+    tooltipDay && tooltipScheduleInfo && tooltipScheduleInfo.scheduled > 0
+      ? scheduleCellStateFor(tooltipDay.date, tooltipScheduleInfo, highlightDate)
+      : undefined;
 
   const sizeStyle =
     size === 'large' && fit
@@ -505,6 +557,12 @@ function ContributionHeatmapInner({
                         );
                       }
 
+                      const scheduleInfo = scheduleDays?.get(day.date);
+                      const scheduleState = scheduleCellStateFor(
+                        day.date,
+                        scheduleInfo,
+                        highlightDate,
+                      );
                       return (
                         <DayCell
                           key={day.date}
@@ -517,6 +575,12 @@ function ContributionHeatmapInner({
                             day.date === selectedDate && day.date !== highlightDate
                           }
                           isActive={day.date === activeDate}
+                          scheduleInfo={
+                            scheduleInfo && scheduleInfo.scheduled > 0
+                              ? scheduleInfo
+                              : undefined
+                          }
+                          scheduleState={scheduleState}
                         />
                       );
                     })}
@@ -538,6 +602,9 @@ function ContributionHeatmapInner({
               {tooltipDay.date === highlightDate ? ' · Today' : ''}
             </strong>
             <span>{describeCount(tooltipDay)}</span>
+            {tooltipScheduleInfo && tooltipScheduleInfo.scheduled > 0 ? (
+              <span>{describeSchedule(tooltipScheduleInfo, tooltipScheduleState)}</span>
+            ) : null}
           </div>
         ) : null}
       </div>

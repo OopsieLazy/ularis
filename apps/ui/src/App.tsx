@@ -28,6 +28,7 @@ import {
   createBackend,
   type TaskBackend,
 } from './data/backend';
+import type { Task } from './data/types';
 import {
   closeDesktopWindow,
   minimizeDesktopWindow,
@@ -49,6 +50,7 @@ import {
   levelForCompleted,
   type HeatmapDay,
   type HeatmapSize,
+  type ScheduleDayInfo,
 } from './features/heatmap/heatmap';
 import {
   loadLayoutPreference,
@@ -233,20 +235,28 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const note = useDayNote(backend, activeDate);
   const { flush: flushNote } = note;
 
-  const isTasksTab = activeTab === 'tasks';
-  const routineData = useRoutineData(
-    backend,
-    year,
-    todayIso,
-    isTasksTab,
-    reportError,
+  // Loaded for both tabs now: Overview uses the per-day scheduled/completed
+  // routine flags for the secondary schedule marker in the main heatmap.
+  const routineData = useRoutineData(backend, year, todayIso, true, reportError);
+  const { addRoutine, renameRoutine, archiveRoutine, refresh: refreshRoutineData } =
+    routineData;
+
+  // Toggling a routine occurrence changes its consistency stats; refresh the
+  // board data that also feeds the Overview schedule markers.
+  const handleToggleTask = useCallback(
+    async (task: Task) => {
+      await toggleTask(task);
+      if (task.routineId !== null) {
+        await refreshRoutineData();
+      }
+    },
+    [refreshRoutineData, toggleTask],
   );
-  const { addRoutine, renameRoutine, archiveRoutine } = routineData;
 
   // Routine changes can add/rename/remove occurrences in Today's task list.
   const handleAddRoutine = useCallback(
-    async (title: string): Promise<boolean> => {
-      const ok = await addRoutine(title);
+    async (title: string, weekdays: readonly number[]): Promise<boolean> => {
+      const ok = await addRoutine(title, weekdays);
       if (ok) {
         await refreshTasks();
       }
@@ -320,6 +330,37 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   );
   const totalCompleted = useMemo(() => countCompleted(weeks), [weeks]);
   const activeDays = useMemo(() => countActiveDays(weeks), [weeks]);
+
+  // Secondary schedule marker data for the main heatmap (ADR 0009): how many
+  // recurring-task occurrences are scheduled/completed on each day. Today's
+  // counts come from the live task list so toggling updates the marker at once.
+  const scheduleByDate = useMemo(() => {
+    const map = new Map<string, ScheduleDayInfo>();
+    for (const heatmap of routineData.items ?? []) {
+      for (const day of heatmap.days) {
+        if (!day.scheduled && !day.completed) {
+          continue;
+        }
+        const entry = map.get(day.date) ?? { scheduled: 0, completed: 0 };
+        if (day.scheduled) {
+          entry.scheduled += 1;
+        }
+        if (day.completed) {
+          entry.completed += 1;
+        }
+        map.set(day.date, entry);
+      }
+    }
+    if (year === currentYear && tasksLoaded) {
+      const routineTasks = tasks.filter((task) => task.routineId !== null);
+      map.set(todayIso, {
+        scheduled: routineTasks.length,
+        completed: routineTasks.filter((task) => task.completedAt !== null)
+          .length,
+      });
+    }
+    return map;
+  }, [routineData.items, year, currentYear, tasksLoaded, tasks, todayIso]);
 
   const completedToday = tasks.filter(
     (task) => task.completedAt !== null,
@@ -736,6 +777,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               highlightDate={year === currentYear ? todayIso : undefined}
               selectedDate={activeDate}
               size={heatmapSize}
+              scheduleDays={scheduleByDate}
               onSelectDay={handleSelectDay}
             />
 
@@ -745,25 +787,40 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                 <span>{todayStat}</span>
               </p>
 
-              <div
-                className="heatmap-legend"
-                role="img"
-                aria-label="Legend: lighter to darker green means fewer to more completed tasks"
-              >
-                <span className="legend-label" aria-hidden="true">
-                  Less
-                </span>
-                {HEAT_LEVELS.map((level) => (
+              <div className="heatmap-footer-legends">
+                <div
+                  className="heatmap-legend"
+                  role="img"
+                  aria-label="Legend: lighter to darker green means fewer to more completed tasks"
+                >
+                  <span className="legend-label" aria-hidden="true">
+                    Less
+                  </span>
+                  {HEAT_LEVELS.map((level) => (
+                    <span
+                      key={level}
+                      className="legend-cell"
+                      data-level={level}
+                      aria-hidden="true"
+                    />
+                  ))}
+                  <span className="legend-label" aria-hidden="true">
+                    More
+                  </span>
+                </div>
+                <div
+                  className="heatmap-legend heatmap-legend--schedule"
+                  role="img"
+                  aria-label="Legend: a dot marks days with scheduled recurring tasks; filled means all done, half means some done, hollow means missed or open, dashed means upcoming"
+                >
                   <span
-                    key={level}
-                    className="legend-cell"
-                    data-level={level}
+                    className="legend-schedule-mark"
                     aria-hidden="true"
                   />
-                ))}
-                <span className="legend-label" aria-hidden="true">
-                  More
-                </span>
+                  <span className="legend-label" aria-hidden="true">
+                    Scheduled
+                  </span>
+                </div>
               </div>
             </footer>
           </section>
@@ -778,7 +835,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               undoTarget={undoTarget}
               onAddTask={addTask}
               onToggleTask={(task) => {
-                void toggleTask(task);
+                void handleToggleTask(task);
               }}
               onRenameTask={updateTaskTitle}
               onDeleteTask={(task) => {

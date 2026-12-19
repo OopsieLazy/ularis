@@ -23,6 +23,8 @@ pub mod heatmap;
 pub mod storage;
 pub mod validation;
 
-pub use domain::{DayNote, DaySummary, Routine, RoutineDay, RoutineHeatmap, RoutineStats, Task};
+pub use domain::{
+    DayNote, DaySummary, Routine, RoutineDay, RoutineHeatmap, RoutineStats, Task, ALL_WEEKDAYS,
+};
 pub use error::CoreError;
 pub use storage::Database;

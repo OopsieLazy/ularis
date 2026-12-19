@@ -2,8 +2,9 @@
  * useRoutineData — loads the per-routine consistency board and owns routine
  * mutations (add, rename, archive) for the Tasks tab.
  *
- * - Loads only while the Tasks tab is active (`enabled`), so opening the app on
- *   Overview costs no routine queries and desktop startup work stays flat.
+ * - Callers pass `enabled`; App enables it on both tabs because Overview uses
+ *   the per-day routine flags for the secondary schedule heatmap markers and
+ *   Tasks reuses the same cached board.
  * - State is keyed by `{ backend, year, today }`; switching year or rolling
  *   over midnight shows a loading state instead of the previous key's cards.
  * - Mutations wait for the backend, then re-fetch the board before resolving so
@@ -24,9 +25,11 @@ interface RoutineState {
 export interface RoutineData {
   /** `null` until the active key has loaded. */
   items: RoutineHeatmap[] | null;
-  addRoutine: (title: string) => Promise<boolean>;
+  addRoutine: (title: string, weekdays: readonly number[]) => Promise<boolean>;
   renameRoutine: (id: string, title: string) => Promise<boolean>;
   archiveRoutine: (id: string) => Promise<boolean>;
+  /** Re-fetch the board (for example after toggling a routine occurrence). */
+  refresh: () => Promise<boolean>;
 }
 
 export function useRoutineData(
@@ -92,18 +95,28 @@ export function useRoutineData(
   }, [backend, reportError, todayIso, year]);
 
   const addRoutine = useCallback(
-    async (title: string): Promise<boolean> => {
+    async (title: string, weekdays: readonly number[]): Promise<boolean> => {
       const trimmed = title.trim();
       if (!trimmed) {
         reportError('Task title cannot be empty.');
         return false;
       }
+      if (weekdays.length === 0) {
+        reportError('Choose at least one weekday for the recurring task.');
+        return false;
+      }
       try {
-        await backend.createRoutine({ title: trimmed, startDate: todayIso });
+        await backend.createRoutine({
+          title: trimmed,
+          startDate: todayIso,
+          weekdays: [...weekdays],
+        });
         await reload();
         return true;
       } catch (addError: unknown) {
-        reportError(toUserMessage(addError, 'Could not add that daily task.'));
+        reportError(
+          toUserMessage(addError, 'Could not add that recurring task.'),
+        );
         return false;
       }
     },
@@ -150,5 +163,6 @@ export function useRoutineData(
     addRoutine,
     renameRoutine,
     archiveRoutine,
+    refresh: reload,
   };
 }

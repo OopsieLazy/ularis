@@ -16,6 +16,10 @@ import {
   yearDates,
 } from './features/heatmap/heatmap';
 import { LAYOUT_STORAGE_KEY } from './features/layout/layoutPreference';
+import {
+  WEEKDAY_OPTIONS,
+  formatWeekdaySchedule,
+} from './features/routines/schedule';
 
 afterEach(() => {
   // Layout persistence writes to localStorage on mount; isolate every App test.
@@ -150,6 +154,48 @@ describe('<App /> shell', () => {
 });
 
 describe('<App /> daily loop', () => {
+  it('schedules a one-off task for a future day without showing it in Today', async () => {
+    const base = createDemoBackend();
+    const backend = wrapBackend({}, base);
+    const todayIso = toLocalIsoDate(new Date());
+    const tomorrow = addDaysIso(todayIso, 1);
+    if (!tomorrow) {
+      throw new Error('Could not compute tomorrow');
+    }
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    fireEvent.change(panelQueries().getByLabelText('Task date'), {
+      target: { value: tomorrow },
+    });
+    fireEvent.change(panelQueries().getByLabelText('New task title'), {
+      target: { value: 'Tomorrow task' },
+    });
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Add task' }));
+
+    expect(
+      await panelQueries().findByText(
+        `Task added for ${formatReadableDate(tomorrow)}.`,
+      ),
+    ).toBeTruthy();
+    expect(panelQueries().queryByText('Tomorrow task')).toBeNull();
+    expect(
+      (panelQueries().getByLabelText('Task date') as HTMLInputElement).value,
+    ).toBe(todayIso);
+    expect((await base.listTasks(tomorrow)).map((task) => task.title)).toEqual([
+      'Tomorrow task',
+    ]);
+
+    // Selecting the future day shows the scheduled task in read-only detail.
+    const futureCell = container.querySelector<HTMLButtonElement>(
+      `button.heatmap-cell[data-date="${tomorrow}"]`,
+    );
+    if (futureCell) {
+      fireEvent.click(futureCell);
+      expect(await panelQueries().findByText('Tomorrow task')).toBeTruthy();
+    }
+  });
+
   it('adds a trimmed task, completes it with instant heatmap feedback, and reopens it', async () => {
     const backend = wrapBackend();
     const { container } = render(<App backend={backend} />);
@@ -576,7 +622,7 @@ describe('<App /> heatmap size toggle', () => {
     await waitFor(() => expect(backend.panelCalls).toEqual([false]));
 
     fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
-    await screen.findByRole('heading', { level: 2, name: 'Daily tasks' });
+    await screen.findByRole('heading', { level: 2, name: 'Recurring tasks' });
     // Today and size toggles belong to Overview only.
     expect(headerQueries().queryByRole('button', { name: 'Compact' })).toBeNull();
     expect(headerQueries().queryByRole('button', { name: 'Large' })).toBeNull();
@@ -1017,6 +1063,48 @@ async function seedRoutineHistory(
 }
 
 describe('<App /> tasks tab (per-task consistency)', () => {
+  it('adds a weekday recurring task from the picker and marks scheduled heatmap days', async () => {
+    const jsDay = new Date().getDay();
+    const todayWeekday = jsDay === 0 ? 7 : jsDay;
+    const otherWeekday = todayWeekday === 1 ? 2 : 1;
+    const selected = [todayWeekday, otherWeekday].sort((a, b) => a - b);
+    const backend = wrapBackend();
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+    await screen.findByRole('heading', { level: 2, name: 'Recurring tasks' });
+    fireEvent.change(screen.getByLabelText('New recurring task title'), {
+      target: { value: 'Gym' },
+    });
+    const picker = screen.getByRole('group', { name: 'Days scheduled' });
+    for (const option of WEEKDAY_OPTIONS) {
+      if (!selected.includes(option.value)) {
+        fireEvent.click(
+          within(picker).getByRole('button', { name: option.label }),
+        );
+      }
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Add recurring task' }));
+
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Gym' });
+    expect(heading.closest('article')?.textContent).toContain(
+      `${formatWeekdaySchedule(selected)} ·`,
+    );
+
+    // Today is selected, so the occurrence is in Today; its marker is an open
+    // scheduled dot until checked off.
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));
+    expect(
+      await panelQueries().findByRole('checkbox', { name: 'Mark "Gym" as done' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(todayCell(container).dataset.schedule).toBe('open'));
+    fireEvent.click(
+      panelQueries().getByRole('checkbox', { name: 'Mark "Gym" as done' }),
+    );
+    await waitFor(() => expect(todayCell(container).dataset.schedule).toBe('done'));
+  });
+
   it('switches to Tasks, adds a daily task, and shows its Today occurrence and live consistency', async () => {
     const backend = wrapBackend();
     const { container } = render(<App backend={backend} />);
@@ -1031,15 +1119,15 @@ describe('<App /> tasks tab (per-task consistency)', () => {
     expect(tasksTab.getAttribute('aria-selected')).toBe('true');
     expect(overviewTab.getAttribute('aria-selected')).toBe('false');
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Daily tasks' }),
+      await screen.findByRole('heading', { level: 2, name: 'Recurring tasks' }),
     ).toBeTruthy();
-    expect(await screen.findByText('No daily tasks yet.')).toBeTruthy();
+    expect(await screen.findByText('No recurring tasks yet.')).toBeTruthy();
     // The Today toggle belongs to Overview only.
     expect(headerQueries().queryByRole('button', { name: 'Today' })).toBeNull();
 
-    const input = screen.getByLabelText('New daily task title') as HTMLInputElement;
+    const input = screen.getByLabelText('New recurring task title') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Read 10 pages' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add daily task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add recurring task' }));
 
     const cardHeading = await screen.findByRole('heading', {
       level: 3,
@@ -1056,7 +1144,7 @@ describe('<App /> tasks tab (per-task consistency)', () => {
       await screen.findByRole('heading', { level: 2, name: 'Today' }),
     ).toBeTruthy();
     expect(panelQueries().getByText('Read 10 pages')).toBeTruthy();
-    expect(panelQueries().getByText('Daily')).toBeTruthy();
+    expect(panelQueries().getByText('Routine')).toBeTruthy();
     expect(
       panelQueries().queryByRole('button', { name: 'Edit "Read 10 pages"' }),
     ).toBeNull();
@@ -1118,11 +1206,11 @@ describe('<App /> tasks tab (per-task consistency)', () => {
 
     // Rename inline in the card.
     fireEvent.click(within(card).getByRole('button', { name: 'Rename "Exercise"' }));
-    const editInput = screen.getByLabelText('Edit daily task title') as HTMLInputElement;
+    const editInput = screen.getByLabelText('Edit recurring task title') as HTMLInputElement;
     fireEvent.change(editInput, { target: { value: 'Morning exercise' } });
     fireEvent.submit(editInput.closest('form') as HTMLFormElement);
     await screen.findByRole('heading', { level: 3, name: /Morning exercise/ });
-    await waitFor(() => expect(screen.queryByLabelText('Edit daily task title')).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText('Edit recurring task title')).toBeNull());
 
     // Overview's Today occurrence picked up the new title.
     fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));

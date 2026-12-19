@@ -46,7 +46,7 @@ export interface DayNote {
 /** Maximum daily-note length, mirroring `DAY_NOTE_MAX_CHARS` in core. */
 export const DAY_NOTE_MAX_CHARS = 10_000;
 
-/** A daily recurring task definition. Mirrors `Routine` in core. */
+/** A recurring task definition. Mirrors `Routine` in core. */
 export interface Routine {
   id: string;
   title: string;
@@ -54,6 +54,8 @@ export interface Routine {
   startDate: string;
   /** First local day no longer scheduled (exclusive); `null` while active. */
   archivedOn: string | null;
+  /** Selected ISO weekdays (1 = Monday … 7 = Sunday); all 7 = daily. */
+  weekdays: number[];
   createdAt: string;
   updatedAt: string;
 }
@@ -84,10 +86,12 @@ export interface RoutineHeatmap {
   stats: RoutineStats;
 }
 
-/** Arguments for creating a daily routine (the UI passes today as startDate). */
+/** Arguments for creating a recurring routine (the UI passes today as startDate). */
 export interface CreateRoutineInput {
   title: string;
   startDate: string;
+  /** ISO weekdays 1 = Monday … 7 = Sunday; omitted means daily. */
+  weekdays?: number[];
 }
 
 /** Arguments for renaming a routine (updates its occurrences' titles too). */

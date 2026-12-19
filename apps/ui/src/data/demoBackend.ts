@@ -46,9 +46,43 @@ interface DemoRoutineRow {
   title: string;
   startDate: string;
   archivedOn: string | null;
+  /** ISO weekdays 1 = Monday … 7 = Sunday. */
+  weekdays: number[];
   createdAt: string;
   updatedAt: string;
   deleted: boolean;
+}
+
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+
+/** ISO weekday (1 = Monday … 7 = Sunday) for a `YYYY-MM-DD` date. */
+function isoWeekdayOf(date: string): number {
+  const [year, month, day] = date.split('-').map(Number);
+  const jsDay = new Date(
+    Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1),
+  ).getUTCDay();
+  return jsDay === 0 ? 7 : jsDay;
+}
+
+function normalizeWeekdays(raw: number[] | undefined): number[] {
+  if (raw === undefined) {
+    return [...ALL_WEEKDAYS];
+  }
+  if (raw.length === 0) {
+    throw new BackendError(
+      'validation',
+      'Choose at least one weekday for the recurring task.',
+    );
+  }
+  for (const day of raw) {
+    if (!Number.isInteger(day) || day < 1 || day > 7) {
+      throw new BackendError(
+        'validation',
+        'Weekdays must be between 1 (Monday) and 7 (Sunday).',
+      );
+    }
+  }
+  return [...new Set(raw)].sort((a, b) => a - b);
 }
 
 function toDayNote(row: DemoNoteRow): DayNote {
@@ -70,6 +104,7 @@ function cloneRoutine(row: DemoRoutineRow): Routine {
     title: row.title,
     startDate: row.startDate,
     archivedOn: row.archivedOn,
+    weekdays: [...row.weekdays],
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -118,18 +153,49 @@ function validateTitle(raw: string): string {
   return trimmed;
 }
 
-/** Whole days from `fromIso` to `toIso` (both `YYYY-MM-DD`), using UTC math. */
-function daysBetween(fromIso: string, toIso: string): number {
-  const [fromYear, fromMonth, fromDay] = fromIso.split('-').map(Number);
-  const [toYear, toMonth, toDay] = toIso.split('-').map(Number);
-  const from = Date.UTC(fromYear ?? 0, (fromMonth ?? 1) - 1, fromDay ?? 1);
-  const to = Date.UTC(toYear ?? 0, (toMonth ?? 1) - 1, toDay ?? 1);
-  return Math.round((to - from) / 86_400_000);
+/** True when `date` is inside the routine's span and selected weekday. */
+function isRoutineScheduled(row: DemoRoutineRow, date: string): boolean {
+  return (
+    date >= row.startDate &&
+    (row.archivedOn === null || date < row.archivedOn) &&
+    row.weekdays.includes(isoWeekdayOf(date))
+  );
 }
 
-/** True when `date` is inside the routine's scheduled span. */
-function isRoutineScheduled(row: DemoRoutineRow, date: string): boolean {
-  return date >= row.startDate && (row.archivedOn === null || date < row.archivedOn);
+function previousScheduledDate(row: DemoRoutineRow, date: string): string | null {
+  for (let offset = 1; offset <= 7; offset += 1) {
+    const candidate = addDaysIso(date, -offset);
+    if (candidate !== null && row.weekdays.includes(isoWeekdayOf(candidate))) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function lastScheduledOnOrBefore(row: DemoRoutineRow, date: string): string | null {
+  if (row.weekdays.includes(isoWeekdayOf(date))) {
+    return date;
+  }
+  return previousScheduledDate(row, date);
+}
+
+function scheduledDaysBetween(
+  row: DemoRoutineRow,
+  start: string,
+  end: string,
+): number {
+  if (end < start) {
+    return 0;
+  }
+  let count = 0;
+  let cursor: string | null = start;
+  while (cursor !== null && cursor <= end) {
+    if (row.weekdays.includes(isoWeekdayOf(cursor))) {
+      count += 1;
+    }
+    cursor = addDaysIso(cursor, 1);
+  }
+  return count;
 }
 
 /** Create an empty, in-memory Tabular backend. */
@@ -243,10 +309,15 @@ export function createDemoBackend(): TaskBackend {
           return today < dayBefore ? today : dayBefore;
         })()
       : today;
-    const scheduledDays = cutoff >= start ? daysBetween(start, cutoff) + 1 : 0;
+    const scheduledDays =
+      cutoff >= start ? scheduledDaysBetween(row, start, cutoff) : 0;
 
     const completedInRange = [...completedDates].filter(
-      (date) => scheduledDays > 0 && date >= start && date <= cutoff,
+      (date) =>
+        scheduledDays > 0 &&
+        date >= start &&
+        date <= cutoff &&
+        row.weekdays.includes(isoWeekdayOf(date)),
     );
     const completedDays = completedInRange.length;
     const consistencyPercent =
@@ -254,25 +325,31 @@ export function createDemoBackend(): TaskBackend {
         ? 0
         : Math.min(100, Math.round((completedDays * 100) / scheduledDays));
 
-    // Current streak: archived routines have none; today gets grace if pending.
+    // Current streak: archived routines have none; today gets grace if pending
+    // and is scheduled. Unscheduled days are skipped (scheduled occurrences only).
     let currentStreak = 0;
     if (archivedOn === null && scheduledDays > 0) {
-      let cursor: string | null = completedDates.has(cutoff)
-        ? cutoff
-        : addDaysIso(cutoff, -1);
-      while (cursor !== null && cursor >= start && completedDates.has(cursor)) {
-        currentStreak += 1;
-        cursor = addDaysIso(cursor, -1);
+      const lastScheduled = lastScheduledOnOrBefore(row, cutoff);
+      if (lastScheduled !== null) {
+        let cursor: string | null =
+          lastScheduled === cutoff && !completedDates.has(lastScheduled)
+            ? previousScheduledDate(row, lastScheduled)
+            : lastScheduled;
+        while (cursor !== null && cursor >= start && completedDates.has(cursor)) {
+          currentStreak += 1;
+          cursor = previousScheduledDate(row, cursor);
+        }
       }
     }
 
-    // Best streak: longest run of consecutive completed scheduled dates.
+    // Best streak: longest run of consecutive scheduled occurrences.
     let bestStreak = 0;
     let run = 0;
     let previous: string | null = null;
     const sortedCompleted = [...completedInRange].sort();
     for (const date of sortedCompleted) {
-      const consecutive = previous !== null && addDaysIso(previous, 1) === date;
+      const consecutive =
+        previous !== null && previousScheduledDate(row, date) === previous;
       run = consecutive ? run + 1 : 1;
       bestStreak = Math.max(bestStreak, run);
       previous = date;
@@ -284,7 +361,7 @@ export function createDemoBackend(): TaskBackend {
     let last30ScheduledDays = 0;
     let last30CompletedDays = 0;
     if (scheduledDays > 0 && cutoff >= effectiveStart) {
-      last30ScheduledDays = daysBetween(effectiveStart, cutoff) + 1;
+      last30ScheduledDays = scheduledDaysBetween(row, effectiveStart, cutoff);
       last30CompletedDays = sortedCompleted.filter(
         (date) => date >= effectiveStart && date <= cutoff,
       ).length;
@@ -293,7 +370,8 @@ export function createDemoBackend(): TaskBackend {
     const days: RoutineDay[] = yearDates(year).map((date) => ({
       date,
       scheduled: isRoutineScheduled(row, date),
-      completed: completedDates.has(date),
+      completed:
+        completedDates.has(date) && row.weekdays.includes(isoWeekdayOf(date)),
     }));
 
     const stats: RoutineStats = {
@@ -452,12 +530,14 @@ export function createDemoBackend(): TaskBackend {
 
     async createRoutine(input: CreateRoutineInput): Promise<Routine> {
       const title = validateTitle(input.title);
+      const weekdays = normalizeWeekdays(input.weekdays);
       const now = new Date().toISOString();
       const row: DemoRoutineRow = {
         id: makeId(),
         title,
         startDate: input.startDate,
         archivedOn: null,
+        weekdays,
         createdAt: now,
         updatedAt: now,
         deleted: false,

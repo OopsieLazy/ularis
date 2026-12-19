@@ -86,6 +86,7 @@ export function createTauriBackend(): TaskBackend {
       call('create_routine', {
         title: input.title,
         startDate: input.startDate,
+        ...(input.weekdays ? { weekdays: input.weekdays } : {}),
       }),
 
     renameRoutine: (input: RenameRoutineInput): Promise<Routine> =>

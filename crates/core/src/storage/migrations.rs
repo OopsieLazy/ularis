@@ -33,6 +33,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "routines_and_task_links",
         sql: include_str!("../../migrations/0002_routines_and_task_links.sql"),
     },
+    Migration {
+        version: 3,
+        name: "routine_weekdays",
+        sql: include_str!("../../migrations/0003_routine_weekdays.sql"),
+    },
 ];
 
 /// Highest schema version understood by this build.
@@ -93,7 +98,7 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
         assert_eq!(version, latest_version());
-        assert_eq!(version, 2, "update this assertion when adding a migration");
+        assert_eq!(version, 3, "update this assertion when adding a migration");
 
         let mut stmt = conn
             .prepare(

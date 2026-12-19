@@ -35,6 +35,7 @@ const sampleRoutine: Routine = {
   title: 'Exercise',
   startDate: DATE,
   archivedOn: null,
+  weekdays: [1, 2, 3, 4, 5, 6, 7],
   createdAt: '2026-12-18T08:00:00.000Z',
   updatedAt: '2026-12-18T08:00:00.000Z',
 };
@@ -205,6 +206,21 @@ describe('httpBackend task, note, and routine mapping', () => {
 
     await expect(backend.setTaskPanelOpen(true)).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('sends selected weekdays when creating a scheduled routine', async () => {
+    const backend = createHttpBackend();
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleRoutine, 201));
+    await backend.createRoutine({
+      title: 'Gym',
+      startDate: DATE,
+      weekdays: [1, 3, 5],
+    });
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      title: 'Gym',
+      startDate: DATE,
+      weekdays: [1, 3, 5],
+    });
   });
 });
 
