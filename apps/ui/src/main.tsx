@@ -10,6 +10,13 @@ if (!rootElement) {
   throw new Error('Tabular could not start: #root element is missing.');
 }
 
+// Mark the Tauri desktop shell synchronously (before React paints) so the
+// transparent window shows the rounded widget frame rather than a page
+// background flash (ADR 0008). Browser/PWA builds never get this class.
+if (isTauriRuntime()) {
+  document.documentElement.classList.add('desktop-shell');
+}
+
 createRoot(rootElement).render(
   <StrictMode>
     <Root />

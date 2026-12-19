@@ -14,12 +14,15 @@
       {
         "label": "main",
         "title": "Tabular",
-        "width": 1140,
-        "height": 420,
-        "minWidth": 360,
-        "minHeight": 300,
+        "width": 1164,
+        "height": 464,
+        "minWidth": 384,
+        "minHeight": 344,
         "resizable": true,
         "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
         "center": true
       }
     ],

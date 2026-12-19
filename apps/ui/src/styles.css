@@ -53,6 +53,15 @@
 
   --panel-width: 300px;
   --radius-card: 16px;
+
+  /* Desktop-only custom widget frame (ADR 0008). Window logical sizes in
+     tauri.conf.json/lib.rs include 2 * margin + titlebar so the inner app
+     content stays 1140 x 420 (open panel) / 820 x 304 (compact). */
+  --widget-margin: 12px;
+  --widget-radius: 22px;
+  --titlebar-height: 28px;
+  --widget-notch-radius: 8px;
+  --widget-notch-y: 34px;
 }
 
 *,
@@ -116,6 +125,293 @@ input {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Desktop-only custom widget frame (Tauri shell; ADR 0008)
+   --------------------------------------------------------------------------
+   The native title bar is disabled and the window is transparent. The document
+   background becomes transparent; `.desktop-stage` supplies a 12 px transparent
+   shadow margin and CSS drop-shadow around `.app.app--desktop`, a rounded paper
+   card with inset hairline border and two die-cut side notches (CSS mask holes
+   at the titlebar seam). Browser/PWA builds never get `html.desktop-shell` or
+   these wrappers, so their layout/appearance is unchanged. */
+
+html.desktop-shell,
+html.desktop-shell body {
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+}
+
+html.desktop-shell #root {
+  height: 100%;
+  background: transparent;
+}
+
+.desktop-stage {
+  width: 100vw;
+  height: 100vh;
+  padding: var(--widget-margin);
+  background: transparent;
+  filter:
+    drop-shadow(0 10px 22px rgb(23 36 28 / 24%))
+    drop-shadow(0 1px 3px rgb(23 36 28 / 16%));
+}
+
+.desktop-stage[data-maximized='true'] {
+  padding: 0;
+  filter: none;
+}
+
+.app.app--desktop {
+  position: relative;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 18px 16px;
+  gap: 10px;
+  border-radius: var(--widget-radius);
+  background:
+    radial-gradient(900px 380px at 50% -12%, #ffffff 0%, transparent 70%),
+    linear-gradient(180deg, #f5f8f4 0%, var(--bg) 100%);
+  /* Inset ring instead of a layout-consuming border keeps the inner 1140 x 420
+     / 820 x 304 content geometry exact despite the widget frame. */
+  box-shadow:
+    inset 0 0 0 1px #c7d5c9,
+    inset 0 1px 0 rgb(255 255 255 / 85%);
+  overflow: hidden;
+  isolation: isolate;
+  /* Two semicircular punch-out notches on the left/right edges at the
+     titlebar seam. Layers intersect so only the circles are transparent. */
+  -webkit-mask-image:
+    radial-gradient(
+      circle var(--widget-notch-radius) at 0 var(--widget-notch-y),
+      transparent 98%,
+      #000 100%
+    ),
+    radial-gradient(
+      circle var(--widget-notch-radius) at 100% var(--widget-notch-y),
+      transparent 98%,
+      #000 100%
+    ),
+    linear-gradient(#000 0 0);
+  mask-image:
+    radial-gradient(
+      circle var(--widget-notch-radius) at 0 var(--widget-notch-y),
+      transparent 98%,
+      #000 100%
+    ),
+    radial-gradient(
+      circle var(--widget-notch-radius) at 100% var(--widget-notch-y),
+      transparent 98%,
+      #000 100%
+    ),
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+/* Inset hairline border like the die-cut outline of a punch-out card. The
+   parent mask also clips this line at the side notches. */
+.app.app--desktop::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: calc(var(--widget-radius) - 5px);
+  border: 1px solid rgb(23 36 28 / 10%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 65%);
+  pointer-events: none;
+  z-index: 15;
+}
+
+.app.app--desktop[data-maximized='true'] {
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Desktop widget windows are fixed-size cards with a titlebar, not scrolling
+   web pages. Keep the main area/workspace/tab panel filling the frame even
+   when the window is narrower than the browser's 920 px stacking breakpoint
+   (e.g. the 844 x 348 Compact window), and let overflow scroll inside main if
+   the user drags a window very small. Specificity beats the ≤920 px media
+   rules below. */
+.app.app--desktop .app-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.app.app--desktop .tab-panel,
+.app.app--desktop .workspace {
+  flex: 1;
+  min-height: 0;
+}
+
+.app.app--desktop[data-maximized='true']::after {
+  display: none;
+}
+
+.desktop-titlebar {
+  flex: none;
+  height: var(--titlebar-height);
+  margin: 0 -18px;
+  padding: 0 12px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  z-index: 20;
+  user-select: none;
+}
+
+.desktop-drag-zone {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 15px;
+  cursor: grab;
+}
+
+.desktop-drag-zone:active {
+  cursor: grabbing;
+}
+
+.desktop-grip {
+  flex: none;
+  width: 9px;
+  height: 13px;
+  opacity: 0.55;
+  background:
+    radial-gradient(circle, var(--faint) 1.1px, transparent 1.3px) 0 0 / 4.5px 4.5px;
+}
+
+.desktop-title-text {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.window-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.window-control {
+  width: 25px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.window-control:hover {
+  background: #e8f0e9;
+  color: var(--ink);
+}
+
+.window-control--close:hover {
+  background: #fdf1ef;
+  color: var(--danger);
+}
+
+.window-control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Invisible frameless-window resize targets (edge 4 px, corner 8 px). */
+.desktop-resize-handle {
+  position: absolute;
+  z-index: 40;
+}
+
+.desktop-resize-handle--north {
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 4px;
+  cursor: ns-resize;
+}
+
+.desktop-resize-handle--south {
+  bottom: 0;
+  left: 10px;
+  right: 10px;
+  height: 4px;
+  cursor: ns-resize;
+}
+
+.desktop-resize-handle--east {
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 4px;
+  cursor: ew-resize;
+}
+
+.desktop-resize-handle--west {
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 4px;
+  cursor: ew-resize;
+}
+
+.desktop-resize-handle--northeast,
+.desktop-resize-handle--northwest,
+.desktop-resize-handle--southeast,
+.desktop-resize-handle--southwest {
+  width: 8px;
+  height: 8px;
+}
+
+.desktop-resize-handle--northeast {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.desktop-resize-handle--northwest {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.desktop-resize-handle--southeast {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+}
+
+.desktop-resize-handle--southwest {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
 }
 
 .app-header {

@@ -29,6 +29,14 @@ import {
   type TaskBackend,
 } from './data/backend';
 import {
+  closeDesktopWindow,
+  minimizeDesktopWindow,
+  startDesktopWindowResize,
+  subscribeDesktopWindowMaximized,
+  toggleDesktopWindowMaximize,
+  type DesktopResizeDirection,
+} from './data/desktopWindow';
+import {
   // NOTE: the component file is deliberately not named `Heatmap.tsx`. Next to
   // `heatmap.ts` that differs only in casing, which breaks on Windows/macOS.
   ContributionHeatmap,
@@ -53,6 +61,10 @@ import { useDayNote } from './features/tasks/useDayNote';
 import { usePastDayTasks } from './features/tasks/usePastDayTasks';
 import { useTaskData } from './features/tasks/useTaskData';
 import { useToday } from './features/time/useToday';
+import {
+  DesktopResizeHandles,
+  DesktopTitlebar,
+} from './features/window/DesktopFrame';
 
 /** Reasonable navigation range for the heatmap; real limits come with sync. */
 const EARLIEST_YEAR = 2000;
@@ -160,6 +172,11 @@ interface AppProps {
 }
 
 export default function App({ backend = defaultBackend }: AppProps = {}) {
+  // Only the real Tauri shell uses the custom rounded desktop frame/titlebar
+  // (ADR 0008); browser dev, hosted PWA, token gate, and tests keep the plain
+  // page layout.
+  const isDesktopShell = backend.mode === 'local';
+  const [windowMaximized, setWindowMaximized] = useState(false);
   // Local calendar day, rolled over automatically at midnight (see useToday).
   const { todayIso, currentYear } = useToday();
 
@@ -322,6 +339,61 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     }
     void backend.setTaskPanelOpen(false).catch(() => undefined);
   }, [backend, restoreCompactWindowOnLaunch]);
+
+  // Mark the document for the desktop-only frameless transparent window styles
+  // and track maximize/restore state so the rounded frame/notches/handles adapt.
+  useEffect(() => {
+    document.documentElement.classList.toggle('desktop-shell', isDesktopShell);
+    return () => {
+      document.documentElement.classList.remove('desktop-shell');
+    };
+  }, [isDesktopShell]);
+
+  useEffect(() => {
+    if (!isDesktopShell) {
+      return;
+    }
+    let cancelled = false;
+    let dispose: () => void = () => undefined;
+    void subscribeDesktopWindowMaximized((maximized) => {
+      if (!cancelled) {
+        setWindowMaximized(maximized);
+      }
+    }).then((cleanup) => {
+      if (cancelled) {
+        cleanup();
+      } else {
+        dispose = cleanup;
+      }
+    });
+    return () => {
+      cancelled = true;
+      dispose();
+    };
+  }, [isDesktopShell]);
+
+  const handleWindowMinimize = useCallback(() => {
+    void minimizeDesktopWindow();
+  }, []);
+
+  const handleWindowToggleMaximize = useCallback(() => {
+    void toggleDesktopWindowMaximize().then((maximized) => {
+      if (maximized !== null) {
+        setWindowMaximized(maximized);
+      }
+    });
+  }, []);
+
+  const handleWindowClose = useCallback(() => {
+    void closeDesktopWindow();
+  }, []);
+
+  const handleWindowResizeStart = useCallback(
+    (direction: DesktopResizeDirection) => {
+      void startDesktopWindowResize(direction);
+    },
+    [],
+  );
 
   /** Open the panel (if needed), leaving Compact mode so it can show. Window resizing is cosmetic (ADR 0002). */
   const openPanel = useCallback(() => {
@@ -509,8 +581,16 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       );
   }
 
-  return (
-    <div className="app">
+  const content = (
+    <>
+      {isDesktopShell ? (
+        <DesktopTitlebar
+          maximized={windowMaximized}
+          onMinimize={handleWindowMinimize}
+          onToggleMaximize={handleWindowToggleMaximize}
+          onClose={handleWindowClose}
+        />
+      ) : null}
       <header className="app-header">
         <div className="brand">
           <BrandMark />
@@ -726,6 +806,29 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           )}
         </div>
       </main>
-    </div>
+    </>
   );
+
+  if (isDesktopShell) {
+    return (
+      <div
+        className="desktop-stage"
+        data-maximized={windowMaximized ? 'true' : undefined}
+      >
+        <div
+          className="app app--desktop"
+          data-desktop-shell="true"
+          data-maximized={windowMaximized ? 'true' : undefined}
+        >
+          <DesktopResizeHandles
+            disabled={windowMaximized}
+            onResizeStart={handleWindowResizeStart}
+          />
+          {content}
+        </div>
+      </div>
+    );
+  }
+
+  return <div className="app">{content}</div>;
 }

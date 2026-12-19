@@ -590,6 +590,47 @@ describe('<App /> heatmap size toggle', () => {
   });
 });
 
+describe('<App /> desktop shell frame', () => {
+  it('renders the custom titlebar and resize handles only for the Tauri/local backend', async () => {
+    const browserView = render(<App backend={wrapBackend()} />);
+    await screen.findByText('Nothing here yet.');
+    expect(document.querySelector('.desktop-stage')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Window controls' })).toBeNull();
+    expect(document.querySelector('.desktop-resize-handle')).toBeNull();
+    browserView.unmount();
+
+    const desktopBackend = wrapBackend({ mode: 'local' });
+    const desktopView = render(<App backend={desktopBackend} />);
+    await screen.findByText('Nothing here yet.');
+    expect(document.documentElement.classList.contains('desktop-shell')).toBe(true);
+    expect(desktopView.container.querySelector('.desktop-stage .app.app--desktop')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Window controls' })).toBeTruthy();
+    expect(
+      desktopView.container.querySelector('.desktop-drag-zone')?.getAttribute('data-tauri-drag-region'),
+    ).toBe('deep');
+    expect(
+      desktopView.container.querySelectorAll('.desktop-resize-handle'),
+    ).toHaveLength(8);
+    expect(
+      screen.getByRole('button', { name: 'Minimize window' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Maximize window' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close window' })).toBeTruthy();
+
+    // The controls are safe no-ops outside the real Tauri runtime (jsdom tests).
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Maximize window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close window' }));
+    // Header controls still work inside the custom frame.
+    expect(headerQueries().getByRole('tab', { name: 'Tasks' })).toBeTruthy();
+    expect(headerQueries().getByRole('button', { name: 'Large' })).toBeTruthy();
+    desktopView.unmount();
+    expect(document.documentElement.classList.contains('desktop-shell')).toBe(false);
+  });
+});
+
 describe('<App /> layout persistence', () => {
   it('remembers Compact and restores its compact window and panel memory on relaunch', async () => {
     const first = wrapBackend();

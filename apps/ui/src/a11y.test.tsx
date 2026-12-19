@@ -117,4 +117,14 @@ describe('accessibility (axe-core, jsdom)', () => {
 
     await expectNoAxeViolations(document.body);
   }, 60_000);
+
+  it('has no axe violations in the desktop widget frame with titlebar and window controls', async () => {
+    const backend = { ...createDemoBackend(), mode: 'local' as const };
+    render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+    expect(document.querySelector('.app.app--desktop')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Window controls' })).toBeTruthy();
+
+    await expectNoAxeViolations(document.body);
+  }, 60_000);
 });

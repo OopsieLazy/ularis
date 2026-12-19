@@ -18,15 +18,19 @@ use tabular_core::{CoreError, Database, DayNote, DaySummary, Routine, RoutineHea
 use tauri::{Manager, State};
 use uuid::Uuid;
 
-/// Inner window size when the day panel is hidden: the original compact
-/// heatmap-only window (must match `tauri.conf.json`'s minimum design intent).
-const WINDOW_COMPACT: (f64, f64) = (820.0, 304.0);
+/// Outer logical window size for the compact heatmap-only layout. Since the
+/// frameless transparent widget frame (ADR 0008) adds 12 px transparent shadow
+/// margin on every side plus a 28 px custom title rail, 844 x 348 leaves the
+/// inner app content at the approved 820 x 304 (the browser/compact design
+/// size). Must match `tauri.conf.json`'s initial with-panel size minus the
+/// panel delta.
+const WINDOW_COMPACT: (f64, f64) = (844.0, 348.0);
 
-/// Inner window size when the day panel is open. Also the launch default so the
-/// window never has to jump on startup. Milestone 2 raised the height from 340
-/// to 420 so the task list and the collapsible daily-note editor both have room
-/// (ADR 0003). Must match `tauri.conf.json`.
-const WINDOW_WITH_PANEL: (f64, f64) = (1140.0, 420.0);
+/// Outer logical window size when the day panel is open (launch default).
+/// Includes 24 px shadow margins + the 28 px custom title rail so the app's
+/// content layout keeps the approved 1140 x 420 working area (ADR 0003/0008).
+/// Must match `tauri.conf.json`'s default width/height.
+const WINDOW_WITH_PANEL: (f64, f64) = (1164.0, 464.0);
 
 /// Shared application state managed by Tauri.
 ///
