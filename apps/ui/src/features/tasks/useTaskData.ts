@@ -48,6 +48,11 @@ export interface TaskData {
   updateTaskTitle: (id: string, title: string) => Promise<boolean>;
   deleteTask: (task: Task) => Promise<void>;
   undoDelete: () => Promise<void>;
+  /**
+   * Re-fetch today's tasks and replace the in-memory list. Used after routine
+   * create/rename/archive so Today immediately shows the new/changed occurrences.
+   */
+  refreshTasks: () => Promise<void>;
 }
 
 /** Shared empty list so "not loaded" renders do not allocate a new array. */
@@ -393,6 +398,23 @@ export function useTaskData(
   const dismissError = useCallback(() => setError(null), []);
   const reportError = useCallback((message: string) => setError(message), []);
 
+  const refreshTasks = useCallback(async (): Promise<void> => {
+    try {
+      const loaded = await backend.listTasks(todayIso);
+      setTasksState({
+        backend,
+        date: todayIso,
+        tasks: sortTasks(loaded),
+        loaded: true,
+      });
+      setError(null);
+    } catch (refreshError: unknown) {
+      setError(
+        toUserMessage(refreshError, 'Could not refresh today’s tasks.'),
+      );
+    }
+  }, [backend, todayIso]);
+
   return {
     tasks,
     tasksLoaded,
@@ -407,5 +429,6 @@ export function useTaskData(
     updateTaskTitle,
     deleteTask,
     undoDelete,
+    refreshTasks,
   };
 }

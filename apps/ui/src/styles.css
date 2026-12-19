@@ -47,6 +47,10 @@
   --gap: 3px;
   --weekday-width: 24px;
 
+  /* Compact per-routine consistency grid (7 tasks wide fits two cards/row). */
+  --routine-cell: 7px;
+  --routine-gap: 2px;
+
   --panel-width: 300px;
   --radius-card: 16px;
 }
@@ -177,6 +181,10 @@ input {
   align-items: center;
   gap: 8px;
   flex: none;
+  /* On narrow phones the three controls (tabs, year, Today) can exceed the
+     viewport once touch-sized; allow the group to wrap instead of widening
+     the page. */
+  max-width: 100%;
 }
 
 /* Shown ONLY when the in-memory browser demo is active (never on desktop,
@@ -1252,6 +1260,733 @@ input {
 }
 
 /* --------------------------------------------------------------------------
+   Header view tabs (Overview / Tasks) + tab panels
+   -------------------------------------------------------------------------- */
+
+.view-tabs {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(23 36 28 / 5%);
+}
+
+.view-tab {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.view-tab:hover {
+  background: #f2f7f3;
+  color: var(--ink);
+}
+
+.view-tab[aria-selected='true'] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.view-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --------------------------------------------------------------------------
+   Daily task consistency board (Tasks tab)
+   -------------------------------------------------------------------------- */
+
+.consistency-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 16px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(23 36 28 / 4%),
+    0 12px 28px -20px rgb(23 36 28 / 28%);
+}
+
+.consistency-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
+.consistency-heading {
+  min-width: 0;
+}
+
+.consistency-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.consistency-heading p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.routine-add {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(330px, 100%);
+}
+
+.routine-add-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid #cfdcd2;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.routine-add-input::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.routine-add-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 14%);
+}
+
+.routine-add-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.routine-add-button:hover:not(:disabled) {
+  background: #22382b;
+}
+
+.routine-add-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.routine-add-button:focus-visible,
+.routine-action:focus-visible,
+.routine-confirm-yes:focus-visible,
+.routine-confirm-no:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.board-loading {
+  margin: 8px 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.board-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 20px;
+  border: 1px dashed #d5e0d6;
+  border-radius: 12px;
+  background: #fafcfa;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.board-empty strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.board-empty span {
+  max-width: 470px;
+}
+
+.routine-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+  padding-right: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d4c9 transparent;
+}
+
+.routine-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 11px 13px 9px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(23 36 28 / 3%);
+}
+
+.routine-card.is-archived {
+  background: #fafbfa;
+}
+
+.routine-card.is-archived .routine-title,
+.routine-card.is-archived .routine-stats dd {
+  color: var(--muted);
+}
+
+.routine-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.routine-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.routine-archived-badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid #d6dfd7;
+  border-radius: 999px;
+  background: #eef2ee;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.routine-meta {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 10.8px;
+  line-height: 1.3;
+}
+
+.routine-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -3px -3px 0 0;
+}
+
+.routine-action {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.routine-action:hover {
+  background: #eef4ef;
+  color: var(--ink);
+}
+
+.routine-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.routine-edit-input {
+  flex: 1;
+  min-width: 0;
+  height: 27px;
+  padding: 0 7px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 12%);
+}
+
+.routine-edit-input:focus {
+  outline: none;
+}
+
+.routine-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  border: 1px solid #efdcc0;
+  border-radius: 9px;
+  background: #fbf5e9;
+  color: #6d531e;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.routine-confirm-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.routine-confirm-yes,
+.routine-confirm-no {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 10.8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.routine-confirm-yes {
+  background: #7a4a17;
+  color: #ffffff;
+}
+
+.routine-confirm-no {
+  background: rgb(122 74 23 / 10%);
+  color: #6d4618;
+}
+
+.routine-confirm-yes:disabled,
+.routine-confirm-no:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.routine-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.routine-stats > div {
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: #f6f9f6;
+}
+
+.routine-stats dt {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.routine-stats dd {
+  margin: 1px 0 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.routine-stat-sub {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+/* Compact consistency grid inside a routine card (7px cells; 53/54 weeks fit
+   a two-column card at 1140 px, and scroll inside the card on narrower screens). */
+.routine-heatmap {
+  min-width: 0;
+}
+
+.routine-heatmap-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 1px 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d4c9 transparent;
+}
+
+.routine-heatmap-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: max-content;
+}
+
+.routine-heatmap-months {
+  display: grid;
+  column-gap: var(--routine-gap);
+  height: 10px;
+  color: var(--faint);
+  font-size: 8px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.routine-heatmap-months span {
+  grid-row: 1;
+  width: max-content;
+  white-space: nowrap;
+}
+
+.routine-heatmap-weeks {
+  display: flex;
+  gap: var(--routine-gap);
+}
+
+.routine-heatmap-week {
+  display: grid;
+  grid-template-rows: repeat(7, var(--routine-cell));
+  row-gap: var(--routine-gap);
+  flex: none;
+}
+
+.routine-cell {
+  display: block;
+  width: var(--routine-cell);
+  height: var(--routine-cell);
+  border-radius: 2px;
+  background: transparent;
+}
+
+.routine-cell.is-done {
+  background: var(--heat-4);
+}
+
+.routine-cell.is-done-today {
+  position: relative;
+  z-index: 1;
+  border-radius: 2.5px;
+  background: var(--heat-4);
+  outline: 1.25px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.routine-cell.is-missed {
+  background: var(--heat-0);
+}
+
+.routine-cell.is-today {
+  position: relative;
+  z-index: 1;
+  border-radius: 2.5px;
+  background: var(--heat-0);
+  outline: 1.25px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.routine-cell.is-future {
+  background: #f7f9f7;
+  box-shadow: inset 0 0 0 1px #e1e9e2;
+}
+
+.routine-cell.is-off {
+  background: transparent;
+}
+
+/* "Daily" pill on routine occurrences in Today's task list. */
+.routine-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid #c3dcc8;
+  border-radius: 999px;
+  background: #e7f2e9;
+  color: var(--accent-strong);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.35;
+  text-decoration: none !important;
+  text-transform: uppercase;
+}
+
+.routine-badge--inline {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+.task-title--routine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+}
+
+.task-title--routine:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.task-title--routine .task-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-row.is-complete .task-title--routine {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.task-row.is-complete .task-title--routine .task-title-text {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: #9ab0a1;
+  text-decoration-skip-ink: none;
+}
+
+.task-row.is-complete .task-title--routine:hover {
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   Hosted-access token gate (Root.tsx)
+   -------------------------------------------------------------------------- */
+
+.gate-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.gate-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(400px, 100%);
+  padding: 22px 22px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(23 36 28 / 4%),
+    0 18px 38px -24px rgb(23 36 28 / 34%);
+}
+
+.gate-brand {
+  display: grid;
+  grid-template-columns: repeat(3, 9px);
+  gap: 2px;
+  width: max-content;
+}
+
+.gate-brand span {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.gate-brand span[data-level='0'] {
+  background: var(--heat-0);
+}
+.gate-brand span[data-level='1'] {
+  background: var(--heat-1);
+}
+.gate-brand span[data-level='2'] {
+  background: var(--heat-2);
+}
+.gate-brand span[data-level='3'] {
+  background: var(--heat-3);
+}
+.gate-brand span[data-level='4'] {
+  background: var(--heat-4);
+}
+
+.gate-card h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.gate-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.gate-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.gate-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid #cfdcd2;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.gate-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 14%);
+}
+
+.gate-button {
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.gate-button:hover:not(:disabled) {
+  background: #22382b;
+}
+
+.gate-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.gate-button--wide {
+  width: 100%;
+}
+
+.gate-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gate-hint {
+  margin: 0;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.gate-error {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid #efc9c4;
+  border-radius: 9px;
+  background: #fdf1ef;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------------------
    Narrow windows and phones
    -------------------------------------------------------------------------- */
 
@@ -1269,6 +2004,21 @@ input {
 
   .workspace--panel-open .task-panel {
     height: 380px;
+  }
+
+  /* Consistency board stacks into a single card column and lets the page grow. */
+  .tab-panel,
+  .consistency-board {
+    flex: initial;
+  }
+
+  .consistency-board {
+    min-height: 320px;
+  }
+
+  .routine-grid {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: visible;
   }
 }
 
@@ -1320,6 +2070,36 @@ input {
 
   .heatmap-tooltip strong {
     font-size: 11px;
+  }
+
+  .view-tab {
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  /* Fit the whole year's routine grid into a phone card (53–54 weeks × 5 px
+     ≈ 265–270 px) instead of hiding months behind a horizontal scroller. */
+  :root {
+    --routine-cell: 4px;
+    --routine-gap: 1px;
+  }
+
+  .routine-heatmap-months {
+    height: 8px;
+    font-size: 6.5px;
+  }
+
+  .routine-stats dt {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .consistency-board {
+    padding: 12px 10px 10px;
+  }
+
+  .routine-add {
+    width: 100%;
   }
 }
 
@@ -1397,6 +2177,38 @@ input {
   .note-retry {
     min-height: 36px;
     padding: 6px 10px;
+  }
+
+  .view-tab {
+    height: 36px;
+    padding: 0 13px;
+  }
+
+  .routine-add-input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .routine-add-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .routine-action {
+    width: 38px;
+    height: 38px;
+  }
+
+  .routine-confirm-yes,
+  .routine-confirm-no {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .gate-input,
+  .gate-button {
+    height: 44px;
+    font-size: 16px;
   }
 }
 

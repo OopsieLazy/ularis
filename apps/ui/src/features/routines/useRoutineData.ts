@@ -1,0 +1,154 @@
+/**
+ * useRoutineData — loads the per-routine consistency board and owns routine
+ * mutations (add, rename, archive) for the Tasks tab.
+ *
+ * - Loads only while the Tasks tab is active (`enabled`), so opening the app on
+ *   Overview costs no routine queries and desktop startup work stays flat.
+ * - State is keyed by `{ backend, year, today }`; switching year or rolling
+ *   over midnight shows a loading state instead of the previous key's cards.
+ * - Mutations wait for the backend, then re-fetch the board before resolving so
+ *   the caller knows the UI is up to date (and can refresh Today's task list).
+ * - All errors are user-safe strings surfaced through the shared error banner.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { toUserMessage } from '../../data/backend';
+import type { RoutineHeatmap, TaskBackend } from '../../data/types';
+
+interface RoutineState {
+  backend: TaskBackend;
+  year: number;
+  today: string;
+  items: RoutineHeatmap[];
+}
+
+export interface RoutineData {
+  /** `null` until the active key has loaded. */
+  items: RoutineHeatmap[] | null;
+  addRoutine: (title: string) => Promise<boolean>;
+  renameRoutine: (id: string, title: string) => Promise<boolean>;
+  archiveRoutine: (id: string) => Promise<boolean>;
+}
+
+export function useRoutineData(
+  backend: TaskBackend,
+  year: number,
+  todayIso: string,
+  enabled: boolean,
+  reportError: (message: string) => void,
+): RoutineData {
+  const [state, setState] = useState<RoutineState | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const matches =
+    state &&
+    state.backend === backend &&
+    state.year === year &&
+    state.today === todayIso
+      ? state
+      : null;
+
+  // Initial load for the active key. State is only set inside async callbacks.
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    let cancelled = false;
+    backend
+      .listRoutineHeatmaps({ year, today: todayIso })
+      .then((items) => {
+        if (!cancelled) {
+          setState({ backend, year, today: todayIso, items });
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setState({ backend, year, today: todayIso, items: [] });
+          reportError(
+            toUserMessage(loadError, 'Could not load task consistency.'),
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [backend, year, todayIso, enabled, reloadToken, reportError]);
+
+  /**
+   * Re-fetch the board and wait for it. Used after a successful mutation so
+   * callers can sequence `refreshTasks()` from `useTaskData` afterwards.
+   */
+  const reload = useCallback(async (): Promise<boolean> => {
+    try {
+      const items = await backend.listRoutineHeatmaps({ year, today: todayIso });
+      setState({ backend, year, today: todayIso, items });
+      return true;
+    } catch (loadError: unknown) {
+      reportError(
+        toUserMessage(loadError, 'Could not reload task consistency.'),
+      );
+      setReloadToken((token) => token + 1);
+      return false;
+    }
+  }, [backend, reportError, todayIso, year]);
+
+  const addRoutine = useCallback(
+    async (title: string): Promise<boolean> => {
+      const trimmed = title.trim();
+      if (!trimmed) {
+        reportError('Task title cannot be empty.');
+        return false;
+      }
+      try {
+        await backend.createRoutine({ title: trimmed, startDate: todayIso });
+        await reload();
+        return true;
+      } catch (addError: unknown) {
+        reportError(toUserMessage(addError, 'Could not add that daily task.'));
+        return false;
+      }
+    },
+    [backend, reload, reportError, todayIso],
+  );
+
+  const renameRoutine = useCallback(
+    async (id: string, rawTitle: string): Promise<boolean> => {
+      const trimmed = rawTitle.trim();
+      if (!trimmed) {
+        reportError('Task title cannot be empty.');
+        return false;
+      }
+      try {
+        await backend.renameRoutine({ id, title: trimmed });
+        await reload();
+        return true;
+      } catch (renameError: unknown) {
+        reportError(toUserMessage(renameError, 'Could not rename that task.'));
+        return false;
+      }
+    },
+    [backend, reload, reportError],
+  );
+
+  const archiveRoutine = useCallback(
+    async (id: string): Promise<boolean> => {
+      try {
+        await backend.archiveRoutine({ id, onDate: todayIso });
+        await reload();
+        return true;
+      } catch (archiveError: unknown) {
+        reportError(
+          toUserMessage(archiveError, 'Could not archive that task.'),
+        );
+        return false;
+      }
+    },
+    [backend, reload, reportError, todayIso],
+  );
+
+  return {
+    items: matches ? matches.items : null,
+    addRoutine,
+    renameRoutine,
+    archiveRoutine,
+  };
+}

@@ -1,0 +1,259 @@
+/**
+ * Hosted backend adapter: implements `TaskBackend` over the self-hosted
+ * server's `/api/v1` JSON API (Axum + shared `tabular-core`).
+ *
+ * Transport details:
+ * - All requests are same-origin `fetch` calls; no third-party origins.
+ * - When the server requires authentication, the access token is stored in
+ *   this browser's `localStorage` (`tabular.authToken`) and sent as
+ *   `Authorization: Bearer <token>` on every API request. It never leaves this
+ *   browser except to the Tabular server you entered it for.
+ * - Server errors use the same `{ code, message }` shape as the desktop's
+ *   `CommandError`, so `toBackendError` produces identical user-facing messages.
+ * - `fetchServerAuthInfo` and `checkToken` are used by `Root.tsx`'s token gate
+ *   before the main app mounts.
+ */
+import { BackendError, toBackendError } from './errors';
+import type {
+  CreateRoutineInput,
+  CreateTaskInput,
+  DayNote,
+  DaySummary,
+  RenameRoutineInput,
+  Routine,
+  RoutineHeatmap,
+  Task,
+  TaskBackend,
+  UpdateTaskInput,
+} from './types';
+
+const API_BASE = '/api/v1';
+const TOKEN_STORAGE_KEY = 'tabular.authToken';
+
+/** Read the saved access token from this browser, or `null` when absent. */
+export function getStoredToken(): string | null {
+  try {
+    const value = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+    return value && value.trim() ? value : null;
+  } catch {
+    // Storage can be disabled (private mode, hardened browser); treat as none.
+    return null;
+  }
+}
+
+/** Persist an access token in this browser only. */
+export function storeToken(token: string): void {
+  try {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+  } catch {
+    throw new BackendError(
+      'storage',
+      'This browser blocked local storage, so the access token could not be remembered. Allow site data for this page, then try again.',
+    );
+  }
+}
+
+/** Remove the saved access token (for example if it was rotated). */
+export function clearStoredToken(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Nothing to clear when storage is unavailable/disabled.
+  }
+}
+
+/** Public server info used before authentication to decide about the token gate. */
+export interface ServerAuthInfo {
+  authRequired: boolean;
+}
+
+/** Read `/api/v1/health` (unauthenticated) to learn whether a token is needed. */
+export async function fetchServerAuthInfo(): Promise<ServerAuthInfo> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/health`, {
+      headers: { Accept: 'application/json' },
+    });
+  } catch {
+    throw new BackendError(
+      'network',
+      'Could not reach the Tabular server. Check that it is running, then try again.',
+    );
+  }
+  if (!response.ok) {
+    throw new BackendError(
+      'network',
+      'The Tabular server answered unexpectedly. Check that it is running and up to date.',
+    );
+  }
+  let payload: { authRequired?: unknown };
+  try {
+    payload = (await response.json()) as { authRequired?: unknown };
+  } catch {
+    throw new BackendError(
+      'network',
+      'The Tabular server answered unexpectedly. Check that it is running and up to date.',
+    );
+  }
+  return { authRequired: payload.authRequired === true };
+}
+
+/**
+ * Validate a candidate token against the protected `/auth/check` endpoint.
+ * Returns `true` only for a 2xx response; wrong tokens resolve to `false`.
+ * Network failures throw a BackendError so the gate can show a retry message.
+ */
+export async function checkToken(token: string): Promise<boolean> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/auth/check`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token.trim()}` },
+    });
+  } catch {
+    throw new BackendError(
+      'network',
+      'Could not reach the Tabular server. Check that it is running, then try again.',
+    );
+  }
+  return response.ok;
+}
+
+/** Strip `undefined` so callers can omit optional fields cleanly. */
+function jsonBody(value: unknown): string {
+  return JSON.stringify(value);
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+  if (init.body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const token = getStoredToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  } catch {
+    throw new BackendError(
+      'network',
+      'Could not reach the Tabular server. Your change was not saved. Check the connection and try again.',
+    );
+  }
+
+  if (!response.ok) {
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      // Non-JSON error body (proxy error page, etc.); fall back to a safe text.
+    }
+    if (response.status === 401) {
+      // The token was rotated/removed on the server: forget it so the next
+      // reload shows the token gate instead of repeating 401 errors.
+      clearStoredToken();
+      throw new BackendError(
+        'unauthorized',
+        'Access denied. Reload the page and enter your access token again.',
+      );
+    }
+    if (response.status === 429) {
+      throw toBackendError(
+        payload,
+        'Too many attempts. Wait a minute and try again.',
+      );
+    }
+    throw toBackendError(
+      payload,
+      `The Tabular server could not complete that request (HTTP ${response.status}).`,
+    );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return (await response.json()) as T;
+}
+
+/** Create the hosted HTTP transport (web/PWA production builds). */
+export function createHttpBackend(): TaskBackend {
+  return {
+    mode: 'http',
+
+    listTasks: (date: string): Promise<Task[]> =>
+      request(`/tasks?date=${encodeURIComponent(date)}`),
+
+    listDaySummaries: (year: number): Promise<DaySummary[]> =>
+      request(`/days?year=${encodeURIComponent(String(year))}`),
+
+    createTask: (input: CreateTaskInput): Promise<Task> =>
+      request('/tasks', {
+        method: 'POST',
+        body: jsonBody({
+          title: input.title,
+          notes: input.notes ?? '',
+          taskDate: input.taskDate,
+        }),
+      }),
+
+    updateTask: (input: UpdateTaskInput): Promise<Task> =>
+      request(`/tasks/${encodeURIComponent(input.id)}`, {
+        method: 'PATCH',
+        body: jsonBody({
+          title: input.title,
+          notes: input.notes ?? null,
+        }),
+      }),
+
+    toggleTask: (id: string): Promise<Task> =>
+      request(`/tasks/${encodeURIComponent(id)}/toggle`, { method: 'POST' }),
+
+    deleteTask: (id: string): Promise<void> =>
+      request(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+    restoreTask: (id: string): Promise<Task> =>
+      request(`/tasks/${encodeURIComponent(id)}/restore`, { method: 'POST' }),
+
+    getDayNote: (date: string): Promise<DayNote | null> =>
+      request(`/notes/${encodeURIComponent(date)}`),
+
+    saveDayNote: (date: string, body: string): Promise<DayNote | null> =>
+      request(`/notes/${encodeURIComponent(date)}`, {
+        method: 'PUT',
+        body: jsonBody({ body }),
+      }),
+
+    listRoutineHeatmaps: (input: {
+      year: number;
+      today: string;
+    }): Promise<RoutineHeatmap[]> =>
+      request(
+        `/routines?year=${encodeURIComponent(String(input.year))}&today=${encodeURIComponent(input.today)}`,
+      ),
+
+    createRoutine: (input: CreateRoutineInput): Promise<Routine> =>
+      request('/routines', {
+        method: 'POST',
+        body: jsonBody({ title: input.title, startDate: input.startDate }),
+      }),
+
+    renameRoutine: (input: RenameRoutineInput): Promise<Routine> =>
+      request(`/routines/${encodeURIComponent(input.id)}`, {
+        method: 'PATCH',
+        body: jsonBody({ title: input.title }),
+      }),
+
+    archiveRoutine: (input: { id: string; onDate: string }): Promise<Routine> =>
+      request(`/routines/${encodeURIComponent(input.id)}/archive`, {
+        method: 'POST',
+        body: jsonBody({ onDate: input.onDate }),
+      }),
+
+    async setTaskPanelOpen(): Promise<void> {
+      // Window sizing is a desktop-shell concern; the browser layout is fluid.
+    },
+  };
+}

@@ -18,6 +18,8 @@ export interface Task {
   notes: string;
   taskDate: string;
   completedAt: string | null;
+  /** Set when this task is a scheduled occurrence of a daily routine. */
+  routineId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +46,56 @@ export interface DayNote {
 /** Maximum daily-note length, mirroring `DAY_NOTE_MAX_CHARS` in core. */
 export const DAY_NOTE_MAX_CHARS = 10_000;
 
+/** A daily recurring task definition. Mirrors `Routine` in core. */
+export interface Routine {
+  id: string;
+  title: string;
+  /** First local day scheduled (inclusive), `YYYY-MM-DD`. */
+  startDate: string;
+  /** First local day no longer scheduled (exclusive); `null` while active. */
+  archivedOn: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Consistency aggregates for one routine, computed in core. */
+export interface RoutineStats {
+  scheduledDays: number;
+  completedDays: number;
+  consistencyPercent: number;
+  currentStreak: number;
+  bestStreak: number;
+  last30ScheduledDays: number;
+  last30CompletedDays: number;
+}
+
+/** One calendar day in a routine's consistency grid. */
+export interface RoutineDay {
+  date: string;
+  scheduled: boolean;
+  completed: boolean;
+}
+
+/** A routine with its consistency grid for one year and all-time stats. */
+export interface RoutineHeatmap {
+  routine: Routine;
+  year: number;
+  days: RoutineDay[];
+  stats: RoutineStats;
+}
+
+/** Arguments for creating a daily routine (the UI passes today as startDate). */
+export interface CreateRoutineInput {
+  title: string;
+  startDate: string;
+}
+
+/** Arguments for renaming a routine (updates its occurrences' titles too). */
+export interface RenameRoutineInput {
+  id: string;
+  title: string;
+}
+
 /** Arguments for creating a task. `notes` is optional. */
 export interface CreateTaskInput {
   title: string;
@@ -58,8 +110,12 @@ export interface UpdateTaskInput {
   notes?: string;
 }
 
-/** `local` = real desktop storage; `demo` = in-memory browser preview (not saved). */
-export type BackendMode = 'local' | 'demo';
+/**
+ * `local` = real desktop storage (Tauri IPC);
+ * `http` = hosted server `/api/v1` (web/PWA);
+ * `demo` = in-memory browser preview for dev/tests (not saved).
+ */
+export type BackendMode = 'local' | 'http' | 'demo';
 
 /**
  * The single boundary between React and the Rust core.
@@ -88,9 +144,17 @@ export interface TaskBackend {
    * stored note is returned. Bodies over `DAY_NOTE_MAX_CHARS` are rejected.
    */
   saveDayNote(date: string, body: string): Promise<DayNote | null>;
+  /** Consistency grids + all-time stats for every non-deleted routine. */
+  listRoutineHeatmaps(input: { year: number; today: string }): Promise<RoutineHeatmap[]>;
+  /** Create a daily routine (and its first day's occurrence). */
+  createRoutine(input: CreateRoutineInput): Promise<Routine>;
+  /** Rename a routine and every non-deleted occurrence of it. */
+  renameRoutine(input: RenameRoutineInput): Promise<Routine>;
+  /** Permanently stop a routine from `onDate` onward; history is kept. */
+  archiveRoutine(input: { id: string; onDate: string }): Promise<Routine>;
   /**
    * Tell the desktop shell to widen/narrow its window for the day panel.
-   * A no-op in the browser demo.
+   * A no-op in the browser demo and harmless in the HTTP adapter.
    */
   setTaskPanelOpen(open: boolean): Promise<void>;
 }

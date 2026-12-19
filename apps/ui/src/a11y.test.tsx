@@ -6,12 +6,12 @@
  * here and is disabled. Text contrast is verified with measured WCAG ratios in
  * `docs/ux.md`; keyboard behaviour is covered by App/ContributionHeatmap tests.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import App from './App';
 import { createDemoBackend } from './data/demoBackend';
-import { formatReadableDate, toLocalIsoDate } from './features/heatmap/heatmap';
+import { addDaysIso, formatReadableDate, toLocalIsoDate } from './features/heatmap/heatmap';
 
 async function expectNoAxeViolations(container: HTMLElement): Promise<void> {
   const results = await axe.run(container, {
@@ -85,6 +85,35 @@ describe('accessibility (axe-core, jsdom)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Daily note/i }));
     expect(await screen.findByLabelText(`Daily note for ${formatReadableDate(pastDate)}`)).toBeTruthy();
+
+    await expectNoAxeViolations(document.body);
+  }, 60_000);
+
+  it('has no axe violations in the Tasks consistency view with routine cards', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const backend = createDemoBackend();
+    const start = addDaysIso(todayIso, -3);
+    if (!start) {
+      throw new Error('start date');
+    }
+    const routine = await backend.createRoutine({ title: 'Exercise', startDate: start });
+    for (const offset of [-3, -2, -1]) {
+      const date = addDaysIso(todayIso, offset);
+      if (!date) {
+        continue;
+      }
+      const tasks = await backend.listTasks(date);
+      const occurrence = tasks.find((task) => task.routineId === routine.id);
+      if (occurrence) {
+        await backend.toggleTask(occurrence.id);
+      }
+    }
+
+    render(<App backend={backend} />);
+    const todayPanel = screen.getByRole('complementary', { name: 'Today' });
+    expect(await within(todayPanel).findByText('Exercise')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Exercise' })).toBeTruthy();
 
     await expectNoAxeViolations(document.body);
   }, 60_000);

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
+import Root from './Root';
+import { isTauriRuntime } from './data/tauriBackend';
 import './styles.css';
 
 // Fail loudly during development if index.html ever loses its mount point.
@@ -11,6 +12,22 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 );
+
+// Register the PWA service worker in production browser builds only. Tauri
+// embeds its own assets and does not use a service worker; Vite dev skips it so
+// hot reload is never served stale files.
+if (
+  import.meta.env.PROD &&
+  !isTauriRuntime() &&
+  'serviceWorker' in navigator
+) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Registration failures (for example plain HTTP on a LAN IP) simply mean
+      // the app runs online without offline shell caching.
+    });
+  });
+}

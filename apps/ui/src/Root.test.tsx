@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { clearStoredToken, getStoredToken, storeToken } from './data/httpBackend';
+import Root from './Root';
+
+vi.mock('./App', () => ({
+  default: () => 'app-mounted',
+}));
+
+// Root decides whether to show its token gate from `backend.mode`. Mock just
+// the backend selector so Root exercises the real HTTP auth helpers + fetch.
+vi.mock('./data/backend', () => ({
+  createBackend: () => ({ mode: 'http' }),
+  toUserMessage: (error: unknown, fallback: string) =>
+    error instanceof Error && error.message.trim() ? error.message : fallback,
+}));
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  clearStoredToken();
+  fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  clearStoredToken();
+  vi.unstubAllGlobals();
+});
+
+describe('Root token gate', () => {
+  it('mounts the app directly when the server reports no auth required', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: false }));
+    render(<Root />);
+
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/v1/health');
+  });
+
+  it('asks for a token when required, rejects a wrong one, and unlocks with the right one', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: true }))
+      .mockResolvedValueOnce(jsonResponse({ code: 'unauthorized', message: 'No' }, 401))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+    render(<Root />);
+    expect(await screen.findByText(/This server is protected/)).toBeTruthy();
+    expect(screen.queryByText('app-mounted')).toBeNull();
+
+    const input = screen.getByLabelText('Access token') as HTMLInputElement;
+    const submit = screen.getByRole('button', { name: 'Unlock' }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    fireEvent.change(input, { target: { value: 'wrong-token' } });
+    fireEvent.click(submit);
+    expect(
+      await screen.findByText('That access token was not accepted. Check it and try again.'),
+    ).toBeTruthy();
+    expect(getStoredToken()).toBeNull();
+    expect(screen.queryByText('app-mounted')).toBeNull();
+
+    fireEvent.change(input, { target: { value: '  correct-token-123  ' } });
+    fireEvent.click(submit);
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(getStoredToken()).toBe('correct-token-123');
+    expect(String(fetchMock.mock.calls[2]?.[0])).toBe('/api/v1/auth/check');
+  });
+
+  it('validates a saved token and returns to the gate if the server rotated it', async () => {
+    storeToken('stale-token-123456');
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: true }))
+      .mockResolvedValueOnce(jsonResponse({ code: 'unauthorized', message: 'No' }, 401));
+
+    render(<Root />);
+    expect(
+      await screen.findByText(/Your saved access token is no longer accepted/),
+    ).toBeTruthy();
+    expect(getStoredToken()).toBeNull();
+    expect(screen.getByLabelText('Access token')).toBeTruthy();
+    expect(screen.queryByText('app-mounted')).toBeNull();
+  });
+
+  it('skips the gate when a saved token is still valid', async () => {
+    storeToken('valid-token-123456');
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: true }))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+    render(<Root />);
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a retry when the server is unreachable', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: false }));
+
+    render(<Root />);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Could not reach the Tabular server',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByText('app-mounted')).toBeTruthy());
+  });
+});

@@ -1,0 +1,281 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BackendError } from './errors';
+import {
+  checkToken,
+  clearStoredToken,
+  createHttpBackend,
+  fetchServerAuthInfo,
+  getStoredToken,
+  storeToken,
+} from './httpBackend';
+import type { DayNote, Routine, RoutineHeatmap, Task } from './types';
+
+const DATE = '2026-12-18';
+
+const sampleTask: Task = {
+  id: '0193a5b0-0000-7000-8000-000000000001',
+  title: 'HTTP task',
+  notes: '',
+  taskDate: DATE,
+  completedAt: null,
+  routineId: null,
+  createdAt: '2026-12-18T08:00:00.000Z',
+  updatedAt: '2026-12-18T08:00:00.000Z',
+};
+
+const sampleNote: DayNote = {
+  date: DATE,
+  body: 'A note',
+  createdAt: '2026-12-18T08:00:00.000Z',
+  updatedAt: '2026-12-18T08:00:00.000Z',
+};
+
+const sampleRoutine: Routine = {
+  id: '0193a5b0-0000-7000-8000-000000000002',
+  title: 'Exercise',
+  startDate: DATE,
+  archivedOn: null,
+  createdAt: '2026-12-18T08:00:00.000Z',
+  updatedAt: '2026-12-18T08:00:00.000Z',
+};
+
+const sampleHeatmap: RoutineHeatmap = {
+  routine: sampleRoutine,
+  year: 2026,
+  days: [{ date: DATE, scheduled: true, completed: false }],
+  stats: {
+    scheduledDays: 1,
+    completedDays: 0,
+    consistencyPercent: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    last30ScheduledDays: 1,
+    last30CompletedDays: 0,
+  },
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function emptyResponse(status = 204): Response {
+  return new Response(null, { status });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  clearStoredToken();
+  fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  clearStoredToken();
+  vi.unstubAllGlobals();
+});
+
+function lastCall(): { url: string; init: RequestInit; headers: Headers } {
+  const calls = fetchMock.mock.calls;
+  const [url, init] = calls[calls.length - 1] as [string, RequestInit];
+  return { url, init, headers: new Headers(init.headers) };
+}
+
+describe('httpBackend task, note, and routine mapping', () => {
+  it('sends same-origin requests with a bearer token only when one is stored', async () => {
+    const backend = createHttpBackend();
+    expect(backend.mode).toBe('http');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse([sampleTask]));
+    const withoutToken = await backend.listTasks(DATE);
+    expect(withoutToken).toEqual([sampleTask]);
+    expect(lastCall().url).toBe('/api/v1/tasks?date=2026-12-18');
+    expect(lastCall().init.method).toBeUndefined();
+    expect(lastCall().headers.get('Accept')).toBe('application/json');
+    expect(lastCall().headers.has('Authorization')).toBe(false);
+
+    storeToken('  super-secret-token  ');
+    expect(getStoredToken()).toBe('super-secret-token');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse([sampleTask]));
+    await backend.listTasks(DATE);
+    expect(lastCall().headers.get('Authorization')).toBe(
+      'Bearer super-secret-token',
+    );
+    expect(lastCall().headers.get('Content-Type')).toBeNull();
+
+    clearStoredToken();
+    expect(getStoredToken()).toBeNull();
+  });
+
+  it('maps task mutations to REST methods, paths, and JSON bodies', async () => {
+    const backend = createHttpBackend();
+    storeToken('valid-token');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleTask, 201));
+    expect(
+      await backend.createTask({ title: 'HTTP task', notes: 'detail', taskDate: DATE }),
+    ).toEqual(sampleTask);
+    expect(lastCall().url).toBe('/api/v1/tasks');
+    expect(lastCall().init.method).toBe('POST');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      title: 'HTTP task',
+      notes: 'detail',
+      taskDate: DATE,
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleTask));
+    await backend.updateTask({ id: sampleTask.id, title: 'Renamed' });
+    expect(lastCall().url).toBe(`/api/v1/tasks/${sampleTask.id}`);
+    expect(lastCall().init.method).toBe('PATCH');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      title: 'Renamed',
+      notes: null,
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleTask));
+    await backend.toggleTask(sampleTask.id);
+    expect(lastCall().url).toBe(`/api/v1/tasks/${sampleTask.id}/toggle`);
+    expect(lastCall().init.method).toBe('POST');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleTask));
+    await backend.restoreTask(sampleTask.id);
+    expect(lastCall().url).toBe(`/api/v1/tasks/${sampleTask.id}/restore`);
+    expect(lastCall().init.method).toBe('POST');
+
+    fetchMock.mockResolvedValueOnce(emptyResponse());
+    await expect(backend.deleteTask(sampleTask.id)).resolves.toBeUndefined();
+    expect(lastCall().url).toBe(`/api/v1/tasks/${sampleTask.id}`);
+    expect(lastCall().init.method).toBe('DELETE');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse([]));
+    expect(await backend.listDaySummaries(2026)).toEqual([]);
+    expect(lastCall().url).toBe('/api/v1/days?year=2026');
+  });
+
+  it('maps daily-note requests including null (cleared) responses', async () => {
+    const backend = createHttpBackend();
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleNote));
+    expect(await backend.getDayNote(DATE)).toEqual(sampleNote);
+    expect(lastCall().url).toBe('/api/v1/notes/2026-12-18');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleNote));
+    expect(await backend.saveDayNote(DATE, 'A note')).toEqual(sampleNote);
+    expect(lastCall().url).toBe('/api/v1/notes/2026-12-18');
+    expect(lastCall().init.method).toBe('PUT');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({ body: 'A note' });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(null));
+    expect(await backend.saveDayNote(DATE, '   ')).toBeNull();
+  });
+
+  it('maps routine requests and keeps the desktop-only panel toggle a no-op', async () => {
+    const backend = createHttpBackend();
+
+    fetchMock.mockResolvedValueOnce(jsonResponse([sampleHeatmap]));
+    expect(
+      await backend.listRoutineHeatmaps({ year: 2026, today: DATE }),
+    ).toEqual([sampleHeatmap]);
+    expect(lastCall().url).toBe('/api/v1/routines?year=2026&today=2026-12-18');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleRoutine, 201));
+    await backend.createRoutine({ title: 'Exercise', startDate: DATE });
+    expect(lastCall().url).toBe('/api/v1/routines');
+    expect(lastCall().init.method).toBe('POST');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      title: 'Exercise',
+      startDate: DATE,
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleRoutine));
+    await backend.renameRoutine({ id: sampleRoutine.id, title: 'Movement' });
+    expect(lastCall().url).toBe(`/api/v1/routines/${sampleRoutine.id}`);
+    expect(lastCall().init.method).toBe('PATCH');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({ title: 'Movement' });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleRoutine));
+    await backend.archiveRoutine({ id: sampleRoutine.id, onDate: DATE });
+    expect(lastCall().url).toBe(`/api/v1/routines/${sampleRoutine.id}/archive`);
+    expect(lastCall().init.method).toBe('POST');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({ onDate: DATE });
+
+    await expect(backend.setTaskPanelOpen(true)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('httpBackend auth helpers', () => {
+  it('reads authRequired from the public health probe', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: true }));
+    expect(await fetchServerAuthInfo()).toEqual({ authRequired: true });
+    expect(lastCall().url).toBe('/api/v1/health');
+    expect(lastCall().headers.has('Authorization')).toBe(false);
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok' }));
+    expect(await fetchServerAuthInfo()).toEqual({ authRequired: false });
+  });
+
+  it('checks a candidate token against the protected auth-check route', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
+    expect(await checkToken('  candidate-token  ')).toBe(true);
+    expect(lastCall().url).toBe('/api/v1/auth/check');
+    expect(lastCall().headers.get('Authorization')).toBe('Bearer candidate-token');
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ code: 'unauthorized', message: 'No' }, 401),
+    );
+    expect(await checkToken('wrong-token')).toBe(false);
+  });
+});
+
+describe('httpBackend error normalisation', () => {
+  it('turns validation, auth, and rate-limit payloads into BackendErrors', async () => {
+    const backend = createHttpBackend();
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ code: 'validation', message: 'Task title cannot be empty.' }, 400),
+    );
+    await expect(backend.createTask({ title: '', taskDate: DATE })).rejects.toMatchObject({
+      name: 'BackendError',
+      code: 'validation',
+      message: 'Task title cannot be empty.',
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ code: 'unauthorized', message: 'Access denied. Check your access token.' }, 401),
+    );
+    const unauthorized = await backend.listTasks(DATE).catch((error: unknown) => error);
+    expect(unauthorized).toBeInstanceOf(BackendError);
+    expect((unauthorized as BackendError).code).toBe('unauthorized');
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ code: 'rateLimited', message: 'Too many access attempts. Wait a minute and try again.' }, 429),
+    );
+    await expect(backend.listDaySummaries(2026)).rejects.toMatchObject({
+      code: 'rateLimited',
+    });
+
+    // Non-JSON 500 body falls back to a safe generic message with the status.
+    fetchMock.mockResolvedValueOnce(new Response('<html>proxy error</html>', { status: 500 }));
+    const serverError = await backend.listTasks(DATE).catch((error: unknown) => error);
+    expect((serverError as BackendError).message).toContain('HTTP 500');
+  });
+
+  it('reports network failures with a retryable message and no raw exception', async () => {
+    const backend = createHttpBackend();
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const error = await backend.listTasks(DATE).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(BackendError);
+    expect((error as BackendError).code).toBe('network');
+    expect((error as BackendError).message).toContain('Could not reach the Tabular server');
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const gateError = await fetchServerAuthInfo().catch((caught: unknown) => caught);
+    expect(gateError).toBeInstanceOf(BackendError);
+    expect((gateError as BackendError).message).toContain('Could not reach the Tabular server');
+  });
+});

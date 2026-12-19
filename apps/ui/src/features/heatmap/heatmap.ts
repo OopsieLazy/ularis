@@ -91,25 +91,47 @@ export interface MonthLabel {
 export type HeatmapWeek = ReadonlyArray<HeatmapDay | null>;
 
 /**
- * Convert a count of completed tasks into a heat level.
- *
- * Fixed thresholds (0, 1, 2–3, 4–5, 6+) mean a productive day never makes
- * earlier days look lighter. See `crates/core/src/heatmap.rs` for the table.
+ * Lowest denominator for the adaptive colour scale. With a floor of 8, the
+ * 25/50/75% bands land on 2 / 4 / 6 completed tasks — the original fixed
+ * thresholds for low-volume years.
  */
-export function levelForCompleted(completed: number): HeatLevel {
+export const HEAT_BASELINE_PEAK = 8;
+
+/** Effective scale denominator for a year: its peak day, but never below 8. */
+export function heatScale(yearPeak: number): number {
+  return Math.max(yearPeak, HEAT_BASELINE_PEAK);
+}
+
+/**
+ * Convert a day's completed-task count into a heat level (0–4) relative to the
+ * busiest day in the same displayed year.
+ *
+ * `scale = max(yearPeak, 8)`, then bands: ≥75% → 4, ≥50% → 3, ≥25% → 2, any
+ * other completed task → 1. With the default `yearPeak = 0` this reproduces the
+ * original fixed thresholds (1→1, 2–3→2, 4–5→3, 6+→4). As the year's peak
+ * grows past 8, earlier smaller days move to lighter levels (for example 5
+ * tasks is level 3 at peak 10 and level 2 at peak 20).
+ *
+ * Mirrors `heat_level_for` / `heat_scale` in `crates/core/src/heatmap.rs`,
+ * which is authoritative. Used for optimistic live recolouring of today's
+ * square and by the browser demo/test backend.
+ */
+export function levelForCompleted(completed: number, yearPeak = 0): HeatLevel {
   if (completed <= 0) {
     return 0;
   }
-  if (completed === 1) {
-    return 1;
+
+  const scale = heatScale(yearPeak);
+  if (completed * 4 >= scale * 3) {
+    return 4;
   }
-  if (completed <= 3) {
-    return 2;
-  }
-  if (completed <= 5) {
+  if (completed * 2 >= scale) {
     return 3;
   }
-  return 4;
+  if (completed * 4 >= scale) {
+    return 2;
+  }
+  return 1;
 }
 
 /**
@@ -230,14 +252,18 @@ export function addDaysIso(iso: string, deltaDays: number): string | null {
  *   zero-completion cells, which is what the grid must show for quiet days.
  * - `null` entries pad the days before January 1 and after December 31 so
  *   every column has seven cells.
- * - Levels are always recomputed from `completed`, so inconsistent input can
- *   never paint a day with the wrong shade.
+ * - Levels are always recomputed from `completed` and `yearPeak`, so
+ *   inconsistent input can never paint a day with the wrong shade. Pass the
+ *   displayed year's busiest-day count as `yearPeak` for the adaptive scale;
+ *   leaving it at the default `0` preserves the old fixed thresholds (callers
+ *   such as `App` that show a real year's data must pass its peak).
  *
  * A year spans 53 or 54 columns; the grid uses the actual length.
  */
 export function buildHeatmapWeeks(
   year: number,
   days: readonly HeatmapDay[] = [],
+  yearPeak = 0,
 ): HeatmapWeek[] {
   const byDate = new Map(days.map((day) => [day.date, day.completed]));
   const firstWeekday = weekdayOf(year, 0, 1);
@@ -249,7 +275,11 @@ export function buildHeatmapWeeks(
 
   for (const date of yearDates(year)) {
     const completed = byDate.get(date) ?? 0;
-    cells.push({ date, completed, level: levelForCompleted(completed) });
+    cells.push({
+      date,
+      completed,
+      level: levelForCompleted(completed, yearPeak),
+    });
   }
 
   // Pad the final week so it also has seven slots.

@@ -8,8 +8,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { BackendError, toBackendError } from './errors';
 import type {
+  CreateRoutineInput,
   CreateTaskInput,
   DayNote,
+  RenameRoutineInput,
+  Routine,
+  RoutineHeatmap,
   Task,
   TaskBackend,
   UpdateTaskInput,
@@ -71,6 +75,24 @@ export function createTauriBackend(): TaskBackend {
 
     saveDayNote: (date: string, body: string): Promise<DayNote | null> =>
       call('save_day_note', { date, body }),
+
+    listRoutineHeatmaps: (input: {
+      year: number;
+      today: string;
+    }): Promise<RoutineHeatmap[]> =>
+      call('list_routine_heatmaps', { year: input.year, today: input.today }),
+
+    createRoutine: (input: CreateRoutineInput): Promise<Routine> =>
+      call('create_routine', {
+        title: input.title,
+        startDate: input.startDate,
+      }),
+
+    renameRoutine: (input: RenameRoutineInput): Promise<Routine> =>
+      call('rename_routine', { id: input.id, title: input.title }),
+
+    archiveRoutine: (input: { id: string; onDate: string }): Promise<Routine> =>
+      call('archive_routine', { id: input.id, onDate: input.onDate }),
 
     setTaskPanelOpen: (open: boolean): Promise<void> =>
       call('set_task_panel_open', { open }),

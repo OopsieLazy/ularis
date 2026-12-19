@@ -17,7 +17,12 @@
  * - `viewedYear === null` follows the current year; arrow navigation pins an
  *   explicit year.
  */
-import { useCallback, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import {
   createBackend,
   type TaskBackend,
@@ -35,6 +40,8 @@ import {
   levelForCompleted,
   type HeatmapDay,
 } from './features/heatmap/heatmap';
+import { ConsistencyBoard } from './features/routines/ConsistencyBoard';
+import { useRoutineData } from './features/routines/useRoutineData';
 import { DayPanel } from './features/tasks/DayPanel';
 import { useDayNote } from './features/tasks/useDayNote';
 import { usePastDayTasks } from './features/tasks/usePastDayTasks';
@@ -155,6 +162,11 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   // `null` = follow the current year; a number = user navigated to a year.
   const [viewedYear, setViewedYear] = useState<number | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
+  /** Header tab: overall heatmap + day panel, or per-task consistency cards. */
+  const [activeTab, setActiveTab] = useState<'overview' | 'tasks'>('overview');
+  // Quick-add takes focus on launch and when the day panel is opened, but not
+  // when returning from the Tasks tab (keyboard focus stays on the tab).
+  const [autoFocusQuickAdd, setAutoFocusQuickAdd] = useState(true);
 
   const activeDate = pickedDate ?? todayIso;
   const year = viewedYear ?? currentYear;
@@ -173,43 +185,97 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     updateTaskTitle,
     deleteTask,
     undoDelete,
+    refreshTasks,
   } = useTaskData(backend, todayIso, year);
 
   const pastDay = usePastDayTasks(backend, activeDate, todayIso, reportError);
   const note = useDayNote(backend, activeDate);
   const { flush: flushNote } = note;
 
-  // Convert core DaySummary rows into heatmap cells. While viewing the current
-  // year, today's square is merged from the live task list so checking a task
-  // recolours it immediately without refetching.
-  const heatmapDays = useMemo<HeatmapDay[]>(() => {
-    const loadedDays: HeatmapDay[] = (summaries ?? []).map((summary) => ({
-      date: summary.date,
-      completed: summary.completed,
-      level: summary.heatLevel,
-    }));
+  const isTasksTab = activeTab === 'tasks';
+  const routineData = useRoutineData(
+    backend,
+    year,
+    todayIso,
+    isTasksTab,
+    reportError,
+  );
+  const { addRoutine, renameRoutine, archiveRoutine } = routineData;
 
-    if (year !== currentYear || !tasksLoaded) {
-      return loadedDays;
+  // Routine changes can add/rename/remove occurrences in Today's task list.
+  const handleAddRoutine = useCallback(
+    async (title: string): Promise<boolean> => {
+      const ok = await addRoutine(title);
+      if (ok) {
+        await refreshTasks();
+      }
+      return ok;
+    },
+    [addRoutine, refreshTasks],
+  );
+
+  const handleRenameRoutine = useCallback(
+    async (id: string, title: string): Promise<boolean> => {
+      const ok = await renameRoutine(id, title);
+      if (ok) {
+        await refreshTasks();
+      }
+      return ok;
+    },
+    [refreshTasks, renameRoutine],
+  );
+
+  const handleArchiveRoutine = useCallback(
+    async (id: string): Promise<boolean> => {
+      const ok = await archiveRoutine(id);
+      if (ok) {
+        await refreshTasks();
+      }
+      return ok;
+    },
+    [archiveRoutine, refreshTasks],
+  );
+
+  // Convert loaded day counts into heatmap cells. Levels are adaptive: every
+  // day is scored relative to the year's peak (with the 8-task floor), so when
+  // today's live count creates a new peak, older days lighten immediately.
+  const { heatmapDays, yearPeak } = useMemo<{
+    heatmapDays: HeatmapDay[];
+    yearPeak: number;
+  }>(() => {
+    const completedByDate = new Map<string, number>();
+    for (const summary of summaries ?? []) {
+      completedByDate.set(summary.date, summary.completed);
     }
 
-    const completedToday = tasks.filter(
-      (task) => task.completedAt !== null,
-    ).length;
+    if (year === currentYear && tasksLoaded) {
+      completedByDate.set(
+        todayIso,
+        tasks.filter((task) => task.completedAt !== null).length,
+      );
+    }
 
-    return [
-      ...loadedDays.filter((day) => day.date !== todayIso),
-      {
-        date: todayIso,
-        completed: completedToday,
-        level: levelForCompleted(completedToday),
-      },
-    ];
+    if (completedByDate.size === 0) {
+      return { heatmapDays: [], yearPeak: 0 };
+    }
+
+    const peak = Math.max(0, ...completedByDate.values());
+    const days: HeatmapDay[] = [];
+    for (const [date, completed] of completedByDate.entries()) {
+      if (completed > 0) {
+        days.push({
+          date,
+          completed,
+          level: levelForCompleted(completed, peak),
+        });
+      }
+    }
+    return { heatmapDays: days, yearPeak: peak };
   }, [summaries, year, currentYear, tasksLoaded, tasks, todayIso]);
 
   const weeks = useMemo(
-    () => buildHeatmapWeeks(year, heatmapDays),
-    [year, heatmapDays],
+    () => buildHeatmapWeeks(year, heatmapDays, yearPeak),
+    [year, heatmapDays, yearPeak],
   );
   const totalCompleted = useMemo(() => countCompleted(weeks), [weeks]);
   const activeDays = useMemo(() => countActiveDays(weeks), [weeks]);
@@ -220,6 +286,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
 
   /** Open the panel (if needed). Window resizing is cosmetic (ADR 0002). */
   const openPanel = useCallback(() => {
+    setAutoFocusQuickAdd(true);
     setPanelOpen(true);
     void backend.setTaskPanelOpen(true).catch(() => undefined);
   }, [backend]);
@@ -286,6 +353,55 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     [currentYear, flushNote, pickedDate, year],
   );
 
+  /**
+   * Switch between Overview (heatmap + Day panel) and Tasks (consistency
+   * board). The Tasks board uses the full 1140 px width, so if the Day panel
+   * was hidden (compact 820 px window) the shell is asked to widen while on
+   * Tasks; returning to Overview restores whichever width the panel state
+   * implies. In a browser/demo tab `setTaskPanelOpen` is a harmless no-op.
+   */
+  const handleTabChange = useCallback(
+    (next: 'overview' | 'tasks') => {
+      if (next === activeTab) {
+        return;
+      }
+      if (next === 'tasks') {
+        void flushNote();
+        void backend.setTaskPanelOpen(true).catch(() => undefined);
+        setActiveTab('tasks');
+      } else {
+        // Returning via the tab keeps focus on the tab instead of jumping into
+        // a freshly mounted quick-add input.
+        setAutoFocusQuickAdd(false);
+        setActiveTab('overview');
+        void backend.setTaskPanelOpen(panelOpen).catch(() => undefined);
+      }
+    },
+    [activeTab, backend, flushNote, panelOpen],
+  );
+
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
+    event.preventDefault();
+    let next: 'overview' | 'tasks';
+    if (event.key === 'Home') {
+      next = 'overview';
+    } else if (event.key === 'End') {
+      next = 'tasks';
+    } else {
+      next = activeTab === 'overview' ? 'tasks' : 'overview';
+    }
+    handleTabChange(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+
   const isFirstYear = year <= EARLIEST_YEAR;
   const isLastYear = year >= LATEST_YEAR;
 
@@ -338,6 +454,35 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
         </div>
 
         <div className="header-actions">
+          <div className="view-tabs" role="tablist" aria-label="View">
+            <button
+              type="button"
+              role="tab"
+              id="tab-overview"
+              className="view-tab"
+              aria-selected={activeTab === 'overview'}
+              aria-controls="overview-panel"
+              tabIndex={activeTab === 'overview' ? 0 : -1}
+              onClick={() => handleTabChange('overview')}
+              onKeyDown={handleTabKeyDown}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-tasks"
+              className="view-tab"
+              aria-selected={activeTab === 'tasks'}
+              aria-controls="tasks-panel"
+              tabIndex={activeTab === 'tasks' ? 0 : -1}
+              onClick={() => handleTabChange('tasks')}
+              onKeyDown={handleTabKeyDown}
+            >
+              Tasks
+            </button>
+          </div>
+
           {backend.mode === 'demo' ? (
             <span
               className="mode-badge"
@@ -371,17 +516,19 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             </button>
           </div>
 
-          <button
-            type="button"
-            className="panel-toggle"
-            aria-pressed={panelOpen}
-            aria-controls={panelOpen ? 'today-panel' : undefined}
-            onClick={handleTogglePanel}
-            title={panelOpen ? 'Hide the day panel' : 'Show today and notes'}
-          >
-            <ListIcon />
-            <span>Today</span>
-          </button>
+          {activeTab === 'overview' ? (
+            <button
+              type="button"
+              className="panel-toggle"
+              aria-pressed={panelOpen}
+              aria-controls={panelOpen ? 'today-panel' : undefined}
+              onClick={handleTogglePanel}
+              title={panelOpen ? 'Hide the day panel' : 'Show today and notes'}
+            >
+              <ListIcon />
+              <span>Today</span>
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -400,8 +547,15 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
         ) : null}
 
         <div
-          className={`workspace${panelOpen ? ' workspace--panel-open' : ''}`}
+          className="tab-panel"
+          id={activeTab === 'overview' ? 'overview-panel' : 'tasks-panel'}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
         >
+          {activeTab === 'overview' ? (
+            <div
+              className={`workspace${panelOpen ? ' workspace--panel-open' : ''}`}
+            >
           <section
             className="heatmap-card"
             aria-label={`Consistency for ${year}`}
@@ -465,10 +619,21 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               pastTasks={pastDay.tasks}
               pastTasksLoaded={pastDay.loaded}
               note={note}
+              autoFocusQuickAdd={autoFocusQuickAdd}
               onBackToToday={handleBackToToday}
               onHide={closePanel}
             />
           ) : null}
+            </div>
+          ) : (
+            <ConsistencyBoard
+              todayIso={todayIso}
+              heatmaps={routineData.items}
+              onAddRoutine={handleAddRoutine}
+              onRenameRoutine={handleRenameRoutine}
+              onArchiveRoutine={handleArchiveRoutine}
+            />
+          )}
         </div>
       </main>
     </div>

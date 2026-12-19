@@ -9,6 +9,7 @@ import {
 } from './data/backend';
 import { createDemoBackend } from './data/demoBackend';
 import {
+  addDaysIso,
   formatReadableDate,
   levelForCompleted,
   toLocalIsoDate,
@@ -187,7 +188,39 @@ describe('<App /> daily loop', () => {
     );
   });
 
-  it('walks today’s square through levels 1–4 as 1, 2, 4, and 6 tasks complete', async () => {
+  it('scores the heatmap relative to the year peak so smaller days lighten', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const currentYear = Number(todayIso.slice(0, 4));
+    const busyDate =
+      todayIso === `${currentYear}-01-01`
+        ? `${currentYear}-01-02`
+        : `${currentYear}-01-01`;
+    const base = createDemoBackend();
+    for (const title of ['One', 'Two']) {
+      const task = await base.createTask({ title, taskDate: todayIso });
+      await base.toggleTask(task.id);
+    }
+    const backend = wrapBackend(
+      {
+        // Yesterday/busy day had 10 completed tasks: the adaptive peak is 10.
+        listDaySummaries: async () => [
+          { date: busyDate, completed: 10, heatLevel: 4 },
+        ],
+      },
+      base,
+    );
+
+    const { container } = render(<App backend={backend} />);
+    // 2 completed tasks is 20% of peak 10 → level 1 (the fixed table gave 2).
+    await waitFor(() => expect(todayCell(container).dataset.level).toBe('1'));
+    expect(
+      container.querySelector<HTMLElement>(
+        `.heatmap-cell[data-date="${busyDate}"]`,
+      )?.dataset.level,
+    ).toBe('4');
+  });
+
+  it("walks today's square through levels 1-4 as 1, 2, 4, and 6 tasks complete", async () => {
     const titles = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
     const backend = await seedToday(titles);
     const { container } = render(<App backend={backend} />);
@@ -698,5 +731,201 @@ describe('<App /> daily notes', () => {
     ).toBeTruthy();
     const relaunchedToggle = await panelQueries().findByRole('button', { name: /Daily note/i });
     expect(relaunchedToggle.textContent).toContain('Written with the keyboard only.');
+  });
+});
+
+/** Seed a routine starting `daysAgo` days ago with completions on chosen offsets. */
+async function seedRoutineHistory(
+  base: ReturnType<typeof createDemoBackend>,
+  title: string,
+  daysAgo: number,
+  completedOffsets: number[],
+): Promise<void> {
+  const todayIso = toLocalIsoDate(new Date());
+  const startDate = addDaysIso(todayIso, -daysAgo);
+  if (!startDate) {
+    throw new Error('Could not compute a start date');
+  }
+  const routine = await base.createRoutine({ title, startDate });
+  for (let offset = -daysAgo; offset <= 0; offset += 1) {
+    const date = addDaysIso(todayIso, offset);
+    if (!date) {
+      continue;
+    }
+    const tasks = await base.listTasks(date);
+    const occurrence = tasks.find((task) => task.routineId === routine.id);
+    if (!occurrence) {
+      throw new Error(`Missing routine occurrence for ${date}`);
+    }
+    if (completedOffsets.includes(offset)) {
+      await base.toggleTask(occurrence.id);
+    }
+  }
+}
+
+describe('<App /> tasks tab (per-task consistency)', () => {
+  it('switches to Tasks, adds a daily task, and shows its Today occurrence and live consistency', async () => {
+    const backend = wrapBackend();
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    const overviewTab = headerQueries().getByRole('tab', { name: 'Overview' });
+    const tasksTab = headerQueries().getByRole('tab', { name: 'Tasks' });
+    expect(overviewTab.getAttribute('aria-selected')).toBe('true');
+    expect(tasksTab.getAttribute('aria-selected')).toBe('false');
+
+    fireEvent.click(tasksTab);
+    expect(tasksTab.getAttribute('aria-selected')).toBe('true');
+    expect(overviewTab.getAttribute('aria-selected')).toBe('false');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Daily tasks' }),
+    ).toBeTruthy();
+    expect(await screen.findByText('No daily tasks yet.')).toBeTruthy();
+    // The Today toggle belongs to Overview only.
+    expect(headerQueries().queryByRole('button', { name: 'Today' })).toBeNull();
+
+    const input = screen.getByLabelText('New daily task title') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Read 10 pages' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add daily task' }));
+
+    const cardHeading = await screen.findByRole('heading', {
+      level: 3,
+      name: 'Read 10 pages',
+    });
+    expect(input.value).toBe('');
+    const card = cardHeading.closest('article');
+    expect(card?.textContent).toContain('0% all-time (0/1 days)');
+
+    // Back on Overview, today's list contains the generated occurrence with a
+    // Daily badge and no per-copy edit/delete controls.
+    fireEvent.click(overviewTab);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Today' }),
+    ).toBeTruthy();
+    expect(panelQueries().getByText('Read 10 pages')).toBeTruthy();
+    expect(panelQueries().getByText('Daily')).toBeTruthy();
+    expect(
+      panelQueries().queryByRole('button', { name: 'Edit "Read 10 pages"' }),
+    ).toBeNull();
+    expect(
+      panelQueries().queryByRole('button', { name: 'Delete "Read 10 pages"' }),
+    ).toBeNull();
+
+    fireEvent.click(
+      panelQueries().getByRole('checkbox', { name: 'Mark "Read 10 pages" as done' }),
+    );
+    await waitFor(() => expect(todayCell(container).dataset.level).toBe('1'));
+    await waitFor(() =>
+      expect(
+        (
+          panelQueries().getByRole('checkbox', {
+            name: 'Mark "Read 10 pages" as not done',
+          }) as HTMLInputElement
+        ).disabled,
+      ).toBe(false),
+    );
+
+    // Returning to Tasks reloads the board: today counts as 1/1, streak 1 day.
+    fireEvent.click(tasksTab);
+    await waitFor(() => {
+      const heading = screen.getByRole('heading', { level: 3, name: 'Read 10 pages' });
+      expect(heading.closest('article')?.textContent).toContain('100% all-time (1/1 days)');
+      expect(heading.closest('article')?.textContent).toContain('1 day');
+    });
+  });
+
+  it('shows seeded consistency stats, renames a daily task, and archives with confirmation', async () => {
+    const base = createDemoBackend();
+    // 5 scheduled days (today and the 4 before it); complete 4 days ago,
+    // 3 days ago, and yesterday → 3/5 = 60%, best streak 2, current streak 1
+    // (today gets grace while still open).
+    await seedRoutineHistory(base, 'Exercise', 4, [-4, -3, -1]);
+    const backend = wrapBackend({}, base);
+
+    render(<App backend={backend} />);
+    // Today already has the routine's occurrence, so wait for it rather than
+    // the empty state before switching tabs.
+    await panelQueries().findByText('Exercise');
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Exercise' });
+    const card = heading.closest('article') as HTMLElement;
+    await waitFor(() =>
+      expect(card.textContent).toContain('60% all-time (3/5 days)'),
+    );
+    expect(card.textContent).toContain('60%');
+    expect(card.textContent).toContain('3/5');
+    expect(card.textContent).toContain('1 day');
+    expect(card.textContent).toContain('2 days');
+    const heatmap = within(card).getByRole('img');
+    expect(heatmap.getAttribute('aria-label')).toContain(
+      '3 of 5 scheduled days completed (60%)',
+    );
+    expect(card.textContent).toContain('Exercise');
+
+    // Rename inline in the card.
+    fireEvent.click(within(card).getByRole('button', { name: 'Rename "Exercise"' }));
+    const editInput = screen.getByLabelText('Edit daily task title') as HTMLInputElement;
+    fireEvent.change(editInput, { target: { value: 'Morning exercise' } });
+    fireEvent.submit(editInput.closest('form') as HTMLFormElement);
+    await screen.findByRole('heading', { level: 3, name: /Morning exercise/ });
+    await waitFor(() => expect(screen.queryByLabelText('Edit daily task title')).toBeNull());
+
+    // Overview's Today occurrence picked up the new title.
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));
+    expect(
+      await panelQueries().findByRole('checkbox', {
+        name: 'Mark "Morning exercise" as done',
+      }),
+    ).toBeTruthy();
+    expect(panelQueries().queryByText('Exercise')).toBeNull();
+
+    // Archive from Tasks: requires the inline confirmation first.
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+    const renamedHeading = await screen.findByRole('heading', {
+      level: 3,
+      name: /Morning exercise/,
+    });
+    const renamedCard = renamedHeading.closest('article') as HTMLElement;
+    fireEvent.click(within(renamedCard).getByRole('button', { name: 'Archive "Morning exercise"' }));
+    const confirmGroup = within(renamedCard).getByRole('group', { name: 'Confirm archive' });
+    expect(confirmGroup.textContent).toContain('Stop tracking future days?');
+    fireEvent.click(within(confirmGroup).getByRole('button', { name: 'Archive' }));
+
+    await waitFor(() => {
+      const archivedHeading = screen.getByRole('heading', { level: 3, name: /Morning exercise/ });
+      const archivedCard = archivedHeading.closest('article') as HTMLElement;
+      expect(archivedCard.textContent).toContain('Archived');
+      // Archiving today leaves Dec 14–17 scheduled: 3/4 = 75%.
+      expect(archivedCard.textContent).toContain('75% all-time (3/4 days)');
+      expect(within(archivedCard).queryByRole('button', { name: /Rename/ })).toBeNull();
+    });
+
+    // Today's open occurrence was removed when the routine was archived.
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));
+    await screen.findByRole('heading', { level: 2, name: 'Today' });
+    await waitFor(() =>
+      expect(panelQueries().queryByText('Morning exercise')).toBeNull(),
+    );
+    expect(panelQueries().getByText('Nothing here yet.')).toBeTruthy();
+  });
+
+  it('supports arrow-key navigation between Overview and Tasks tabs', async () => {
+    render(<App backend={wrapBackend()} />);
+    await screen.findByText('Nothing here yet.');
+    const overview = headerQueries().getByRole('tab', { name: 'Overview' });
+    const tasks = headerQueries().getByRole('tab', { name: 'Tasks' });
+
+    act(() => {
+      overview.focus();
+    });
+    fireEvent.keyDown(overview, { key: 'ArrowRight' });
+    expect(tasks.getAttribute('aria-selected')).toBe('true');
+    expect(overview.getAttribute('aria-selected')).toBe('false');
+    expect(document.activeElement).toBe(tasks);
+
+    fireEvent.keyDown(tasks, { key: 'ArrowLeft' });
+    expect(overview.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(overview);
   });
 });

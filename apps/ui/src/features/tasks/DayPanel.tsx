@@ -39,6 +39,12 @@ interface DayPanelProps {
   pastTasksLoaded: boolean;
   /** Daily note controller bound to `activeDate`. */
   note: DayNoteController;
+  /**
+   * Whether the Today view's quick-add input should take focus when it mounts.
+   * The shell enables this on launch and when opening the panel, but disables
+   * it when returning from the Tasks tab so keyboard focus stays on the tab.
+   */
+  autoFocusQuickAdd: boolean;
   onBackToToday: () => void;
   onHide: () => void;
 }
@@ -144,6 +150,9 @@ function TaskRow({
   onDelete,
 }: TaskRowProps) {
   const isComplete = task.completedAt !== null;
+  // Occurrences of daily routines are managed from the Tasks tab: here the
+  // user checks them off, but cannot rename/delete an individual day's copy.
+  const isRoutine = task.routineId !== null;
 
   function handleEditKeys(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') {
@@ -167,7 +176,7 @@ function TaskRow({
         }
       />
 
-      {isEditing ? (
+      {isEditing && !isRoutine ? (
         <form className="task-edit-form" onSubmit={onSaveEdit}>
           <input
             type="text"
@@ -185,6 +194,14 @@ function TaskRow({
             <CheckIcon />
           </button>
         </form>
+      ) : isRoutine ? (
+        <span
+          className="task-title task-title--static task-title--routine"
+          title="Daily task — rename or archive it in the Tasks tab"
+        >
+          <span className="task-title-text">{task.title}</span>
+          <span className="routine-badge">Daily</span>
+        </span>
       ) : (
         <button
           type="button"
@@ -197,15 +214,17 @@ function TaskRow({
         </button>
       )}
 
-      <button
-        type="button"
-        className="task-delete"
-        onClick={() => onDelete(task)}
-        aria-label={`Delete "${task.title}"`}
-        title="Delete task"
-      >
-        <TrashIcon />
-      </button>
+      {!isRoutine ? (
+        <button
+          type="button"
+          className="task-delete"
+          onClick={() => onDelete(task)}
+          aria-label={`Delete "${task.title}"`}
+          title="Delete task"
+        >
+          <TrashIcon />
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -223,7 +242,12 @@ function PastTaskRow({ task }: { task: Task }) {
         {isComplete ? <CheckIcon /> : null}
       </span>
       <span className="sr-only">{isComplete ? 'Completed: ' : 'Open: '}</span>
-      <span className="task-title task-title--static">{task.title}</span>
+      <span className="task-title task-title--static">
+        {task.title}
+        {task.routineId !== null ? (
+          <span className="routine-badge routine-badge--inline">Daily</span>
+        ) : null}
+      </span>
     </li>
   );
 }
@@ -243,6 +267,7 @@ export function DayPanel({
   pastTasks,
   pastTasksLoaded,
   note,
+  autoFocusQuickAdd,
   onBackToToday,
   onHide,
 }: DayPanelProps) {
@@ -369,7 +394,7 @@ export function DayPanel({
               placeholder="Add a task for today…"
               aria-label="New task title"
               maxLength={200}
-              autoFocus
+              autoFocus={autoFocusQuickAdd}
               autoComplete="off"
               spellCheck
               // Never disabled: disabling a focused input blurs it. Keeping it

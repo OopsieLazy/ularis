@@ -5,6 +5,7 @@ import {
   countActiveDays,
   countCompleted,
   formatReadableDate,
+  heatScale,
   isoDate,
   isLeapYear,
   levelForCompleted,
@@ -24,17 +25,42 @@ function realDays(weeks: ReturnType<typeof buildHeatmapWeeks>): HeatmapDay[] {
 }
 
 describe('levelForCompleted', () => {
-  it('uses the same fixed thresholds as the Rust core', () => {
-    // Mirrors crates/core/src/heatmap.rs.
-    expect(levelForCompleted(-3)).toBe(0);
-    expect(levelForCompleted(0)).toBe(0);
-    expect(levelForCompleted(1)).toBe(1);
-    expect(levelForCompleted(2)).toBe(2);
-    expect(levelForCompleted(3)).toBe(2);
-    expect(levelForCompleted(4)).toBe(3);
-    expect(levelForCompleted(5)).toBe(3);
-    expect(levelForCompleted(6)).toBe(4);
+  it('keeps the original fixed thresholds when the yearly peak is at or below 8', () => {
+    // Mirrors crates/core/src/heatmap.rs (floor behaviour).
+    for (const peak of [0, 1, 4, 8]) {
+      expect(levelForCompleted(-3, peak)).toBe(0);
+      expect(levelForCompleted(0, peak)).toBe(0);
+      expect(levelForCompleted(1, peak)).toBe(1);
+      expect(levelForCompleted(2, peak)).toBe(2);
+      expect(levelForCompleted(3, peak)).toBe(2);
+      expect(levelForCompleted(4, peak)).toBe(3);
+      expect(levelForCompleted(5, peak)).toBe(3);
+      expect(levelForCompleted(6, peak)).toBe(4);
+    }
     expect(levelForCompleted(500)).toBe(4);
+  });
+
+  it('lightens earlier days as the yearly peak rises past 8', () => {
+    // Peak 10: 5 tasks = 50% → level 3, peak day 10 → level 4.
+    expect(levelForCompleted(5, 10)).toBe(3);
+    expect(levelForCompleted(10, 10)).toBe(4);
+    // Peak 12: 25% → 3, 50% → 6, 75% → 9.
+    expect(levelForCompleted(2, 12)).toBe(1);
+    expect(levelForCompleted(3, 12)).toBe(2);
+    expect(levelForCompleted(6, 12)).toBe(3);
+    expect(levelForCompleted(9, 12)).toBe(4);
+    // Later peak 20: those same 5 and 10 task days get lighter.
+    expect(levelForCompleted(5, 10)).toBe(3);
+    expect(levelForCompleted(5, 20)).toBe(2);
+    expect(levelForCompleted(10, 20)).toBe(3);
+    expect(levelForCompleted(15, 20)).toBe(4);
+    expect(levelForCompleted(20, 20)).toBe(4);
+  });
+
+  it('exposes the effective scale denominator', () => {
+    expect(heatScale(0)).toBe(8);
+    expect(heatScale(6)).toBe(8);
+    expect(heatScale(20)).toBe(20);
   });
 });
 
@@ -157,6 +183,24 @@ describe('buildHeatmapWeeks', () => {
       level: 4,
     });
     expect(byDate.get('2026-01-02')?.level).toBe(1);
+  });
+
+  it('uses the supplied yearly peak so a busy year lightens smaller days', () => {
+    const days: HeatmapDay[] = [
+      { date: '2026-12-17', completed: 10, level: 4 },
+      { date: '2026-12-18', completed: 5, level: 3 },
+    ];
+    const atPeak10 = new Map(
+      realDays(buildHeatmapWeeks(2026, days, 10)).map((day) => [day.date, day]),
+    );
+    expect(atPeak10.get('2026-12-17')?.level).toBe(4);
+    expect(atPeak10.get('2026-12-18')?.level).toBe(3);
+
+    // Same days under a later peak of 20: 5 tasks is now 25% → level 2.
+    const atPeak20 = new Map(
+      realDays(buildHeatmapWeeks(2026, days, 20)).map((day) => [day.date, day]),
+    );
+    expect(atPeak20.get('2026-12-18')?.level).toBe(2);
   });
 
   it('counts completed tasks and active days accurately', () => {

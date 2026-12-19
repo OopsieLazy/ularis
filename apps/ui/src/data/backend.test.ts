@@ -116,4 +116,87 @@ describe('demo backend (browser-only preview transport)', () => {
     ).rejects.toMatchObject({ code: 'validation' });
     expect((await backend.getDayNote(today))?.body).toHaveLength(DAY_NOTE_MAX_CHARS);
   });
+
+  it('creates daily routines, materializes occurrences, and computes consistency', async () => {
+    const backend = createDemoBackend();
+    const start = '2026-12-14';
+    const todayDate = '2026-12-18';
+    const routine = await backend.createRoutine({ title: 'Exercise', startDate: start });
+    expect(routine.title).toBe('Exercise');
+    expect(routine.archivedOn).toBeNull();
+
+    // Complete Dec 14, 15, and 17; skip 16; leave today (18) open.
+    for (const date of ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']) {
+      const tasks = await backend.listTasks(date);
+      const occurrence = tasks.find((task) => task.routineId === routine.id);
+      expect(occurrence, `occurrence for ${date}`).toBeTruthy();
+      if (date !== '2026-12-16') {
+        await backend.toggleTask(occurrence!.id);
+      }
+    }
+    // Re-listing never duplicates the day's occurrence.
+    const todayTasks = await backend.listTasks(todayDate);
+    expect(todayTasks.filter((task) => task.routineId === routine.id)).toHaveLength(1);
+
+    const board = await backend.listRoutineHeatmaps({ year: 2026, today: todayDate });
+    expect(board).toHaveLength(1);
+    expect(board[0]?.routine.id).toBe(routine.id);
+    expect(board[0]?.days).toHaveLength(365);
+    expect(board[0]?.stats).toEqual({
+      scheduledDays: 5,
+      completedDays: 3,
+      consistencyPercent: 60,
+      currentStreak: 1, // today gets grace; yesterday (17) was the last completed day
+      bestStreak: 2, // 14–15
+      last30ScheduledDays: 5,
+      last30CompletedDays: 3,
+    });
+
+    // Rename flows through to every non-deleted occurrence.
+    await backend.renameRoutine({ id: routine.id, title: 'Morning exercise' });
+    const renamedTasks = await backend.listTasks('2026-12-17');
+    expect(renamedTasks.find((task) => task.routineId === routine.id)?.title).toBe(
+      'Morning exercise',
+    );
+
+    // Archive today: today's open occurrence disappears, future days stop, the
+    // scheduled span is Dec 14–17 → 3/4 = 75%, archived routines have no streak.
+    await backend.archiveRoutine({ id: routine.id, onDate: todayDate });
+    expect(await backend.listTasks(todayDate)).toEqual([]);
+    expect(await backend.listTasks('2026-12-19')).toEqual([]);
+    const archivedBoard = await backend.listRoutineHeatmaps({
+      year: 2026,
+      today: '2026-12-25',
+    });
+    expect(archivedBoard[0]?.routine.archivedOn).toBe(todayDate);
+    expect(archivedBoard[0]?.stats).toMatchObject({
+      scheduledDays: 4,
+      completedDays: 3,
+      consistencyPercent: 75,
+      currentStreak: 0,
+      bestStreak: 2,
+    });
+  });
+
+  it('validates routine titles and rejects archiving before the start date', async () => {
+    const backend = createDemoBackend();
+    await expect(
+      backend.createRoutine({ title: '   ', startDate: today }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    const routine = await backend.createRoutine({ title: 'Stretch', startDate: today });
+    await expect(
+      backend.archiveRoutine({ id: routine.id, onDate: '2026-12-17' }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      backend.renameRoutine({ id: 'missing', title: 'Nope' }),
+    ).rejects.toMatchObject({ code: 'notFound' });
+
+    // The floor scale keeps a single completed task at level 1 in demo too.
+    const tasks = await backend.listTasks(today);
+    await backend.toggleTask(tasks[0]!.id);
+    expect(await backend.listDaySummaries(2026)).toEqual([
+      { date: today, completed: 1, heatLevel: 1 },
+    ]);
+  });
 });
