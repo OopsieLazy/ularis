@@ -104,6 +104,11 @@ describe('<App /> shell', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Tabular' }),
     ).toBeTruthy();
+    // The brand is just logo + title; the old tagline under the title is gone.
+    const brand = container.querySelector('.brand');
+    expect(brand?.querySelector('h1')?.textContent).toBe('Tabular');
+    expect(brand?.querySelector('p')).toBeNull();
+    expect(brand?.textContent).toBe('Tabular');
     expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeTruthy();
 
     // Panel is open by default and empty before any tasks exist.

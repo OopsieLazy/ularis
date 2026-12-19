@@ -589,10 +589,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       >
         <div className="brand">
           <BrandMark />
-          <div className="brand-copy">
-            <h1>Tabular</h1>
-            <p>Small wins, one square at a time.</p>
-          </div>
+          <h1>Tabular</h1>
         </div>
 
         <div className="header-actions">
