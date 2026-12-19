@@ -14,7 +14,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use chrono::NaiveDate;
 use serde::Serialize;
-use tabular_core::{CoreError, Database, DayNote, DaySummary, Task};
+use tabular_core::{CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task};
 use tauri::{Manager, State};
 use uuid::Uuid;
 
@@ -87,7 +87,14 @@ impl From<CoreError> for CommandError {
         match error {
             // Domain validation messages are written for users.
             CoreError::Validation(message) => Self::validation(message),
-            CoreError::NotFound { .. } => Self::new("notFound", "That task no longer exists."),
+            CoreError::NotFound { entity, .. } => {
+                let message = if entity == "routine" {
+                    "That routine no longer exists."
+                } else {
+                    "That task no longer exists."
+                };
+                Self::new("notFound", message)
+            }
             // Everything else is an internal/storage problem: log for debugging
             // and show one calm, non-technical message to the UI.
             CoreError::Database(_)
@@ -116,12 +123,14 @@ fn parse_task_id(value: &str) -> Result<Uuid, CommandError> {
 // Commands (called from apps/ui/src/data/tauriBackend.ts)
 // ---------------------------------------------------------------------------
 
-/// Active tasks for one local day, oldest first.
+/// Active tasks for one local day, oldest first. Any daily routine occurrences
+/// scheduled for that date are created first, so recurring tasks appear in
+/// today's list automatically.
 #[tauri::command]
 fn list_tasks(state: State<'_, AppState>, date: String) -> Result<Vec<Task>, CommandError> {
     let date = parse_date(&date)?;
-    let db = state.lock()?;
-    Ok(db.list_tasks(date)?)
+    let mut db = state.lock()?;
+    Ok(db.list_day_tasks(date)?)
 }
 
 /// Create an open task for a local day. `notes` is optional.
@@ -206,6 +215,58 @@ fn save_day_note(
     Ok(db.save_day_note(date, &body)?)
 }
 
+/// Consistency heatmaps + all-time stats for every routine in `year`, as of
+/// the caller's local `today`.
+#[tauri::command]
+fn list_routine_heatmaps(
+    state: State<'_, AppState>,
+    year: i32,
+    today: String,
+) -> Result<Vec<RoutineHeatmap>, CommandError> {
+    let today = parse_date(&today)?;
+    let db = state.lock()?;
+    Ok(db.list_routine_heatmaps(year, today)?)
+}
+
+/// Create a daily recurring task starting on `start_date` (the UI passes today).
+#[tauri::command]
+fn create_routine(
+    state: State<'_, AppState>,
+    title: String,
+    start_date: String,
+) -> Result<Routine, CommandError> {
+    let start_date = parse_date(&start_date)?;
+    let mut db = state.lock()?;
+    Ok(db.create_routine(&title, start_date)?)
+}
+
+/// Rename a routine and every non-deleted occurrence of it.
+#[tauri::command]
+fn rename_routine(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+) -> Result<Routine, CommandError> {
+    let id = parse_task_id(&id)
+        .map_err(|_| CommandError::validation("That routine id is not valid."))?;
+    let mut db = state.lock()?;
+    Ok(db.rename_routine(id, &title)?)
+}
+
+/// Permanently stop a routine from `on_date` onward; history is kept.
+#[tauri::command]
+fn archive_routine(
+    state: State<'_, AppState>,
+    id: String,
+    on_date: String,
+) -> Result<Routine, CommandError> {
+    let id = parse_task_id(&id)
+        .map_err(|_| CommandError::validation("That routine id is not valid."))?;
+    let on_date = parse_date(&on_date)?;
+    let mut db = state.lock()?;
+    Ok(db.archive_routine(id, on_date)?)
+}
+
 /// Resize the main window to fit the approved Today panel layout (ADR 0002).
 ///
 /// Called by the header toggle. Window sizing is cosmetic: if it fails, the
@@ -265,6 +326,10 @@ pub fn run() {
             list_day_summaries,
             get_day_note,
             save_day_note,
+            list_routine_heatmaps,
+            create_routine,
+            rename_routine,
+            archive_routine,
             set_task_panel_open
         ])
         .run(tauri::generate_context!())
