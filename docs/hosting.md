@@ -145,6 +145,38 @@ default; tokens are never logged.
 
 Pick one of these. All keep the server off the public internet.
 
+### Unique HTTPS URL when the Linux server runs multiple apps
+
+Give Tabular its own URL so it never collides with other apps on the same
+machine. Two patterns work with the same build; copy-ready templates live in
+[`deploy/Caddyfile.example`](../deploy/Caddyfile.example) and
+[`deploy/nginx-tabular.conf.example`](../deploy/nginx-tabular.conf.example).
+
+1. **Unique hostname (recommended): `https://tabular.your-domain` or a private
+   `.home.arpa` / Tailscale name.** Terminate HTTPS in Caddy/nginx and proxy to
+   Tabular bound to `127.0.0.1:4173` with `TABULAR_AUTH_TOKEN` set. No path
+   configuration is needed; phones install the PWA from that hostname.
+   - Caddy: `tabular.example.com { tls you@example.com; reverse_proxy 127.0.0.1:4173 }`
+   - nginx: `server_name tabular.example.com; location / { proxy_pass http://127.0.0.1:4173; proxy_set_header Host $http_host; ... }`
+2. **Unique path on a shared hostname: `https://apps.your-domain/tabular/`.**
+   Proxy the prefix and strip it before forwarding to the Tabular upstream
+   root, e.g. Caddy `handle_path /tabular/* { reverse_proxy 127.0.0.1:4173 }`
+   or nginx `location /tabular/ { proxy_pass http://127.0.0.1:4173/; ... }`
+   (trailing slash on `proxy_pass` strips `/tabular`).
+   - The production UI uses relative assets, a scope-relative PWA service
+     worker/manifest, and API calls relative to the document base
+     (`/tabular/api/v1/...`), so the same build works at `/`, at `/tabular/`,
+     and inside the desktop app. Verified with a real prefix-stripping proxy at
+     `http://127.0.0.1:4180/tabular/` (assets, manifest, token gate, API,
+     service-worker scope, offline cached shell).
+   - Always include the **trailing slash** when opening `/tabular/`; other apps
+     cannot share that exact prefix.
+   - Keep `Host` preserved (Caddy default; nginx `$http_host`) and do not add
+     CORS headers — Tabular's same-origin guard relies on it.
+3. Keep the token set whenever a proxy exposes Tabular; do not port-forward to
+   the public internet. Trust the proxy's certificate (or public CA) on the
+   phone so PWA install/offline works.
+
 ### Option A (recommended): private HTTPS reverse proxy on the LAN
 
 On the same PC/VM/LXC that runs Tabular, put a reverse proxy such as Caddy in

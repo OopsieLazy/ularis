@@ -125,10 +125,10 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M3.7 day-specific scheduling +
-schedule heatmap markers, 2026-12-19): `npm run check` passed — **115 UI tests**
-across 11 files, **64 core + 5 desktop + 13 server** unit tests, **3 doctests**.
-Additional evidence:
+and update `docs/HANDOFF.md`. Latest full run (M3.8 exports + unique HTTPS path
+support + portable Windows folder, 2026-12-19): `npm run check` passed — **125 UI
+tests** across 12 files, **67 core + 5 desktop + 14 server** unit tests, **3
+doctests**. Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -145,11 +145,15 @@ Additional evidence:
   mocked-fetch weekdays test, Root token-gate tests, contribution heatmap
   schedule-marker tooltip/aria test, App weekday-picker/live-marker test and
   future-date quick-add test, Tasks tab add/toggle/rename/archive + keyboard-tab
-  tests, and a keyboard-only App flow. The axe scan prints a harmless jsdom
+  tests, export builder/download/escaping tests, App task/day/year export click
+  tests (incl. daily-note flush), demo/HTTP year-export and API base-path tests,
+  and a keyboard-only App flow (updated for footer year-overview + day export
+  tab stops). The axe scan prints a harmless jsdom
   "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
   fail the run.
-- Tauri `build --debug --no-bundle` succeeds with the embedded final UI (hashes
-  `index-BWJUteHp.css`, `index-DrTvU3DY.js`) and real SQLite storage. The debug
+- Tauri `build --debug --no-bundle` / release portable build succeeds with the
+  embedded final UI (hashes `index-D-3wmjEv.css`, `index-BPnlve5P.js`) and real
+  SQLite storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
   shrinks/compacts to **844 × 328** (12 px margin + 820 × 304 card; main
@@ -177,6 +181,25 @@ Additional evidence:
   Maximize → 1920 × 1040 work area, radius 0, handles 0, label Restore; Restore;
   header-brand double-click maximize; Minimize `IsIconic`; persisted Compact
   relaunch.)
+- M3.8 release/portable runtime check via real `release/Tabular/Tabular.exe`
+  (CDP + WinAPI): Large 1164×444 export buttons/footer fit (footer 754×34 inside
+  card 792×340; Year overview button x705..803; day export 26×26; 2 task export
+  buttons; panel fits; docWidth 1164); Compact 844×328 footer fits/year button
+  x697..795/docWidth 844; Tasks tab heading + 7 weekday picker buttons intact;
+  zero console issues. Real Tauri click on task export downloaded
+  `tabular-task-2026-12-19-Exercise.md` to Downloads with correct Markdown
+  (removed afterward). `npm run package:windows` exit 0; release `Tabular.exe`
+  10,793,472 bytes + README + shortcut cmd; Desktop `Tabular.lnk` target/working
+  dir verified; clean release launch window 1164×444, empty DB 49 KB.
+- Unique-path HTTPS hosting check via temporary prefix-stripping proxy at
+  `http://127.0.0.1:4180/tabular/` + headless Edge CDP: relative script/css/
+  manifest resolved under `/tabular/`; manifest `start_url/scope` `./`, icon
+  relative; token unlock/app loaded/export button present; service worker scope
+  and controller `http://127.0.0.1:4180/tabular/`; offline reload showed cached
+  shell unreachable screen; zero console errors. Root hosted `m3-visual` rerun
+  also passed after scope-relative SW changes (token gate, adaptive levels,
+  cards, 360 px, SW active/controls, offline shell/back online); refreshed docs
+  screenshots.
 - Browser-mode/UI behavior unchanged: earlier hosted CDP checks (token gate,
   adaptive levels, routine cards, 360 px layouts, service worker/offline shell)
   remain covered by tests and the browser path has no desktop shell/window
@@ -190,13 +213,33 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: **90.40 KB gzip JS / 6.77 KB gzip CSS / 0.49 KB
-  gzip HTML** (raw 297.21 KB / 34.40 KB; budgets in `deepseek.md` §5: 100 KB /
-  20 KB met; JS ~9.6 KB headroom remains — monitor during M3.8/M4/M6).
+- UI production bundle sizes: **95.07 KB gzip JS / 6.83 KB gzip CSS / 0.49 KB
+  gzip HTML** (raw 311.26 KB / 35.08 KB; budgets in `deepseek.md` §5: 100 KB /
+  20 KB met; JS ~4.9 KB headroom remains — monitor tightly during M4/M6).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
 will confirm it.
+
+### Portable Windows folder & unique HTTPS URL
+
+- **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
+  build without installers and writes git-ignored `release/Tabular/` containing
+  `Tabular.exe`, `README.txt`, and `Create Desktop Shortcut.cmd`; it also creates
+  `Desktop\Tabular.lnk` pointing at the folder. Drag the folder into an apps
+  folder; if moved, run the included `.cmd` to refresh the shortcut. Data stays
+  in `%APPDATA%\com.tabular.desktop\tabular.db`, so moving/updating the folder
+  keeps tasks/notes. WebView2 Runtime is required (preinstalled on Windows
+  10/11). Remove the folder to uninstall the app; delete app-data separately to
+  erase data.
+- **Unique HTTPS URL:** behind Caddy/nginx use a unique hostname
+  (`https://tabular.example.com`) or a stripped unique path
+  (`https://apps.example.com/tabular/`). Templates:
+  `deploy/Caddyfile.example`, `deploy/nginx-tabular.conf.example`; details in
+  `docs/hosting.md`. Keep Tabular bound to loopback with `TABULAR_AUTH_TOKEN`,
+  preserve Host, add no CORS, and include the trailing slash for `/tabular/`.
+  The build uses relative assets/API/manifest and scope-relative service worker,
+  so no rebuild or path-specific server config is needed.
 
 ### Manual desktop smoke checklist (Windows)
 

@@ -17,16 +17,16 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M3.7 + M3.6 + M3.5 + M3 + M2.5):
+Expected (as of M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (115 across 11 files; 4 axe-core scans print a harmless
+- Vitest: all tests pass (125 across 12 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M3.7: 90.40 KB JS / 6.77 KB CSS / 0.49 KB HTML gzip; ~9.6 KB JS headroom)
+  (M3.8: 95.07 KB JS / 6.83 KB CSS / 0.49 KB HTML gzip; ~4.9 KB JS headroom — monitor tightly)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (64 core + 5 desktop + 13 server + 3 doctests)
+- `cargo test --workspace`: pass (67 core + 5 desktop + 14 server + 3 doctests)
 
 If anything fails, fix it before going further. Never write "passes" for a
 command you did not run. PowerShell pipelines can surface axe's stderr notice
@@ -136,6 +136,21 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     the year, smaller days in that year should render lighter (e.g. peak 10 → 10
     tasks level 4, 5 tasks level 3, 3 tasks level 2, 2 tasks level 1); with no
     day above 8 the original thresholds remain.
+13. **Exports (M3.8):** click a task-row download button → Markdown file
+    downloads (title/date/status/type/notes); click day header **Export day** →
+    Markdown includes tasks + current daily note draft (pending autosave flushed);
+    click footer **Year overview** → self-contained printable HTML downloads with
+    annual stats/heatmap/routine cards/day log/notes, HTML-escaped user text, no
+    external URLs; actual Tauri WebView2 download lands in Downloads. Spot-check
+    `task`/`day`/`year` filenames.
+14. **Portable folder & unique URL (v0.11):** `npm run package:windows` creates
+    `release/Tabular/Tabular.exe` + README + `Create Desktop Shortcut.cmd` +
+    `Desktop\Tabular.lnk`; launching the folder exe from clean DB opens 1164×444
+    and creates local DB; move-folder shortcut helper path works. For path
+    hosting, verify built `index.html` uses `./assets`/relative manifest/SW and
+    a prefix-stripping `/tabular/` proxy (Caddy `handle_path`/nginx trailing
+    slash) loads gate/app, `/tabular/api/v1` calls, SW scope `/tabular/`, offline
+    cached shell with no console errors; templates in `deploy/`.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible

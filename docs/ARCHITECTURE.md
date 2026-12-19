@@ -1,8 +1,10 @@
 # Architecture
 
-> **Status:** Current through **M3.7 (day-specific scheduling + accessible
-> schedule heatmap markers, 2026-12-19)**, including M3.6 layout-state
-> persistence + custom desktop widget frame, M3.5 auto-fit Large heatmap +
+> **Status:** Current through **M3.8 (click exports + printable HTML year
+> overview, 2026-12-19)** plus unique-path HTTPS hosting support (ADR 0011) and
+> Windows portable folder packaging (ADR 0012), including M3.7 day-specific
+> scheduling + accessible schedule markers, M3.6 layout-state persistence +
+> custom desktop widget frame, M3.5 auto-fit Large heatmap +
 > Large/Compact toggle, M2.5 adaptive heat/per-task consistency, and Milestone 3
 > hosted web/PWA (2026-12-18); architecture accepted in
 > [`decisions/0001-architecture.md`](decisions/0001-architecture.md), M1 layout in
@@ -24,8 +26,9 @@
 > and click-to-export + printable year overview in
 > [`decisions/0010-task-day-export-and-year-overview.md`](decisions/0010-task-day-export-and-year-overview.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
-> (M3.8 exports, M4 sync, M5 packaging, M6 hardening). M4's sync ADR is now
-> **0011** after ADRs 0009 and 0010.
+> (M4 sync, remaining M5 Linux/CI packaging, M6 hardening). M4's sync ADR is
+> now **0013** after ADRs 0009 scheduling, 0010 exports, 0011 unique-path
+> hosting, and 0012 portable Windows folder.
 
 ## 1. What we are building
 
@@ -117,9 +120,9 @@ keeps its own SQLite database.
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M3.7 build) | 90.40 KB gzipped JS, 6.77 KB gzipped CSS, 0.49 KB gzipped HTML, no web fonts |
+| Size (M3.8 build) | 95.07 KB gzipped JS, 6.83 KB gzipped CSS, 0.49 KB gzipped HTML, no web fonts |
 
-Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7):
+Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
 - Render the compact shell: header (brand mark + single-line Tabular title centered beside it, ARIA Overview/Tasks tablist, optional
   demo badge, year switcher, **Large/Compact** heatmap-size toggle and
@@ -164,6 +167,21 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7):
   the rounded card/inset ring/hairline/drop-shadow, and switches maximized mode
   edge-to-edge. There is no separate title rail, grip, mask or notch cutout.
   Browser/PWA/demo never render these wrappers or classes.
+- **Exports (ADR 0010):** pure builders in `features/export/builders.ts` produce
+  task Markdown, day Markdown (tasks + task notes + daily note), and a
+  self-contained printable HTML year overview (annual stats, inline SVG heatmap
+  with schedule dots, routine cards/mini-grids, chronological day log; all user
+  text HTML-escaped, safe filenames). `features/export/download.ts` triggers
+  Blob/anchor downloads; App wires task-row export, day-header export (flushes
+  note draft), footer year overview (fetches `getYearExport(year)` +
+  `listRoutineHeatmaps`). No drag-out plugin or bundled PDF dependency; HTML
+  overview prints/Saves as PDF.
+- **Relative-base hosting (ADR 0011):** Vite `base:'./'`, relative
+  index/manifest links/icons, scope-relative service worker (`tabular-shell-v2`,
+  scoped API exclusion), relative SW registration, and
+  `apiBaseForBaseUri(document.baseURI)` let one production build run at `/`,
+  `/tabular/` behind a stripping proxy, or in Tauri; deploy templates in
+  `deploy/`.
 - **Tasks tab:** per-routine consistency cards (schedule label
   `Daily/Weekdays/Weekends/Mon, Wed, Fri`, all-time %, Last 30 days,
   Current/Best streak of consecutive scheduled occurrences, full-year binary
@@ -208,6 +226,7 @@ Key files:
 | `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + weekday picker, schedule meta cards, rename, two-step archive confirm |
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
+| `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames) and Blob/anchor download helper (ADR 0010) |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
 | `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, edit, delete + Undo, routine `Routine` badge without per-copy edit/delete) and read-only day detail; `autoFocusQuickAdd` control |
 | `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
@@ -215,15 +234,15 @@ Key files:
 | `src/features/tasks/useDayNote.ts` | Note load/autosave (500 ms debounce), serialized saves, flush/retry/clear |
 | `src/features/notes/DayNoteEditor.tsx` | Collapsible "Daily note" row, textarea, status/retry, collapsed preview |
 | `src/features/time/dayRollover.ts`, `useToday.ts` | DST-safe midnight helpers and focus/visibility-aware day tracking |
-| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `TaskBackend`, `DAY_NOTE_MAX_CHARS` |
+| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `YearExport`, `TaskBackend` (incl. `getYearExport`), `DAY_NOTE_MAX_CHARS` |
 | `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks, summaries, notes, routines, panel toggle) + runtime detection |
-| `src/data/httpBackend.ts` | Hosted HTTP adapter (`/api/v1`), token localStorage helpers, auth probe/check, error normalisation |
+| `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/tabular/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
 | `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries |
 | `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 115 tests across 11 files (helpers incl. fit metrics/layout preference, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 125 tests across 12 files (helpers incl. fit metrics/layout preference/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -272,6 +291,7 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `save_day_note({ date, body })` | `save_day_note(NaiveDate, &str)` | Upsert (or clear/wipe when blank); returns the stored note or `null` |
 | `list_routine_heatmaps({ year, today })` | `list_routine_heatmaps` | Per-routine year grids + consistency stats |
 | `create_routine({ title, startDate, weekdays? })` | `create_routine_with_weekdays` / `create_routine` | Creates recurring routine on optional ISO weekdays (omit = daily) + materializes start day if scheduled |
+| `get_year_export({ year })` | `get_year_export` | Read-only active tasks + daily notes for the year, chronological (M3.8; no new permission) |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
 | `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
 | `set_task_panel_open({ open })` | window API | Resizes to 1164 × 444 (open) or 844 × 328 (closed) outer logical widget window |
@@ -381,10 +401,10 @@ Design rules:
 | --- | --- |
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
 | Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `TABULAR_AUTH_TOKEN` is set) |
-| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST, `/routines/{id}` PATCH, `/routines/{id}/archive` POST; static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
+| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `TABULAR_AUTH_TOKEN`, `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
-| Tests | 13 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines incl. weekday schedules |
+| Tests | 14 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines incl. weekday schedules, year export snapshot |
 
 Request handling order and middleware:
 
@@ -802,14 +822,15 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.10; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7 Done**; M3.8 exports approved next, Sync at M4, Packaging M5, Hardening M6 | M3.8 click-to-export + printable HTML year overview next (ADR 0010); M4 Sync then ADR 0011 |
+| Roadmap status | Approved v0.11; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8 Done**; M5 In progress (Windows portable folder done v0.11, Linux/CI remaining); M4 Sync next; M6 hardening/v1 | M4 Sync needs ADR 0013; remaining M5 Linux/CI; M6 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
 | Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009); schedule editing, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
-| Export / year overview | Owner-approved plan: click-accessible Markdown/plain-text task + day downloads; self-contained printable HTML year overview (inline CSS/SVG heatmap, stats, consistency, chronological tasks/notes); no OS drag-out plugin, no PDF dependency; HTML escaping/safe filenames; narrow year data method | **Approved, next** (M3.8, ADR 0010) |
+| Export / year overview | Implemented: click-accessible task/day Markdown downloads + self-contained printable HTML year overview (inline SVG heatmap, stats, consistency, chronological tasks/notes) from core/desktop/server/HTTP/demo `get_year_export` snapshot; escaping/safe filenames; real Tauri download verified; no drag-out plugin/PDF dependency | **Done** (M3.8, ADR 0010) |
+| Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/tabular/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Tabular/Tabular.exe` + README + shortcut helper and creates Desktop `Tabular.lnk`; final clean release binary running from empty DB. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); Linux `.deb`/AppImage, CI artifacts, versioning remain M5 |
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M4/M6 if profiling shows read contention |
-| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table with weekdays_mask/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR **0011** first (after M3.8/ADR 0010) |
+| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table with weekdays_mask/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR **0013** first |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

@@ -12,8 +12,11 @@ people with ADHD.
 > **Project status: Milestone 3 (hosted web/PWA for phone), owner-directed M2.5
 > (adaptive heat & per-task consistency), M3.5 (auto-fit Large heatmap +
 > Large/Compact toggle), M3.6 (remembered layout + custom rounded desktop
-> widget frame), and M3.7 (day-specific scheduling + heatmap markers) complete —
-> 2026-12-19.**
+> widget frame), M3.7 (day-specific scheduling + heatmap markers), and M3.8
+> (click-to-export task/day Markdown + printable HTML year overview) complete —
+> 2026-12-19; M5 Windows portable folder `release/Tabular` + Desktop shortcut
+> helper also built (`npm run package:windows`), with Linux/CI packaging still
+> in progress.**
 > The desktop app stores tasks, daily notes, and recurring tasks in local
 > SQLite. The self-hosted Rust server exposes the same core through a
 > token-protected `/api/v1` API, serves the shared UI with PWA manifest/service
@@ -28,10 +31,13 @@ people with ADHD.
 > border/inset hairline/shadow. Recurring tasks can run daily or on chosen
 > weekdays, one-off tasks can be scheduled for future dates, and the heatmap
 > adds accessible teal-blue dots marking scheduled routine days alongside the
-> green completion scale. **Next: M3.8 click-to-export task/day notes +
-> printable HTML year overview (approved, ADR 0010), then M4 Sync** (ADR 0011).
-> Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7 done; M3.8–M6 approved/not started. See
-> [`docs/roadmap.md`](docs/roadmap.md).
+> green completion scale. Export any task/day as Markdown or download a
+> self-contained printable HTML year overview, and host the hosted UI under a
+> unique HTTPS URL path/subdomain on a multi-app Linux server (relative assets,
+> API, PWA manifest/service worker; deploy templates in `deploy/`). **Next:
+> M4 Sync** (ADR 0013), remaining M5 Linux/CI packaging and M6 hardening/v1.
+> Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8 done; M5 in progress (Windows
+> portable folder done); M4/M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -100,6 +106,15 @@ in [`docs/assets/`](docs/assets/)._
     hollow = upcoming — plus a tooltip line, extended aria labels, and footer
     `Scheduled` legend. Shape/tooltip/legend carry meaning so colour is never
     the only cue.
+  - **Click-to-export (M3.8, ADR 0010):** each task row has a download action
+    (Markdown/plain text with title, date, status, routine/one-off type, task
+    notes); the day panel header exports the active day's tasks + daily note
+    (flushing pending autosave draft first); the heatmap footer **Year overview**
+    button downloads a self-contained printable HTML year overview (annual stats,
+    inline SVG heatmap with schedule dots, recurring-task consistency cards,
+    chronological day log of tasks/task notes/daily notes; all user text
+    HTML-escaped). Use the browser/OS Print → Save as PDF dialog for a PDF copy;
+    no native drag-out or bundled PDF library.
   - **Keyboard accessible:** the grid is one tab stop; ArrowLeft/Right move by
     week, ArrowUp/Down by day, Home/End jump to Jan 1/Dec 31, Enter/Space opens
     the focused day. Year boundaries clamp without scrolling the page.
@@ -219,7 +234,22 @@ apps/ui (React + TS + Vite)
   token gate, auto-fit adaptive heatmap with Large/Compact toggle + persisted
   layout preference, schedule markers, Tauri-only header window-control
   pill/resize handles, recurring tasks with weekday picker, future-dated
-  one-off quick-add, daily notes, keyboard accessibility, PWA assets.
+  one-off quick-add, task/day/year exports, daily notes, keyboard accessibility,
+  PWA assets.
+- **Portable Windows build (`scripts/package-windows-portable.mjs`):**
+  `npm run package:windows` builds the Tauri release binary without installers
+  and creates git-ignored `release/Tabular/` containing `Tabular.exe`,
+  `README.txt`, and `Create Desktop Shortcut.cmd`; it also creates/updates
+  `Desktop\Tabular.lnk` pointing at the folder so the folder can be dragged into
+  an apps folder (run the included `.cmd` after moving to refresh the shortcut).
+  Requires Windows 10/11 with the preinstalled WebView2 Runtime; app data stays in
+  `%APPDATA%\com.tabular.desktop`.
+- **Unique HTTPS URL hosting (`deploy/`, ADR 0011):** the production UI uses
+  relative assets, a scope-relative service worker/manifest, and relative API
+  prefix, so it works at the origin root, a unique subdomain
+  (`https://tabular.example.com`), or a stripped unique path
+  (`https://apps.example.com/tabular/`). Copy-ready Caddy/nginx templates and
+  phone/PWA install steps live in [`docs/hosting.md`](docs/hosting.md).
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and ADRs
 [0001](docs/decisions/0001-architecture.md),
@@ -229,8 +259,12 @@ Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and ADRs
 [0005](docs/decisions/0005-m3-server-api-auth-pwa.md),
 [0006](docs/decisions/0006-heatmap-auto-fit-size-toggle.md),
 [0007](docs/decisions/0007-layout-state-persistence.md),
-[0008](docs/decisions/0008-custom-desktop-widget-frame.md) for the full
-picture and trade-offs.
+[0008](docs/decisions/0008-custom-desktop-widget-frame.md),
+[0009](docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md),
+[0010](docs/decisions/0010-task-day-export-and-year-overview.md),
+[0011](docs/decisions/0011-unique-https-url-path-hosting.md),
+[0012](docs/decisions/0012-portable-windows-folder-and-shortcut.md) for the
+full picture and trade-offs.
 
 ## Quick start
 
@@ -259,18 +293,21 @@ npm run server
 
 # Fast embedded-UI desktop build without installers
 npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
+
+# Portable Windows release folder + Desktop shortcut (release/Tabular/Tabular.exe)
+npm run package:windows
 ```
 
 Run every check before committing:
 
 ```bash
 npm run check
-# = UI lint + typecheck + Vitest (115 tests across 11 files; includes 4 axe-core scans) + production build
+# = UI lint + typecheck + Vitest (125 tests across 12 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (64 core + 5 desktop + 13 server unit tests, 3 doctests)
+#   (67 core + 5 desktop + 14 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **90.40 KB gzip JS / 6.77 KB gzip CSS / 0.49 KB
+Current production UI build: **95.07 KB gzip JS / 6.83 KB gzip CSS / 0.49 KB
 gzip HTML** (budgets: 100 KB JS / 20 KB CSS). The header brand is just the
 tiled logo mark + single-line "Tabular" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
@@ -286,7 +323,8 @@ databases are never committed.
 | `apps/ui/` | Shared React UI: adaptive keyboard heatmap, `TaskBackend` adapters (Tauri/HTTP/demo), token gate, Day panel, Tasks consistency board, note editor, rollover, PWA assets, tests |
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine commands, window config, CSP, icons |
 | `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001/0002/0003 + task/note/routine repos |
-| `crates/server/` | Axum `/api/v1` API, token auth/rate limit/Origin guard, security headers, static UI/PWA hosting, integration tests |
+| `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export), token auth/rate limit/Origin guard, security headers, static UI/PWA hosting, integration tests |
+| `scripts/`, `deploy/` | Portable Windows packaging script (`npm run package:windows`) and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, skills, ADRs, handoff, reviews |
 | `.opencode/skills/` | Repo-scoped agent skills (indexed in `docs/skills.md`) |
 | `.github/workflows/ci.yml` | CI definition for UI + Rust checks (not yet run on GitHub) |
@@ -295,7 +333,7 @@ databases are never committed.
 
 - [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5/M3.5/M3.6/M3.7 done; M3.8 exports next, then M4 sync (ADR 0011), M5–M6 approved
+- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8 done; M5 in progress (Windows portable folder done), M4 sync (ADR 0013) and M6 remaining
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
@@ -303,7 +341,9 @@ databases are never committed.
 - [`docs/decisions/0007-layout-state-persistence.md`](docs/decisions/0007-layout-state-persistence.md) — remembering Large/Compact + Today panel layout across launches
 - [`docs/decisions/0008-custom-desktop-widget-frame.md`](docs/decisions/0008-custom-desktop-widget-frame.md) — frameless rounded desktop widget frame, header-integrated controls, card styling (amended after owner follow-up)
 - [`docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md`](docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md) — weekday recurring routines, future one-off task dates, accessible heatmap schedule markers
-- [`docs/decisions/0010-task-day-export-and-year-overview.md`](docs/decisions/0010-task-day-export-and-year-overview.md) — approved M3.8 click-to-export task/day notes + printable HTML year overview plan (no drag-out/PDF dependency)
+- [`docs/decisions/0010-task-day-export-and-year-overview.md`](docs/decisions/0010-task-day-export-and-year-overview.md) — M3.8 click-to-export task/day Markdown + printable HTML year overview (implemented; no drag-out/PDF dependency)
+- [`docs/decisions/0011-unique-https-url-path-hosting.md`](docs/decisions/0011-unique-https-url-path-hosting.md) — unique HTTPS URL path/subdomain support for multi-app Linux hosts (relative UI/PWA/API-build, deploy templates)
+- [`docs/decisions/0012-portable-windows-folder-and-shortcut.md`](docs/decisions/0012-portable-windows-folder-and-shortcut.md) — drag-and-drop Windows portable folder `release/Tabular` + Desktop shortcut helper via `npm run package:windows`
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
@@ -313,6 +353,7 @@ databases are never committed.
 - [`docs/reviews/2026-12-19-layout-and-widget-frame-review.md`](docs/reviews/2026-12-19-layout-and-widget-frame-review.md) — senior review of M3.6 layout persistence + initial desktop widget frame
 - [`docs/reviews/2026-12-19-frame-header-integration-review.md`](docs/reviews/2026-12-19-frame-header-integration-review.md) — follow-up senior review: header-integrated window controls, no notches, reclaimed geometry
 - [`docs/reviews/2026-12-19-day-specific-scheduling-review.md`](docs/reviews/2026-12-19-day-specific-scheduling-review.md) — senior review of M3.7 weekday scheduling, future one-off task dates, schedule heatmap markers, and ADR 0010 export plan
+- [`docs/reviews/2026-12-19-exports-deploy-packaging-review.md`](docs/reviews/2026-12-19-exports-deploy-packaging-review.md) — senior review of M3.8 exports, unique URL path hosting, and Windows portable folder/shortcut
 
 ## License
 

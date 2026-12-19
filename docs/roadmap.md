@@ -51,9 +51,21 @@
 > overview showing heatmap/data/notes/tasks. Recommended plan/format priority
 > and year-overview contents approved. Recorded as **M3.7 day-specific
 > scheduling** (ADR 0009, implemented/verified) and **M3.8 click-to-export +
-> printable HTML year overview** (ADR 0010, approved next), both before M4 Sync;
-> M4 sync's future ADR is now **0011**. Daily-only schedule editing/future task
-> actions and baked PDF generator are explicit follow-ups/owner decisions.
+> printable HTML year overview** (ADR 0010, implemented/verified v0.11), both
+> before M4 Sync. Daily-only schedule editing/future task actions and baked PDF
+> generator are explicit follow-ups/owner decisions.
+>
+> Owner-directed v0.11 (2026-12-19 prompt): requested a unique HTTPS URL for a
+> Linux server hosting multiple apps, a drag-and-drop built folder for an apps
+> folder with a Desktop shortcut, and "build the rest" toward v1. Delivered:
+> M3.8 exports (real Tauri download verified); relative-base UI + scope-relative
+> PWA/API support for a unique `/tabular/` path or subdomain with Caddy/nginx
+> templates (`deploy/`, ADR 0011); M5 Windows portable folder
+> `release/Tabular/Tabular.exe` + README + `Create Desktop Shortcut.cmd` +
+> Desktop `Tabular.lnk` via `npm run package:windows` (ADR 0012). M5 remains
+> **In progress** until Linux packages/CI artifacts/versioning; M4 Sync (ADR
+> now **0013**) and M6 hardening/v1 remain next, not completed in this
+> increment.
 >
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
@@ -69,9 +81,9 @@
 | M3.5 | Heatmap auto-fit & size toggle (owner-directed) | Large square-cell heatmap fills the card; Large/Compact toggle with compact window | **Done** (2026-12-19) |
 | M3.6 | Layout persistence & custom desktop widget frame (owner-directed) | Remember Large/Compact + Today panel across launches; frameless rounded desktop widget with controls integrated in the header line and clean rounded card styling | **Done** (2026-12-19) |
 | M3.7 | Day-specific scheduling & heatmap markers (owner-directed) | Weekday recurring routines + future one-off task dates; Today shows tasks for scheduled days; accessible secondary schedule markers on heatmap | **Done** (2026-12-19) |
-| M3.8 | Click-to-export notes & printable year overview (owner-directed) | Task/day Markdown/text downloads + self-contained printable HTML year overview (heatmap, stats, notes, tasks); no drag-out/PDF dependency | Approved |
+| M3.8 | Click-to-export notes & printable year overview (owner-directed) | Task/day Markdown/text downloads + self-contained printable HTML year overview (heatmap, stats, notes, tasks); no drag-out/PDF dependency | **Done** (2026-12-19) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
-| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
+| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11, Linux/CI artifacts remaining | **In progress** |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
 
 ---
@@ -642,48 +654,68 @@ unmeasured.
 
 ---
 
-## M3.8 — Click-to-export notes & printable year overview (Approved - not started, next)
+## M3.8 — Click-to-export notes & printable year overview ✅ Done (2026-12-19, owner-directed)
 
-**Goal (owner request):** task/day notes downloadable as text/PDF by click
-(no OS drag-out needed; right-click optional) and the entire year downloadable
-as a year-end overview showing heatmap, data, notes, and tasks. Owner delegated
-overview contents and format priority to the agent recommendation (ADR 0010).
+**Goal (owner request):** task/day notes downloadable by click (no OS drag-out
+needed; right-click optional) and the entire year downloadable as a year-end
+overview showing heatmap, data, notes, and tasks. Owner delegated overview
+contents and format priority to agent recommendation (ADR 0010).
 
-**Scope**
+**Delivered** (ADR 0010; review `docs/reviews/2026-12-19-exports-deploy-packaging-review.md`)
 
-- Click-keyboard-accessible export buttons (no native drag-out plugin/capability,
-  no custom right-click-only menu): task row export, day panel export (Today or
-  selected day), year overview export. Blob/anchor download helper works in
-  browser/PWA and desktop; verify Tauri WebView2 download behavior at runtime.
-- Format priority: task + day Markdown/plain-text downloads first; self-contained
-  printable HTML year overview (inline CSS/SVG, offline, print/Save as PDF).
-  No bundled PDF generator/dependency in v1; any real `.pdf` approach needs
-  owner approval after budget measurement.
-- Year overview content: year heading/generated date, annual stats + legend,
-  full-year heatmap (green intensity + accessible text, schedule markers),
-  per-routine consistency cards/stats + mini-grids, chronological day log of
-  tasks/task notes/daily notes; all user text HTML-escaped, preserved line
-  breaks, safe filenames.
-- Data path: narrow core/backend read method (desktop + HTTP + demo identical)
-  rather than 365 per-day frontend requests; note flush before exporting so
-  debounced edits are included; errors via calm banner.
-- Tests/docs: formatting/escaping/filename helpers, backend data contract, App
-  export flow tests incl. unsaved note flush and axe scans; update ADR 0010
-  status, roadmap, README/ARCH/UX/development/HANDOFF/skill/review/screenshots.
-  Bundle stays ≤100 KB JS / ≤20 KB CSS (~9.6 KB JS headroom).
-
-**Exit criteria**
-
-- Desktop and hosted PWA can download a task, a day, and a full-year printable
-  overview with correct content, safe HTML escaping, and keyboard-accessible
-  controls; note flush included; budgets/tests pass; docs/handoff updated.
-
-**Out of scope / follow-ups:** native OS drag-out; baked `.pdf` generator; zip
-archives; task-note editing UI beyond what export needs.
+- [x] Click-accessible download buttons: task-row `Export task "…"` (Today and
+  day-detail rows, including routine rows), day-panel header `Export day`
+  (disabled until loaded; flushes pending daily-note draft and includes current
+  draft/tasks), heatmap footer `Download year overview`. Blob/anchor helper
+  (`features/export/download.ts`) works in browser/PWA and desktop; **real
+  Tauri WebView2 click downloaded correct Markdown file to Downloads** (test
+  file removed), no native drag-out plugin/capability, no deps.
+- [x] Pure builders (`features/export/builders.ts`): task Markdown (title/date/
+  status/type/notes verbatim), day Markdown (completion, checkbox tasks,
+  routine tag, task notes, daily note), self-contained printable HTML year
+  overview (year heading/generated date, stats, inline SVG heatmap with legend
+  + schedule dots, routine cards schedule/stats/mini-grids, chronological day
+  log tasks/task notes/daily notes, print CSS, no external URLs); `escapeHtml`
+  and safe filename sanitization tested with `<script>`/quote injection,
+  Unicode/newlines; filenames `tabular-task-YYYY-MM-DD-slug.md`,
+  `tabular-day-YYYY-MM-DD.md`, `tabular-YYYY-overview.html`.
+- [x] Read-only data path: core `YearExport { year, tasks, notes }` +
+  `get_year_export` (active tasks ordered date/creation + active notes ordered
+  date, invalid year/corrupt data errors, tests); desktop command
+  `get_year_export` (no new permissions); server `GET /api/v1/export?year=`
+  (auth/no-store via existing middleware + test); UI `TaskBackend.getYearExport`
+  across tauri/http/demo + tests; no 365-request loop.
+- [x] Verification: full `npm run check` passes — **125 UI tests / 12 files**
+  (new `builders.test.ts` 5 tests, backend/http export tests, App export click
+  tests incl. note flush), **67 core + 5 desktop + 14 server** tests + 3
+  doctests, lint/typecheck/fmt/clippy clean. Build CSS 35.08 KB raw / **6.83 KB
+  gzip**, JS 311.26 KB raw / **95.07 KB gzip**, HTML 0.99 KB / 0.49 KB gzip
+  (hashes `index-D-3wmjEv.css`, `index-BPnlve5P.js`; under 100/20 budgets,
+  ~4.9 KB JS headroom remains — monitor). Real release Tauri CDP verified
+  export buttons/footer fit Large 1164×444 and Compact 844×328, Tasks intact,
+  zero console errors; refreshed desktop + hosted screenshots; clean final
+  release portable binary left running.
+- [x] Docs: ADR 0010 implemented status, roadmap v0.11, review, README,
+  ARCHITECTURE, UX, development, HANDOFF, skill, hosting.
+- **Out of scope / follow-ups:** native OS drag-out; baked `.pdf` generator
+  (print/Save as PDF from HTML for now, needs owner approval if wanted after
+  budget check); zip archives; task-note editing UI beyond including existing
+  task notes data.
 
 ---
 
-## M4 — Sync (Approved - not started, elevated priority)
+## M5 — Packaging & installers (In progress — Windows portable folder done v0.11; Linux/CI remaining)
+
+**v0.11 delivered (ADR 0012):** `npm run package:windows` builds Tauri release
+`--no-bundle` and creates git-ignored `release/Tabular/` with `Tabular.exe`,
+`README.txt`, `Create Desktop Shortcut.cmd` and creates `Desktop\Tabular.lnk`;
+verified launch from clean DB (window 1164×444), shortcut target, runtime
+download/UI, data preserved in `%APPDATA%\com.tabular.desktop`. Remaining M5
+scope below (Linux packages, CI artifact builds/checksums, versioning/changelog).
+
+---
+
+## M4 — Sync (Approved - not started, elevated priority; next after M3.8/M5 Windows increment; ADR 0013)
 
 **Goal:** use Tabular on desktop and phone with the same history, even when one
 side was offline. The owner asked for sync to be an early priority for daily
@@ -779,3 +811,4 @@ Linux builds.
 | 2026-12-19 | **v0.8:** Owner follow-up on the frame: remove the separate titlebar and punch-out holes, shift the top button set and add Minimize/Maximize/Close onto that same header line with matching spacing/styling, keep logo left/buttons right, and keep rounded card styling. Integrated header window controls + header drag region, removed notch mask/titlebar vars, kept inset hairline/ring/shadow; window shrinks to 1164×444 / 844×328 (min 384×324) preserving 1140×420/820×304 content geometry. Committed `b35e7b6`; ADR 0008 amended, screenshots refreshed, 109 tests / 88.85 KB gzip JS pass, real WebView2 header-fit + controls runtime verified, clean final binary (PID 24740) left running. | Owner (2026-12-19 follow-up prompt); refinement implemented and verified by agent |
 | 2026-12-19 | **v0.9:** Owner UI cleanup: remove tagline under "Tabular" and vertically center single-line title beside the logo. Removed `<p>`/brand-copy CSS, direct h1 in `.brand` flex row, regression assertions, docs/UX copy updated; 109 tests pass, 88.82 KB gzip JS / 6.38 KB gzip CSS, real Tauri brand geometry verified (mark/title center delta 0, header fits at 1164×444 and 844×328), screenshots refreshed, clean binary PID 27652 left running. | Owner (2026-12-19 prompt); cleanup implemented and verified by agent |
 | 2026-12-19 | **v0.10:** Owner requested day-specific scheduling (tasks shown only on specific days; weekday routines + future one-off tasks; optional heatmap colour/gradient), click/right-click task/day note export as text/PDF (no drag-out needed), and full-year downloadable overview (heatmap/data/notes/tasks). Answers: follow agent plan/roadmap recommendation, **both** schedule types, export overview/format priority delegated to recommendation, export scope task+day notes. Recorded M3.7 (ADR 0009: weekday mask migration, future one-off task date UI, accessible teal-blue schedule marker/legend/tooltip/aria) and M3.8 (ADR 0010: click downloads, Markdown/text task/day + self-contained printable HTML year overview, no PDF dependency/drag-out) before M4 Sync; M3.7 implemented and verified (115 UI tests/11 files, 64 core + 5 desktop + 13 server + 3 doctests, JS 90.40 KB gzip / CSS 6.77 KB gzip, WebView2 runtime/header/panel fit, refreshed screenshots, clean binary left running). M3.8 is next; M4 sync ADR is now 0011. | Owner (2026-12-19 prompt + answers); M3.7 implemented and verified by agent; M3.8 approved not started |
+| 2026-12-19 | **v0.11:** Owner requested a unique HTTPS URL for multi-app Linux hosting, a drag-and-drop built folder for apps folder with Desktop shortcut, and "build the rest". Implemented M3.8 exports (Markdown task/day + self-contained printable HTML year overview with core/desktop/server/HTTP/demo year snapshot; real Tauri download verified), relative-base UI + scope-relative PWA/API support for unique `/tabular/` path or subdomain with Caddy/nginx templates (prefix-stripping proxy runtime verified), and M5 Windows portable folder `release/Tabular/Tabular.exe` + README + shortcut helper + Desktop `Tabular.lnk` via `npm run package:windows` (release build verified from clean DB). 125 UI tests/12 files, 67 core + 5 desktop + 14 server + 3 doctests, JS 95.07 KB gzip/CSS 6.83 KB gzip; M5 In progress (Linux/CI remaining), M4 Sync ADR now 0013, M6 hardening/v1 next. | Owner (2026-12-19 prompt, "go"); M3.8 + URL support + Windows portable packaging implemented/verified by agent; M4/M6 remaining |

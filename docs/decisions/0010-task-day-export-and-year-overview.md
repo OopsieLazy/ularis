@@ -1,7 +1,8 @@
 # ADR 0010 — Click-to-export task/day notes and printable HTML year overview
 
-- **Status:** Accepted (2026-12-19) — owner-approved **M3.8**, implementation
-  pending next
+- **Status:** Accepted and implemented (2026-12-19) — owner-approved M3.8,
+  implemented and verified (see `docs/reviews/2026-12-19-exports-deploy-packaging-review.md`;
+  ADR 0011 unique URL hosting, ADR 0012 portable packaging, M4 sync now 0013)
 - **Deciders:** Owner (wants task/day notes downloadable as text/PDF via click
   or right-click without OS drag-out; asked for entire-year download showing
   heatmap/data/notes/tasks as a year-end overview; delegated overview contents

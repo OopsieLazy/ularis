@@ -8,8 +8,9 @@
 > scale, Tasks tab consistency grids, real tasks/notes, hideable Day panel
 > (Today + read-only day detail), keyboard heatmap + tooltip, midnight rollover,
 > hosted HTTP server + token gate, installable PWA/offline shell, and 360
-> px/touch pass. See ADR 0002–0009 (ADR 0010 is the approved next M3.8 export
-> plan).
+> px/touch pass. M3.8 now adds click exports (task/day Markdown + printable HTML
+> year overview) and the build supports unique HTTPS path hosting/portable
+> Windows folder packaging. See ADR 0002–0012.
 
 ## 1. Feel
 
@@ -136,10 +137,10 @@ The panel has one DOM container and two views:
 
 | Area | Behaviour |
 | --- | --- |
-| Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; close icon button (`Hide task panel`) |
+| Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; export-day icon button (`Export day`, disabled until loaded; downloads tasks + daily note Markdown and flushes pending note draft) and close icon button (`Hide task panel`) |
 | Quick-add | Text input (max 200) + square "+" button, plus a compact `Day` date row below (native date input defaulting to Today and following midnight while untouched, `min=today`; past dates are rejected in the panel). Enter/click adds for the chosen day; input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. Today's list shows only tasks whose date is today; a future date creates a task for that day (status "Task added for December 25, 2026.", date resets to Today) that stays off Today and appears read-only in that day's detail until its date arrives. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
 | Empty state | Dashed card: "Nothing here yet. / Add one small thing to start the day." after loading completes. |
-| Task row | Checkbox (16 px, accent green) · title button · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
+| Task row | Checkbox (16 px, accent green) · title button · export button (24 px, `Export task "…"`, downloads Markdown with title/date/status/type/task notes; day-detail read-only rows also keep it) · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
 | Completed row | Checked box, muted + strike-through title (continuous line); stays in place |
 | Inline edit | Clicking the title opens a focused, selected input + green check button. Enter/check saves; Escape cancels; blank titles error and keep the input open. Notes are preserved. |
 | Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task. |
@@ -263,7 +264,7 @@ Sunday at the top, 53 or 54 columns per year.
 | Selected past day | 1.5 px white gap + 2 px green halo (`--accent`) outside the cell. Selecting today does **not** add a second halo. |
 | Hover / focus | Cell scales to 1.3, gets a 2 px green focus outline (when keyboard-focused), and the single tooltip appears |
 | Tooltip | Dark pill: weekday + full date (`Thursday, January 1, 2026 · Today` when current), count (`3 tasks completed` / `No completed tasks`), and when relevant a schedule line (`2 scheduled recurring tasks, 1 completed` / `upcoming` / `none completed yet` / `all completed`). Flips below cells near the top edge, clamps horizontally, hides on blur/leave/scroll/selection. `aria-hidden` — button labels carry the same info. |
-| Schedule marker (ADR 0009) | Days with scheduled recurring tasks get a 5 px teal-blue corner dot inside the cell (with white halo): solid = all scheduled routines done, half-filled = some done, hollow = missed/open, faint hollow = upcoming. Shape + tooltip + legend + extended aria label mean colour is never the only cue; green heat fill still shows completion count. Footer adds a `Scheduled` dot legend alongside `Less → More`. |
+| Schedule marker (ADR 0009) | Days with scheduled recurring tasks get a 5 px teal-blue corner dot inside the cell (with white halo): solid = all scheduled routines done, half-filled = some done, hollow = missed/open, faint hollow = upcoming. Shape + tooltip + legend + extended aria label mean colour is never the only cue; green heat fill still shows completion count. Footer adds a `Scheduled` dot legend alongside `Less → More` and a **Year overview** download button (`aria-label="Download year overview"`, downloads self-contained printable HTML with heatmap/stats/routines/day log + notes; print/Save as PDF for a PDF copy). |
 | Cell count | One real calendar day per button: 365, or 366 in leap years (53 or 54 weeks) |
 | Data source | Loaded days come from core `list_day_summaries(year)` (`heatLevel` authoritative). Today's square is merged from the live task list so optimistic toggles recolour instantly. Schedule marker data comes from routine heatmap day flags (loaded on Overview too) with today's scheduled/completed counts taken from the live task list and refreshed after routine occurrence toggles. |
 
