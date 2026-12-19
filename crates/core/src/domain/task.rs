@@ -24,6 +24,10 @@ pub struct Task {
     pub task_date: NaiveDate,
     /// When the task was completed, stored in UTC. `None` means still open.
     pub completed_at: Option<DateTime<Utc>>,
+    /// Set when this row is today's occurrence of a daily recurring task
+    /// ("routine"); `None` for ordinary one-off tasks. Routine occurrences are
+    /// generated automatically and should be managed through their routine.
+    pub routine_id: Option<Uuid>,
     /// Row creation time in UTC.
     pub created_at: DateTime<Utc>,
     /// Last modification time in UTC; used by future sync to detect changes.
@@ -54,6 +58,7 @@ mod tests {
             notes: String::new(),
             task_date,
             completed_at: None,
+            routine_id: None,
             created_at,
             updated_at: created_at,
         }

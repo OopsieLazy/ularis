@@ -22,11 +22,18 @@ struct Migration {
     sql: &'static str,
 }
 
-const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "initial_schema",
-    sql: include_str!("../../migrations/0001_initial_schema.sql"),
-}];
+const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "initial_schema",
+        sql: include_str!("../../migrations/0001_initial_schema.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "routines_and_task_links",
+        sql: include_str!("../../migrations/0002_routines_and_task_links.sql"),
+    },
+];
 
 /// Highest schema version understood by this build.
 pub(crate) fn latest_version() -> u32 {
@@ -86,12 +93,12 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
         assert_eq!(version, latest_version());
-        assert_eq!(version, 1, "update this assertion when adding a migration");
+        assert_eq!(version, 2, "update this assertion when adding a migration");
 
         let mut stmt = conn
             .prepare(
                 "SELECT name FROM sqlite_master
-                 WHERE type = 'table' AND name IN ('tasks', 'day_notes')
+                 WHERE type = 'table' AND name IN ('tasks', 'day_notes', 'routines')
                  ORDER BY name",
             )
             .expect("prepare table query");
@@ -101,7 +108,14 @@ mod tests {
             .map(|row| row.expect("read table name"))
             .collect();
 
-        assert_eq!(tables, vec!["day_notes".to_owned(), "tasks".to_owned()]);
+        assert_eq!(
+            tables,
+            vec![
+                "day_notes".to_owned(),
+                "routines".to_owned(),
+                "tasks".to_owned()
+            ]
+        );
     }
 
     #[test]

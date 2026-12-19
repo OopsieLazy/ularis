@@ -13,6 +13,7 @@ mod codec;
 mod day_note_repo;
 pub mod db;
 pub mod migrations;
+mod routine_repo;
 mod task_repo;
 
 pub use db::Database;

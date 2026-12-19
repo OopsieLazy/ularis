@@ -31,7 +31,8 @@ use super::Database;
 
 /// Columns selected whenever a full `Task` is loaded. Kept in one place so the
 /// row-reading code and every SELECT stay in sync.
-const TASK_COLUMNS: &str = "id, title, notes, task_date, completed_at, created_at, updated_at";
+const TASK_COLUMNS: &str =
+    "id, title, notes, task_date, completed_at, created_at, updated_at, routine_id";
 
 /// Raw text columns exactly as SQLite stores them. Converting to typed values
 /// happens in `TaskRow::into_task`, where parse failures become `CorruptData`
@@ -44,6 +45,7 @@ struct TaskRow {
     completed_at: Option<String>,
     created_at: String,
     updated_at: String,
+    routine_id: Option<String>,
 }
 
 impl TaskRow {
@@ -56,6 +58,7 @@ impl TaskRow {
             completed_at: row.get(4)?,
             created_at: row.get(5)?,
             updated_at: row.get(6)?,
+            routine_id: row.get(7)?,
         })
     }
 
@@ -70,6 +73,14 @@ impl TaskRow {
             .as_deref()
             .map(|value| parse_stored_timestamp(value, "completed_at"))
             .transpose()?;
+        let routine_id = self
+            .routine_id
+            .as_deref()
+            .map(|value| {
+                Uuid::parse_str(value)
+                    .map_err(|_| CoreError::CorruptData(format!("invalid routine id '{value}'")))
+            })
+            .transpose()?;
 
         Ok(Task {
             id,
@@ -77,6 +88,7 @@ impl TaskRow {
             notes: self.notes,
             task_date,
             completed_at,
+            routine_id,
             created_at,
             updated_at,
         })
@@ -124,14 +136,16 @@ impl Database {
             notes,
             task_date,
             completed_at: None,
+            routine_id: None,
             created_at: now,
             updated_at: now,
         };
 
         self.conn.execute(
             "INSERT INTO tasks
-                (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at)
-             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, NULL)",
+                (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
+                 routine_id)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, NULL, NULL)",
             params![
                 task.id.to_string(),
                 task.title,
@@ -228,6 +242,7 @@ impl Database {
             notes: new_notes.unwrap_or(task.notes),
             task_date: task.task_date,
             completed_at: task.completed_at,
+            routine_id: task.routine_id,
             created_at: task.created_at,
             updated_at: now,
         };
@@ -299,6 +314,11 @@ impl Database {
     /// are omitted (the UI fills them with level 0), which keeps the payload
     /// small. `completed` counts tasks by their `task_date` (the day they
     /// belong to), not by when they were checked off.
+    ///
+    /// `heat_level` is **relative to the busiest day in this year** with the
+    /// low-volume floor documented in [`crate::heatmap`]. The peak is computed
+    /// before mapping, so the busiest day is always level 4 and earlier lower
+    /// days lighten as a new peak is reached.
     pub fn list_day_summaries(&self, year: i32) -> Result<Vec<DaySummary>, CoreError> {
         if !(1..=9999).contains(&year) {
             return Err(CoreError::Validation(format!(
@@ -315,9 +335,9 @@ impl Database {
             "SELECT task_date, COUNT(*) AS completed
              FROM tasks
              WHERE deleted_at IS NULL
-               AND completed_at IS NOT NULL
-               AND task_date >= ?1
-               AND task_date <= ?2
+                AND completed_at IS NOT NULL
+                AND task_date >= ?1
+                AND task_date <= ?2
              GROUP BY task_date
              ORDER BY task_date ASC",
         )?;
@@ -325,13 +345,22 @@ impl Database {
             Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
         })?;
 
-        let mut summaries = Vec::new();
+        // First pass parses dates, then we know the year's busiest day.
+        let mut counts: Vec<(NaiveDate, u32)> = Vec::new();
         for row in rows {
             let (date_text, completed) = row?;
-            let date = parse_stored_date(&date_text)?;
-            summaries.push(DaySummary::from_completed(date, completed));
+            counts.push((parse_stored_date(&date_text)?, completed));
         }
-        Ok(summaries)
+        let year_peak = counts
+            .iter()
+            .map(|(_, completed)| *completed)
+            .max()
+            .unwrap_or(0);
+
+        Ok(counts
+            .into_iter()
+            .map(|(date, completed)| DaySummary::from_completed(date, completed, year_peak))
+            .collect())
     }
 }
 
