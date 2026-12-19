@@ -4,38 +4,41 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-19 (M3.6 layout persistence + custom desktop widget
-frame completion, owner follow-up refinement, v0.9 brand cleanup / owner
-playtest session)
+**Last updated:** 2026-12-19 (M3.7 day-specific scheduling + accessible
+heatmap markers completion; exports plan recorded as M3.8; owner playtest
+session)
 **Branch:** `main`
-**Current milestone:** **M3.6 Layout persistence & custom desktop widget frame —
-Done (verified)**, an owner-directed follow-up on top of **M3.5 Auto-fit Large
-heatmap + Large/Compact toggle — Done (verified)**, **M3 Hosted web/PWA for
-phone — Done (verified)**, and **M2.5 Adaptive heat & per-task consistency —
-Done (verified)**
+**Current milestone:** **M3.7 Day-specific scheduling & heatmap markers — Done
+(verified)** (owner-directed), on top of **M3.6 Layout persistence & custom
+desktop widget frame — Done (verified)**, **M3.5 Auto-fit Large heatmap +
+Large/Compact toggle — Done (verified)**, **M3 Hosted web/PWA for phone — Done
+(verified)**, and **M2.5 Adaptive heat & per-task consistency — Done
+(verified)**
 **Done milestones:** M0 Foundation, M1 Offline daily loop, M2 Notes/day
 detail/a11y, M2.5 Adaptive heat & routine consistency (owner-directed), M3
 Hosted web/PWA, M3.5 Heatmap auto-fit & size toggle (owner-directed), M3.6
 Layout persistence & custom desktop widget frame (owner-directed; frame amended
-same day after owner follow-up)
-**Next milestone:** M4 Sync — approved, not started (ADR **0009** first; ADRs
-0007 layout persistence and 0008 desktop widget frame were used by M3.6)
+same day, v0.9 brand cleanup), M3.7 Day-specific scheduling & heatmap markers
+(owner-directed; weekday routines + future one-off task dates)
+**Next milestone:** **M3.8 Click-to-export notes & printable year overview —
+approved, not started (ADR 0010)**, then **M4 Sync** (needs ADR **0011**
+first; ADRs 0009 scheduling and 0010 export plan are recorded), M5 packaging,
+M6 hardening/v1.
 **Running app:** The final `target/debug/tabular-desktop.exe` was rebuilt from
-the current UI after the v0.9 brand cleanup (embedded hashes
-`index-DGGfhQ54.css` / `index-BJtqnsGI.js`, five window-chrome permissions,
-frameless transparent rounded card widget with header-integrated window
-controls and logo + single-line centered "Tabular" title), launched from a
+the final M3.7 UI (embedded hashes `index-BWJUteHp.css` / `index-DrTvU3DY.js`,
+five window-chrome permissions, frameless transparent rounded card widget,
+header-integrated controls, logo + single-line "Tabular"), launched from a
 clean empty local DB at 1164 × 444 Large + panel open, and left running for the
-owner's playtest (**PID 27652**; do not assume it is safe to kill if you
+owner's playtest (**PID 29192**; do not assume it is safe to kill if you
 continue in a later session; relaunch with a build command). Local DB path:
 `%APPDATA%\com.tabular.desktop\tabular.db`; layout preference lives in the
-WebView2 localStorage (`tabular.layout`), not the DB.
-**Blocking questions for owner:** none for M4 kickoff, but M4's sync ADR
-(**0009**) needs owner input on topology/conflict expectations before
-implementation (see §5). Owner visual sign-off on the amended M3.6 desktop
-frame (integrated header controls, no separate titlebar/notches) is requested;
-the frame spans two separately revertible commits (`4b356d7` initial + `b35e7b6`
-refinement).
+WebView2 localStorage (`tabular.layout`), not the DB. Schema version is now 3.
+**Blocking questions for owner:** none for M3.8 export plan (owner delegated
+format/overview to agent recommendation, ADR 0010); M4's sync ADR (**0011**)
+still needs owner input on topology/conflict expectations before implementation
+(see §5). Owner visual sign-off on the amended M3.6 frame and M3.7 schedule
+markers/date row/weekday picker is requested; frame commits remain
+`4b356d7` + `b35e7b6` and M3.7 changes are separate.
 
 ---
 
@@ -68,6 +71,9 @@ refinement).
 | `4b356d7` | `feat(desktop): add frameless rounded widget window with custom titlebar and punch-out frame` (M3.6 initial experimental frame with 28 px title rail + notches; superseded by `b35e7b6`, revertible together with it) |
 | `b35e7b6` | `refactor(desktop): integrate window controls into header line and remove punch-out notches` (M3.6 frame refinement after owner follow-up: existing header is title row, window controls pill in header, rounded card kept, logical sizes 1164×444 / 844×328 / min 384×324) |
 | M3.6 close-out docs commit | ADR 0007 + 0008 (amended), roadmap v0.7/v0.8/M3.6, README/ARCHITECTURE/UX/development/handoff, 2026-12-19 layout/widget-frame + frame-header-integration reviews, refreshed real desktop Large/Compact screenshots (rounded clip, no notches), verify-tabular skill update |
+| `ee2766c` | `feat(ui): simplify header brand to centered title beside logo` (v0.9 tagline removal; single-line title centered with logo) |
+| `08d1f92` | `docs: record v0.9 brand cleanup and refresh screenshots, sizes, and handoff` |
+| M3.7 implementation + docs commits | Weekday routine scheduling (migration 0003/core/desktop/server/demo/UI), future one-off task date quick-add, accessible schedule heatmap markers/legend/tooltip/aria, 115 UI tests + 64 core + 5 desktop + 13 server + 3 doctests, real WebView2 runtime + refreshed screenshots, ADR 0009 (implemented), ADR 0010 (M3.8 export plan), roadmap v0.10, review, docs/handoff, final clean binary (PID 29192) left running |
 
 ### `tabular-core` (Rust) — working (62 unit tests + 3 doctests)
 
@@ -88,38 +94,48 @@ refinement).
   ≤10,000 chars, preserves non-empty formatting, clears blank bodies by wiping
   `body` + soft-delete tombstone returning `None`, and revives the same row
   (keeping `created_at`) on save; clearing a never-saved day creates no row.
-- **Routines** (`domain/routine.rs`, `storage/routine_repo.rs`, migration
-  `0002_routines_and_task_links.sql`):
-  - `Routine { id, title, start_date, archived_on, timestamps }` daily
-    recurring definitions; `tasks.routine_id` links occurrences; partial unique
-    index `(routine_id, task_date)` prevents duplicate active occurrences.
-  - `create_routine(title, start_date)` validates title, inserts routine +
-    materializes start day atomically. `rename_routine(id, title)` updates
-    routine and every non-deleted occurrence transactionally.
-    `archive_routine(id, on_date)` rejects before start, is idempotent if
-    already archived, sets exclusive `archived_on = on_date`, soft-deletes open
-    occurrences on/after `on_date`, preserves completed history; archive is
-    permanent (no unarchive).
+- **Routines** (`domain/routine.rs`, `storage/routine_repo.rs`, migrations
+  `0002_routines_and_task_links.sql` + `0003_routine_weekdays.sql`):
+  - `Routine { id, title, start_date, archived_on, weekdays: Vec<u8>, timestamps }`
+    recurring definitions; `weekdays` is ISO 1–7 (Mon–Sun) sorted/unique, all
+    seven = daily; stored as `weekdays_mask` bit0=Mon..bit6=Sun default 127,
+    CHECK 1..127. Helpers `weekdays_to_mask`/`weekdays_from_mask`/
+    `mask_contains_date`; `Routine.is_scheduled_on(date)` = span && weekday.
+    `tasks.routine_id` links occurrences; partial unique index
+    `(routine_id, task_date)` prevents duplicate active occurrences.
+  - `create_routine(title, start_date)` (all-days wrapper) and
+    `create_routine_with_weekdays(title, start_date, &[u8])` validate title/
+    weekdays, insert routine + materialize start day if scheduled atomically.
+    `rename_routine(id, title)` updates routine and every non-deleted occurrence
+    transactionally. `archive_routine(id, on_date)` rejects before start, is
+    idempotent if already archived, sets exclusive `archived_on = on_date`,
+    soft-deletes open occurrences on/after `on_date`, preserves completed
+    history; archive is permanent (no unarchive).
   - `materialize_routine_tasks(date)` idempotently inserts open task rows for
-    scheduled routines (`start_date <= date < archived_on`; NULL active).
-    `list_day_tasks(date)` = materialize + pure `list_tasks(date)` (desktop
-    command and HTTP `GET /tasks?date=` use this); `list_routines()`;
-    `list_routine_heatmaps(year, today)`; `get_routine_heatmap(id, year,
-    today)` returns every day of the year (`scheduled`, `completed`) +
-    `RoutineStats { scheduledDays, completedDays, consistencyPercent,
-    currentStreak, bestStreak, last30ScheduledDays, last30CompletedDays }`.
-  - Stats definitions: scheduled inclusive from start through today (or
-    `archived_on - 1` when archived); completed = scheduled days with non-deleted
-    completed occurrence; percent rounded half-up; current streak counts
-    consecutive days ending today (today earns grace if still open; archived = 0);
-    best streak within scheduled span; rolling 30-day window clipped to span.
+    scheduled routines (`start_date <= date < archived_on`; NULL active) **whose
+    weekdays_mask includes the date's weekday**. `list_day_tasks(date)` =
+    materialize + pure `list_tasks(date)` (desktop command and HTTP
+    `GET /tasks?date=` use this; one-off tasks may target any `task_date`
+    including future days); `list_routines()`; `list_routine_heatmaps(year,
+    today)`; `get_routine_heatmap(id, year, today)` returns every day of the
+    year (`scheduled`, `completed`) + `RoutineStats { scheduledDays,
+    completedDays, consistencyPercent, currentStreak, bestStreak,
+    last30ScheduledDays, last30CompletedDays }`.
+  - Stats definitions (weekday-aware): scheduled days count only selected
+    weekdays in span start..cutoff (`archived_on - 1` if archived, else today);
+    completed = scheduled days with non-deleted completed occurrence; percent
+    rounded half-up; current streak walks consecutive **scheduled occurrences**
+    skipping off days with today grace only when today is scheduled and open
+    (archived = 0); best streak uses immediate previous scheduled date; rolling
+    30-day window counts scheduled occurrences. Tests cover Mon/Wed/Fri
+    partial/completed flow + validation.
 - **Shared codec** (`storage/codec.rs`): `YYYY-MM-DD` dates, UTC RFC 3339 with
   ms precision (`now_utc()` truncated); used by task/note/routine repos.
 - **Validation** (`validation.rs`): shared title (trim 1–200), task notes
   ≤4,000, daily note ≤10,000 (`DAY_NOTE_MAX_CHARS`).
 - Errors: `Database`, `Migration`, `UnsupportedSchema`, `Validation`, `NotFound`,
-  `CorruptData`. SQLite bundled; migrations 0001 + 0002; file-backed
-  persistence tests for tasks, notes, routines.
+  `CorruptData`. SQLite bundled; migrations 0001 + 0002 + 0003 (schema v3);
+  file-backed persistence tests for tasks, notes, routines.
 
 ### `tabular-desktop` (Tauri 2) — working (5 unit tests)
 
@@ -140,16 +156,17 @@ refinement).
   `allow-minimize`, `allow-toggle-maximize`, `allow-close`. No fs/shell/network/
   plugin permissions; no new Rust commands; CSP unchanged. The debug exe still
   owns a visible console window as well as the `Tauri Window` class main window.
-- **Commands unchanged but sizing updated:** `list_tasks` (calls
-  `Database::list_day_tasks` so daily occurrences materialize), `create_task`,
-  `update_task`, `toggle_task`, `delete_task`, `restore_task`,
-  `list_day_summaries`, `get_day_note`, `save_day_note`,
-  `list_routine_heatmaps`, `create_routine`, `rename_routine`,
-  `archive_routine`, `set_task_panel_open` (now sizes widget window 1164×444
-  open / 844×328 closed). Thin wrappers over core; sanitised `CommandError`.
-  Window controls are handled in UI via `@tauri-apps/api/window` through the
-  permissions above (`DesktopWindowControls`/`desktopWindow.ts`), not extra
-  Rust commands.
+- **Commands unchanged but sizing/scheduling updated:** `list_tasks` (calls
+  `Database::list_day_tasks` so scheduled occurrences materialize), `create_task`
+  (any `task_date`, including future one-offs), `update_task`, `toggle_task`,
+  `delete_task`, `restore_task`, `list_day_summaries`, `get_day_note`,
+  `save_day_note`, `list_routine_heatmaps`, `create_routine` (optional
+  `weekdays: Option<Vec<u8>>` -> `create_routine_with_weekdays` when present,
+  daily otherwise), `rename_routine`, `archive_routine`, `set_task_panel_open`
+  (sizes widget window 1164×444 open / 844×328 closed). Thin wrappers over core;
+  sanitised `CommandError`. No new commands/permissions. Window controls are
+  handled in UI via `@tauri-apps/api/window` through the permissions above
+  (`DesktopWindowControls`/`desktopWindow.ts`).
 - **Custom chrome behavior:** native title bar removed; transparent body shows
   desktop only through rounded 22 px corners. The existing app header is the
   title/drag row: it carries `data-tauri-drag-region="deep"` only in desktop
@@ -171,10 +188,11 @@ refinement).
   or panel-hidden asks the shell for `set_task_panel_open(false)` once after
   mount; Large + panel-open relies on the launch default (no extra IPC).
 
-### `apps/ui` (React 19 + TS 6 + Vite 8) — working (109 tests across 11 files)
+### `apps/ui` (React 19 + TS 6 + Vite 8) — working (115 tests across 11 files)
 
 - **Backend boundary (`src/data/`)**:
-  - `types.ts`: `Task.routineId`, routine types (`Routine`, `RoutineDay`,
+  - `types.ts`: `Task.routineId`, `Routine.weekdays` ISO 1–7 + optional
+    `CreateRoutineInput.weekdays`, routine types (`Routine`, `RoutineDay`,
     `RoutineStats`, `RoutineHeatmap`, `CreateRoutineInput`,
     `RenameRoutineInput`), `BackendMode = 'tauri' | 'demo' | 'http'`, extended
     `TaskBackend` (tasks, summaries, notes, routine methods, panel toggle).
@@ -246,37 +264,55 @@ refinement).
     ConsistencyBoard. Switching to Tasks flushes note and asks desktop window
     to widen (`setTaskPanelOpen(true)`); returning restores Compact false or
     Large panel state and disables quick-add autofocus (`autoFocusQuickAdd=false`)
-    so focus stays on the tab. Tasks-mode `useRoutineData` loads only while
-    active.
+    so focus stays on the tab. `useRoutineData` is enabled on both tabs (was
+    Tasks-only): Overview uses routine day flags for the secondary schedule
+    marker; hook exposes `refresh` and App refreshes after toggling a routine
+    occurrence.
   - Adaptive heatmap: merges loaded summaries with live today's completed
     count, computes `yearPeak`, passes to `buildHeatmapWeeks(year, heatmapDays,
-    yearPeak)`; footer annual/today stats; legend unchanged.
+    yearPeak)`; footer annual/today stats; legend unchanged. App also builds
+    `scheduleByDate` (`Map<date,{scheduled,completed}>`) from routine heatmap
+    days + live Today tasks, passes as `scheduleDays` to ContributionHeatmap;
+    footer adds `Scheduled` legend mark.
   - Routine mutations call `refreshTasks()` after board reload so Today
-    reflects created/renamed/archived occurrences.
+    reflects created/renamed/archived occurrences; weekday routines only
+    materialize/show on selected days.
   - Existing M2 state preserved: `useToday` midnight rollover,
     `pickedDate`/`viewedYear` follow semantics, note flush on day switch/panel
     hide/year change/tab switch, panel open/close window sizing.
 - **Tasks tab (`features/routines/`):**
-  - `ConsistencyBoard.tsx`: heading "Daily tasks", quick-add input + "+" button
-    ("Add a daily task to track…"), loading/empty states, two-column card grid
-    (single column ≤640/phone). Cards: h3 title + ARCHIVED pill, meta line
-    `Daily · X% all-time (completed/scheduled days)`, stat boxes Last 30 days /
-    Current streak / Best streak, rename/archive icon buttons, inline rename
-    input (Enter/Save, Escape cancels), two-step inline archive confirmation
-    (`role="group"`, "Stop tracking future days? History stays visible.").
+  - `ConsistencyBoard.tsx`: heading "Recurring tasks", quick-add input + compact
+    7-button weekday picker (`role="group" aria-label="Days scheduled"`,
+    `aria-pressed`, Mon–Sun all selected default = daily, full weekday labels) +
+    "+" ("Add a recurring task to track…"), loading/empty states, two-column
+    card grid (single column ≤640/phone). Cards: h3 title + ARCHIVED pill, meta
+    line `{Daily|Weekdays|Weekends|Mon, Wed, Fri} · X% all-time
+    (completed/scheduled days)` (or `… · no scheduled days yet`), stat boxes
+    Last 30 days / Current streak / Best streak, rename/archive icon buttons,
+    inline rename input (Enter/Save, Escape cancels, aria "Edit recurring task
+    title"), two-step inline archive confirmation (`role="group"`, "Stop
+    tracking future days? History stays visible.").
+  - `schedule.ts`: pure `WEEKDAY_OPTIONS`, `ALL_WEEKDAYS`, `toggleWeekday`,
+    `formatWeekdaySchedule`, `formatWeekdayNames` helpers.
   - `RoutineHeatmap.tsx`: full-year mini grid reusing `buildHeatmapWeeks(year,
-    [])` + `monthLabels`; cell states done/done-today/missed/today/future/off;
+    [])` + `monthLabels`; cell states done/done-today/missed/today/future/off
+    driven by weekday-aware `scheduled` flags (off days stay transparent);
     native `title` tooltips; single `role="img"` summary label; useEffect
     scrolls to newest weeks as tiny-screen fallback; responsive 4 px/1 px cells
     at ≤640 px fit the year.
-  - `useRoutineData.ts`: keyed `{backend, year, today}`, loads only when
-    `enabled`, create/rename/archive call backend + reload board before
-    resolving, reports safe errors via shared banner.
-- **DayPanel / tasks:** today's routine occurrences show small **DAILY** badge
+  - `useRoutineData.ts`: keyed `{backend, year, today}`, `enabled` guard
+    (App passes true on both tabs), create(title, weekdays)/rename/archive call
+    backend + reload board before resolving, `refresh` exposed, reports safe
+    errors via shared banner.
+- **DayPanel / tasks:** today's routine occurrences show small **Routine** badge
   and no per-copy edit/delete buttons (checkbox toggle still works); routine
-  title click doesn't enter inline edit; ordinary row behaviour unchanged; day
-  detail past tasks read-only; `autoFocusQuickAdd` prop controls quick-add
-  autofocus; `useTaskData.refreshTasks` added; note autosave/rollover unchanged.
+  title click doesn't enter inline edit; quick-add has compact `Day` date row
+  below (`scheduleDate` null follows today, min today, rejects past dates,
+  future add shows polite "Task added for <date>." notice and resets date);
+  `useTaskData.addTask(title, taskDate = today)` creates with chosen date and
+  only inserts into today's list when `taskDate === todayIso`; day detail past/
+  future tasks read-only; `autoFocusQuickAdd` prop controls quick-add autofocus;
+  `useTaskData.refreshTasks` added; note autosave/rollover unchanged.
 - **Heatmap helpers (`heatmap.ts`):** `HEAT_BASELINE_PEAK=8`, `heatScale`,
   adaptive `levelForCompleted(completed, yearPeak=0)`, `buildHeatmapWeeks(year,
   days=[], yearPeak=0)` recomputes levels with explicit peak; comments updated.
@@ -284,12 +320,18 @@ refinement).
   adds `HeatmapSize`, `HEATMAP_WEEKDAY_RESERVE=32`, `HEATMAP_MIN_CELL=10`,
   `HEATMAP_MAX_CELL=24`, `HeatmapFitMetrics`, pure `fitHeatmapMetrics(
   availableWidth, weekCount)` (gaps 2–6 targeting 22% gap/cell, floor to
-  0.01 px, fallback 10/3 below fitted min).
-- **ContributionHeatmap sizing:** accepts `size?: 'large' | 'compact'`
-  (default large); `useFittedCellMetrics` layout effect measures
+  0.01 px, fallback 10/3 below fitted min). M3.7 adds `ScheduleDayInfo`,
+  `ScheduleCellState` (`done|partial|missed|open|upcoming`),
+  `scheduleCellStateFor(date, info, highlightDate)`.
+- **ContributionHeatmap sizing/markers:** accepts `size?: 'large' | 'compact'`
+  (default large) and optional `scheduleDays?: ReadonlyMap<string,
+  ScheduleDayInfo>`; `useFittedCellMetrics` layout effect measures
   `.heatmap-stage` and follows with guarded ResizeObserver; applies inline
   `--cell`/`--gap` on figure in Large only; `data-size` attr; active-cell
-  visibility effect includes fit/size; keyboard/tooltip/aria markup unchanged.
+  visibility effect includes fit/size. Schedule marker: cell `data-schedule`
+  attr + CSS teal-blue corner dot (solid/half/hollow/faint hollow), extended
+  aria label, tooltip schedule line, updated caption; footer legend/schedule
+  mark in App. Keyboard model unchanged.
 - **Styles (`styles.css`):** new `.view-tabs`/`.view-tab`/`.tab-panel`,
   `.size-toggle`/`.size-toggle-button` (green-tint active via accent-strong on
   #e7f2e9; hidden on Tasks; 36 px coarse), `.consistency-board`/toolbar/add
@@ -311,8 +353,16 @@ refinement).
   ring, close soft red danger hover on `#fdf1ef`); maximized state removes
   margins/radius/shadow/inset ring/hairline and handles; desktop shell flex
   overrides for `.app-main`/`.tab-panel`/`.workspace` with main overflow-y auto;
-  8 `.desktop-resize-handle--*` edge/corner hit targets. Mobile/coarse rules
-  unchanged from M3.5. Existing tokens/heatmap/tooltip/note styles intact.
+  8 `.desktop-resize-handle--*` edge/corner hit targets. **M3.7 additions:**
+  `--schedule-accent:#2f6f8f`; `.heatmap-cell[data-schedule]::after` corner dot
+  with state shapes/halo; `.heatmap-footer-legends`/`.heatmap-legend--schedule`/
+  `.legend-schedule-mark`; `.quick-add-area`/`.quick-add-schedule`/
+  `.quick-add-date-label`/`.quick-add-date`/`.quick-add-date-hint`/
+  `.quick-add-notice`; `.routine-add` wraps at 470 px, `.weekday-picker`/
+  `.weekday-option[aria-pressed='true']` pills; coarse-pointer sizes for date
+  input (36 px/16 px text) and weekday buttons (30×32 px). `.routine-badge`
+  copy now "Routine"; mobile/coarse rules otherwise M3.5; tokens/heatmap/
+  tooltip/note styles intact.
 - **Desktop frame modules:** `src/data/desktopWindow.ts` imports
   `@tauri-apps/api/window` and exposes minimize/toggle-maximize+isMaximized/
   close/startResizeDragging/subscribeDesktopWindowMaximized helpers that no-op
@@ -321,24 +371,24 @@ refinement).
   with accessible Minimize/Maximize↔Restore/Close circular icon buttons) and
   `DesktopResizeHandles` (8 aria-hidden divs, only left mousedown, disabled/
   omitted when maximized).
-- **Tests (109 across 11 files):** `heatmap.test.ts` (21: adaptive floor/bands/
-  peak/ranges/calendar/buildHeatmapWeeks yearPeak + 3 fit metrics fallback/
-  boundary/fill/leap/cap), `backend.test.ts` (10), `httpBackend.test.ts` (8),
-  `ContributionHeatmap.test.tsx` (12: data-size/no-inline-compact + mocked
-  754 px fit `--cell:11.66px`/`--gap:2px`), `layoutPreference.test.ts` (3:
-  parse/fallback/round-trip/blocked storage), `useDayNote.test.tsx` (8),
-  `rollover.test.tsx` (6), `DesktopFrame.test.tsx` (3: integrated
-  `DesktopWindowControls` group/handlers/restore label + resize handles),
-  `App.test.tsx` (29: existing 25 + desktop-shell-only test asserting no
-  titlebar/drag-zone, header drag attr only local, controls inside
-  `.header-actions`, 8 handles, browser path has none + 3 layout persistence/
-  relaunch tests including corrupt fallback), `a11y.test.tsx` (4 axe scans incl. desktop frame; zero
-  violations with color-contrast disabled), `Root.test.tsx` (5). App tests
-  clear `LAYOUT_STORAGE_KEY` after each to isolate persistence. Config unchanged
-  from M2 (`@testing-library/user-event`, `axe-core`; testTimeout 20s; async
-  query timeout 4s).
+- **Tests (115 across 11 files):** `heatmap.test.ts` (21), `backend.test.ts`
+  (12: + weekday routine stats and future one-off task separation),
+  `httpBackend.test.ts` (9: + weekdays request body), `ContributionHeatmap.test.tsx`
+  (13: + partial/missed/upcoming schedule marker aria/tooltip),
+  `layoutPreference.test.ts` (3), `useDayNote.test.tsx` (8),
+  `rollover.test.tsx` (6), `DesktopFrame.test.tsx` (3), `App.test.tsx` (31:
+  + weekday picker/live schedule-marker toggle and future-task date scheduling/
+  read-only detail on top of earlier 29), `a11y.test.tsx` (4 axe scans incl.
+  desktop frame; zero violations with color-contrast disabled), `Root.test.tsx`
+  (5). App tests clear `LAYOUT_STORAGE_KEY` after each to isolate persistence.
+  Config unchanged from M2 (`@testing-library/user-event`, `axe-core`;
+  testTimeout 20s; async query timeout 4s).
+- **M3.8 export plan (ADR 0010, not started):** click-download Markdown/plain-
+  text task+day exports, self-contained printable HTML year overview with
+  inline heatmap/stats/consistency/day logs, escaping/safe filenames, narrow
+  core/backend year data method, no drag-out plugin/PDF dependency yet.
 
-### `tabular-server` (Axum) — working (12 integration tests)
+### `tabular-server` (Axum) — working (13 integration tests)
 
 - **State/DB:** `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`.
   Handlers call `with_db` → `tokio::task::spawn_blocking` acquires the std mutex
@@ -351,7 +401,8 @@ refinement).
   /tasks/{id}` (204), `POST /tasks/{id}/toggle`, `POST /tasks/{id}/restore`,
   `GET /days?year=`, `GET /notes/{date}` (note or JSON null), `PUT
   /notes/{date}` `{body}` (blank clears → null), `GET /routines?year=&today=`,
-  `POST /routines` `{title,startDate}` (201), `PATCH /routines/{id}`
+  `POST /routines` `{title,startDate,weekdays?}` (201; weekdays optional ISO
+  1–7 array, omitted = daily), `PATCH /routines/{id}`
   `{title}`, `POST /routines/{id}/archive` `{onDate}`. Unknown `/api` routes =
   JSON 404.
 - **Auth/security (`lib.rs`, `main.rs`):** `TABULAR_AUTH_TOKEN` trimmed ≥16
@@ -398,89 +449,74 @@ refinement).
   systemd unit/hardening, Windows Task Scheduler wrapper, Caddy/nginx HTTPS
   reverse proxy + Tailscale/VPN, phone install steps, backups/restore, upgrades,
   troubleshooting).
-- Rewritten/updated: `docs/ARCHITECTURE.md` (M3.6 layout-persistence + desktop
-  frame flow, window of 1164×444/844×328 with rounded 1140×420/820×304 card and
-  header-integrated controls, capability permissions, frame modules, tests 109,
-  M3.5/M2.5/M3, data model 0002, adaptive scoring, server routes/auth/security,
-  PWA SW flow, folder map, runtime flows, open decisions), `docs/ux.md`
-  (desktop custom widget frame section: header title row/drag, integrated
-  window-control pill, resize handles, inset ring/hairline, maximized mode,
-  remembered layout section, updated window table, contrast row, 4 axe scans,
-  phone layout/copy), `docs/development.md` (M3.6 counts/sizes/hashes/evidence,
-  header-frame + persistence smoke checklist, layout/frame helper guidance,
-  window constant sync rules, troubleshooting, server/PWA smoke, env, extending
-  commands/endpoints/migrations), `docs/roadmap.md` (v0.7 + v0.8 owner follow-up,
-  owner-directed M2.5 + M3.5 + M3.6 sections, M3 Done with delivered/exit
-  evidence, approval log, M4 next ADR 0009), `README.md`, this handoff.
-- Senior reviews: `docs/reviews/2026-12-18-m3-hosted-pwa-review.md` (M2.5 + M3),
-  `docs/reviews/2026-12-19-heatmap-sizing-review.md` (M3.5),
-  `docs/reviews/2026-12-19-layout-and-widget-frame-review.md` (initial M3.6),
-  and `docs/reviews/2026-12-19-frame-header-integration-review.md` (follow-up
-  frame refinement: integrated header controls, no notches, reclaimed geometry).
-- Screenshots (`docs/assets/`, refreshed 2026-12-19 with dynamic local date):
-  - `today-panel.png` — real M3.6 desktop app, final refined build, seeded
-    throwaway local DB (then cleaned), `PrintWindow` capture of `Tauri Window`
-    class (1164 × 444) composited over a neutral gradient with a rounded 22 px
-    clip (no notch cutouts) to represent transparent margins/shadow in docs
-    (PrintWindow renders alpha as black); shows the frameless rounded card,
-    logo left and one top header line — Overview/Tasks tabs, year switcher,
-    Large/Compact + Today toggles, integrated Minimize/Maximize/Close pill —
-    auto-fit adaptive heatmap, Today panel with 2 completed DAILY routine rows +
-    note preview, no demo badge.
-  - `compact-heatmap.png` — refreshed M3.6 real desktop Compact capture
-    (844 × 328 window; 820 × 304 card) with the same header-integrated controls
-    and rounded card (no notches), 10 px compact grid, seeded data, composited
-    over neutral backdrop.
+- Rewritten/updated for M3.7: `docs/ARCHITECTURE.md` (M3.7 weekday scheduling
+  + schedule marker flow, data model 0003, API optional weekdays, desktop
+  command, tests 115 / 64+5+13+3, roadmap v0.10/next M3.8/ADR 0011),
+  `docs/ux.md` (Recurring tasks + weekday picker, future task `Day` date row,
+  Routine badge, schedule marker states/legend/tooltip/aria, contrast row, axe
+  note), `docs/development.md` (M3.7 counts/sizes/hashes/evidence, smoke steps
+  for date row/weekday picker/schedule markers, migration 0003, weekday/date/
+  marker guidance), `docs/roadmap.md` (v0.10 owner decisions, M3.7 Done, M3.8
+  Approved next, M4 sync ADR 0011), `README.md`, this handoff, skill.
+- New ADRs: `docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md`
+  (implemented) and `docs/decisions/0010-task-day-export-and-year-overview.md`
+  (accepted plan, M3.8 next). M4 sync ADR is now **0011**.
+- Senior reviews: earlier `2026-12-18-m3-hosted-pwa-review.md`,
+  `2026-12-19-heatmap-sizing-review.md`,
+  `2026-12-19-layout-and-widget-frame-review.md`,
+  `2026-12-19-frame-header-integration-review.md`, plus new
+  `docs/reviews/2026-12-19-day-specific-scheduling-review.md` (M3.7).
+- Screenshots (`docs/assets/`, refreshed 2026-12-19 with dynamic local date and
+  M3.7 UI):
+  - `today-panel.png` — real M3.7 desktop app, seeded throwaway local DB (then
+    cleaned), `PrintWindow` capture of `Tauri Window` class (1164 × 444)
+    composited over neutral gradient with rounded 22 px clip; shows rounded card,
+    logo + centered single-line `Tabular`, header controls, auto-fit adaptive
+    heatmap with teal-blue scheduled-routine dots + `Scheduled` legend, Today
+    panel with quick-add `Day` date row (Today), 2 completed ROUTINE rows + note
+    preview, no demo badge.
+  - `compact-heatmap.png` — refreshed M3.7 real desktop Compact capture
+    (844 × 328 window; 820 × 304 card) with same frame, 10 px grid, schedule
+    dots + legend, seeded data, neutral backdrop composite.
   - `server-overview.png` — built UI served by real debug server at 1140 × 459
     after token unlock, seeded adaptive history 10/5/3 one-off days + routines
-    (dynamic local date 2026-12-19); browser/PWA header has no desktop window
-    controls/frame (unchanged), shows header controls + fitted grid, no demo badge.
-  - `tasks-consistency.png` — server UI Tasks tab at 1140 × 459 with Exercise
-    (83% all-time 40/48 days, Last 30 83% 25/30, 11-day current/best streak) and
-    Read 10 pages (69% all-time 20/29, 69% 20/29, 3-day streaks).
-  - `phone-view.png` — refreshed hosted PWA at 360 × 780, real server data,
-    Overview + Today panel, header wraps two action rows (tabs+year, then
-    Large/Compact+Today), no demo badge, `docWidth=innerWidth=360`, no desktop
-    frame.
-  - `tasks-phone.png` — hosted PWA Tasks board at 360 × 780, stacked cards,
-    full-year mini grids visible, labels wrap, no horizontal overflow.
-  - `token-gate.png` — hosted UI token unlock screen at 1140 × 459 (unchanged
-    visually, rewritten by seeded run).
-  - Browser/PWA screenshots were not changed by M3.6 visuals (desktop frame and
-    layout preference only activate for Tauri; browser remembers layout in
-    localStorage without changing default Large/panel-open appearance).
-- `.opencode/skills/verify-tabular/SKILL.md` updated to M3.6 counts/sizes,
-  amended header-integrated frame geometry/controls/persistence smoke steps,
-  layout localStorage key, WebView2 remote-debug runtime tip, `Tauri Window`
-  PrintWindow/alpha composite gotcha (rounded 22 px clip, no notches),
-  server/PWA/token checks, 360 px token/routine/offline checks, clean-launch
+    (dynamic local date 2026-12-19); browser/PWA has no desktop window controls/
+    frame; shows schedule dots/legend, date row, Routine badge, no demo badge.
+  - `tasks-consistency.png` — server UI Tasks tab at 1140 × 459 showing
+    "Recurring tasks", compact 7-button weekday picker, Exercise (83% 40/48,
+    25/30, 11-day streak) and Read 10 pages (69% 20/29, 20/29, 3-day streaks).
+  - `phone-view.png` / `tasks-phone.png` / `token-gate.png` — refreshed hosted
+    PWA 360 × 780 Overview/Tasks + token gate from same m3-visual seeded run;
+    360 px docs/overview overflow checks pass; no desktop frame.
+- `.opencode/skills/verify-tabular/SKILL.md` updated to M3.7 counts/sizes,
+  future task date row, weekday picker, schedule marker/legend/aria smoke steps,
+  schema v3, WebView2 runtime tip, PrintWindow composite gotcha, clean-launch
   rule. Indexed in `docs/skills.md` (row description unchanged).
 - CI workflow still defined only; **not run on GitHub**.
 
-## 2. Verification results (M3.6 final, 2026-12-19)
+## 2. Verification results (M3.7 final, 2026-12-19)
 
 Environment: Windows 11, Node 20.20.2, npm 10.8.2, Rust 1.100.1, MSVC Build Tools
 2022, WebView2 present, headless Edge via CDP. Local system date is 2026-12-19;
 UI tests derive today dynamically, and seeded screenshots use dynamic local
-dates. The owner-directed frame experiment was committed separately after the
-layout-persistence checkpoint as requested.
+dates. Schema version is 3.
 
 | Command / check | Result |
 | --- | --- |
 | `npm run lint` | Pass (0 problems) |
 | `npm run typecheck` | Pass (`tsc -b`) |
-| `npm run test:ui` | **109 passed** / 11 files (heatmap 21, backend 10, httpBackend 8, ContributionHeatmap 12, layoutPreference 3, useDayNote 8, rollover 6, DesktopFrame 3, App 29, Root 5, axe 4); 4 axe scans zero violations with `color-contrast` disabled; harmless jsdom canvas notice printed |
-| `npm run build:ui` | Pass; CSS 31.81 KB raw / **6.38 KB gzip**; JS 292.42 KB raw / **88.82 KB gzip**; HTML 0.99 KB raw / **0.49 KB gzip** (budgets 100 KB / 20 KB met; JS ~11 KB headroom remains, monitor M4/M6) |
+| `npm run test:ui` | **115 passed** / 11 files (heatmap 21, backend 12, httpBackend 9, ContributionHeatmap 13, layoutPreference 3, useDayNote 8, rollover 6, DesktopFrame 3, App 31, Root 5, axe 4); 4 axe scans zero violations with `color-contrast` disabled; harmless jsdom canvas notice printed |
+| `npm run build:ui` | Pass; CSS 34.40 KB raw / **6.77 KB gzip**; JS 297.21 KB raw / **90.40 KB gzip**; HTML 0.99 KB raw / **0.49 KB gzip** (budgets 100 KB / 20 KB met; JS ~9.6 KB headroom remains, monitor M3.8/M4/M6) |
 | `cargo fmt --all --check` | Pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
-| `cargo test --workspace` | Pass: **62 core + 5 desktop + 12 server** unit tests, **3 core doctests** |
-| `npm run check` | Passed end-to-end after final M3.6 code (UI → Rust). PowerShell pipes can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check"` if in doubt |
-| Tauri `build --debug --no-bundle` | Pass after v0.9 brand cleanup; embedded hashes `index-DGGfhQ54.css`, `index-BJtqnsGI.js`; binary `target/debug/tabular-desktop.exe`; frameless transparent window config + five capability permissions validated |
-| Live Tauri/WebView2 runtime via remote debugging CDP | Launched debug exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223`, connected to actual `http://tauri.localhost/` page (refined frame, seeded): initial window **1164 × 444**, card at (12,12) **1140 × 420**, main 1104 × 340; header (30,26) 1104 × 36, brand right 233, actions x558..1134 width 576, `DesktopWindowControls` pill x1044..1134 width 90, Today x957..1036, all same row (`headerFits=true`, `controlsInActions=true`), `dragRegion="deep"`, no titlebar/drag-zone elements, computed `maskImage=none`, radius 22 px, 8 handles, `html.desktop-shell` true, transparent body, layout key written. Maximize button click → inner/outer 1920 × 1040 (screen work area 1920 × 1040), card fills, radius 0, `data-maximized=true`, handles 0, label "Restore window"; Restore → 1164 × 444; trusted `Input.dispatchMouseEvent` double-click on header brand/logo → maximizes (built-in drag region works with integrated header); Minimize → WinAPI `IsIconic=true` then restored via ShowWindow; Close button click in clear-close run → process count 1→0; console issues none. Compact: window 844 × 328, card 820 × 304, main 784 × 224, header 784 wide, brand right 226 / actions x238..814 (12 px gap), controls pill x724..814, `headerFits=true`, `docWidth=844`, radius 22 px, 8 handles, panel hidden, layout saved compact/true; back Large → 1164 × 444. |
+| `cargo test --workspace` | Pass: **64 core + 5 desktop + 13 server** unit tests, **3 core doctests** |
+| `npm run check` | Passed end-to-end after final M3.7 code (UI → Rust). PowerShell pipes can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check"` if in doubt |
+| Tauri `build --debug --no-bundle` | Pass after M3.7 code; embedded hashes `index-BWJUteHp.css`, `index-DrTvU3DY.js`; binary `target/debug/tabular-desktop.exe`; frameless transparent window config + five capability permissions validated |
+| Live Tauri/WebView2 runtime via remote debugging CDP | Launched debug exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` on seeded schema-v3 DB, connected to `http://tauri.localhost/`: Overview Large 1164 × 444, app 1140 × 420 at (12,12), main 1104 × 340; header 1104 × 36, brand x30..128 ("Tabular" only no `<p>`, mark/title center delta 0 px), actions x558..1134 width 576 (`headerFits=true`, `controlsInActions=true`, dragRegion deep, no titlebar/notches/mask, radius 22, 8 handles). M3.7 UI: panel 300 × 340 fits (`panelFits=true`), quick-add 61 px, `Day` date input 112 × 23 px labelled "Task date" value 2026-12-19, task region 153 px, note bottom 403 ≤ panel bottom 414; today cell `data-schedule="done"` with aria "… 2 tasks completed; 2 scheduled recurring tasks, all completed (today)"; footer schedule legend present, Routine badge, no overflow. Tasks tab: heading "Recurring tasks", 2 cards `Daily · 83%…`/`Daily · 69%…`, 7 weekday buttons all pressed, add x647..1117 width 470 + heading x47..350 fit toolbar x47..1117 (`addFits=true`), no overflow. Compact 844 × 328, card 820 × 304, main 784 × 224, docWidth 844, today marker still done; back Large + clear/close exits; zero console errors. Earlier M3.6 checks (maximize 1920×1040/restore, header-brand double-click, minimize `IsIconic`, persisted Compact relaunch) remain valid on same code paths. |
 | Layout persistence runtime (Tauri) | Compact click (seeded app) → window 844 × 328, compact grid, panel hidden, layout key saved compact/panelOpen true; stopped/relaunched with remote debugging → restored compact 844 × 328 compact grid/panel-hidden from stored layout; Large click → 1164 × 444, panel visible, layout large/panelOpen true; clearing layout key + Close worked; corrupt/blocked storage covered by unit/App tests |
-| Real desktop render | Seeded throwaway local DB via server HTTP API (dynamic local date 2026-12-19: Exercise 83% 40/48, Read 10 pages 69% 20/29), launched final refined M3.6 binary, enumerated class `Tauri Window` / title `Tabular`, `PrintWindow(hwnd, hdc, 2)` captured Large 1164 × 444 and Compact 844 × 328; composited over neutral gradient with rounded 22 px clip (no notch cutouts) because GDI renders transparent margins black → `docs/assets/today-panel.png`, refreshed `docs/assets/compact-heatmap.png`; seeded DB deleted afterwards |
-| Browser/PWA & server | Browser/PWA hosted CDP checks from M3/M3.5 remain the latest hosted evidence and were not re-run after M3.6 because the browser render path is unchanged except the persisted-layout helper; full UI suite (109 tests incl. Root/HTTP/a11y/persistence) passes and the browser-mode App test confirms no desktop stage/window controls/drag attr/handles. Server/Cargo code untouched; 12 server tests pass; M3 live smoke remains valid. |
-| Owner playtest launch | Seeded screenshot DB deleted; final v0.9 binary launched from clean empty local DB at 1164 × 444 Large/panel-open (PID 27652; 49 KB empty schema) and **left running** (no demo badge; window title Tabular) |
+| Real desktop render | Seeded throwaway local DB via server HTTP API (dynamic local date 2026-12-19: Exercise 83% 40/48, Read 10 pages 69% 20/29), launched final M3.7 binary, enumerated class `Tauri Window` / title `Tabular`, `PrintWindow(hwnd, hdc, 2)` captured Large 1164 × 444 and Compact 844 × 328; composited over neutral gradient with rounded 22 px clip → refreshed `docs/assets/today-panel.png`, `docs/assets/compact-heatmap.png`; seeded DB deleted afterwards |
+| Browser/PWA & server | Hosted m3-visual rerun on current built UI + real server seeded DB (m3-seed): token gate, adaptive levels 4/3/2/1, Tasks cards stats, 360 px mobile `docWidth=360` on both tabs with coarse pointer, service worker active/controls/offline unreachable shell/back online; refreshed `token-gate.png`, `server-overview.png`, `tasks-consistency.png`, `phone-view.png`, `tasks-phone.png`. Full UI suite 115 tests incl. Root/HTTP/a11y/persistence; browser-mode App test confirms no desktop stage/window controls/drag attr/handles. Server code updated for optional weekdays only; 13 server integration tests pass. |
+| Owner playtest launch | Seeded screenshot DB deleted; final v0.10 M3.7 binary launched from clean empty local DB at 1164 × 444 Large/panel-open (PID 29192; 49 KB empty schema) and **left running** (no demo badge; window title Tabular) |
 | CI on GitHub | **Not run** |
 
 **Not verified / known gaps**
@@ -509,17 +545,23 @@ layout-persistence checkpoint as requested.
   panel-hidden relaunch opens at Tauri's default size then shrinks to 844 × 328
   just after mount; selected year/day, note editor expansion, and active tab
   remain session-only.
-- **Bundle headroom:** JS is now 88.82 KB gzip (v0.9 brand cleanup removed
-  ~0.03 KB; up from 83.90 KB in M3.5 due persistence ~0.2 KB + `@tauri-apps/
-  api/window`/frame logic ~4.8 KB) within the 100 KB budget (~11 KB left); CSS
-  6.38 KB gzip ≤ 20 KB. Monitor during M4 sync/M6.
+- **M3.7 schedule trade-offs:** schedule weekdays are fixed at creation (no
+  edit-schedule UI yet); future one-off tasks are read-only in day detail until
+  their date becomes Today (cannot rename/delete ahead); heatmap schedule markers
+  cover recurring-routine schedules, not future one-off pre-indication; overview
+  now loads routine heatmaps on launch and after routine toggles (small local
+  query; bundle still under budget); weekday labels English short names.
+- **Bundle headroom:** JS is now 90.40 KB gzip (+1.58 KB from M3.7 schedule UI,
+  markers/legend, demo/http support; ~9.6 KB left under 100 KB); CSS 6.77 KB
+  gzip (+0.39 KB; ≤ 20 KB); HTML 0.49 KB. Monitor tightly during M3.8
+  exports/M4 sync/M6; any new dependency needs owner approval per ADR 0010.
 - **Previous gaps still open:** physical phone install-to-home-screen/real-device
   touch/PWA test; HTTPS reverse-proxy deployment on a real Linux host; Linux
   desktop/server runtime; CI on GitHub; native screen-reader session;
   `npm run dev:desktop` hot-reload flow; cold/warm startup + idle desktop memory
   + server RSS budgets (M6); password-manager/autofill behavior of token input;
-  sync (M4) not started — desktop and server keep separate DBs; M4's ADR is
-  **0009**.
+  sync (M4) not started — desktop and server keep separate DBs; M4's ADR is now
+  **0011** (after ADRs 0009 scheduling and 0010 exports plan).
 - **Accepted M3.5 trade-offs remain:** Large square-cell auto-fit fills card
   width only (vertical whitespace remains at 420 px content height); phones
   below fitted minimum keep 10 px cells + internal horizontal scroll so
@@ -539,7 +581,7 @@ npm run build:ui && npm run server  # http://127.0.0.1:4173 (health + UI + /api/
 ```
 
 Read in order: `deepseek.md` → `docs/roadmap.md` → `docs/ARCHITECTURE.md` →
-this file → relevant ADR/review (`0004`–`0008` and M3/M3.5/M3.6 reviews) →
+this file → relevant ADR/review (`0004`–`0010` and M3/M3.5/M3.6/M3.7 reviews) →
 `docs/hosting.md` if touching server/PWA. Use the `verify-tabular` skill before
 finishing code changes.
 
@@ -586,6 +628,18 @@ finishing code changes.
    errors); screenshots refreshed with rounded clip. Owner visual sign-off on
    the amended frame requested; frame spans `4b356d7` + `b35e7b6` as separately
    revertible commits.
+   **Owner-directed v0.10 (2026-12-19 prompt):** requested day-specific
+   scheduling (weekday routines + future one-off tasks, optional heatmap
+   colour/gradient), click/right-click task/day note export as text/PDF (no OS
+   drag-out needed), and a full-year downloadable overview (heatmap/data/notes/
+   tasks). Owner approved the agent plan/roadmap recommendation, chose **both**
+   schedule types, delegated export overview + format priority to recommendation
+   (task+day notes), and accepted click download. Recorded M3.7 (ADR 0009:
+   weekday mask migration 0003, Today quick-add Day date field, accessible
+   teal-blue schedule dots/legend/tooltip/aria, both schedule models) —
+   implemented and verified; M3.8 (ADR 0010: click downloads, Markdown/text
+   task/day + self-contained printable HTML year overview, no PDF dependency or
+   drag-out plugin) approved next; M4 sync ADR now **0011**.
 5. **M1/M2 layout (ADR 0002/0003/0008):** right-hand Day panel with Today
    toggle; M2 extended into Today + read-only day detail + collapsible daily
    note and raised open height to 420 content area. M2.5 adds Overview/Tasks
@@ -605,27 +659,40 @@ finishing code changes.
    honored (`9495760` then `4b356d7`, baseline `4a4ed76`).
 10. **Git remote:** none configured; owner adds when ready to push.
 
-## 5. Next step — Milestone 4 Sync (approved, not started)
+## 5. Next step — Milestone 3.8 Exports (approved, next) then M4 Sync
 
-Per roadmap M4, **write ADR 0009 first and get owner agreement on conflict
-expectations before implementing** (ask focused questions if ambiguity changes
-data shape/UX/sync semantics). ADR numbers 0006 (sizing), 0007 (layout
-persistence), and 0008 (desktop widget frame) are already used.
+Per roadmap and ADR 0010, implement **M3.8 click-to-export task/day notes +
+printable HTML year overview** next, then M4 Sync (owner-approved order after
+ADR 0009 scheduling; owner delegated M3.8 format/overview to the recommendation
+already recorded). M3.8 items: labelled click download buttons (no drag-out
+plugin/custom context-only), Blob/anchor helper with safe filenames + note
+flush before export, Markdown/text task row + day exports, self-contained
+printable HTML year overview (inline CSS/SVG heatmap + stats + consistency +
+chronological tasks/notes + escaping), narrow core/backend year data method
+(desktop/HTTP/demo parity), tests incl. HTML injection/Unicode/line breaks and
+note flush, bundle stays ≤100 KB JS (≈9.6 KB headroom), verify Tauri WebView2
+download behavior at runtime, docs/review/handoff update.
 
-1. **ADR 0009 — sync topology/auth/conflict policy:** server is authoritative or
+After M3.8, per roadmap M4, **write sync ADR 0011 first and get owner agreement
+on conflict expectations before implementing** (ask focused questions if
+ambiguity changes data shape/UX/sync semantics). ADR numbers 0006 sizing, 0007
+layout persistence, 0008 desktop frame, 0009 scheduling, 0010 exports are used.
+
+1. **ADR 0011 — sync topology/auth/conflict policy:** server is authoritative or
    merge peer? Per-device last-write-wins vs row versioning/field-level merge?
    How are tombstones purged? Clock-skew assumptions and deterministic tiebreak?
    Pairing/desktop credentials (reuse `TABULAR_AUTH_TOKEN` or per-device token?)
    and transport (HTTPS/VPN; never public internet). Document limits honestly.
-   Note the UI bundle budget has ~11 KB gzip headroom left after M3.6's
-   `@tauri-apps/api/window` frame addition; keep sync additions lean or revisit
-   budget with the owner.
+   Note the UI bundle budget has ~9.6 KB gzip headroom left after M3.7's
+   schedule UI; keep sync additions lean or revisit budget with the owner.
 2. **Server sync API:** authenticated push/pull with cursors, validation, idempotent
    retries, transactional writes; must include tasks (incl. `routine_id`),
    day_notes, and **routines** rows. Tombstones already exist; client-generated
    UUIDv7 + UTC timestamps + soft deletes are in place. Decide whether sync
    changes `updated_at` conflict rules and whether `archive`/materialization
-   stats stay derived per device from synced rows.
+   stats stay derived per device from synced rows. Include `routines.weekdays_mask`
+  (schema v3) and task `task_date` future scheduling; verify sync schema
+  version handling.
 3. **Desktop pairing/sync client:** local-only settings surface for server URL +
    token + device name; manual "Sync now" and optional automatic sync when
    reachable + local changes; clear status (synced/pending/offline/error) that
@@ -739,8 +806,25 @@ persistence), and 0008 (desktop widget frame) are already used.
   rows. Archive is permanent, exclusive `archived_on` (archiving today makes
   today unscheduled); open occurrences from archive date soft-deleted, completed
   history kept. Rename updates non-deleted occurrences too. Today UI hides
-  per-copy edit/delete for routine rows and shows DAILY badge. Stats/grid
-  computed in core (`get_routine_heatmap`).
+  per-copy edit/delete for routine rows and shows `Routine` badge. Stats/grid
+  computed in core (`get_routine_heatmap`). **Weekdays (ADR 0009):** schema v3
+  `routines.weekdays_mask` (bit0=Mon..bit6=Sun, default 127 daily, CHECK 1..127);
+  `Routine.weekdays` JSON list 1–7; validate non-empty; materialize/stats/grid/
+  demo schedule use `is_scheduled_on`/mask; scheduled-occurrence streaks skip
+  off days, today grace only when today scheduled & open; best streak compares
+  immediate previous scheduled date; existing create requests without weekdays
+  remain daily. Schedule editing/future-task actions not implemented yet.
+- **Future one-off tasks & schedule markers (ADR 0009):** Today quick-add `Day`
+  date input uses `scheduleDate: null` to follow today, `min=today`, rejects past,
+  confirms future via polite status and resets date; `useTaskData.addTask(title,
+  taskDate=today)` only optimistically inserts when `taskDate===todayIso`
+  (future task visible read-only in day detail until its date becomes Today).
+  Overview runs `useRoutineData` enabled on both tabs, builds
+  `Map<date,{scheduled,completed}>` from routine heatmap day flags (today live
+  from tasks), passes `scheduleDays`; ContributionHeatmap adds `data-schedule`
+  teal-blue corner dot (done/partial/missed/open/upcoming shapes) + tooltip line
+  + aria + footer legend. Toggling a routine occurrence calls
+  `useRoutineData.refresh` so markers/stats update; never rely on colour alone.
 - **Server/auth/security:** `TABULAR_AUTH_TOKEN` trimmed ≥16 chars; non-loopback
   without token refuses to start (exit 2); public `GET /api/v1/health` only.
   Keep constant-time compare, rate-limit 10/60 s (success resets), no token
@@ -760,12 +844,14 @@ persistence), and 0008 (desktop widget frame) are already used.
   `SHELL_CACHE` when shell strategy changes; SW/install require HTTPS or
   localhost (plain LAN HTTP online-only). Index.html links manifest/icons.
 - **UI tabs/focus:** Overview/Tasks ARIA tablist with roving tabindex; Today
-  toggle only on Overview; Tasks load uses `useRoutineData` keyed by
-  `{backend,year,today}` only when active; returning via tab sets
-  `autoFocusQuickAdd=false` so focus stays on tab; `Tasks` mutation reloads
-  board then calls `refreshTasks()` so Today isn't stale. Header actions wrap
+  toggle only on Overview; `useRoutineData` keyed by `{backend,year,today}` and
+  enabled on both tabs (Overview needs schedule flags; Tasks board cached);
+  returning via tab sets `autoFocusQuickAdd=false` so focus stays on tab; `Tasks`
+  mutation reloads board then calls `refreshTasks()` so Today isn't stale;
+  routine occurrence toggle refreshes routine data. Header actions wrap
   (`max-width:100%`) at 360 px; routine grids 4 px/1 px ≤640 px, stat labels
-  wrap.
+  wrap; weekday picker wraps inside 470 px form; quick-add date row fits 300 px
+  panel.
 - **Memo/ref trap:** do not give `ContributionHeatmap` a custom comparator that
   ignores `onSelectDay`; delegated click reads it through a ref updated by an
   effect. Unchanged DayCells bail out via `memo`.
@@ -799,9 +885,11 @@ persistence), and 0008 (desktop widget frame) are already used.
   `a11y.test.tsx` has 4 scans including desktop frame; integrated window controls
   sit in the existing header landmark as a labelled group (no titlebar region
   needed). Test suite
-  is **109 UI tests across 11 files** (heatmap 21, backend 10, httpBackend 8,
-  heatmap component 12, layoutPreference 3, note hook 8, rollover 6,
-  DesktopFrame 3, App 29, Root 5, axe 4).
+  is **115 UI tests across 11 files** (heatmap 21, backend 12, httpBackend 9,
+  heatmap component 13, layoutPreference 3, note hook 8, rollover 6,
+  DesktopFrame 3, App 31, Root 5, axe 4); Rust tests **64 core + 5 desktop +
+  13 server + 3 doctests**; build **90.40 KB gzip JS / 6.77 KB gzip CSS / 0.49
+  KB gzip HTML**; schema version 3.
 - **CSS/contrast:** `--faint` ≥ `#687a6e`; quick-add/note/gate inputs white for
   placeholder AA; coarse pointer targets 36–44 px / 16 px inputs; at 360 px
   `document.scrollWidth === innerWidth === 360` on Overview and Tasks in both
@@ -815,7 +903,10 @@ persistence), and 0008 (desktop widget frame) are already used.
   pale surface, subtle shadow); `.window-control` mirrors `.icon-button` (26 px
   circle, muted green on paper/white ≥5.4:1, close hover `--danger` on
   `#fdf1ef`, 2 px accent focus ring); 22 px card radius / 12 px shadow margin;
-  no title rail/notch mask.
+  no title rail/notch mask. M3.7: `--schedule-accent:#2f6f8f` corner dot with
+  white halo/shapes (`data-schedule` done/partial/missed/open/upcoming), schedule
+  legend mark, weekday picker pills (`aria-pressed` mint pair), quick-add date
+  row (36 px/16 px input under coarse pointer), Routine badge.
 - **Server DB/log:** one serialized `Mutex<Database>` via `spawn_blocking`; no
   pool/WAL yet; never run two server processes on same DB file. Storage errors
   logged server-side, never leaked. Tokens never logged.
@@ -868,3 +959,4 @@ persistence), and 0008 (desktop widget frame) are already used.
 | 2026-12-19 | Owner-directed M3.6 layout persistence (`9495760`, ADR 0007) + custom desktop widget frame (`4b356d7`, ADR 0008) after requested checkpoint: localStorage `tabular.layout` persist/restore Large/Compact+panel with safe fallback and one-time compact launch resize; frameless transparent Tauri window 1164×464/844×348 preserving content geometry, five window permissions, `desktopWindow.ts` wrappers, `DesktopTitlebar` (drag region, accessible min/max/restore/close), 8 pointer resize handles, CSS transparent stage/drop shadow/rounded 22px paper card/inset ring/punch-out side notches/maximized edge-to-edge/compact flex fixes; 109 UI tests/11 files incl. 4 axe scans, runtime WebView2 CDP verification (geometry, maximize/restore, drag double-click, minimize, compact persistence relaunch, Large restore, close, zero console errors), real seeded Large+Compact `PrintWindow` screenshots composited over neutral backdrop, ADR 0007+0008, roadmap v0.7/M3.6, README/ARCHITECTURE/UX/development/skill/handoff updates, 2026-12-19 review, final clean binary launched (PID 24740) and left running for owner playtest | **M3.6 Done**; M4 Sync next (ADR 0009); frame visually revertible |
 | 2026-12-19 | Owner follow-up on frame (`b35e7b6`, roadmap v0.8): removed separate 28px title rail and punch-out notch mask; existing `.app-header` is now the title/drag row (`data-tauri-drag-region="deep"` only in desktop shell, brand grab cursor), `DesktopWindowControls` appended to `.header-actions` as a year-nav-style pill with 26px circular Minimize/Maximize↔Restore/Close buttons matching `.icon-button`; card keeps rounded 22px paper/inset ring/inset hairline/drop shadow, padding/gap back to browser rhythm, logical windows shrink to 1164×444 Large+panel / 844×328 Compact (min 384×324) preserving 1140×420/820×304 card geometry; constants `lib.rs` + `tauri.conf.json` synced; DesktopFrame/App/a11y tests updated (109/11 files pass), full `npm run check` + Tauri debug build pass (CSS 31.95 KB/6.40 gzip, JS 292.53 KB/88.85 gzip, HTML 0.99 KB/0.49 gzip; hashes `index-BFh1DcJm.css`/`index-X6hhmbak.js`); real WebView2 runtime verified header same-row fit at Large/Compact, controls in header, no titlebar/mask, maximize/restore, header-brand double-click maximize, Compact 844×328 + persisted relaunch, Large 1164×444, close exits, zero console errors; seeded `PrintWindow` Large/Compact captures refreshed docs screenshots composited with rounded 22px clip (no notches); ADR 0008 amended, ADR 0007 sizes, roadmap v0.8, README/ARCHITECTURE/UX/development/skill/handoff, follow-up review `2026-12-19-frame-header-integration-review.md`; clean final binary launched from empty DB at 1164×444 (PID 24740) left running for owner playtest | **M3.6 Done (amended)**; M4 Sync next (ADR 0009); frame spans `4b356d7`+`b35e7b6`, revertible |
 | 2026-12-19 | Owner UI cleanup (roadmap v0.9): removed header tagline "Small wins, one square at a time." and `.brand-copy` wrapper/CSS; `<h1>Tabular</h1>` now sits directly in the `.brand` flex row vertically centered beside the logo mark; regression assertion in App shell test; docs/UX copy changed; `npm run check` passed (109 UI/11 files, 62 core + 5 desktop + 12 server + 3 doctests; build CSS 31.81 KB/6.38 gzip, JS 292.42 KB/88.82 gzip, HTML 0.99 KB/0.49 gzip; hashes `index-DGGfhQ54.css`/`index-BJtqnsGI.js`); Tauri debug build + real WebView2 CDP verified brand text "Tabular", no `<p>`, mark/title vertical center delta 0 px, header fits at Large 1164×444 (brand x30..128, actions x558..1134, gap 430) and Compact 844×328 (actions x238..814, gap 110), dragRegion deep, zero console errors; seeded PrintWindow desktop captures + hosted-server m3-visual refreshed all docs screenshots; seeded DB deleted; clean final binary launched from empty DB at 1164×444 (PID 27652) left running for owner playtest | **M3.6 Done + v0.9 brand cleanup**; M4 Sync next (ADR 0009); frame spans `4b356d7`+`b35e7b6`, revertible |
+| 2026-12-19 | Owner-directed M3.7 day-specific scheduling + heatmap markers (ADR 0009) and M3.8 export plan (ADR 0010): migration 0003 `routines.weekdays_mask` default 127 daily; `Routine.weekdays` ISO 1–7 + mask helpers/validation; `create_routine_with_weekdays`, weekday-aware materialization/archive/stats/streaks (scheduled occurrences, today grace when scheduled/open, previous scheduled date), existing daily create/API calls backward-compatible; desktop/server optional `weekdays` (no new commands/permissions/routes); demo/http parity; Tasks tab "Recurring tasks" + compact 7-button weekday picker + schedule labels + Routine badge; Today quick-add `Day` date row for future one-off tasks using existing `task_date` with polite status/min-today/only-today-list-insertion + future read-only detail; Overview schedule markers from routine day flags + live Today tasks (today counts), teal-blue corner dots with solid/half/hollow/faint shapes + tooltip/aria/legend/caption, `useRoutineData.refresh` on routine toggles; 115 UI tests/11 files (6 new), 64 core + 5 desktop + 13 server + 3 doctests; full `npm run check` + Tauri debug build pass (CSS 34.40 KB/6.77 gzip, JS 297.21 KB/90.40 gzip, HTML 0.99 KB/0.49 gzip; hashes `index-BWJUteHp.css`/`index-DrTvU3DY.js`); real WebView2 CDP verified Overview date row/panel fit/schedule marker aria/legend/Routine badge, Tasks heading/weekday picker fit, Compact 844×328 exact geometry, zero console errors; refreshed desktop PrintWindow + hosted m3-visual screenshots; ADR 0009 (implemented) + ADR 0010 (approved M3.8 next, sync ADR now 0011), roadmap v0.10/M3.7/M3.8, README/ARCHITECTURE/UX/development/skill/handoff, M3.7 review; seeded DB deleted; clean final binary launched from empty DB at 1164×444 (PID 29192) left running for owner playtest | **M3.7 Done; M3.8 exports approved next; M4 Sync ADR 0011 after**; owner playtest pending |

@@ -1,14 +1,15 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **M3.6** (remembered layout + custom rounded desktop widget
-> frame, 2026-12-19) on top of M3.5/M2.5/M3 — auto-fit Large heatmap +
-> Large/Compact toggle, persisted Large/Compact + Today panel state, adaptive
-> year-peak heat colour scale, Tasks tab with per-daily-task consistency grids,
-> real tasks/notes, hideable Day panel (Today + read-only day detail), keyboard
-> heatmap + tooltip, midnight rollover, hosted HTTP server + token gate,
-> installable PWA/offline shell, and 360 px/touch pass. See ADR 0002, 0003,
-> 0004, 0005, 0006, 0007, and 0008.
+> Current state: **M3.7** (day-specific weekday routines, future one-off task
+> dates, accessible secondary schedule heatmap markers, 2026-12-19) on top of
+> M3.6/M3.5/M2.5/M3 — remembered layout + rounded desktop widget frame,
+> auto-fit Large heatmap + Large/Compact toggle, adaptive year-peak heat colour
+> scale, Tasks tab consistency grids, real tasks/notes, hideable Day panel
+> (Today + read-only day detail), keyboard heatmap + tooltip, midnight rollover,
+> hosted HTTP server + token gate, installable PWA/offline shell, and 360
+> px/touch pass. See ADR 0002–0009 (ADR 0010 is the approved next M3.8 export
+> plan).
 
 ## 1. Feel
 
@@ -136,9 +137,9 @@ The panel has one DOM container and two views:
 | Area | Behaviour |
 | --- | --- |
 | Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; close icon button (`Hide task panel`) |
-| Quick-add | Text input (max 200) + square "+" button. Enter/click adds. Input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
+| Quick-add | Text input (max 200) + square "+" button, plus a compact `Day` date row below (native date input defaulting to Today and following midnight while untouched, `min=today`; past dates are rejected in the panel). Enter/click adds for the chosen day; input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. Today's list shows only tasks whose date is today; a future date creates a task for that day (status "Task added for December 25, 2026.", date resets to Today) that stays off Today and appears read-only in that day's detail until its date arrives. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
 | Empty state | Dashed card: "Nothing here yet. / Add one small thing to start the day." after loading completes. |
-| Task row | Checkbox (16 px, accent green) · title button · trash button (24 px). Routine occurrences show a small **DAILY** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
+| Task row | Checkbox (16 px, accent green) · title button · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
 | Completed row | Checked box, muted + strike-through title (continuous line); stays in place |
 | Inline edit | Clicking the title opens a focused, selected input + green check button. Enter/check saves; Escape cancels; blank titles error and keep the input open. Notes are preserved. |
 | Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task. |
@@ -149,9 +150,9 @@ The panel has one DOM container and two views:
 | Area | Behaviour |
 | --- | --- |
 | Header | Back pill `‹ Today` (`aria-label="Back to today"`), the full date heading (e.g., "January 1, 2026"), subtitle `Thursday · no tasks` / `Thursday · 1 of 2 done`, and close button |
-| Tasks | **Read-only** list of that day's tasks with a visual state box (empty rounded square vs green check) and an accessible prefix ("Completed: " / "Open: "). No checkboxes, edit, or delete controls; titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
+| Tasks | **Read-only** list of that day's tasks (including future one-off tasks scheduled for that date and routine occurrences on scheduled weekdays) with a visual state box (empty rounded square vs green check) and an accessible prefix ("Completed: " / "Open: "). No checkboxes, edit, or delete controls; titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
 | Returning | Back pill returns to Today; hiding the panel also resets to Today; selecting today's square returns to Today. Selecting a day while the panel is hidden opens the panel. |
-| Scope | Adding/editing tasks on other dates is intentionally out of scope for M2. |
+| Scope | Tasks scheduled for a future date become normal interactive Today tasks when that date arrives; editing/deleting future or past tasks directly in day detail remains out of scope. |
 
 #### Daily note (both views, bottom of panel)
 
@@ -178,22 +179,29 @@ The panel has one DOM container and two views:
   the empty prompt. Note clears are not undoable.
 - Motion: chevron rotates 120 ms; all motion disabled under reduced-motion.
 
-### Tasks tab — per-daily-task consistency (`ConsistencyBoard`)
+### Tasks tab — per-recurring-task consistency (`ConsistencyBoard`)
 
-- **Toolbar:** "Daily tasks" heading, "One consistency grid per daily task.
-  Green means done." copy, and a wide quick-add input + "+" button
-  ("Add a daily task to track…" / `aria-label` "New daily task title"). Enter or
-  "+" creates a daily routine starting today; the draft clears only on success.
-  The new occurrence appears in Today with the DAILY badge.
+- **Toolbar:** "Recurring tasks" heading, "One consistency grid per recurring
+  task. Green means done." copy, and a wide quick-add input + compact 7-button
+  **weekday picker** (Mon–Sun pill buttons, all selected by default = daily,
+  `role="group" aria-label="Days scheduled"`, `aria-pressed`, full weekday
+  accessible names) + "+" button ("Add a recurring task to track…" /
+  `aria-label` "New recurring task title"). Enter or "+" creates a routine
+  starting today on the selected ISO weekdays; Add is disabled when no weekday
+  is selected; draft clears and picker resets to all days on success. The
+  occurrence appears in Today only on scheduled days with the ROUTINE badge.
 - **Cards:** two columns on wide screens (one on phones); archived cards move to
   the end, muted, with an **ARCHIVED** pill. Each active card shows:
   - title (`<h3>`), rename icon button (accessible name `Rename "…"`), archive
     icon button (`Archive "…"`); archived cards hide those actions;
-  - meta line: `Daily · {percent}% all-time ({completed}/{scheduled} days)` (or
-    `Daily · no scheduled days yet`);
+  - meta line: `{Daily|Weekdays|Weekends|Mon, Wed, Fri} · {percent}% all-time
+    ({completed}/{scheduled} days)` (or `… · no scheduled days yet`);
   - three stat boxes: **Last 30 days** (percent + completed/scheduled sub),
-    **Current streak** ("N day(s)", archived "—"), **Best streak** ("N day(s)");
-  - compact full-year consistency grid.
+    **Current streak** ("N day(s)", archived "—"; consecutive scheduled
+    occurrences, today grace only when today is scheduled and open), **Best
+    streak** ("N day(s)"; same scheduled-occurrence rule);
+  - compact full-year consistency grid (only selected weekdays are scheduled;
+    others stay transparent off cells).
 - **Inline rename:** opens a selected input with green check submit; Enter
   saves, Escape cancels; blank/invalid titles show the shared banner error and
   keep the editor open.
@@ -211,8 +219,8 @@ The panel has one DOM container and two views:
   a single `role="img"` with an aria summary
   (`Consistency for {title} in {year}: X of Y scheduled days completed (Z%). …`)
   rather than 365 extra tab stops per task.
-- **Empty/loading:** "Loading daily tasks…", or dashed empty card "No daily tasks
-  yet." with guidance to add one above.
+- **Empty/loading:** "Loading recurring tasks…", or dashed empty card "No
+  recurring tasks yet." with guidance to add one above and pick its days.
 
 ### Hosted token gate (`Root` in production browser/PWA builds)
 
@@ -254,9 +262,10 @@ Sunday at the top, 53 or 54 columns per year.
 | Today marker | 1.5 px ink ring offset 1.5 px + `aria-current="date"`; fill still shows the true heat level |
 | Selected past day | 1.5 px white gap + 2 px green halo (`--accent`) outside the cell. Selecting today does **not** add a second halo. |
 | Hover / focus | Cell scales to 1.3, gets a 2 px green focus outline (when keyboard-focused), and the single tooltip appears |
-| Tooltip | Dark pill: weekday + full date (`Thursday, January 1, 2026 · Today` when current) and count (`3 tasks completed` / `No completed tasks`). Flips below cells near the top edge, clamps horizontally, hides on blur/leave/scroll/selection. `aria-hidden` — button labels carry the same info. |
+| Tooltip | Dark pill: weekday + full date (`Thursday, January 1, 2026 · Today` when current), count (`3 tasks completed` / `No completed tasks`), and when relevant a schedule line (`2 scheduled recurring tasks, 1 completed` / `upcoming` / `none completed yet` / `all completed`). Flips below cells near the top edge, clamps horizontally, hides on blur/leave/scroll/selection. `aria-hidden` — button labels carry the same info. |
+| Schedule marker (ADR 0009) | Days with scheduled recurring tasks get a 5 px teal-blue corner dot inside the cell (with white halo): solid = all scheduled routines done, half-filled = some done, hollow = missed/open, faint hollow = upcoming. Shape + tooltip + legend + extended aria label mean colour is never the only cue; green heat fill still shows completion count. Footer adds a `Scheduled` dot legend alongside `Less → More`. |
 | Cell count | One real calendar day per button: 365, or 366 in leap years (53 or 54 weeks) |
-| Data source | Loaded days come from core `list_day_summaries(year)` (`heatLevel` authoritative). Today's square is merged from the live task list so optimistic toggles recolour instantly. |
+| Data source | Loaded days come from core `list_day_summaries(year)` (`heatLevel` authoritative). Today's square is merged from the live task list so optimistic toggles recolour instantly. Schedule marker data comes from routine heatmap day flags (loaded on Overview too) with today's scheduled/completed counts taken from the live task list and refreshed after routine occurrence toggles. |
 
 ### Sizing: Large auto-fit and Compact (ADR 0006)
 
@@ -396,6 +405,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 | `--faint` on white | `#687a6e` / `#ffffff` | **4.57:1** | Month/weekday labels, legend, completed titles, note status/placeholder |
 | `--accent-strong` on white | `#145a32` / `#ffffff` | **8.27:1** | Pressed Today toggle / active Large·Compact size button (7.20:1 on its mint pill), Undo label (7.26:1 on its pill), "Saved" note status |
 | Window control icons | `--muted` `#586a5e` on white/paper `#ffffff`/`#f5f8f4` | **≥ 5.4:1** | Desktop header window-control pill minimize/maximize/restore/close icons (≥ 3:1 UI graphics; close hover uses `--danger` on `#fdf1ef`) |
+| Schedule marker dot | `--schedule-accent` `#2f6f8f` on white/green cells with white halo + shape states | **≥ 4.8:1** (UI graphic ≥ 3:1) | Teal-blue corner dot on days with scheduled recurring tasks; solid/half/hollow/faint shapes plus tooltip/legend/aria prevent colour-only meaning |
 | `--danger` on white | `#7d2d25` / `#ffffff` | **9.23:1** | Note error status / Retry text (8.36:1 on the banner tint `#fdf1ef`) |
 | Demo badge | `#6d531e` / `#fbf3e2` | **6.54:1** | "Demo · not saved" |
 | Undo bar text | `#f2f6f2` / `#17241c` | **14.74:1** | "Task deleted." |
@@ -454,7 +464,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 
 ## 6. Accessibility verification
 
-- **Automated axe-core scan (M2/M2.5/M3.5/M3.6):** `src/a11y.test.tsx` runs axe
+- **Automated axe-core scan (M2/M2.5/M3.5/M3.6/M3.7):** `src/a11y.test.tsx` runs axe
   on real rendered markup for (a) Today view with a completed task, an open note
   editor, and the Large/Compact + Today header controls, (b) day-detail view
   with completed/open tasks and a saved note, (c) Tasks consistency view with
@@ -480,7 +490,13 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   `role="tablist"/"tab"/"tabpanel"`, `aria-selected`, `aria-controls`, roving
   tabindex and ArrowLeft/Right/Home/End; routine cards are labelled articles
   with h3 titles, rename/archive buttons have explicit names, archive
-  confirmation is an inline `role="group"` named "Confirm archive";
+  confirmation is an inline `role="group"` named "Confirm archive"; the
+  weekday picker is a labelled group ("Days scheduled") of `aria-pressed`
+  Mon–Sun buttons with full weekday names; the quick-add date input is labelled
+  "Task date" and future scheduling confirms through a polite `role="status"`
+  line; each day button's label includes scheduled/completed recurring-task
+  details when present, and the footer schedule legend is a `role="img"` with
+  explanatory aria-label;
   `RoutineHeatmap` is one `role="img"` with a complete summary label; the
   heatmap-size control is a labelled `role="group"` ("Heatmap size") with
   `aria-pressed` buttons (Large/Compact) shown only on Overview; token gate
@@ -511,8 +527,9 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   small thing to start the day.", "No tasks on this day. You can still leave a
   note below.", "A line about today, a win, or something to remember…", "Today:
   1 of 2 tasks done", "Saved", "Demo · not saved", "One consistency grid per
-  daily task. Green means done.", "Stop tracking future days? History stays
-  visible.", "This server is protected. Enter its access token to unlock your
-  tasks and notes.", "Tabular could not reach its server. Check that the server
-  is running and that this device is on the same network or VPN."
+  recurring task. Green means done.", "Stop tracking future days? History stays
+  visible.", "Task added for December 25, 2026.", "This server is protected.
+  Enter its access token to unlock your tasks and notes.", "Tabular could not
+  reach its server. Check that the server is running and that this device is on
+  the same network or VPN."
 - Avoid: streak shaming, "you failed", "nothing done", exclamation-heavy hype.

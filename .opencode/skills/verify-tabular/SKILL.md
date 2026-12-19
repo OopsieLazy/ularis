@@ -17,16 +17,16 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M3.6 + M3.5 + M3 + M2.5):
+Expected (as of M3.7 + M3.6 + M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (109 across 11 files; 4 axe-core scans print a harmless
+- Vitest: all tests pass (115 across 11 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M3.6 final + brand cleanup: 88.82 KB JS / 6.38 KB CSS / 0.49 KB HTML gzip; ~11 KB JS headroom)
+  (M3.7: 90.40 KB JS / 6.77 KB CSS / 0.49 KB HTML gzip; ~9.6 KB JS headroom)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (62 core + 5 desktop + 12 server + 3 doctests)
+- `cargo test --workspace`: pass (64 core + 5 desktop + 13 server + 3 doctests)
 
 If anything fails, fix it before going further. Never write "passes" for a
 command you did not run. PowerShell pipelines can surface axe's stderr notice
@@ -83,6 +83,10 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
      drive CDP (`//json/list` → page `http://tauri.localhost/`) + WinAPI
      `IsIconic`/rect checks (see HANDOFF §6).
 4. Add two tasks with Enter; the input must stay focused for the second task.
+   The `Day` date field below quick-add defaults to Today; change it to tomorrow,
+   add a task, confirm the polite "Task added for …" notice, the task stays off
+   Today's list, the date resets to Today, and selecting tomorrow's cell shows
+   the task read-only in day detail. A past date is rejected with a notice.
 5. Complete one task; confirm today's square turns green and the footer updates.
 6. Expand **Daily note**, type, wait ~0.5 s for "Saved"; collapse and confirm the
    preview shows the text.
@@ -109,11 +113,16 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
      `tabular.layout` (e.g. `{"heatmapSize":"compact","panelOpen":true}`);
      deleting site data/app-data resets to Large + panel open. Selected
      year/day, note expansion, and tab reset by design.
-9. Switch to **Tasks**, add a daily task ("Exercise"): a card appears with an
-   all-time meta line, three stat boxes, and a compact full-year grid. Back on
-   **Overview**, today's list shows the occurrence with a **DAILY** badge and no
-   per-copy edit/delete; checking it updates Today and the Tasks card stats
-   (100%, 1/1 days, 1-day streak) after returning. Rename inline (Enter saves,
+9. Switch to **Tasks** ("Recurring tasks" heading): the toolbar has the input,
+   compact 7-button weekday picker (Mon–Sun all pressed by default = daily) and
+   "+"; add "Exercise" and confirm card meta `Daily · …`, three stat boxes, and
+   compact full-year grid. Also create a weekday task (deselect non-matching
+   days) and confirm its card meta lists weekdays and only scheduled days are
+   marked. Back on **Overview**, today's list shows occurrences with a
+   **ROUTINE** badge and no per-copy edit/delete; the main heatmap shows
+   teal-blue corner dots on scheduled days with footer `Scheduled` legend,
+   tooltip/aria schedule lines, and checking a routine toggles today's marker
+   and Tasks stats (100%, 1/1 days, 1-day streak). Rename inline (Enter saves,
    Escape cancels). Archive with the inline two-step confirmation: card becomes
    muted **ARCHIVED**, today's open occurrence leaves Today, history stays.
 10. Toggle the header **Today** panel button on Overview; confirm the widget
@@ -121,8 +130,8 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     logical (the card/content area preserves the approved 1140 × 420 / 820 × 304
     working layout). Opening Tasks widens to the with-panel size; returning to
     Overview restores the panel-derived/Compact width.
-11. Close and relaunch; confirm tasks, routine occurrences, and notes persisted.
-    (Large/Compact is session state and resets to Large with panel open.)
+11. Close and relaunch; confirm tasks, routine occurrences (only on scheduled
+    weekdays), future one-off task dates, and notes persisted; schema is v3.
 12. Adaptive heat sanity check: with a seeded/real day of >8 completed tasks in
     the year, smaller days in that year should render lighter (e.g. peak 10 → 10
     tasks level 4, 5 tasks level 3, 3 tasks level 2, 2 tasks level 1); with no

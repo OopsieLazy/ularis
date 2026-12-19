@@ -11,9 +11,10 @@ people with ADHD.
 
 > **Project status: Milestone 3 (hosted web/PWA for phone), owner-directed M2.5
 > (adaptive heat & per-task consistency), M3.5 (auto-fit Large heatmap +
-> Large/Compact toggle), and M3.6 (remembered layout + custom rounded desktop
-> widget frame) complete — 2026-12-19.**
-> The desktop app stores tasks, daily notes, and daily recurring tasks in local
+> Large/Compact toggle), M3.6 (remembered layout + custom rounded desktop
+> widget frame), and M3.7 (day-specific scheduling + heatmap markers) complete —
+> 2026-12-19.**
+> The desktop app stores tasks, daily notes, and recurring tasks in local
 > SQLite. The self-hosted Rust server exposes the same core through a
 > token-protected `/api/v1` API, serves the shared UI with PWA manifest/service
 > worker/offline shell, and refuses to bind non-loopback without an access
@@ -24,14 +25,18 @@ people with ADHD.
 > remembered across relaunches, and the desktop app now wears a frameless
 > rounded widget window with header-integrated minimize/maximize-restore/close
 > controls on the same top line as the other buttons and a clean rounded card
-> border/inset hairline/shadow. **Milestone 4 — sync — is next** (approved, not
-> started). Roadmap: M0–M3 + M2.5/M3.5/M3.6 done; M4–M6 approved. See
+> border/inset hairline/shadow. Recurring tasks can run daily or on chosen
+> weekdays, one-off tasks can be scheduled for future dates, and the heatmap
+> adds accessible teal-blue dots marking scheduled routine days alongside the
+> green completion scale. **Next: M3.8 click-to-export task/day notes +
+> printable HTML year overview (approved, ADR 0010), then M4 Sync** (ADR 0011).
+> Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7 done; M3.8–M6 approved/not started. See
 > [`docs/roadmap.md`](docs/roadmap.md).
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
 <p align="center">
-  <img src="docs/assets/tasks-consistency.png" width="520" alt="Tabular Tasks tab showing per-daily-task consistency cards with all-time percentage, last 30 days, streaks, and compact full-year heatmaps" />
+  <img src="docs/assets/tasks-consistency.png" width="520" alt="Tabular Tasks tab showing per-recurring-task consistency cards with schedule labels, weekday picker, all-time percentage, last 30 days, streaks, and compact full-year heatmaps" />
   <img src="docs/assets/phone-view.png" width="220" alt="Tabular hosted PWA at 360 px phone width with the heatmap above the Today panel" />
 </p>
 
@@ -40,7 +45,8 @@ screenshot, `PrintWindow` capture composited over a neutral backdrop to show
 the transparent rounded margins) with the frameless rounded card, logo left and
 all controls on one top line — Overview/Tasks tabs, year switcher, Large/Compact
 + Today toggles, and integrated Minimize/Maximize/Close pill — Large auto-fit
-adaptive heatmap, and Today panel with DAILY routine occurrences. Bottom left:
+adaptive heatmap with teal-blue scheduled-routine dots and legend, and Today
+panel with the quick-add date row and ROUTINE occurrences. Bottom left:
 the Tasks consistency board served by the real hosted server; bottom right: the
 hosted PWA at 360 px phone width. The unchanged browser/PWA header has no
 desktop window-control pill or card frame. See also the refreshed Compact widget
@@ -88,6 +94,12 @@ in [`docs/assets/`](docs/assets/)._
     1 / 2–3 / 4–5 / 6+ bands; as the peak rises above 8, earlier smaller days
     lighten (5 tasks is level 3 at peak 10 and level 2 at peak 20). Exact counts
     always appear in tooltips/aria labels and footer totals.
+  - **Schedule marker (M3.7, ADR 0009):** days with scheduled recurring tasks
+    get a small teal-blue corner dot alongside the green fill — solid = all
+    scheduled routines completed, half = some done, hollow = missed/open, faint
+    hollow = upcoming — plus a tooltip line, extended aria labels, and footer
+    `Scheduled` legend. Shape/tooltip/legend carry meaning so colour is never
+    the only cue.
   - **Keyboard accessible:** the grid is one tab stop; ArrowLeft/Right move by
     week, ArrowUp/Down by day, Home/End jump to Jan 1/Dec 31, Enter/Space opens
     the focused day. Year boundaries clamp without scrolling the page.
@@ -97,22 +109,29 @@ in [`docs/assets/`](docs/assets/)._
 - **Today view (right-hand Day panel):**
   - quick-add: type a task, press Enter (focus stays for the next one and is
     never disabled/blurred, even during a midnight reload);
+  - **schedule a one-off task for another day:** compact `Day` date field under
+    quick-add (defaults to Today, follows midnight, min today); a future task
+    stays off Today's list, appears read-only in that day's detail until its
+    date arrives, and confirms with a polite status line;
   - check a task: today's square turns greener immediately (optimistic update
     with rollback + calm error banner if saving fails);
   - click a title to edit inline (Enter/Save, Escape cancels);
   - delete with a six-second **Undo** (soft delete + restore, same task ID);
-  - routine occurrences show a small **DAILY** badge and are toggled like any
+  - routine occurrences show a small **ROUTINE** badge and are toggled like any
     task (rename/archive on Tasks tab, no per-copy edit/delete).
-- **Tasks tab — per-task consistency (owner-directed M2.5):**
+- **Tasks tab — per-task consistency (owner-directed M2.5 + M3.7):**
   - header ARIA tablist switches between **Overview** and **Tasks**
     (ArrowLeft/Right/Home/End keys); the Today toggle belongs to Overview;
-  - add a **daily recurring task** ("Exercise", "Read 10 pages", …) — it appears
-    in Today every day from its start date with a generated occurrence;
-  - each card shows **all-time consistency % (completed/scheduled days)**,
-    **Last 30 days** (percent + completed/scheduled), **Current streak** (with
-    grace for an open today), **Best streak**, and a compact full-year binary
-    grid (green = done, pale = missed, outlined = future, ring = today open,
-    transparent = unscheduled);
+  - add a **recurring task** ("Exercise", "Read 10 pages", …) with a compact
+    7-button **weekday picker** (Mon–Sun; all selected by default = daily). It
+    appears in Today only on its scheduled days (weekday routines skip
+    unscheduled days; Mon/Wed/Fri is supported);
+  - each card shows a schedule label (`Daily` / `Weekdays` / `Weekends` /
+    `Mon, Wed, Fri`), **all-time consistency % (completed/scheduled days)**,
+    **Last 30 days** (percent + completed/scheduled), **Current streak** (streak
+    of consecutive scheduled occurrences; grace for an open scheduled today),
+    **Best streak**, and a compact full-year binary grid (green = done, pale =
+    missed, outlined = future, ring = today open, transparent = unscheduled);
   - inline rename updates active occurrences/history; archive uses a two-step
     inline confirmation, stops future occurrences permanently, removes today's
     open occurrence, and keeps completed history visible on a muted archived
@@ -182,7 +201,7 @@ apps/ui (React + TS + Vite)
 
 - **Core (`crates/core`):** all business rules and SQL — adaptive heat scoring
   (`heat_scale`, `heat_level_for`), title/notes/daily-note validation, task CRUD
-  + soft delete/restore, daily notes UPSERT + clear/revive, daily routines
+  + soft delete/restore, daily notes UPSERT + clear/revive, recurring routines with weekday schedules
   (lazy occurrence materialization via `list_day_tasks`, rename/archive,
   per-routine consistency stats + year grids).
 - **Desktop (`apps/desktop`, Tauri 2):** `Mutex<Database>` managed state, thin
@@ -198,8 +217,9 @@ apps/ui (React + TS + Vite)
   [`docs/hosting.md`](docs/hosting.md).
 - **UI (`apps/ui`):** shared React interface, runtime transport selection,
   token gate, auto-fit adaptive heatmap with Large/Compact toggle + persisted
-  layout preference, Tauri-only header window-control pill/resize handles,
-  Tasks consistency board, daily notes, keyboard accessibility, PWA assets.
+  layout preference, schedule markers, Tauri-only header window-control
+  pill/resize handles, recurring tasks with weekday picker, future-dated
+  one-off quick-add, daily notes, keyboard accessibility, PWA assets.
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and ADRs
 [0001](docs/decisions/0001-architecture.md),
@@ -245,12 +265,12 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = UI lint + typecheck + Vitest (109 tests across 11 files; includes 4 axe-core scans) + production build
+# = UI lint + typecheck + Vitest (115 tests across 11 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (62 core + 5 desktop + 12 server unit tests, 3 doctests)
+#   (64 core + 5 desktop + 13 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **88.82 KB gzip JS / 6.38 KB gzip CSS / 0.49 KB
+Current production UI build: **90.40 KB gzip JS / 6.77 KB gzip CSS / 0.49 KB
 gzip HTML** (budgets: 100 KB JS / 20 KB CSS). The header brand is just the
 tiled logo mark + single-line "Tabular" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
@@ -265,7 +285,7 @@ databases are never committed.
 | `deepseek.md` | Operating rules every contributor and agent reads first |
 | `apps/ui/` | Shared React UI: adaptive keyboard heatmap, `TaskBackend` adapters (Tauri/HTTP/demo), token gate, Day panel, Tasks consistency board, note editor, rollover, PWA assets, tests |
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine commands, window config, CSP, icons |
-| `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001/0002 + task/note/routine repos |
+| `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001/0002/0003 + task/note/routine repos |
 | `crates/server/` | Axum `/api/v1` API, token auth/rate limit/Origin guard, security headers, static UI/PWA hosting, integration tests |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, skills, ADRs, handoff, reviews |
 | `.opencode/skills/` | Repo-scoped agent skills (indexed in `docs/skills.md`) |
@@ -275,13 +295,15 @@ databases are never committed.
 
 - [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5/M3.5/M3.6 done; M4–M6 approved, M4 sync next
+- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5/M3.5/M3.6/M3.7 done; M3.8 exports next, then M4 sync (ADR 0011), M5–M6 approved
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
 - [`docs/decisions/0006-heatmap-auto-fit-size-toggle.md`](docs/decisions/0006-heatmap-auto-fit-size-toggle.md) — auto-fit square-cell heatmap + Large/Compact toggle/window behavior
 - [`docs/decisions/0007-layout-state-persistence.md`](docs/decisions/0007-layout-state-persistence.md) — remembering Large/Compact + Today panel layout across launches
 - [`docs/decisions/0008-custom-desktop-widget-frame.md`](docs/decisions/0008-custom-desktop-widget-frame.md) — frameless rounded desktop widget frame, header-integrated controls, card styling (amended after owner follow-up)
+- [`docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md`](docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md) — weekday recurring routines, future one-off task dates, accessible heatmap schedule markers
+- [`docs/decisions/0010-task-day-export-and-year-overview.md`](docs/decisions/0010-task-day-export-and-year-overview.md) — approved M3.8 click-to-export task/day notes + printable HTML year overview plan (no drag-out/PDF dependency)
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
@@ -290,6 +312,7 @@ databases are never committed.
 - [`docs/reviews/2026-12-19-heatmap-sizing-review.md`](docs/reviews/2026-12-19-heatmap-sizing-review.md) — senior review of M3.5 sizing/toggle follow-up
 - [`docs/reviews/2026-12-19-layout-and-widget-frame-review.md`](docs/reviews/2026-12-19-layout-and-widget-frame-review.md) — senior review of M3.6 layout persistence + initial desktop widget frame
 - [`docs/reviews/2026-12-19-frame-header-integration-review.md`](docs/reviews/2026-12-19-frame-header-integration-review.md) — follow-up senior review: header-integrated window controls, no notches, reclaimed geometry
+- [`docs/reviews/2026-12-19-day-specific-scheduling-review.md`](docs/reviews/2026-12-19-day-specific-scheduling-review.md) — senior review of M3.7 weekday scheduling, future one-off task dates, schedule heatmap markers, and ADR 0010 export plan
 
 ## License
 

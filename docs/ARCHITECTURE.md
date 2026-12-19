@@ -1,7 +1,8 @@
 # Architecture
 
-> **Status:** Current through **M3.6 (layout-state persistence + custom desktop
-> widget frame, 2026-12-19)**, including M3.5 auto-fit Large heatmap +
+> **Status:** Current through **M3.7 (day-specific scheduling + accessible
+> schedule heatmap markers, 2026-12-19)**, including M3.6 layout-state
+> persistence + custom desktop widget frame, M3.5 auto-fit Large heatmap +
 > Large/Compact toggle, M2.5 adaptive heat/per-task consistency, and Milestone 3
 > hosted web/PWA (2026-12-18); architecture accepted in
 > [`decisions/0001-architecture.md`](decisions/0001-architecture.md), M1 layout in
@@ -16,10 +17,15 @@
 > [`decisions/0006-heatmap-auto-fit-size-toggle.md`](decisions/0006-heatmap-auto-fit-size-toggle.md),
 > layout persistence in
 > [`decisions/0007-layout-state-persistence.md`](decisions/0007-layout-state-persistence.md),
-> and the custom desktop widget frame in
-> [`decisions/0008-custom-desktop-widget-frame.md`](decisions/0008-custom-desktop-widget-frame.md).
+> the custom desktop widget frame in
+> [`decisions/0008-custom-desktop-widget-frame.md`](decisions/0008-custom-desktop-widget-frame.md),
+> day-specific scheduling/heatmap markers in
+> [`decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md`](decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md),
+> and click-to-export + printable year overview in
+> [`decisions/0010-task-day-export-and-year-overview.md`](decisions/0010-task-day-export-and-year-overview.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
-> (M4 sync, M5 packaging, M6 hardening). M4's sync ADR is next as **0009**.
+> (M3.8 exports, M4 sync, M5 packaging, M6 hardening). M4's sync ADR is now
+> **0011** after ADRs 0009 and 0010.
 
 ## 1. What we are building
 
@@ -111,15 +117,25 @@ keeps its own SQLite database.
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M3.6 build + brand cleanup) | 88.82 KB gzipped JS, 6.38 KB gzipped CSS, 0.49 KB gzipped HTML, no web fonts |
+| Size (M3.7 build) | 90.40 KB gzipped JS, 6.77 KB gzipped CSS, 0.49 KB gzipped HTML, no web fonts |
 
-Responsibilities (M2.5 + M3 + M3.5 + M3.6):
+Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7):
 
 - Render the compact shell: header (brand mark + single-line Tabular title centered beside it, ARIA Overview/Tasks tablist, optional
   demo badge, year switcher, **Large/Compact** heatmap-size toggle and
   Today-panel toggle on Overview only), heatmap card with footer, and the
   hideable right-hand **Day panel** (Today view or selected-day detail) with its
   collapsible daily note editor (ADR 0002/0003/0006).
+- **Day-specific scheduling + schedule markers (ADR 0009):** recurring tasks
+  can be created with selected ISO weekdays (default all seven = daily; core
+  materializes/stats only scheduled occurrences); Today's quick-add includes a
+  `Day` date field (default today, follows midnight, min today) to schedule
+  one-off tasks for future dates through existing `task_date`; Today shows only
+  tasks for today. Overview loads routine heatmap data on both tabs and derives
+  per-day scheduled/completed routine counts (today from live tasks) for the
+  heatmap's secondary teal-blue corner-dot marker (`data-schedule` solid/half/
+  hollow/faint-upcoming) plus tooltip line, aria labels, footer `Scheduled`
+  legend and caption; green adaptive count scale stays primary.
 - **Heatmap auto-fit (ADR 0006):** in Large mode, measure the card stage via
   layout effect + ResizeObserver, solve the largest square cells that fill the
   card width (`fitHeatmapMetrics`; 10–24 px cap, 2–6 px gap targeting 22% of
@@ -148,10 +164,14 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6):
   the rounded card/inset ring/hairline/drop-shadow, and switches maximized mode
   edge-to-edge. There is no separate title rail, grip, mask or notch cutout.
   Browser/PWA/demo never render these wrappers or classes.
-- **Tasks tab:** per-routine consistency cards (all-time %, Last 30 days,
-  Current/Best streak, full-year binary mini heatmap, inline rename, two-step
-  archive confirmation, add-daily-task input) backed by routine data loaded only
-  while the tab is active (ADR 0004).
+- **Tasks tab:** per-routine consistency cards (schedule label
+  `Daily/Weekdays/Weekends/Mon, Wed, Fri`, all-time %, Last 30 days,
+  Current/Best streak of consecutive scheduled occurrences, full-year binary
+  mini heatmap, inline rename, two-step archive confirmation, add-recurring-task
+  input with compact 7-button weekday picker defaulting to daily) backed by
+  routine data keyed by year/today (ADR 0004/0009). Overview also uses the
+  routine day flags for schedule markers; toggling a routine occurrence
+  refreshes the board.
 - Keyboard-accessible heatmap: 365+ day buttons with roving tabindex, arrow /
   Home / End navigation, one custom hover/focus tooltip, screen-reader
   instructions and today/selected markers. Adaptive levels relative to the
@@ -185,24 +205,25 @@ Key files:
 | `src/features/window/DesktopFrame.tsx` | `DesktopWindowControls` (header pill group: Minimize / Maximize↔Restore / Close) and `DesktopResizeHandles` presentational components |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
 | `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`), auto-fit geometry (`fitHeatmapMetrics`, `HeatmapSize`)/calendar helpers, weekday names, day arithmetic |
-| `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input, cards, rename, two-step archive confirm |
+| `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + weekday picker, schedule meta cards, rename, two-step archive confirm |
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
-| `src/features/routines/useRoutineData.ts` | Keyed routine board loading (only on Tasks tab) + create/rename/archive/reload |
-| `src/features/tasks/DayPanel.tsx` | Today view (quick-add, task rows, edit, delete + Undo, routine DAILY badge without per-copy edit/delete) and read-only day detail; `autoFocusQuickAdd` control |
-| `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `refreshTasks` after routine changes |
+| `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
+| `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
+| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, edit, delete + Undo, routine `Routine` badge without per-copy edit/delete) and read-only day detail; `autoFocusQuickAdd` control |
+| `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
 | `src/features/tasks/usePastDayTasks.ts` | Keyed read-only task fetch for a selected non-today day |
 | `src/features/tasks/useDayNote.ts` | Note load/autosave (500 ms debounce), serialized saves, flush/retry/clear |
 | `src/features/notes/DayNoteEditor.tsx` | Collapsible "Daily note" row, textarea, status/retry, collapsed preview |
 | `src/features/time/dayRollover.ts`, `useToday.ts` | DST-safe midnight helpers and focus/visibility-aware day tracking |
-| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `TaskBackend`, `DAY_NOTE_MAX_CHARS` |
+| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `TaskBackend`, `DAY_NOTE_MAX_CHARS` |
 | `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks, summaries, notes, routines, panel toggle) + runtime detection |
 | `src/data/httpBackend.ts` | Hosted HTTP adapter (`/api/v1`), token localStorage helpers, auth probe/check, error normalisation |
-| `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, routine generation/consistency, adaptive summaries |
+| `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries |
 | `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 109 tests across 11 files (helpers incl. fit metrics/layout preference, hooks, heatmap component sizing, backend HTTP/demo, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 115 tests across 11 files (helpers incl. fit metrics/layout preference, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -250,7 +271,7 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `get_day_note({ date })` | `get_day_note(NaiveDate)` | Active note for the day, or `null` |
 | `save_day_note({ date, body })` | `save_day_note(NaiveDate, &str)` | Upsert (or clear/wipe when blank); returns the stored note or `null` |
 | `list_routine_heatmaps({ year, today })` | `list_routine_heatmaps` | Per-routine year grids + consistency stats |
-| `create_routine({ title, startDate })` | `create_routine` | Creates daily routine + materializes start day |
+| `create_routine({ title, startDate, weekdays? })` | `create_routine_with_weekdays` / `create_routine` | Creates recurring routine on optional ISO weekdays (omit = daily) + materializes start day if scheduled |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
 | `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
 | `set_task_panel_open({ open })` | window API | Resizes to 1164 × 444 (open) or 844 × 328 (closed) outer logical widget window |
@@ -300,15 +321,15 @@ Everything that must behave identically on desktop and server lives here.
 | `domain::Task` | Task shape: UUID, title, notes, local `taskDate`, UTC timestamps |
 | `domain::DaySummary` | One heatmap square: date, completed count, heat level |
 | `domain::DayNote` | One local date's note: `date`, `body`, UTC timestamps |
-| `domain::Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap` | Daily recurring task definition, per-day scheduled/completed flags, consistency stats, year grid + routine |
+| `domain::Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap` | Recurring task definition with `weekdays` ISO 1–7 + mask helpers, per-day scheduled/completed flags, consistency stats, year grid + routine |
 | `heatmap` | Adaptive scoring `heat_scale(year_peak) = max(peak, 8)` and `heat_level_for(completed, year_peak)` → 0..4 |
 | `validation` | `validate_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
-| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` (0001 tasks/notes, 0002 routines/`tasks.routine_id`) |
+| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 `routines.weekdays_mask` default 127) |
 | `storage::codec` | Shared SQLite date (`YYYY-MM-DD`) and UTC timestamp (ms RFC 3339) encoding |
 | `storage::task_repo` | Task CRUD, soft delete/restore, toggle, yearly adaptive summaries |
 | `storage::day_note_repo` | `get_day_note`, `save_day_note` upsert + soft-delete clear/revive |
-| `storage::routine_repo` | Routine create/rename/archive/list, idempotent daily materialization, `list_day_tasks`, per-routine heatmaps/stats |
+| `storage::routine_repo` | Routine create/rename/archive/list, weekday-aware idempotent materialization, `list_day_tasks`, per-routine heatmaps/stats (scheduled-occurrence streaks) |
 | `error::CoreError` | Typed errors: database, migration, schema, validation, not-found, corrupt data |
 
 Design rules:
@@ -363,7 +384,7 @@ Design rules:
 | Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST, `/routines/{id}` PATCH, `/routines/{id}/archive` POST; static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `TABULAR_AUTH_TOKEN`, `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
-| Tests | 12 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines |
+| Tests | 13 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines incl. weekday schedules |
 
 Request handling order and middleware:
 
@@ -406,7 +427,7 @@ operations and ADR 0005 for the security decision record.
   unreachable screen; task/note writes require connectivity (until M4 sync).
 - PWA install/service worker require HTTPS or localhost (`docs/hosting.md`).
 
-## 4. Data model (migrations 0001 + 0002)
+## 4. Data model (migrations 0001 + 0002 + 0003)
 
 ```
 tasks
@@ -418,7 +439,7 @@ tasks
   created_at    TEXT NOT NULL      UTC ISO-8601
   updated_at    TEXT NOT NULL      UTC ISO-8601, bumped on every change
   deleted_at    TEXT NULL          soft-delete tombstone for future sync
-  routine_id    TEXT NULL          migration 0002: owning routine for daily occurrences (NULL = one-off task)
+  routine_id    TEXT NULL          migration 0002: owning routine for scheduled occurrences (NULL = one-off task); task_date can be future for scheduled one-offs
 
 day_notes
   date          TEXT PK            local day 'YYYY-MM-DD'
@@ -427,11 +448,12 @@ day_notes
   updated_at    TEXT NOT NULL
   deleted_at    TEXT NULL
 
-routines                                   -- migration 0002
+routines                                   -- migration 0002 + 0003
   id            TEXT PK            UUIDv7 generated on the device
   title         TEXT NOT NULL      trimmed length 1..200 (CHECK)
   start_date    TEXT NOT NULL      first scheduled local day (inclusive)
   archived_on   TEXT NULL          first unscheduled day (exclusive); NULL = active
+  weekdays_mask INTEGER NOT NULL   migration 0003: 7-bit ISO mask bit0=Mon..bit6=Sun, default 127 (daily), CHECK 1..127
   created_at    TEXT NOT NULL      UTC ISO-8601
   updated_at    TEXT NOT NULL      UTC ISO-8601
   deleted_at    TEXT NULL          soft-delete tombstone (reserved; archive is the UI path)
@@ -446,6 +468,10 @@ indexes
 
 Migration 0002 adds the nullable `routine_id` column in place so every existing
 one-off task keeps `routine_id = NULL` and all earlier queries continue to work.
+Migration 0003 adds `routines.weekdays_mask` with default 127 so every existing
+routine stays daily and keeps identical history/stats; new routines may select
+any non-empty subset of ISO weekdays. The same migration chain covers desktop
+and server databases.
 
 **Date and time invariants**
 
@@ -484,7 +510,7 @@ peak so adaptive colours are what the grid renders (both copies unit-tested).
 
 **Per-routine consistency grid (binary, ADR 0004)**
 
-Each daily routine card shows a full-year mini grid: green = completed, pale
+Each recurring routine card shows a full-year mini grid: green = completed, pale
 green-grey = scheduled and missed, outlined pale = future scheduled, ink-ring =
 today still open, transparent = unscheduled. Stats come from core
 `scheduledDays/completedDays/consistencyPercent/currentStreak/bestStreak/
@@ -513,7 +539,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       │   ├── features/heatmap/  Keyboard grid + tooltip + pure adaptive/calendar/fit-metrics helpers
 │       │   ├── features/layout/   layoutPreference.ts localStorage load/save/parse for Large/Compact+panel
 │       │   ├── features/window/   DesktopFrame.tsx header window-control pill + resize handles
-│       │   ├── features/routines/ ConsistencyBoard, RoutineHeatmap, useRoutineData
+│       │   ├── features/routines/ ConsistencyBoard, RoutineHeatmap, useRoutineData, schedule.ts
 │       │   ├── features/tasks/    DayPanel, task hooks, useDayNote, past-day task loader
 │       │   ├── features/notes/    Collapsible DayNoteEditor
 │       │   ├── features/time/     Midnight rollover helpers + useToday
@@ -522,7 +548,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       └── vite.config.ts       Vite + Vitest config (port 1420 for Tauri)
 ├── crates/
 │   ├── core/                    Domain + SQLite
-│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id (forward-only)
+│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask (forward-only)
 │   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine), error
 │   └── server/                  Axum API (/api/v1 tasks/notes/days/routines + auth) + static/PWA host
 ├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, skills, handoff, reviews
@@ -619,13 +645,36 @@ listDaySummaries(year) ──▶ [{date, completed, heatLevel}]   (core peak + f
 App merges live today's completed count ──▶ yearPeak
   └─ buildHeatmapWeeks(year, days, yearPeak) ──▶ adaptive cells (old days lighten as peak rises)
 
-Tasks tab (useRoutineData keyed by {backend, year, today}; only loads when active)
-  listRoutineHeatmaps({year, today}) ──▶ cards (stats + 365/366 day flags)
-  add / rename / archive ──▶ core mutation ──▶ reload board ──▶ refreshTasks()
+Tasks tab + Overview schedule markers (useRoutineData keyed by {backend, year, today})
+  listRoutineHeatmaps({year, today}) ──▶ cards (stats + 365/366 day flags) + per-day schedule flags
+  add (title, weekdays) / rename / archive ──▶ core mutation ──▶ reload board ──▶ refreshTasks()
        └─ archiving soft-deletes open occurrences from onDate; history stays
+  toggling a routine occurrence ──▶ refresh routine board (live markers/stats)
 
 GET /tasks?date= (desktop list_tasks command + HTTP) ──▶ list_day_tasks(date)
-  └─ materialize routine occurrences (idempotent INSERT OR IGNORE) ──▶ active tasks
+  └─ materialize routine occurrences scheduled on that date's weekday (idempotent INSERT OR IGNORE) ──▶ active tasks
+```
+
+### M3.7 — day-specific scheduling & schedule markers (implemented)
+
+```
+Routine JSON weekdays: [1..7] ISO Mon..Sun (all 7 = Daily); core stores weekdays_mask 1..127
+create_routine_with_weekdays(title, start_date, weekdays) -> validate mask -> insert + materialize_on(start_date)
+is_scheduled_on(date) = date in [start_date, archived_on) && weekday in mask
+materialize_on(date) -> only matching weekday routines; archive soft-deletes open occurrences >= onDate
+stats: scheduled days count selected weekdays; current/best streak walk scheduled occurrences
+       (today grace only when today scheduled & open); last30 + heatmap days use same rule
+
+Today quick-add (Day date input, default today via null state, min today)
+  onAddTask(title, taskDate) -> backend.createTask({taskDate})
+    taskDate === today ? insert optimistically into Today list : leave off Today
+  future date -> read-only day detail until that date becomes Today
+
+Overview schedule markers
+  routineData.items (RoutineHeatmap[].days scheduled/completed) + live Today tasks
+    -> Map<date, {scheduled, completed}> (today from live tasks)
+  ContributionHeatmap: green level unchanged; cell data-schedule = done/partial/missed/open/upcoming
+    -> corner dot pseudo-element + tooltip line + aria label + footer "Scheduled" legend
 ```
 
 ### M3.5 — auto-fit Large heatmap + Large/Compact toggle (implemented)
@@ -753,13 +802,14 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.8; **M0–M3 + owner-directed M2.5/M3.5/M3.6 Done**; Sync at M4 next; Packaging M5; Hardening M6 | M4 Sync approved, not started (next ADR is 0009) |
+| Roadmap status | Approved v0.10; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7 Done**; M3.8 exports approved next, Sync at M4, Packaging M5, Hardening M6 | M3.8 click-to-export + printable HTML year overview next (ADR 0010); M4 Sync then ADR 0011 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
-| Adaptive heat + routines | Year-peak adaptive scale with floor 8; daily recurring tasks materialized as ordinary tasks + Tasks consistency grids; archive permanent | **Implemented** (ADR 0004); weekly/custom cadence deferred |
+| Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009); schedule editing, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
+| Export / year overview | Owner-approved plan: click-accessible Markdown/plain-text task + day downloads; self-contained printable HTML year overview (inline CSS/SVG heatmap, stats, consistency, chronological tasks/notes); no OS drag-out plugin, no PDF dependency; HTML escaping/safe filenames; narrow year data method | **Approved, next** (M3.8, ADR 0010) |
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M4/M6 if profiling shows read contention |
-| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR first |
+| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table with weekdays_mask/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR **0011** first (after M3.8/ADR 0010) |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

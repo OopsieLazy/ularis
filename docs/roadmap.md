@@ -44,6 +44,17 @@
 > single-line "Tabular" title, vertically centered beside the logo; no layout,
 > data, or behavior changes. Refreshed docs screenshots and handoff.
 >
+> Owner-directed v0.10 (2026-12-19 prompt): requested day-specific scheduling
+> (tasks shown only on scheduled days, with weekday routines + future one-off
+> tasks and an optional heatmap colour/gradient), task/day note export via click
+> (no OS drag-out needed; right-click optional), and a full-year downloadable
+> overview showing heatmap/data/notes/tasks. Recommended plan/format priority
+> and year-overview contents approved. Recorded as **M3.7 day-specific
+> scheduling** (ADR 0009, implemented/verified) and **M3.8 click-to-export +
+> printable HTML year overview** (ADR 0010, approved next), both before M4 Sync;
+> M4 sync's future ADR is now **0011**. Daily-only schedule editing/future task
+> actions and baked PDF generator are explicit follow-ups/owner decisions.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -57,6 +68,8 @@
 | M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | **Done** (2026-12-18) |
 | M3.5 | Heatmap auto-fit & size toggle (owner-directed) | Large square-cell heatmap fills the card; Large/Compact toggle with compact window | **Done** (2026-12-19) |
 | M3.6 | Layout persistence & custom desktop widget frame (owner-directed) | Remember Large/Compact + Today panel across launches; frameless rounded desktop widget with controls integrated in the header line and clean rounded card styling | **Done** (2026-12-19) |
+| M3.7 | Day-specific scheduling & heatmap markers (owner-directed) | Weekday recurring routines + future one-off task dates; Today shows tasks for scheduled days; accessible secondary schedule markers on heatmap | **Done** (2026-12-19) |
+| M3.8 | Click-to-export notes & printable year overview (owner-directed) | Task/day Markdown/text downloads + self-contained printable HTML year overview (heatmap, stats, notes, tasks); no drag-out/PDF dependency | Approved |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
@@ -564,7 +577,109 @@ notches), actual desktop transparency relies on Tauri `transparent:true` +
 transparent CSS (owner visual check in running app); Linux frameless/transparent
 compositing unverified; layout preference per device (localStorage, not synced),
 Compact/panel-hidden relaunch shrinks after first mount; M4 sync's ADR is now
-**0009**.
+**0011** after ADRs 0009 (scheduling) and 0010 (exports).
+
+---
+
+## M3.7 — Day-specific scheduling & schedule heatmap markers ✅ Done (2026-12-19, owner-directed)
+
+**Goal (owner request):** include a day-to-day tracker showing only tasks
+scheduled for specific days (for someone who only does X on Y days), with both
+weekday recurring routines and future one-off tasks, and a heatmap
+colour/gradient treatment. Owner chose "both" schedule models and approved the
+agent's accessible plan.
+
+**Delivered** (design in ADR 0009; review
+`docs/reviews/2026-12-19-day-specific-scheduling-review.md`)
+
+- [x] Migration 0003 `routines.weekdays_mask` (7-bit ISO Monday..Sunday mask,
+  default 127 = daily, CHECK 1..127); existing routines/history unchanged.
+  Domain `Routine.weekdays` list 1..7 + validation/mask helpers; daily
+  `create_routine` wrapper preserved; `create_routine_with_weekdays`.
+- [x] Weekday-aware materialization, archive cleanup, stats and streaks
+  (scheduled occurrence streak skipping off days; today grace only when today
+  scheduled; best streak compares immediate previous scheduled day; rolling
+  30-day + heatmap day flags). Core tests cover Mon/Wed/Fri partial/full flow
+  and validation; demo backend mirrors and tested.
+- [x] Backward-compatible APIs: desktop `create_routine` and HTTP
+  `POST /api/v1/routines` accept optional `weekdays` (omit = daily); responses
+  include `weekdays`; no new commands/routes/permissions/plugins/network.
+  Server HTTP test verifies weekdays round-trip, scheduled/unscheduled
+  materialization and empty-list 400 validation.
+- [x] Tasks tab: renamed "Recurring tasks"; compact 7-button weekday picker
+  (`aria-pressed`, default all = daily, disabled Add when none) creates weekday
+  routines; schedule labels "Daily/Weekdays/Weekends/Mon, Wed, Fri" in card
+  meta; Today occurrences show `Routine` badge.
+- [x] Today quick-add date field (defaults today, follows midnight when unset,
+  `min=today`, rejects past; status announces future date, resets to today):
+  schedules one-off tasks on existing `task_date`; today's list shows only
+  tasks for today; future task appears read-only in that day's detail until it
+  becomes Today. App tests cover both.
+- [x] Main heatmap accessible secondary schedule marker: Overview loads routine
+  flags on both tabs (refreshed after routine occurrence toggles); teal-blue
+  corner dot with shape states (solid all done, half some, hollow missed/open,
+  faint upcoming), updated aria labels, tooltip schedule line, `Scheduled`
+  legend and caption; green adaptive intensity untouched (no colour-only
+  meaning). Bundle remains under budgets.
+- [x] Verification: `npm run check` passes — **115 UI tests / 11 files** (6 new),
+  **64 core + 5 desktop + 13 server** tests + 3 doctests, lint/typecheck/fmt/
+  clippy clean; build CSS 34.40 KB raw / **6.77 KB gzip**, JS 297.21 KB raw /
+  **90.40 KB gzip**, HTML 0.99 KB / 0.49 KB gzip (hashes
+  `index-BWJUteHp.css`, `index-DrTvU3DY.js`); Tauri debug build + seeded
+  WebView2 CDP verified Overview date row/panel fit, today schedule marker
+  aria/legend/Routine badge, Tasks heading/weekday picker fit, Compact
+  844×328 exact geometry, zero console errors; refreshed desktop + hosted
+  screenshots; clean final binary left running.
+- [x] Docs: ADR 0009, ADR 0010 (export plan), roadmap v0.10, review, README,
+  ARCHITECTURE, UX, development, HANDOFF, verify-tabular skill, refreshed
+  screenshots.
+
+**Known gaps / out of scope:** schedule cannot be edited after creation in
+M3.7; future one-off tasks are read-only in day detail until their date;
+heatmap schedule marker covers recurring routine schedules, not future one-off
+pre-indication; schedule meta labels are English; startup/memory budgets still
+unmeasured.
+
+---
+
+## M3.8 — Click-to-export notes & printable year overview (Approved - not started, next)
+
+**Goal (owner request):** task/day notes downloadable as text/PDF by click
+(no OS drag-out needed; right-click optional) and the entire year downloadable
+as a year-end overview showing heatmap, data, notes, and tasks. Owner delegated
+overview contents and format priority to the agent recommendation (ADR 0010).
+
+**Scope**
+
+- Click-keyboard-accessible export buttons (no native drag-out plugin/capability,
+  no custom right-click-only menu): task row export, day panel export (Today or
+  selected day), year overview export. Blob/anchor download helper works in
+  browser/PWA and desktop; verify Tauri WebView2 download behavior at runtime.
+- Format priority: task + day Markdown/plain-text downloads first; self-contained
+  printable HTML year overview (inline CSS/SVG, offline, print/Save as PDF).
+  No bundled PDF generator/dependency in v1; any real `.pdf` approach needs
+  owner approval after budget measurement.
+- Year overview content: year heading/generated date, annual stats + legend,
+  full-year heatmap (green intensity + accessible text, schedule markers),
+  per-routine consistency cards/stats + mini-grids, chronological day log of
+  tasks/task notes/daily notes; all user text HTML-escaped, preserved line
+  breaks, safe filenames.
+- Data path: narrow core/backend read method (desktop + HTTP + demo identical)
+  rather than 365 per-day frontend requests; note flush before exporting so
+  debounced edits are included; errors via calm banner.
+- Tests/docs: formatting/escaping/filename helpers, backend data contract, App
+  export flow tests incl. unsaved note flush and axe scans; update ADR 0010
+  status, roadmap, README/ARCH/UX/development/HANDOFF/skill/review/screenshots.
+  Bundle stays ≤100 KB JS / ≤20 KB CSS (~9.6 KB JS headroom).
+
+**Exit criteria**
+
+- Desktop and hosted PWA can download a task, a day, and a full-year printable
+  overview with correct content, safe HTML escaping, and keyboard-accessible
+  controls; note flush included; budgets/tests pass; docs/handoff updated.
+
+**Out of scope / follow-ups:** native OS drag-out; baked `.pdf` generator; zip
+archives; task-note editing UI beyond what export needs.
 
 ---
 
@@ -663,3 +778,4 @@ Linux builds.
 | 2026-12-19 | **v0.7:** Owner requested keeping Large/Compact + panel layout states across relaunches and a stylized rounded-widget desktop OS frame with a punch-out-card border, explicitly asking for a checkpoint commit before the frame experiment. Focused answers chose layout-state persistence (Large/Compact + Today panel, matching launch window size) and a custom frameless rounded desktop window with a notched outer frame. Recorded as owner-directed M3.6 (ADR 0007 layout persistence, ADR 0008 desktop frame); committed separately (persistence `9495760`, frame `4b356d7`) and verified. M4 Sync remains next; its future ADR is 0009. | Owner (2026-12-19 prompt + frame/layout answers); M3.6 implemented and verified by agent |
 | 2026-12-19 | **v0.8:** Owner follow-up on the frame: remove the separate titlebar and punch-out holes, shift the top button set and add Minimize/Maximize/Close onto that same header line with matching spacing/styling, keep logo left/buttons right, and keep rounded card styling. Integrated header window controls + header drag region, removed notch mask/titlebar vars, kept inset hairline/ring/shadow; window shrinks to 1164×444 / 844×328 (min 384×324) preserving 1140×420/820×304 content geometry. Committed `b35e7b6`; ADR 0008 amended, screenshots refreshed, 109 tests / 88.85 KB gzip JS pass, real WebView2 header-fit + controls runtime verified, clean final binary (PID 24740) left running. | Owner (2026-12-19 follow-up prompt); refinement implemented and verified by agent |
 | 2026-12-19 | **v0.9:** Owner UI cleanup: remove tagline under "Tabular" and vertically center single-line title beside the logo. Removed `<p>`/brand-copy CSS, direct h1 in `.brand` flex row, regression assertions, docs/UX copy updated; 109 tests pass, 88.82 KB gzip JS / 6.38 KB gzip CSS, real Tauri brand geometry verified (mark/title center delta 0, header fits at 1164×444 and 844×328), screenshots refreshed, clean binary PID 27652 left running. | Owner (2026-12-19 prompt); cleanup implemented and verified by agent |
+| 2026-12-19 | **v0.10:** Owner requested day-specific scheduling (tasks shown only on specific days; weekday routines + future one-off tasks; optional heatmap colour/gradient), click/right-click task/day note export as text/PDF (no drag-out needed), and full-year downloadable overview (heatmap/data/notes/tasks). Answers: follow agent plan/roadmap recommendation, **both** schedule types, export overview/format priority delegated to recommendation, export scope task+day notes. Recorded M3.7 (ADR 0009: weekday mask migration, future one-off task date UI, accessible teal-blue schedule marker/legend/tooltip/aria) and M3.8 (ADR 0010: click downloads, Markdown/text task/day + self-contained printable HTML year overview, no PDF dependency/drag-out) before M4 Sync; M3.7 implemented and verified (115 UI tests/11 files, 64 core + 5 desktop + 13 server + 3 doctests, JS 90.40 KB gzip / CSS 6.77 KB gzip, WebView2 runtime/header/panel fit, refreshed screenshots, clean binary left running). M3.8 is next; M4 sync ADR is now 0011. | Owner (2026-12-19 prompt + answers); M3.7 implemented and verified by agent; M3.8 approved not started |

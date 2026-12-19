@@ -125,10 +125,10 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M3.6 layout persistence +
-custom desktop widget frame, 2026-12-19): `npm run check` passed — **109 UI
-tests** across 11 files, **62 core + 5 desktop + 12 server** unit tests, **3
-doctests**. Additional evidence:
+and update `docs/HANDOFF.md`. Latest full run (M3.7 day-specific scheduling +
+schedule heatmap markers, 2026-12-19): `npm run check` passed — **115 UI tests**
+across 11 files, **64 core + 5 desktop + 13 server** unit tests, **3 doctests**.
+Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -141,13 +141,15 @@ doctests**. Additional evidence:
   App desktop-shell-only test (asserts no titlebar/drag-zone, header drag attr
   only in local mode, controls nested in header actions, 8 handles, browser path
   has none), Large/Compact state-machine tests, demo backend routine
-  consistency/archive test, HTTP adapter mocked-fetch tests, Root token-gate
-  tests, Tasks tab add/toggle/rename/archive + keyboard-tab tests, and a
-  keyboard-only App flow. The axe scan prints a harmless jsdom
+  consistency/archive + weekday-routine/future-task tests, HTTP adapter
+  mocked-fetch weekdays test, Root token-gate tests, contribution heatmap
+  schedule-marker tooltip/aria test, App weekday-picker/live-marker test and
+  future-date quick-add test, Tasks tab add/toggle/rename/archive + keyboard-tab
+  tests, and a keyboard-only App flow. The axe scan prints a harmless jsdom
   "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
   fail the run.
 - Tauri `build --debug --no-bundle` succeeds with the embedded final UI (hashes
-  `index-DGGfhQ54.css`, `index-BJtqnsGI.js`) and real SQLite storage. The debug
+  `index-BWJUteHp.css`, `index-DrTvU3DY.js`) and real SQLite storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
   shrinks/compacts to **844 × 328** (12 px margin + 820 × 304 card; main
@@ -155,23 +157,26 @@ doctests**. Additional evidence:
   (`start-dragging`, `start-resize-dragging`, `minimize`, `toggle-maximize`,
   `close`), no new Rust commands/plugins/network.
 - Live Tauri/WebView2 runtime check via `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
-  --remote-debugging-port=9223` + CDP/WinAPI on the refined frame: Large window
-  1164 × 444, card 1140 × 420, header 1104 × 36, main 1104 × 340, brand right
-  233 / actions x558..1134 (width 576) / window-control pill x1044..1134
-  (width 90) / Today x957..1036 all on one row with `headerFits=true` and
-  `controlsInActions=true`; `data-tauri-drag-region="deep"` on header, no
-  titlebar/drag-zone elements, computed `maskImage=none`, radius 22 px, 8
-  handles; after the brand cleanup the header brand is logo + single-line
-  "Tabular" only (no `<p>`/tagline, mark/title vertical centers equal at 0 px
-  delta, brand x30..128), actions Large x558..1134 / Compact x238..814
-  (brand gap 430 px / 110 px), header fits at both widths; Maximize button →
-  1920 × 1040 work area, `data-maximized=true`, radius 0, handles removed,
-  label Restore window; Restore → 1164 × 444; trusted CDP double-click on
-  header brand toggles maximize/restore; Compact → 844 × 328, card 820 × 304,
-  main 784 × 224, window-control pill x724..814, header fits with
-  `docWidth=844`, radius 22 px, 8 handles, panel hidden; Compact layout saved
-  and relaunch restores 844 × 328; Large click → 1164 × 444 panel visible;
-  Close exits process; console issues none.
+  --remote-debugging-port=9223` + CDP/WinAPI on the M3.7 build: Large window
+  1164 × 444, app/card 1140 × 420 at (12,12), main 1104 × 340, brand x30..128
+  (logo + single-line "Tabular" only, mark/title vertical center delta 0 px),
+  actions x558..1134 width 576, `headerFits=true`, `controlsInActions=true`,
+  `data-tauri-drag-region="deep"` on header, no titlebar/drag-zone elements,
+  computed `maskImage=none`, radius 22 px, 8 handles. Overview panel 300 × 340
+  fits (`panelFits=true`): quick-add area 61 px, date input 112 × 23 px labelled
+  "Task date" defaulting today, task list region 153 px, note bottom 403 ≤ panel
+  bottom 414; today cell `data-schedule="done"`, aria includes "2 tasks
+  completed; 2 scheduled recurring tasks, all completed (today)", footer
+  schedule legend marker present, Routine badge text, no page overflow. Tasks
+  tab: heading "Recurring tasks", 2 cards with `Daily · …` meta, 7 weekday
+  buttons all `aria-pressed=true`, form x647..1117 width 470 and heading
+  x47..350 fit toolbar x47..1117 (`addFits=true`), no overflow. Compact click →
+  844 × 328, card 820 × 304, main 784 × 224, `docWidth=844`, today marker
+  still done; back Large → 1164 × 444 panel visible; clear layout + Close exits
+  process; console issues none. (Earlier M3.6 runtime checks also verified
+  Maximize → 1920 × 1040 work area, radius 0, handles 0, label Restore; Restore;
+  header-brand double-click maximize; Minimize `IsIconic`; persisted Compact
+  relaunch.)
 - Browser-mode/UI behavior unchanged: earlier hosted CDP checks (token gate,
   adaptive levels, routine cards, 360 px layouts, service worker/offline shell)
   remain covered by tests and the browser path has no desktop shell/window
@@ -185,9 +190,9 @@ doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: **88.82 KB gzip JS / 6.38 KB gzip CSS / 0.49 KB
-  gzip HTML** (raw 292.42 KB / 31.81 KB; budgets in `deepseek.md` §5: 100 KB /
-  20 KB met; JS ~11 KB headroom remains — monitor during M4/M6).
+- UI production bundle sizes: **90.40 KB gzip JS / 6.77 KB gzip CSS / 0.49 KB
+  gzip HTML** (raw 297.21 KB / 34.40 KB; budgets in `deepseek.md` §5: 100 KB /
+  20 KB met; JS ~9.6 KB headroom remains — monitor during M3.8/M4/M6).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
@@ -215,7 +220,11 @@ will confirm it.
    edge/corner handles; click **Minimize window** then restore from the OS
    taskbar. **Close window** should exit cleanly (relaunch for the next steps).
 4. Type a task and press Enter. The row appears and the input stays focused.
-   Type a second task and press Enter.
+   Type a second task and press Enter. Below quick-add, the `Day` date field
+   defaults to Today; change it to tomorrow, add a task, confirm the polite
+   "Task added for <date>." notice, the task staying off Today's list, the date
+   resetting to Today, and selecting tomorrow's heatmap square showing that task
+   read-only. Also try a past date (rejected with a notice).
 5. Check the first task. Its checkbox turns green, the title gets a line
    through, today's square gets the ink ring + level-1 green, and the footer
    reads "Today: 1 of 2 tasks done".
@@ -226,14 +235,21 @@ will confirm it.
    Home/End jump to Jan 1/Dec 31, Enter opens the focused day. In day detail the
    header shows a `‹ Today` pill, the date, and a read-only task list + note.
    Type a note on that day, click `‹ Today`, and confirm the Today view returns.
-8. Switch the header tab to **Tasks**: add a daily task ("Exercise") in the
-   board toolbar → a card appears with 0% all-time and an outlined future/today
-   grid. Switch back to **Overview** → today's task list contains "Exercise"
-   with a **DAILY** badge, no edit/delete icons, and a working checkbox. Check
-   it; return to Tasks → card shows 100% (1/1 days), current streak 1 day, and
-   today's square green with ink ring. Rename inline (pencil → Enter), archive
-   with the inline two-step confirmation → card becomes muted "ARCHIVED", today's
-   open occurrence disappears, history stays.
+8. Switch the header tab to **Tasks**: the toolbar shows "Recurring tasks", the
+   input, a 7-button weekday picker (Mon–Sun all pressed by default), and "+".
+   Add a daily task ("Exercise") with all days selected → a card appears with
+   `Daily · 0%` and an outlined future/today grid. Also create a weekday task
+   (e.g. deselect Tue/Thu/Sat/Sun, add "Gym") → card meta lists its weekdays;
+   on Overview it appears in Today only if today is selected, and only scheduled
+   days show a heatmap corner dot (solid done / half partial / hollow missed or
+   open / faint upcoming) plus footer `Scheduled` legend. Switch back to
+   **Overview** → today's task list contains "Exercise" with a **ROUTINE** badge,
+   no edit/delete icons, and a working checkbox; checking it fills the today
+   schedule dot and updates its aria/tooltip schedule line. Return to Tasks →
+   card shows 100% (1/1 days), current streak 1 day, today's square green with
+   ink ring. Rename inline (pencil → Enter), archive with the inline two-step
+   confirmation → card becomes muted "ARCHIVED", today's open occurrence
+   disappears, history stays.
 9. On Overview, confirm the grid fills the white card width in the default
    **Large** mode (cells larger than 10 px, no horizontal scrollbar). Click
    **Compact**: the Day panel disappears, the widget window shrinks to
@@ -270,7 +286,8 @@ will confirm it.
 
 1. Create `crates/core/migrations/000N_short_name.sql` (next number, forward-only;
    never edit a released migration). Current migrations: 0001 tasks/day_notes,
-   0002 routines/`tasks.routine_id`.
+   0002 routines/`tasks.routine_id`, 0003 `routines.weekdays_mask` (default
+   127 = all days; CHECK 1..127).
 2. Add a `Migration { version: N, name: "short_name", sql: include_str!(...) }`
    entry to `MIGRATIONS` in `crates/core/src/storage/migrations.rs`.
 3. Update the migration tests (fresh DB asserts the latest version; add focused
@@ -379,7 +396,32 @@ summaries, notes, routines, panel resize). To add another:
   `RoutineHeatmap` + `useRoutineData`; `RoutineHeatmap` is one `role="img"` (no
   per-cell tab stops) and shrinks to 4 px cells at ≤640 px so the full year fits
   a phone card. Archive is permanent by design; don't add unarchive without an
-  ADR update.
+  ADR update. **Weekday schedules (ADR 0009):** `Routine.weekdays` is an ISO
+  1–7 (Mon–Sun) sorted list serialized on `Routine`; core stores
+  `weekdays_mask` (bit0=Mon..bit6=Sun, default 127 daily) with validation
+  helpers. Keep `is_scheduled_on`, materialization filter, archive cleanup,
+  stats/streaks (walk previous scheduled dates; today grace only when today is
+  scheduled/open; best streak compares previous scheduled date), heatmap flags,
+  demo mirror, and `features/routines/schedule.ts` labels/picker in sync.
+  Existing `create_routine`/requests without `weekdays` stay daily; desktop/HTTP
+  accept optional `weekdays`.
+- **Future one-off task dates (ADR 0009):** no schema change — `tasks.task_date`
+  already supports any local day. Today quick-add's `Day` input uses
+  `scheduleDate: null` to follow today, `min=today`, rejects past dates, and
+  resets to Today after success; `useTaskData.addTask(title, taskDate = today)`
+  only inserts into today's list when `taskDate === todayIso` (other dates show
+  read-only in `usePastDayTasks` detail and become interactive when that date
+  becomes Today). Keep room for the 22 px date row inside the 300 px panel.
+- **Heatmap schedule markers (ADR 0009):** App enables `useRoutineData` on both
+  tabs, builds `Map<date, {scheduled, completed}>` from routine
+  `RoutineHeatmap.days` (today overridden from live tasks), and passes it to
+  `ContributionHeatmap`. `scheduleCellStateFor` yields
+  `done|partial|missed|open|upcoming`; CSS draws the teal-blue corner dot
+  pseudo-element (`--schedule-accent`) with solid/half/hollow/faint shapes,
+  and tooltip/aria/legend/caption describe counts. Toggling a routine occurrence
+  refreshes routine data (`useRoutineData.refresh`). Keep the green adaptive
+  count scale primary and never rely on colour alone; update
+  `ContributionHeatmap` tests when touching markers.
 - **Heatmap sizing (Large / Compact, ADR 0006):** `fitHeatmapMetrics` in
   `features/heatmap/heatmap.ts` computes `{ cell, gap }` from measured
   `.heatmap-stage` width, week count, weekday reserve (32 px = 24 px column +
