@@ -125,43 +125,52 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M2.5 + M3, 2026-12-18):
-`npm run check` passed — **89 UI tests** across 9 files, **62 core + 5 desktop +
-12 server** unit tests, **3 doctests**. Additional M2.5/M3 evidence:
+and update `docs/HANDOFF.md`. Latest full run (M3.5 sizing follow-up, 2026-12-19):
+`npm run check` passed — **98 UI tests** across 9 files, **62 core + 5 desktop +
+12 server** unit tests, **3 doctests**. Additional evidence:
 
-- UI tests include 3 `axe-core` scans (Today + note editor; day detail + note;
-  Tasks consistency board with routine cards; zero violations;
+- UI tests include 3 `axe-core` scans (Today + note editor + Large/Compact; day
+  detail + note; Tasks consistency board with routine cards; zero violations;
   `color-contrast` disabled because jsdom has no paint engine), hook tests for
   note autosave/serialization/retry/date-switch flush, midnight rollover helper
   + `useToday`, heatmap keyboard/tooltip/component tests, adaptive heat helper
-  + App-level peak-lightening test, demo backend routine consistency/archive
-  test, HTTP adapter mocked-fetch tests (route/method/body/token/error/network),
-  Root token-gate tests (health probe, wrong/right token, stale saved token,
-  unreachable retry), Tasks tab add/toggle/rename/archive + keyboard-tab tests,
-  and a keyboard-only App flow from grid → day detail → note → save → reload.
-  The axe scan prints a harmless jsdom "HTMLCanvasElement getContext not
+  + App-level peak-lightening test, auto-fit metrics helper tests (10–24 px
+  bounds, fill/no overflow, 666 px fallback boundary, leap 54-week, max cap) +
+  component data-size/mocked 754 px fit test, App Large/Compact state-machine
+  tests (default, restore prior panel, Today-from-Compact, hidden-panel memory +
+  day selection from Compact, Tasks round-trip), demo backend routine consistency/
+  archive test, HTTP adapter mocked-fetch tests, Root token-gate tests, Tasks
+  tab add/toggle/rename/archive + keyboard-tab tests, and a keyboard-only App
+  flow. The axe scan prints a harmless jsdom "HTMLCanvasElement getContext not
   implemented" notice to stderr; it does not fail the run.
 - Tauri `build --debug --no-bundle` succeeds with the embedded UI (final hashes
-  `index-BCOy-WWR.css`, `index-w81pSksp.js`) and real SQLite storage. The debug
-  binary opens at **1140 × 420** inner / 1156 × 459 outer and hides to
+  `index-lYXzbby9.css`, `index-BdHKZp2O.js`) and real SQLite storage. The debug
+  binary opens at **1140 × 420** inner / 1156 × 459 outer and hides/compacts to
   **820 × 304**.
+- Headless Edge/CDP sizing check (`?demo=1`) measured: 1140 Large cell
+  11.66 px / gap 2 px filling 754 px stage with no horizontal scroll; Compact
+  10 px / 3 px with panel hidden; 1400 wide Large 12.56 / 3; 800 wide Large
+  10.84 / 2 with no horizontal page overflow; 360 phone fallback 10 / 3 internal
+  scroll and `docWidth = innerWidth = 360`; Large/Compact aria-pressed states
+  reflected correctly.
 - Production build + headless Edge/CDP pass against the real debug server with a
-  seeded throwaway DB (token mode, 1140 × 459 and 360 × 780) verified: token gate
-  shown + wrong token rejected + right token stored; adaptive levels Dec 1=4,
-  Dec 5=3, Dec 10=2, today=1; Tasks cards (Exercise 83%/40-of-48/25-of-30/11-day
-  streak, Read 10 pages 69%/20-of-29/3-day streak); Overview and Tasks both
-  `scrollWidth = innerWidth = 360`, `(pointer: coarse)` true; service worker
-  registered/active/controlling; offline reload shows cached shell + truthful
-  unreachable screen; back online mounts app. Live server smoke also confirmed
-  non-loopback bind without token refuses to start, health `authRequired`
-  true/false, 401 vs 200 bearer, and static manifest/SW/icon MIME + security
-  headers.
+  seeded throwaway DB (token mode, 1140 × 459 and 360 × 780; dynamic local date
+  2026-12-19) verified: token gate shown + wrong token rejected + right token
+  stored; adaptive levels Dec 1=4, Dec 5=3, Dec 10=2, today=1; Tasks cards
+  (Exercise 83%/40-of-48/25-of-30/11-day streak, Read 10 pages 69%/20-of-29/
+  3-day streak); Overview and Tasks both `scrollWidth = innerWidth = 360`,
+  `(pointer: coarse)` true; service worker registered/active/controlling;
+  offline reload shows cached shell + truthful unreachable screen; back online
+  mounts app. Live server smoke also confirmed non-loopback bind without token
+  refuses to start, health `authRequired` true/false, 401 vs 200 bearer, and
+  static manifest/SW/icon MIME + security headers.
 - Manual desktop smoke history: M1 task loop (add/toggle/hide/show/relaunch
   persistence) and M2 notes/day detail verified via tests + CDP + real
-  PrintWindow; M2.5/M3 real desktop seeded screenshot refreshed
-  (`docs/assets/today-panel.png`) with the new Overview/Tasks tabs and Today
-  routine rows (DAILY badges).
-- UI production bundle sizes: **83.34 KB gzip JS / 5.79 KB gzip CSS / 0.49 KB
+  PrintWindow; M3.5 real desktop seeded screenshot refreshed
+  (`docs/assets/today-panel.png`) via `PrintWindow` on the `Tauri Window` class
+  showing the Large/Compact + Today controls, auto-fit grid, Overview/Tasks
+  tabs, and Today routine rows (DAILY badges). Seeded DB removed afterwards.
+- UI production bundle sizes: **83.90 KB gzip JS / 5.88 KB gzip CSS / 0.50 KB
   gzip HTML** (budgets in `deepseek.md` §5: 100 KB / 20 KB).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
@@ -194,18 +203,25 @@ will confirm it.
    today's square green with ink ring. Rename inline (pencil → Enter), archive
    with the inline two-step confirmation → card becomes muted "ARCHIVED", today's
    open occurrence disappears, history stays.
-8. Click the header **Today** toggle on Overview. The panel disappears and the
+8. On Overview, confirm the grid fills the white card width in the default
+   **Large** mode (cells larger than 10 px, no horizontal scrollbar). Click
+   **Compact**: the Day panel disappears, the window shrinks to **820 × 304**,
+   the grid uses the small 10 px cells, and the button shows pressed. Click
+   **Large** again: the panel/window state before Compact is restored at
+   1140 × 420. With the panel hidden, selecting a heatmap day or clicking Today
+   from Compact opens the panel in Large mode.
+9. Click the header **Today** toggle on Overview. The panel disappears and the
    window shrinks to 820 × 304. Click **Today** again to restore the panel and
    1140 × 420. Opening Tasks widens the window; returning to Overview restores
-   the panel-derived width.
-9. Close and relaunch. Tasks, routines, notes (today and the other day), and
-   checked state are still there. Clearing a note's textarea and waiting for
-   Saved removes it.
-10. Try editing a one-off task title (click it, change, Enter), deleting a
+   the panel-derived or Compact width.
+10. Close and relaunch. Tasks, routines, notes (today and the other day), and
+    checked state are still there. Clearing a note's textarea and waiting for
+    Saved removes it.
+11. Try editing a one-off task title (click it, change, Enter), deleting a
     task (trash → Undo bar → Undo), and switching years. With more than 8
     completed tasks on one day, smaller days in the same year render lighter
     (adaptive scale).
-11. Data is at `%APPDATA%\com.tabular.desktop\tabular.db`. To reset test data,
+12. Data is at `%APPDATA%\com.tabular.desktop\tabular.db`. To reset test data,
     close the app and delete that folder (it is not in the repo).
 
 ## 6. How to make common changes
@@ -258,6 +274,12 @@ will confirm it.
   `buildHeatmapWeeks(year, days, yearPeak)`. Do not drop the third argument or
   adaptive levels silently revert to the fixed table. `levelForCompleted`
   mirrors `crates/core/src/heatmap.rs`; keep both copies identical.
+- **Heatmap cell sizing:** `ContributionHeatmap` takes `size: 'large' |
+  'compact'` (App passes `heatmapSize`). Large measures the stage and applies
+  fitted `--cell`/`--gap` inline; Compact leaves inline vars absent so CSS-root
+  10 px / 3 px governs. Helper tests and mocked-width component test guard this;
+  if you change weekday width/gap constants update `HEATMAP_WEEKDAY_RESERVE` and
+  docs/ADR 0006.
 - Heatmap cells/notes rely on delegated events + memoised `DayCell`s. Keep the
   exported `ContributionHeatmap`'s `onSelectDay` prop fresh: do not write custom
   memo comparators that ignore it (the delegated click handler reads it via a
@@ -314,6 +336,22 @@ summaries, notes, routines, panel resize). To add another:
   per-cell tab stops) and shrinks to 4 px cells at ≤640 px so the full year fits
   a phone card. Archive is permanent by design; don't add unarchive without an
   ADR update.
+- **Heatmap sizing (Large / Compact, ADR 0006):** `fitHeatmapMetrics` in
+  `features/heatmap/heatmap.ts` computes `{ cell, gap }` from measured
+  `.heatmap-stage` width, week count, weekday reserve (32 px = 24 px column +
+  8 px gap), 10–24 px cell bounds, 2–6 px gap targeting 22%, and 10 px / 3 px
+  scroll fallback. `ContributionHeatmap` owns the layout-effect measure +
+  ResizeObserver and applies `--cell`/`--gap` inline only when `size='large'`
+  (`data-size` reflects mode); Compact relies on CSS-root 10 px / 3 px. Keep
+  helper constants in sync with `--weekday-width`/gap CSS. App state is
+  `heatmapSize` (default large) plus remembered `panelOpen`; `panelVisible =
+  panelOpen && heatmapSize === 'large'`. Compact hides panel, flushes note,
+  resets picked date, requests compact window (`setTaskPanelOpen(false)`) and
+  keeps `panelOpen`; Large restores it; Today/selecting a day exits Compact;
+  Tasks widens and Overview return uses `compact ? false : panelOpen`. Today and
+  size toggles render only on Overview; size switching disables quick-add
+  autofocus so focus stays on the header button. Tests live in heatmap helper,
+  ContributionHeatmap component, and App integration suites.
 - **Hosted server/auth/PWA:** routes/handlers in `crates/server/src/lib.rs`
   mirror `data/httpBackend.ts`; auth env/token rules in `main.rs`/`AuthState`.
   Keep token comparisons constant-time, no token logging/URLs, JSON errors
@@ -382,6 +420,8 @@ not planned yet). Remember XML comments cannot contain `--`.
 | 403 `forbidden` "Cross-origin requests are not allowed" behind reverse proxy | Proxy rewrote `Host` so it differs from browser `Origin`. Preserve original Host (Caddy default; nginx `proxy_set_header Host $http_host`). Don't add CORS headers. |
 | PWA install/offline unavailable on phone | Plain `http://<lan-ip>` is not a secure context. Use HTTPS reverse proxy/Tailscale or localhost; see `docs/hosting.md`. |
 | Mini routine grids show blank/January on phone | Should be fixed by responsive 4 px cells at ≤640 px; verify CSS rebuild/version. `RoutineHeatmap` scrolls to newest weeks only if a tiny screen still overflows. |
+| Large heatmap doesn't grow / looks like small cells | Check the window/card width: square cells fill width up to 24 px and stay 10 px + horizontal scroll below the fitted minimum on phones/narrow cards. Ensure `fitHeatmapMetrics` receives measured stage width and `ContributionHeatmap` has `size="large"`; resizing the window or hiding the panel increases available width. |
+| Clicking Compact in a browser tab doesn't shrink the browser window | Expected: browser tabs cannot be resized by the page. Compact hides the Day panel and switches to the 10 px grid; the desktop Tauri window shrinks to 820 × 304. |
 | Cargo warns about a newer schema version | Open the DB with a newer Tabular build or restore a backup; the core refuses to read unknown future schemas by design. |
 | Fonts/colours look different | Only system fonts are used; rendering varies slightly by OS. Palette tokens live in `apps/ui/src/styles.css`. |
 | `npm install` fails resolving a version | Check `package.json` against `npm view <pkg> versions`; versions were pinned to the tested set on 2026-12-18. Use the committed `package-lock.json`. |

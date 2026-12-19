@@ -17,13 +17,13 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M3 + M2.5):
+Expected (as of M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (89 across 9 files; 3 axe-core scans print a harmless
+- Vitest: all tests pass (98 across 9 files; 3 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M3: 83.34 KB JS / 5.79 KB CSS / 0.49 KB HTML gzip)
+  (M3.5: 83.90 KB JS / 5.88 KB CSS / 0.50 KB HTML gzip)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
 - `cargo test --workspace`: pass (62 core + 5 desktop + 12 server + 3 doctests)
@@ -55,7 +55,12 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
    test (it is local-only and git-ignored). Never delete a real user's data unknowingly.
 2. Launch `target/debug/tabular-desktop.exe`.
 3. Confirm there is **no** "Demo · not saved" badge (real backend is active) and
-   the header shows **Overview / Tasks** tabs.
+   the header shows **Overview / Tasks** tabs plus **Large / Compact** and
+   **Today** controls on Overview. In default Large mode the heatmap's square
+   cells should fill the white card width with no horizontal scrollbar (on a
+   1140 × 420 window with panel open expect ~11.66 px cells / 2 px gap); some
+   vertical whitespace remains by design (owner chose square width-fit, ADR
+   0006).
 4. Add two tasks with Enter; the input must stay focused for the second task.
 5. Complete one task; confirm today's square turns green and the footer updates.
 6. Expand **Daily note**, type, wait ~0.5 s for "Saved"; collapse and confirm the
@@ -65,20 +70,31 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
    the day-detail header has a "‹ Today" back pill, and the task list is
    read-only. Leave a note on that day, click Back to Today, and confirm it
    returns to the Today view.
-8. Switch to **Tasks**, add a daily task ("Exercise"): a card appears with an
+8. Test **Large / Compact**: clicking **Compact** hides the Day panel, shrinks
+   the window to heatmap-only **820 × 304** inner, switches the grid to the
+   fixed 10 px / 3 px small cells, and presses Compact (`aria-pressed=true`).
+   Clicking **Large** restores the prior panel/window state (panel open and
+   1140 × 420 if it was open before Compact; hidden if not) with the fitted
+   larger cells. With Compact active and the panel hidden, clicking **Today**
+   should leave Compact and open the panel in Large mode; selecting a heatmap
+   day from Compact should open day detail in Large mode. On Tasks, the size and
+   Today toggles are hidden; entering Tasks widens the window, returning to
+   Overview restores Compact (820 × 304) or Large's remembered panel state.
+9. Switch to **Tasks**, add a daily task ("Exercise"): a card appears with an
    all-time meta line, three stat boxes, and a compact full-year grid. Back on
    **Overview**, today's list shows the occurrence with a **DAILY** badge and no
    per-copy edit/delete; checking it updates Today and the Tasks card stats
    (100%, 1/1 days, 1-day streak) after returning. Rename inline (Enter saves,
    Escape cancels). Archive with the inline two-step confirmation: card becomes
    muted **ARCHIVED**, today's open occurrence leaves Today, history stays.
-9. Toggle the header **Today** panel button on Overview; confirm the window
-   shrinks to **820 × 304** inner and returns to **1140 × 420** inner (outer
-   sizes on Windows at 100% scale: 836 × 343 / **1156 × 459**). Opening Tasks
-   widens to the with-panel size; returning to Overview restores the
-   panel-derived size.
-10. Close and relaunch; confirm tasks, routine occurrences, and notes persisted.
-11. Adaptive heat sanity check: with a seeded/real day of >8 completed tasks in
+10. Toggle the header **Today** panel button on Overview; confirm the window
+    shrinks to **820 × 304** inner and returns to **1140 × 420** inner (outer
+    sizes on Windows at 100% scale: 836 × 343 / **1156 × 459**). Opening Tasks
+    widens to the with-panel size; returning to Overview restores the
+    panel-derived/Compact width.
+11. Close and relaunch; confirm tasks, routine occurrences, and notes persisted.
+    (Large/Compact is session state and resets to Large with panel open.)
+12. Adaptive heat sanity check: with a seeded/real day of >8 completed tasks in
     the year, smaller days in that year should render lighter (e.g. peak 10 → 10
     tasks level 4, 5 tasks level 3, 3 tasks level 2, 2 tasks level 1); with no
     day above 8 the original thresholds remain.
@@ -132,10 +148,20 @@ should confirm the wiring and real process behavior:
    - Tasks tab cards show title/meta/stats/grid summary and inline rename/archive
      work;
    - 360 × 780 touch emulation: both Overview and Tasks have
-     `documentElement.scrollWidth === window.innerWidth === 360`,
-     `(pointer: coarse)` true, header controls visible/wrapped, full-year mini
+     `documentElement.scrollWidth === window.innerWidth === 360` in Large,
+     Compact and Tasks, `(pointer: coarse)` true, header controls visible/wrapped
+     (two action rows: tabs+year, then Large/Compact+Today), full-year mini
      grids visible (no blank Jan scroller), steps-on-coarse targets; screenshots
      saved only to `docs/assets/` if intentionally updating docs;
+   - Sizing check at desktop width: in Large mode measure `.heatmap-cell`
+     resolved width/height (square) and confirm `.heatmap-inner` width ≤
+     `.heatmap-stage` width with `.heatmap-scroll.scrollWidth === clientWidth`
+     (no stray horizontal scrollbar); expect ~11.66 px cell / 2 px gap at
+     1140 px with panel open, growing on wider windows (12.56/3 at 1400) and
+     10 px / 3 px in Compact. On 360 px phone cells stay 10 px / 3 px with
+     internal horizontal scroll (722/318) and no page overflow. Pixel math lives
+     in `fitHeatmapMetrics` (`heatmap.ts`), pure helper tests + mocked 754 px
+     component test + App size-toggle `panelCalls` tests cover the logic;
    - service worker `navigator.serviceWorker.ready` active and
      `navigator.serviceWorker.controller` true after one reload; emulate network
      offline (`Network.emulateNetworkConditions offline:true`) and reload → cached
@@ -165,7 +191,9 @@ Before committing or ending the work chunk:
 2. Update `docs/HANDOFF.md`: what changed, exact verification results, what was
    NOT verified, next step, new gotchas.
 3. Update `docs/roadmap.md` checkboxes/status only for genuinely completed items;
-   owner-directed additions must be recorded in the approval log.
+   owner-directed additions must be recorded in the approval log (e.g. M2.5
+   adaptive/routines, M3.5 auto-fit Large + Large/Compact toggle; ADR 0006 used,
+   next M4 sync ADR is 0007).
 4. Update affected docs/screenshots (architecture, UX, development, hosting,
    README, ADRs). When the owner asks to leave the app running for playtest,
    launch the freshly built binary at the end and do **not** stop it; report the

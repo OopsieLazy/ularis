@@ -1,11 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **M2.5 + Milestone 3** — adaptive year-peak heat colour scale,
-> Tasks tab with per-daily-task consistency grids, real tasks/notes, hideable
-> Day panel (Today + read-only day detail), keyboard heatmap + tooltip, midnight
+> Current state: **M3.5** (auto-fit Large heatmap + Large/Compact toggle,
+> 2026-12-19) on top of M2.5 + M3 — adaptive year-peak heat colour scale, Tasks
+> tab with per-daily-task consistency grids, real tasks/notes, hideable Day
+> panel (Today + read-only day detail), keyboard heatmap + tooltip, midnight
 > rollover, hosted HTTP server + token gate, installable PWA/offline shell, and
-> 360 px/touch pass. See ADR 0002, 0003, 0004, and 0005.
+> 360 px/touch pass. See ADR 0002, 0003, 0004, 0005, and 0006.
 
 ## 1. Feel
 
@@ -32,14 +33,14 @@
 
 | Property | Value |
 | --- | --- |
-| Desktop window, Day panel open (launch default) | **1140 × 420** logical px |
-| Desktop window, Day panel hidden | **820 × 304** logical px (heatmap-only) |
+| Desktop window, Day panel open (launch default, Large heatmap) | **1140 × 420** logical px |
+| Desktop window, Day panel hidden / Compact | **820 × 304** logical px (heatmap-only) |
 | Minimum window | 360 × 300; resizable |
 | Page max width | 1240 px, centered |
-| Header | Brand + tagline left; optional demo badge, Overview/Tasks tablist, year switcher, **Today** toggle (Overview only) right |
+| Header | Brand + tagline left; optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only) right |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically; Tasks cards stack one column |
-| Phone header | ≤ 640 px: brand tagline hidden, header actions wrap within the viewport (`max-width: 100%`); Today wraps under the tabs/year at 360 px so nothing clips or widens the page |
+| Phone header | ≤ 640 px: brand tagline hidden, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
 
 Header controls, left to right at the right edge:
 
@@ -56,10 +57,21 @@ Header controls, left to right at the right edge:
 3. **Year switcher** — `‹ 2026 ›` pill, range 2000–2100. Changing year reloads
    heatmap summaries (and routine grids on the Tasks tab), flushes the note, and
    resets a selected past day so the panel returns to Today.
-4. **Today toggle** — pill with list icon and "Today" (Overview only).
-   `aria-pressed` shows whether the panel is open; `aria-controls` points at
-   `#today-panel` while it exists. Hiding flushes the note, returns the panel to
-   Today, and shrinks the window to 820 × 304; opening widens it to 1140 × 420.
+4. **Heatmap size toggle (Large / Compact)** — segmented pill with
+   `role="group" aria-label="Heatmap size"` and two `aria-pressed` buttons,
+   shown on Overview only. **Large** (default) auto-fits square cells to fill the
+   white heatmap card width; **Compact** switches to the fixed 10 px / 3 px
+   grid, hides the Day panel (flushing the note and resetting selected day to
+   Today), and shrinks the desktop window to **820 × 304**. Compact remembers
+   whether Today was open; choosing **Large** restores that prior panel/window
+   state. See "Sizing: Large auto-fit and Compact" under §3 and ADR 0006.
+5. **Today toggle** — pill with list icon and "Today" (Overview only).
+   `aria-pressed` reflects whether the panel is actually visible. In Large it
+   shows/hides the panel; hiding flushes the note, returns the panel to Today,
+   and shrinks the window to 820 × 304; opening widens it to 1140 × 420. In
+   Compact the panel is hidden, so activating Today leaves Compact (switches to
+   Large, opens the panel, widens to 1140 × 420). `aria-controls` points at
+   `#today-panel` only while it exists.
 
 ### Day panel (300 px, right)
 
@@ -192,6 +204,44 @@ Sunday at the top, 53 or 54 columns per year.
 | Cell count | One real calendar day per button: 365, or 366 in leap years (53 or 54 weeks) |
 | Data source | Loaded days come from core `list_day_summaries(year)` (`heatLevel` authoritative). Today's square is merged from the live task list so optimistic toggles recolour instantly. |
 
+### Sizing: Large auto-fit and Compact (ADR 0006)
+
+- **Large (default):** `fitHeatmapMetrics(availableWidth, weekCount)` solves the
+  largest **square** cell that fits the card content width, leaving 32 px for
+  the weekday column + gap, trying gap candidates 2–6 px and keeping the one
+  whose gap is closest to 22% of cell size. Cells are capped at **24 px** and
+  floored to 0.01 px to prevent a stray scrollbar; the component measures the
+  `.heatmap-stage` in a layout effect and follows window/panel resizes with a
+  guarded `ResizeObserver`. Fitted `--cell`/`--gap` values are applied as inline
+  CSS custom properties on the heatmap figure only in Large mode.
+- **Measured sizes:** 1140 × 459 with panel open → **11.66 px cells / 2 px gap**
+  filling a 754 px stage with no horizontal scroll; 1400 px wide panel open →
+  12.56 / 3; 800 px wide → 10.84 / 2 with no page overflow. Square cells filling
+  width still leave vertical whitespace at the 420 px window height (owner
+  explicitly chose square width-fit over rectangular/scroll/zoom alternatives);
+  growth is larger on wider windows or with the panel hidden.
+- **Minimum fallback:** below the fitted minimum width (≈ 666 px for 53 weeks at
+  10 px / 2 px) the helper returns the original **10 px cell / 3 px gap** and the
+  existing internal horizontal scroller takes over. Phones therefore keep
+  readable, touchable cells (360 px: 10 px cells, scroller 722 px inside 318 px,
+  no page overflow) instead of shrinking to 4–5 px dots.
+- **Compact:** no inline variables; CSS-root **10 px / 3 px** applies. Hides the
+  Day panel (flushing notes and resetting selected day to Today), preserves the
+  remembered Today-panel preference, and requests the desktop shell shrink to
+  **820 × 304** via the existing command. In a browser tab the viewport itself
+  cannot shrink; Compact hides the panel and switches to the small grid.
+- **Restore/exit rules:** Large restores remembered panel/window state; Today
+  toggle or selecting a heatmap day from Compact leaves Compact so the panel can
+  show; Tasks tab still requests full-width and returning to Overview restores
+  Compact (820 × 304) or Large's remembered panel state. Size and Today toggles
+  render only on Overview. The chosen size is session state (default Large on
+  relaunch, like panel visibility).
+- **Labels:** weekday/month font sizes and month-row height clamp from the 10 px
+  defaults up to 11.5 px / 11 px / 16 px as cells grow, so labels stay
+  proportionate without changing the default look.
+- The adaptive colour rules below and all keyboard/tooltip/aria semantics are
+  unchanged by sizing.
+
 ### Keyboard model
 
 | Key | Action |
@@ -282,7 +332,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 | `--ink` on white | `#17241c` / `#ffffff` | **16.09:1** | Body text, primary buttons, focus text |
 | `--muted` on white | `#586a5e` / `#ffffff` | **5.77:1** | Secondary text, subtitles, input placeholders (quick-add is white) |
 | `--faint` on white | `#687a6e` / `#ffffff` | **4.57:1** | Month/weekday labels, legend, completed titles, note status/placeholder |
-| `--accent-strong` on white | `#145a32` / `#ffffff` | **8.27:1** | Pressed Today toggle (7.20:1 on its tinted pill), Undo label (7.26:1 on its pill), "Saved" note status |
+| `--accent-strong` on white | `#145a32` / `#ffffff` | **8.27:1** | Pressed Today toggle / active Large·Compact size button (7.20:1 on its mint pill), Undo label (7.26:1 on its pill), "Saved" note status |
 | `--danger` on white | `#7d2d25` / `#ffffff` | **9.23:1** | Note error status / Retry text (8.36:1 on the banner tint `#fdf1ef`) |
 | Demo badge | `#6d531e` / `#fbf3e2` | **6.54:1** | "Demo · not saved" |
 | Undo bar text | `#f2f6f2` / `#17241c` | **14.74:1** | "Task deleted." |
@@ -301,24 +351,28 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   380 px (400 px at ≤ 640 px) and the page scrolls. The `.task-panel` never
   forces horizontal page overflow; the heatmap scrolls inside its own region.
 - **Fresh 360 px load (verified in headless Edge with touch emulation against
-  the real hosted server, Overview and Tasks tabs):**
+  the real hosted server and CDP demo, Overview/Tasks/size modes):**
   - document width = 360 px = viewport width (no horizontal page scroll) on
-    both tabs; `window.innerWidth` is 360 (header actions wrap Today cleanly
-    under the tabs/year switcher instead of overflowing);
-  - Overview heatmap scroller opens near today's week; the fresh phone-view
-    screenshot shows the current week and the Today panel below;
+    Overview and Tasks, Large and Compact; `window.innerWidth` is 360 (header
+    actions wrap as two rows: tabs + year, then Large/Compact + Today);
+  - Overview in Large/Compact uses the 10 px / 3 px minimum fallback with
+    internal horizontal scroll (722 px content inside 318 px) and opens near
+    today's week; the fresh phone-view screenshot shows the current week and the
+    Today panel below;
   - Tasks cards stack in one column; each full-year routine grid fits inside
     its card with 4 px cells (no horizontal scrollbar) and stat labels wrap
     instead of truncating;
-  - `(pointer: coarse)` matched and touch-target rules applied (36 px tabs,
-    44 px add button/input, 38 px rename/archive actions, 16 px inputs).
-- **Coarse-pointer targets:** header icon buttons 36 px; Today toggle/back pill
-  40/36 px; quick-add input & Add button 44 px with 16 px text (prevents iOS
-  focus zoom); task rows ≥ 40 px, checkboxes 20 px, delete/save 40 px; note
-  toggle ≥ 44 px; note textarea 16 px text / ≥ 88 px tall; Undo and Retry ≥ 36 px.
+  - `(pointer: coarse)` matched and touch-target rules applied (36 px tabs/size
+    buttons, 44 px add button/input, 38 px rename/archive actions, 16 px inputs).
+- **Coarse-pointer targets:** header icon buttons 36 px; size-toggle buttons
+  36 px high; Today toggle/back pill 40/36 px; quick-add input & Add button
+  44 px with 16 px text (prevents iOS focus zoom); task rows ≥ 40 px,
+  checkboxes 20 px, delete/save 40 px; note toggle ≥ 44 px; note textarea
+  16 px text / ≥ 88 px tall; Undo and Retry ≥ 36 px.
 - **Header wrapping:** brand hides its tagline and header actions wrap right-
-  aligned so demo badge, year switcher, and Today toggle stay reachable at
-  360 px. The brand row sits above the action row at phone width.
+  aligned so demo badge, year switcher, Large/Compact toggle, and Today toggle
+  stay reachable at 360 px (two action rows at 360). The brand row sits above
+  the action rows at phone width.
 - Choosing a day while the panel is hidden opens the stacked panel below the
   heatmap; Back to Today restores Today.
 - **PWA/offline (M3):** manifest + 192/512 icons + standalone display; service
@@ -333,15 +387,16 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 
 ## 6. Accessibility verification
 
-- **Automated axe-core scan (M2/M2.5):** `src/a11y.test.tsx` runs axe on real
-  rendered markup for (a) Today view with a completed task and an open note
-  editor, (b) day-detail view with completed/open tasks and a saved note, and
-  (c) Tasks consistency view with routine cards. All three scans report **zero
-  violations** with `color-contrast` disabled because jsdom has no paint/layout
-  engine. The scan logs a harmless jsdom "HTMLCanvasElement getContext not
-  implemented" notice. Contrast is covered by the measured ratios above plus
-  the new badge/gate using existing ink/muted/accent-strong tokens; keyboard
-  behaviour by the tests below.
+- **Automated axe-core scan (M2/M2.5/M3.5):** `src/a11y.test.tsx` runs axe on
+  real rendered markup for (a) Today view with a completed task, an open note
+  editor, and the new Large/Compact + Today header controls, (b) day-detail
+  view with completed/open tasks and a saved note, and (c) Tasks consistency
+  view with routine cards. All three scans report **zero violations** with
+  `color-contrast` disabled because jsdom has no paint/layout engine. The scan
+  logs a harmless jsdom "HTMLCanvasElement getContext not implemented" notice.
+  Contrast is covered by the measured ratios above (including active
+  Large/Compact using the accent-strong mint pill pair); keyboard behaviour by
+  the tests below.
 - **Keyboard-only automated flow:** heatmap focus → End/Home → Enter opens day
   detail → Tab through Back, Hide, Daily note → Enter expands and focuses the
   textarea → type → save → remount → keyboard-only return shows the saved note.
@@ -356,11 +411,15 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   tabindex and ArrowLeft/Right/Home/End; routine cards are labelled articles
   with h3 titles, rename/archive buttons have explicit names, archive
   confirmation is an inline `role="group"` named "Confirm archive";
-  `RoutineHeatmap` is one `role="img"` with a complete summary label; token gate
+  `RoutineHeatmap` is one `role="img"` with a complete summary label; the
+  heatmap-size control is a labelled `role="group"` ("Heatmap size") with
+  `aria-pressed` buttons (Large/Compact) shown only on Overview; token gate
   inputs have visually hidden labels and errors use `role="alert"`.
 - **Focus management:** roving tabindex gives one heatmap tab stop; clicking a
   day leaves focus on the grid cell so the next Tab enters the Day panel's Back /
-  Hide / note controls; note toggle stays mounted when collapsing.
+  Hide / note controls; note toggle stays mounted when collapsing. Switching
+  Large/Compact keeps focus on the activated header size button (quick-add
+  autofocus is suppressed on that transition).
 - **Remaining limits:** native screen-reader session and real-device phone pass
   are still recommended (M5/M6); past-day tasks are read-only by design; note
   autosave debounce means a hard process kill within 500 ms of the last keystroke

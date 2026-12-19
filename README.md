@@ -9,14 +9,18 @@ thing running in a compact desktop window or installable web app on your phone.
 It is designed to be small, fast, calm, and gently motivating — especially for
 people with ADHD.
 
-> **Project status: Milestone 3 (hosted web/PWA for phone) + owner-directed
-> M2.5 (adaptive heat & per-task consistency) complete — 2026-12-18.**
+> **Project status: Milestone 3 (hosted web/PWA for phone), owner-directed M2.5
+> (adaptive heat & per-task consistency), and M3.5 (auto-fit Large heatmap +
+> Large/Compact toggle) complete — 2026-12-19.**
 > The desktop app stores tasks, daily notes, and daily recurring tasks in local
 > SQLite. The self-hosted Rust server exposes the same core through a
 > token-protected `/api/v1` API, serves the shared UI with PWA manifest/service
 > worker/offline shell, and refuses to bind non-loopback without an access
-> token. **Milestone 4 — sync — is next** (approved, not started). Roadmap:
-> M0–M3 + M2.5 done; M4–M6 approved. See
+> token. The heatmap auto-fits square cells to the white card in the default
+> **Large** mode, and a separate **Large / Compact** toggle switches to the
+> small 10 px grid + heatmap-only 820 × 304 desktop window (restoring the prior
+> panel/window state on Large). **Milestone 4 — sync — is next** (approved, not
+> started). Roadmap: M0–M3 + M2.5/M3.5 done; M4–M6 approved. See
 > [`docs/roadmap.md`](docs/roadmap.md).
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
@@ -27,20 +31,28 @@ people with ADHD.
 </p>
 
 _Top: real desktop app (Tauri + local SQLite, seeded temporarily for the
-screenshot) showing the Overview/Tasks tabs, adaptive heatmap, and Today panel
-with DAILY routine occurrences. Bottom left: the Tasks consistency board served
-by the real hosted server; bottom right: the hosted PWA at 360 px phone width.
-See also the token gate and phone Tasks board in [`docs/assets/`](docs/assets/)._
+screenshot) showing the Overview/Tasks tabs, Large auto-fit adaptive heatmap,
+Large/Compact + Today toggles, and Today panel with DAILY routine occurrences.
+Bottom left: the Tasks consistency board served by the real hosted server;
+bottom right: the hosted PWA at 360 px phone width. See also the token gate and
+phone Tasks board in [`docs/assets/`](docs/assets/)._
 
 ## What works today
 
 - **Standalone desktop app (Windows; Linux build target):** Tauri 2 window with
   an embedded local SQLite database. No browser tab and no server required.
-  Opens at **1140 × 420** with the Day panel; hiding it returns to the compact
-  **820 × 304** heatmap-only tracker.
+  Opens at **1140 × 420** with the Day panel in Large mode; hiding the panel or
+  switching to **Compact** returns to the **820 × 304** heatmap-only tracker.
 - **Heatmap is the hero:**
   - 53/54 Sunday-first week columns, month + weekday labels, five-step green
     scale, today ink ring, annual stats, and a green halo on a selected past day.
+  - **Auto-fit Large heatmap + Large/Compact toggle (M3.5, ADR 0006):** in
+    Large mode square cells grow to fill the white card width (up to 24 px cap,
+    proportional 2–6 px gap) and follow window/panel resizes; on phones/narrow
+    cards below the fitted minimum they stay at 10 px and the grid scrolls
+    internally. **Compact** switches to fixed 10 px cells, hides the Day panel,
+    and shrinks the desktop window to 820 × 304; **Large** restores the prior
+    panel/window state. The Today panel toggle remains separate.
   - **Adaptive GitHub-like colour scale:** relative to the displayed year's
     busiest day with a low-volume floor of 8 (`scale = max(yearPeak, 8)`;
     ≥75%→4, ≥50%→3, ≥25%→2, any>0→1). A new/light year keeps the original
@@ -154,16 +166,17 @@ apps/ui (React + TS + Vite)
   HTTPS reverse proxy/VPN, backups, phone install) are in
   [`docs/hosting.md`](docs/hosting.md).
 - **UI (`apps/ui`):** shared React interface, runtime transport selection,
-  token gate, adaptive heatmap, Tasks consistency board, daily notes, keyboard
-  accessibility, PWA assets.
+  token gate, auto-fit adaptive heatmap with Large/Compact toggle, Tasks
+  consistency board, daily notes, keyboard accessibility, PWA assets.
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and ADRs
 [0001](docs/decisions/0001-architecture.md),
 [0002](docs/decisions/0002-m1-task-panel-layout.md),
 [0003](docs/decisions/0003-m2-day-panel-notes-accessibility.md),
 [0004](docs/decisions/0004-adaptive-heat-and-routine-consistency.md),
-[0005](docs/decisions/0005-m3-server-api-auth-pwa.md) for the full picture and
-trade-offs.
+[0005](docs/decisions/0005-m3-server-api-auth-pwa.md),
+[0006](docs/decisions/0006-heatmap-auto-fit-size-toggle.md) for the full
+picture and trade-offs.
 
 ## Quick start
 
@@ -198,12 +211,12 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = UI lint + typecheck + Vitest (89 tests; includes 3 axe-core scans) + production build
+# = UI lint + typecheck + Vitest (98 tests; includes 3 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (62 core + 5 desktop + 12 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **83.34 KB gzip JS / 5.79 KB gzip CSS / 0.49 KB
+Current production UI build: **83.90 KB gzip JS / 5.88 KB gzip CSS / 0.50 KB
 gzip HTML** (budgets: 100 KB JS / 20 KB CSS). Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
 `~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at
@@ -227,15 +240,17 @@ databases are never committed.
 
 - [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5 done; M4–M6 approved, M4 sync next
+- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5/M3.5 done; M4–M6 approved, M4 sync next
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
+- [`docs/decisions/0006-heatmap-auto-fit-size-toggle.md`](docs/decisions/0006-heatmap-auto-fit-size-toggle.md) — auto-fit square-cell heatmap + Large/Compact toggle/window behavior
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current state, verification, next step
 - [`docs/reviews/2026-12-18-m3-hosted-pwa-review.md`](docs/reviews/2026-12-18-m3-hosted-pwa-review.md) — senior review of M2.5 + M3
+- [`docs/reviews/2026-12-19-heatmap-sizing-review.md`](docs/reviews/2026-12-19-heatmap-sizing-review.md) — senior review of M3.5 sizing/toggle follow-up
 
 ## License
 

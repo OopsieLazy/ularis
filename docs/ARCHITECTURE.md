@@ -1,15 +1,18 @@
 # Architecture
 
-> **Status:** Current through **M2.5 (adaptive heat & per-task consistency) and
-> Milestone 3 (hosted web/PWA, 2026-12-18)**; architecture accepted in
+> **Status:** Current through **M3.5 (auto-fit Large heatmap + Large/Compact
+> toggle, 2026-12-19)**, including M2.5 adaptive heat/per-task consistency and
+> Milestone 3 hosted web/PWA (2026-12-18); architecture accepted in
 > [`decisions/0001-architecture.md`](decisions/0001-architecture.md), M1 layout in
 > [`decisions/0002-m1-task-panel-layout.md`](decisions/0002-m1-task-panel-layout.md),
 > M2 day-panel/notes/accessibility decisions in
 > [`decisions/0003-m2-day-panel-notes-accessibility.md`](decisions/0003-m2-day-panel-notes-accessibility.md),
 > adaptive heat/routine consistency in
 > [`decisions/0004-adaptive-heat-and-routine-consistency.md`](decisions/0004-adaptive-heat-and-routine-consistency.md),
-> and server API/auth/PWA in
-> [`decisions/0005-m3-server-api-auth-pwa.md`](decisions/0005-m3-server-api-auth-pwa.md).
+> server API/auth/PWA in
+> [`decisions/0005-m3-server-api-auth-pwa.md`](decisions/0005-m3-server-api-auth-pwa.md),
+> and heatmap auto-fit/size toggle in
+> [`decisions/0006-heatmap-auto-fit-size-toggle.md`](decisions/0006-heatmap-auto-fit-size-toggle.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
 > (M4 sync, M5 packaging, M6 hardening).
 
@@ -70,8 +73,11 @@ Two ways to use Tabular, sharing one UI and one rulebook:
 
 1. **Desktop (primary):** a standalone Tauri window. With the hideable Day
    panel open (launch default) it is 1140 × 420 px; hiding the panel returns it
-   to 820 × 304 px (heatmap + header only). It uses a local SQLite file and needs
-   no server.
+   to 820 × 304 px (heatmap + header only). The heatmap auto-fits square cells
+   to the white card in the default **Large** mode; the separate **Compact**
+   toggle hides the panel and shrinks to 820 × 304 with the fixed 10 px grid,
+   and **Large** restores the prior panel/window state (ADR 0006). It uses a
+   local SQLite file and needs no server.
 2. **Phone / browser:** the self-hosted server hosts the same built UI (with PWA
    manifest/service worker/offline shell) and the `/api/v1/*` JSON API. From an
    HTTPS origin (or localhost) the phone can install it to the home screen and
@@ -93,14 +99,22 @@ keeps its own SQLite database.
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M3 build) | ~83.3 KB gzipped JS, ~5.8 KB gzipped CSS, 0.5 KB gzipped HTML, no web fonts |
+| Size (M3.5 build) | ~83.9 KB gzipped JS, ~5.9 KB gzipped CSS, 0.5 KB gzipped HTML, no web fonts |
 
-Responsibilities (M2.5 + M3):
+Responsibilities (M2.5 + M3 + M3.5):
 
 - Render the compact shell: header (brand, ARIA Overview/Tasks tablist, optional
-  demo badge, year switcher, Today-panel toggle on Overview only), heatmap card
-  with footer, and the hideable right-hand **Day panel** (Today view or
-  selected-day detail) with its collapsible daily note editor (ADR 0002/0003).
+  demo badge, year switcher, **Large/Compact** heatmap-size toggle and
+  Today-panel toggle on Overview only), heatmap card with footer, and the
+  hideable right-hand **Day panel** (Today view or selected-day detail) with its
+  collapsible daily note editor (ADR 0002/0003/0006).
+- **Heatmap auto-fit (ADR 0006):** in Large mode, measure the card stage via
+  layout effect + ResizeObserver, solve the largest square cells that fill the
+  card width (`fitHeatmapMetrics`; 10–24 px cap, 2–6 px gap targeting 22% of
+  cell, 10 px minimum + scroll fallback), and apply `--cell`/`--gap` inline;
+  Compact mode keeps CSS-root 10 px / 3 px. The size toggle hides the panel and
+  requests the compact window in Compact, restores remembered panel/window in
+  Large; Today and selecting a day exit Compact when the panel needs to show.
 - **Tasks tab:** per-routine consistency cards (all-time %, Last 30 days,
   Current/Best streak, full-year binary mini heatmap, inline rename, two-step
   archive confirmation, add-daily-task input) backed by routine data loaded only
@@ -130,11 +144,11 @@ Key files:
 
 | Path | Purpose |
 | --- | --- |
-| `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / panel state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard |
+| `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / `heatmapSize` / remembered `panelOpen` state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard and asks shell for 1140×420 ↔ 820×304 |
 | `src/Root.tsx` | Runtime entry: HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry) then `<App />` |
 | `src/main.tsx` | React mount + production browser-only service-worker registration |
-| `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip |
-| `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`)/calendar helpers, weekday names, day arithmetic |
+| `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
+| `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`), auto-fit geometry (`fitHeatmapMetrics`, `HeatmapSize`)/calendar helpers, weekday names, day arithmetic |
 | `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input, cards, rename, two-step archive confirm |
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (only on Tasks tab) + create/rename/archive/reload |
@@ -150,9 +164,9 @@ Key files:
 | `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, routine generation/consistency, adaptive summaries |
 | `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
-| `src/styles.css` | Design tokens, layout, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
+| `src/styles.css` | Design tokens, layout, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 89 tests across 9 files (helpers, hooks, heatmap component, backend HTTP/demo, Root token gate, App flows, axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 98 tests across 9 files (helpers incl. fit metrics, hooks, heatmap component sizing, backend HTTP/demo, Root token gate, App flows incl. size toggle, axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -167,7 +181,7 @@ were removed in M1; no placeholder data ships in the app.
 | Item | Value |
 | --- | --- |
 | Stack | Tauri 2.13 (Rust), WebView2 on Windows, WebKitGTK on Linux |
-| Window | 1140 × 420 default with Day panel open; 820 × 304 when hidden; min 360 × 300, resizable |
+| Window | 1140 × 420 default with Day panel open; 820 × 304 when panel hidden or heatmap Compact; min 360 × 300, resizable |
 | Local data | `tabular.db` in the OS app-data folder for `com.tabular.desktop` |
 | UI permissions | `core:default` only — no shell, fs, or network plugins |
 
@@ -566,6 +580,28 @@ GET /tasks?date= (desktop list_tasks command + HTTP) ──▶ list_day_tasks(da
   └─ materialize routine occurrences (idempotent INSERT OR IGNORE) ──▶ active tasks
 ```
 
+### M3.5 — auto-fit Large heatmap + Large/Compact toggle (implemented)
+
+```
+ContributionHeatmap (size = 'large' | 'compact')
+  large: layout effect measures .heatmap-stage width (ResizeObserver follows window/panel changes)
+           └─ fitHeatmapMetrics(width, weeks.length) ──▶ { cell, gap }
+                reserved = 24 weekday + 8 gap = 32 px; gaps 2..6 px; 22% gap/cell target
+                cell ∈ [10, 24] px, floored to 0.01 px; below fitted min → 10 px / 3 px scroll
+           └─ inline style on <figure>: --cell, --gap (square via CSS width=height); data-size="large"
+  compact: no inline vars → CSS-root 10 px / 3 px; data-size="compact"
+
+App state
+  heatmapSize: 'large' (default) | 'compact'
+  panelVisible = panelOpen && heatmapSize === 'large'
+  Large header toggle:   name "Large"    aria-pressed={large}  → resize window to panelOpen (true/false)
+  Compact header toggle: name "Compact"  aria-pressed={compact}→ flush note, pickedDate=null,
+                                                                  keep panelOpen memory, resize(false)
+  Today toggle: aria-pressed={panelVisible}; from Compact opens panel via Large + resize(true)
+  select day while Compact/hidden → openPanel() → Large + panel + resize(true)
+  Tasks tab → resize(true); return Overview → resize(compact ? false : panelOpen)
+```
+
 ### Milestone 3 — hosted web/PWA (implemented)
 
 ```
@@ -639,8 +675,9 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.5; **M0–M3 (incl. owner-directed M2.5) Done**; Sync at M4 next; Packaging M5; Hardening M6 | M4 Sync approved, not started |
+| Roadmap status | Approved v0.6; **M0–M3 + owner-directed M2.5/M3.5 Done**; Sync at M4 next; Packaging M5; Hardening M6 | M4 Sync approved, not started (ADR 0007 first) |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; window 1140 × 420 open, 820 × 304 hidden; Overview/Tasks tabs (Tasks uses full width) | **Implemented** (ADR 0002/0003/0004) |
+| Heatmap sizing | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/requests 820×304 while remembering `panelOpen`; Today toggle unchanged | **Implemented** (ADR 0006); height-fill/zoom and persistence deferred |
 | Adaptive heat + routines | Year-peak adaptive scale with floor 8; daily recurring tasks materialized as ordinary tasks + Tasks consistency grids; archive permanent | **Implemented** (ADR 0004); weekly/custom cadence deferred |
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |

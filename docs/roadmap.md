@@ -15,6 +15,13 @@
 > as M2.5 and completed alongside M3 (ADR 0004). The owner's prompt approved
 > both features directly; M3's scope was otherwise unchanged.
 >
+> Owner-directed addition in v0.6 (2026-12-19 prompt): **auto-fit Large heatmap
+> + Large/Compact size toggle** was added as M3.5 (ADR 0006). The owner chose
+> auto-fit square cells to fill the white heatmap card width and a separate
+> Large/Compact toggle where Compact hides the panel and shrinks the desktop
+> window to the heatmap-only 820 × 304 size while Large restores the prior
+> window/panel state.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -26,6 +33,7 @@
 | M2 | Notes, heatmap depth & accessibility | Day notes, keyboard/screen-reader day exploration, day detail, polish | **Done** (2026-12-18) |
 | M2.5 | Adaptive heat & per-task consistency (owner-directed) | GitHub-like relative colour scale + Tasks tab consistency grid per daily task | **Done** (2026-12-18) |
 | M3 | Hosted web/PWA for phone | Self-hosted server API + installable mobile web app, safely exposed | **Done** (2026-12-18) |
+| M3.5 | Heatmap auto-fit & size toggle (owner-directed) | Large square-cell heatmap fills the card; Large/Compact toggle with compact window | **Done** (2026-12-19) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably | Approved |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
@@ -358,6 +366,73 @@ for v1; it reuses the shared UI and needs no separate mobile codebase.
 
 ---
 
+## M3.5 — Heatmap auto-fit & Large/Compact toggle ✅ Done (2026-12-19, owner-directed)
+
+**Goal (owner request in the 2026-12-19 prompt):** scale the GitHub-style
+heatmap larger to fit within the white heatmap card area, while also offering a
+toggle for a smaller heatmap/window.
+
+**Owner choices from focused sizing questions:** auto-fit **square** cells to
+fill the card width (vertical whitespace remains at 420 px height); a separate
+**Large / Compact** heatmap-size toggle where Compact also hides the panel and
+shrinks the desktop window to heatmap-only 820 × 304, and Large restores the
+prior window/panel state. The Today panel toggle keeps its existing job.
+
+**Delivered** (design in ADR 0006)
+
+- [x] Pure `fitHeatmapMetrics(availableWidth, weekCount)` helper in
+      `heatmap.ts`: reserves 32 px weekday column/gap, solves largest square
+      cell filling card width across gap candidates 2–6 px targeting 22% gap
+      ratio, floors to 0.01 px to avoid overflow, caps cell at 24 px, falls
+      back to original 10 px / 3 px + existing horizontal scroller below the
+      fitted minimum (so phones keep readable/touchable cells).
+- [x] `ContributionHeatmap` auto-fit: `size` prop (`large` default, `compact`
+      fixed), `useFittedCellMetrics` layout-effect measure + guarded
+      ResizeObserver on `.heatmap-stage`, inline `--cell`/`--gap` in Large
+      only, `data-size` attr, active-cell visibility re-check on size/fit
+      changes; weekday/month labels clamp gently with cell size; existing
+      keyboard/tooltip/aria model untouched.
+- [x] `App` sizing state machine: `heatmapSize` default large; `panelVisible =
+      panelOpen && heatmapSize === 'large'`; Compact hides panel, flushes note,
+      resets selected day, requests compact window (false) while remembering
+      `panelOpen`; Large restores remembered panel state and window; Today
+      toggle from Compact exits to Large + panel open; selecting a day from
+      Compact opens detail in Large; Tasks tab still widens and returning
+      Overview restores compact false or large memory; size/Today toggles render
+      on Overview only; quick-add autofocus disabled during size switch so
+      focus stays on the activated header toggle.
+- [x] Header segmented `Heatmap size` group (`role="group"`, `aria-label`) with
+      Large/Compact `aria-pressed` buttons using existing AA/AAA green tint
+      token pair; 36 px coarse targets; wraps within 360 px phone header with
+      no page overflow.
+- [x] Tests: heatmap helper +3 (fallback, 666 px boundary, desktop fill/leap
+      year/cap), component +2 (`data-size`, compact no inline vars, mocked
+      754 px fit applies vars), App +4 (default Large + Compact→Large restore,
+      Today-from-Compact, hidden panel memory + day selection from Compact,
+      Tasks ≥ Compact round-trip). Full UI suite now **98 tests / 9 files**;
+      Rust unchanged **62 core + 5 desktop + 12 server + 3 doctests**.
+- [x] Verification: `npm run check` passed; build **83.90 KB gzip JS / 5.88 KB
+      gzip CSS / 0.50 KB gzip HTML** (budgets met). Headless Edge/CDP sizing
+      measurements: 1140 Large 11.66 px/2 px filling 754 px stage with no
+      horizontal scroll, Compact 10 px/3 px + panel hidden; 1400 Large 12.56/3;
+      800 Large 10.84/2 no page overflow; 360 phone fallback 10/3 scroll +
+      `docWidth=innerWidth=360`. Hosted seeded server/CDP rerun (dynamic local
+      date 2026-12-19) kept token gate/adaptive/routines/SW-offline/mobile
+      checks green and refreshed screenshots. Tauri `build --debug --no-bundle`
+      succeeded; seeded real desktop `PrintWindow` refreshed
+      `docs/assets/today-panel.png` showing Large/Compact + Today controls and
+      fitted grid; clean final binary left running for playtest.
+- [x] Docs: ADR 0006, roadmap v0.6, ARCHITECTURE, UX, development, README,
+      HANDOFF, review `2026-12-19-heatmap-sizing-review.md`, verify-tabular
+      skill, refreshed screenshots.
+
+**Deliberately out of scope / follow-ups:** rectangular height-filling cells,
+zoom/pan beyond the existing phone horizontal scroller, persisting Large/Compact
+preference across launches, new desktop window dimensions (reuse 1140 × 420 /
+820 × 304). M4 sync's future ADR is now number **0007**.
+
+---
+
 ## M4 — Sync (Approved - not started, elevated priority)
 
 **Goal:** use Tabular on desktop and phone with the same history, even when one
@@ -449,3 +524,4 @@ Linux builds.
 | 2026-12-18 | **v0.3:** PWA phone approach confirmed by owner ("yeah #3 good"). M2 started. | Owner (2026-12-18 follow-up prompt) |
 | 2026-12-18 | **v0.4:** M2 completed and verified (day notes, day detail, keyboard heatmap/tooltip, midnight rollover, responsive/a11y pass). M3 is next. | Agent (owner said "continue on to next"); M3 remains approved/not started |
 | 2026-12-18 | **v0.5:** Owner requested adaptive GitHub-like heat scaling and a Tasks tab with per-task consistency heatmaps ("Go"), recorded as M2.5 owner-directed addition (ADR 0004). M2.5 and M3 completed and verified; M4 Sync is next. | Owner (2026-12-18 prompt); M2.5/M3 implemented and verified by agent |
+| 2026-12-19 | **v0.6:** Owner approved the current build and requested scaling the heatmap large within the white card plus a toggle for smaller heatmap/window. Focused answers chose auto-fit square cells + separate Large/Compact toggle (Compact hides panel and shrinks to 820 × 304; Large restores prior window/panel state; Today toggle unchanged). Recorded as owner-directed M3.5 (ADR 0006), implemented and verified; M4 Sync remains next. | Owner (2026-12-19 prompt + sizing answers); M3.5 implemented and verified by agent |
