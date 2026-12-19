@@ -43,7 +43,9 @@ use chrono::NaiveDate;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tabular_core::{CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task};
+use tabular_core::{
+    CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task, YearExport,
+};
 use tower_http::services::{ServeDir, ServeFile};
 use uuid::Uuid;
 
@@ -699,6 +701,15 @@ async fn archive_routine(
     Ok(Json(routine))
 }
 
+/// Read-only snapshot of one year's tasks + daily notes for M3.8 exports.
+async fn get_year_export(
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<YearQuery>,
+) -> Result<Json<YearExport>, ApiError> {
+    let snapshot = with_db(&state, move |db| db.get_year_export(query.year)).await?;
+    Ok(Json(snapshot))
+}
+
 /// JSON 404 for unknown API routes so clients never try to parse HTML as JSON.
 async fn api_not_found() -> impl IntoResponse {
     ApiError::new(
@@ -735,6 +746,7 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
         .route("/v1/routines", get(list_routines).post(create_routine))
         .route("/v1/routines/{id}", patch(rename_routine))
         .route("/v1/routines/{id}/archive", post(archive_routine))
+        .route("/v1/export", get(get_year_export))
         .fallback(api_not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(state.clone(), require_auth))
@@ -1474,6 +1486,71 @@ mod tests {
             None,
         )
         .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+    }
+
+    #[tokio::test]
+    async fn year_export_endpoint_returns_active_tasks_and_notes_for_the_year() {
+        let router = test_app();
+        let (_, _, task) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({ "title": "Exported", "notes": "details", "taskDate": TODAY })),
+            None,
+        )
+        .await;
+        let task_id = task["id"].as_str().expect("task id");
+        send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{task_id}/toggle"),
+            None,
+            None,
+        )
+        .await;
+        send(
+            &router,
+            Method::PUT,
+            &format!("/api/v1/notes/{TODAY}"),
+            Some(json!({ "body": "A year note" })),
+            None,
+        )
+        .await;
+        let (_, _, deleted) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({ "title": "Deleted", "taskDate": TODAY })),
+            None,
+        )
+        .await;
+        let deleted_id = deleted["id"].as_str().expect("deleted id");
+        send(
+            &router,
+            Method::DELETE,
+            &format!("/api/v1/tasks/{deleted_id}"),
+            None,
+            None,
+        )
+        .await;
+
+        let (status, headers, export) =
+            send(&router, Method::GET, "/api/v1/export?year=2026", None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["cache-control"], "no-store");
+        assert_eq!(export["year"], 2026);
+        let tasks = export["tasks"].as_array().expect("tasks array");
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0]["title"], "Exported");
+        assert_eq!(tasks[0]["notes"], "details");
+        let notes = export["notes"].as_array().expect("notes array");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0]["body"], "A year note");
+
+        let (status, _, error) =
+            send(&router, Method::GET, "/api/v1/export?year=0", None, None).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error["code"], "validation");
     }

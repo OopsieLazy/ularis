@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+/**
+ * Build a drag-and-drop portable Tabular folder for Windows (M5 packaging).
+ *
+ *   npm run package:windows
+ *
+ * Steps:
+ * 1. Run the Tauri release build without installers (embeds the current UI).
+ * 2. Copy the release executable into release/Tabular/Tabular.exe.
+ * 3. Write README.txt and a "Create Desktop Shortcut.cmd" helper inside the folder.
+ * 4. On Windows create/update a Desktop shortcut to the built Tabular.exe.
+ *
+ * The folder is self-contained apart from the system WebView2 runtime that
+ * current Windows 10/11 already includes. Build output under release/ is
+ * git-ignored and can be dragged anywhere (for example an apps folder).
+ */
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const isWindows = process.platform === 'win32';
+const releaseDir = join(root, 'release');
+const appDir = join(releaseDir, 'Tabular');
+const builtBinary = join(
+  root,
+  'target',
+  'release',
+  isWindows ? 'tabular-desktop.exe' : 'tabular-desktop',
+);
+const appBinaryName = isWindows ? 'Tabular.exe' : 'Tabular';
+const appBinaryPath = join(appDir, appBinaryName);
+
+function fail(message) {
+  console.error(`package-windows-portable: ${message}`);
+  process.exit(1);
+}
+
+console.log('[package] Building release Tauri app (no installers)...');
+const npm = isWindows ? 'npm.cmd' : 'npm';
+const build = spawnSync(
+  npm,
+  ['run', 'tauri', '--workspace', '@tabular/desktop', '--', 'build', '--no-bundle'],
+  { cwd: root, stdio: 'inherit', shell: isWindows },
+);
+if (build.error) {
+  fail(build.error.message);
+}
+if (build.status !== 0) {
+  fail(`tauri build exited with code ${build.status ?? 1}`);
+}
+if (!existsSync(builtBinary)) {
+  fail(`expected release binary at ${builtBinary}`);
+}
+
+rmSync(appDir, { recursive: true, force: true });
+mkdirSync(appDir, { recursive: true });
+copyFileSync(builtBinary, appBinaryPath);
+if (!isWindows) {
+  chmodSync(appBinaryPath, 0o755);
+}
+
+const readme = [
+  'Tabular — portable build',
+  '=========================',
+  '',
+  'Small wins, one square at a time.',
+  '',
+  'How to use',
+  '----------',
+  '1. Drag this whole "Tabular" folder into your apps folder (for example',
+  '   C:\\Apps\\Tabular or another folder you like).',
+  '2. Double-click Tabular.exe to start.',
+  '3. For a Desktop shortcut, run "Create Desktop Shortcut.cmd" inside this',
+  '   folder after moving it. It creates "Tabular" on your Desktop pointing at',
+  '   this folder. You can also right-click Tabular.exe -> Send to -> Desktop',
+  '   (create shortcut).',
+  '',
+  'Requirements',
+  '------------',
+  '- Windows 10/11 with Microsoft Edge WebView2 Runtime (preinstalled on',
+  '  current Windows). No server, browser tab, or installer is needed.',
+  '- The folder is portable: you can move or copy it. Your tasks and notes stay',
+  '  in your user data folder (%APPDATA%\\com.tabular.desktop\\tabular.db).',
+  '',
+  'Your data',
+  '----------',
+  '- Desktop data is local SQLite at %APPDATA%\\com.tabular.desktop\\tabular.db.',
+  '- Layout preferences live in the WebView2 localStorage for the app (not the DB).',
+  '- To remove the app, close it and delete this folder. Delete the app-data',
+  '  folder separately only if you also want to erase your tasks and notes.',
+  '',
+  'Phone / web hosting',
+  '--------------------',
+  'The same UI can be served by the self-hosted Rust server for phone/PWA use;',
+  'see docs/hosting.md in the project repository. Desktop works fully offline.',
+  '',
+].join('\r\n');
+writeFileSync(join(appDir, 'README.txt'), readme, 'utf8');
+
+if (isWindows) {
+  const shortcutCmd = [
+    '@echo off',
+    'setlocal',
+    'set "TABULAR_APP=%~dp0Tabular.exe"',
+    'set "TABULAR_DIR=%~dp0"',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath(\'Desktop\'); $lnk = $ws.CreateShortcut((Join-Path $desktop \'Tabular.lnk\')); $lnk.TargetPath = $env:TABULAR_APP; $lnk.WorkingDirectory = $env:TABULAR_DIR; $lnk.IconLocation = $env:TABULAR_APP + \',0\'; $lnk.Description = \'Tabular daily task tracker\'; $lnk.Save()"',
+    'if errorlevel 1 (echo Could not create the desktop shortcut. & pause & exit /b 1)',
+    'echo Created the Tabular shortcut on your Desktop.',
+    'pause',
+    '',
+  ].join('\r\n');
+  writeFileSync(join(appDir, 'Create Desktop Shortcut.cmd'), shortcutCmd, 'utf8');
+
+  const ps = `$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath('Desktop'); $lnk = $ws.CreateShortcut((Join-Path $desktop 'Tabular.lnk')); $lnk.TargetPath = $env:TABULAR_APP; $lnk.WorkingDirectory = $env:TABULAR_DIR; $lnk.IconLocation = $env:TABULAR_APP + ',0'; $lnk.Description = 'Tabular daily task tracker'; $lnk.Save()`;
+  const shortcut = spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+    {
+      cwd: root,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        TABULAR_APP: appBinaryPath,
+        TABULAR_DIR: appDir,
+      },
+    },
+  );
+  if (shortcut.error || shortcut.status !== 0) {
+    console.warn(
+      'package-windows-portable: could not create the Desktop shortcut automatically; run Create Desktop Shortcut.cmd inside the folder.',
+    );
+  } else {
+    console.log('[package] Desktop shortcut: Tabular.lnk -> ' + appBinaryPath);
+  }
+}
+
+console.log(`[package] Portable folder ready: ${appDir}`);
+console.log('[package] Drag this folder into your apps folder, then run the shortcut.');

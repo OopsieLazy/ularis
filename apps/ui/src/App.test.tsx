@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import {
   BackendError,
@@ -20,10 +20,16 @@ import {
   WEEKDAY_OPTIONS,
   formatWeekdaySchedule,
 } from './features/routines/schedule';
+import { downloadTextFile } from './features/export/download';
+
+vi.mock('./features/export/download', () => ({
+  downloadTextFile: vi.fn(),
+}));
 
 afterEach(() => {
   // Layout persistence writes to localStorage on mount; isolate every App test.
   window.localStorage.removeItem(LAYOUT_STORAGE_KEY);
+  vi.mocked(downloadTextFile).mockClear();
 });
 
 /**
@@ -150,6 +156,75 @@ describe('<App /> shell', () => {
 
     await screen.findByText('Nothing here yet.');
     expect(screen.queryByText(/demo · not saved/i)).toBeNull();
+  });
+});
+
+describe('<App /> exports (M3.8)', () => {
+  it('downloads a task export from a task row', async () => {
+    const base = createDemoBackend();
+    const todayIso = toLocalIsoDate(new Date());
+    const created = await base.createTask({
+      title: 'Export me',
+      notes: 'Task note line',
+      taskDate: todayIso,
+    });
+    await base.toggleTask(created.id);
+    render(<App backend={wrapBackend({}, base)} />);
+
+    fireEvent.click(
+      await panelQueries().findByRole('button', {
+        name: 'Export task "Export me"',
+      }),
+    );
+    expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
+      `tabular-task-${todayIso}-Export-me.md`,
+      expect.stringContaining('Task note line'),
+      'text/markdown;charset=utf-8',
+    );
+    const content = vi.mocked(downloadTextFile).mock.calls[0]?.[1] as string;
+    expect(content).toContain('Status: Completed');
+  });
+
+  it('exports the day with tasks and flushes the unsaved daily note draft', async () => {
+    const base = createDemoBackend();
+    const todayIso = toLocalIsoDate(new Date());
+    await base.createTask({ title: 'Day task', taskDate: todayIso });
+    render(<App backend={wrapBackend({}, base)} />);
+    await panelQueries().findByText('Day task');
+
+    fireEvent.click(panelQueries().getByRole('button', { name: /Daily note/i }));
+    fireEvent.change(panelQueries().getByLabelText('Daily note for today'), {
+      target: { value: 'Fresh draft line' },
+    });
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Export day' }));
+
+    await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
+    const [filename, content] = vi.mocked(downloadTextFile).mock.calls[0]!;
+    expect(filename).toBe(`tabular-day-${todayIso}.md`);
+    expect(String(content)).toContain('- [ ] Day task');
+    expect(String(content)).toContain('Fresh draft line');
+    await waitFor(async () =>
+      expect((await base.getDayNote(todayIso))?.body).toBe('Fresh draft line'),
+    );
+  });
+
+  it('downloads a self-contained printable year overview', async () => {
+    const base = createDemoBackend();
+    const todayIso = toLocalIsoDate(new Date());
+    const year = new Date().getFullYear();
+    await base.createTask({ title: 'Year task', taskDate: todayIso });
+    render(<App backend={wrapBackend({}, base)} />);
+    await panelQueries().findByText('Year task');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download year overview' }),
+    );
+    await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
+    const [filename, content, mime] = vi.mocked(downloadTextFile).mock.calls[0]!;
+    expect(filename).toBe(`tabular-${year}-overview.html`);
+    expect(mime).toBe('text/html;charset=utf-8');
+    expect(String(content)).toContain(`Tabular — ${year} Year Overview`);
+    expect(String(content)).toContain('Year task');
   });
 });
 
@@ -975,7 +1050,8 @@ describe('<App /> daily notes', () => {
     const targetButton = heatmapDayButton(container, targetDate);
     expect(document.activeElement).toBe(targetButton);
 
-    // Enter opens that day's detail. The next tab stops are Back, Hide, Note.
+    // Enter opens that day's detail. The next tab stops are the footer year
+    // overview button (inside the main card), then Back, Export day, Hide, Note.
     await user.keyboard('{Enter}');
     const headingName = formatReadableDate(targetDate);
     expect(
@@ -983,7 +1059,15 @@ describe('<App /> daily notes', () => {
     ).toBeTruthy();
 
     await user.tab();
+    expect(screen.getByRole('button', { name: 'Download year overview' })).toBe(
+      document.activeElement,
+    );
+    await user.tab();
     expect(panelQueries().getByRole('button', { name: 'Back to today' })).toBe(
+      document.activeElement,
+    );
+    await user.tab();
+    expect(panelQueries().getByRole('button', { name: 'Export day' })).toBe(
       document.activeElement,
     );
     await user.tab();

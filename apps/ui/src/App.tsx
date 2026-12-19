@@ -26,9 +26,19 @@ import {
 } from 'react';
 import {
   createBackend,
+  toUserMessage,
   type TaskBackend,
 } from './data/backend';
 import type { Task } from './data/types';
+import {
+  buildDayExport,
+  buildTaskExport,
+  buildYearOverviewHtml,
+  dayFilename,
+  taskFilename,
+  yearFilename,
+} from './features/export/builders';
+import { downloadTextFile } from './features/export/download';
 import {
   closeDesktopWindow,
   minimizeDesktopWindow,
@@ -252,6 +262,51 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     },
     [refreshRoutineData, toggleTask],
   );
+
+  const handleExportTask = useCallback((task: Task) => {
+    downloadTextFile(
+      taskFilename(task),
+      buildTaskExport(task),
+      'text/markdown;charset=utf-8',
+    );
+  }, []);
+
+  const handleExportDay = useCallback(async () => {
+    try {
+      // Flush any debounced note draft before building the Markdown snapshot;
+      // the local `note.body` already holds the latest draft text.
+      await flushNote();
+      const dayTasks = activeDate === todayIso ? tasks : pastDay.tasks;
+      downloadTextFile(
+        dayFilename(activeDate),
+        buildDayExport({ date: activeDate, tasks: dayTasks, noteBody: note.body }),
+        'text/markdown;charset=utf-8',
+      );
+    } catch (exportError: unknown) {
+      reportError(toUserMessage(exportError, 'Could not export that day.'));
+    }
+  }, [activeDate, flushNote, note.body, pastDay.tasks, reportError, tasks, todayIso]);
+
+  const handleExportYear = useCallback(async () => {
+    try {
+      const [snapshot, heatmaps] = await Promise.all([
+        backend.getYearExport(year),
+        backend.listRoutineHeatmaps({ year, today: todayIso }),
+      ]);
+      const html = buildYearOverviewHtml({
+        year,
+        todayIso,
+        generatedOn: todayIso,
+        snapshot,
+        routineHeatmaps: heatmaps,
+      });
+      downloadTextFile(yearFilename(year), html, 'text/html;charset=utf-8');
+    } catch (exportError: unknown) {
+      reportError(
+        toUserMessage(exportError, 'Could not export the year overview.'),
+      );
+    }
+  }, [backend, reportError, todayIso, year]);
 
   // Routine changes can add/rename/remove occurrences in Today's task list.
   const handleAddRoutine = useCallback(
@@ -821,6 +876,17 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                     Scheduled
                   </span>
                 </div>
+                <button
+                  type="button"
+                  className="export-year-button"
+                  onClick={() => {
+                    void handleExportYear();
+                  }}
+                  aria-label="Download year overview"
+                  title="Download a printable year overview (HTML; print to PDF)"
+                >
+                  <span aria-hidden="true">↓</span> Year overview
+                </button>
               </div>
             </footer>
           </section>
@@ -843,6 +909,10 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               }}
               onUndoDelete={() => {
                 void undoDelete();
+              }}
+              onExportTask={handleExportTask}
+              onExportDay={() => {
+                void handleExportDay();
               }}
               pastTasks={pastDay.tasks}
               pastTasksLoaded={pastDay.loaded}

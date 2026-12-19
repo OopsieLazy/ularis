@@ -32,7 +32,10 @@ if (
   'serviceWorker' in navigator
 ) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    // Resolve relative to the current document so path-hosted deployments
+    // (https://host/tabular/) get a worker scoped to that app path only.
+    const swUrl = new URL('sw.js', document.baseURI).href;
+    navigator.serviceWorker.register(swUrl).catch(() => {
       // Registration failures (for example plain HTTP on a LAN IP) simply mean
       // the app runs online without offline shell caching.
     });

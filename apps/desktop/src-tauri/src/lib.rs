@@ -14,7 +14,9 @@ use std::sync::{Mutex, MutexGuard};
 
 use chrono::NaiveDate;
 use serde::Serialize;
-use tabular_core::{CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task};
+use tabular_core::{
+    CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task, YearExport,
+};
 use tauri::{Manager, State};
 use uuid::Uuid;
 
@@ -277,6 +279,14 @@ fn archive_routine(
     Ok(db.archive_routine(id, on_date)?)
 }
 
+/// Read-only snapshot of one year's active tasks and daily notes for exports
+/// (M3.8). Thin wrapper over core; no new permissions/plugins.
+#[tauri::command]
+fn get_year_export(state: State<'_, AppState>, year: i32) -> Result<YearExport, CommandError> {
+    let db = state.lock()?;
+    Ok(db.get_year_export(year)?)
+}
+
 /// Resize the main window to fit the approved Today panel layout (ADR 0002).
 ///
 /// Called by the header toggle. Window sizing is cosmetic: if it fails, the
@@ -340,6 +350,7 @@ pub fn run() {
             create_routine,
             rename_routine,
             archive_routine,
+            get_year_export,
             set_task_panel_open
         ])
         .run(tauri::generate_context!())

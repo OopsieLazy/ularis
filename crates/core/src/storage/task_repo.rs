@@ -307,6 +307,31 @@ impl Database {
         })
     }
 
+    /// All active tasks whose `task_date` falls in `year`, ordered by date
+    /// then creation order. Used by year-overview exports (M3.8).
+    pub fn list_year_tasks(&self, year: i32) -> Result<Vec<Task>, CoreError> {
+        if !(1..=9999).contains(&year) {
+            return Err(CoreError::Validation(format!(
+                "Year {year} is outside the supported range 1-9999."
+            )));
+        }
+        let start = format!("{year:04}-01-01");
+        let end = format!("{year:04}-12-31");
+        let sql = format!(
+            "SELECT {TASK_COLUMNS}
+             FROM tasks
+             WHERE task_date >= ?1 AND task_date <= ?2 AND deleted_at IS NULL
+             ORDER BY task_date ASC, created_at ASC, id ASC"
+        );
+        let mut statement = self.conn.prepare(&sql)?;
+        let rows = statement.query_map(params![start, end], TaskRow::from_row)?;
+        let mut tasks = Vec::new();
+        for row in rows {
+            tasks.push(row?.into_task()?);
+        }
+        Ok(tasks)
+    }
+
     /// Heatmap data for one calendar year.
     ///
     /// Returns one [`DaySummary`] for every day in `year` that has at least one

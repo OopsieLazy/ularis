@@ -86,6 +86,13 @@ export interface RoutineHeatmap {
   stats: RoutineStats;
 }
 
+/** Read-only snapshot of one calendar year's active tasks + daily notes (M3.8). */
+export interface YearExport {
+  year: number;
+  tasks: Task[];
+  notes: DayNote[];
+}
+
 /** Arguments for creating a recurring routine (the UI passes today as startDate). */
 export interface CreateRoutineInput {
   title: string;
@@ -156,6 +163,8 @@ export interface TaskBackend {
   renameRoutine(input: RenameRoutineInput): Promise<Routine>;
   /** Permanently stop a routine from `onDate` onward; history is kept. */
   archiveRoutine(input: { id: string; onDate: string }): Promise<Routine>;
+  /** Active tasks + daily notes for a calendar year, for export (M3.8). */
+  getYearExport(year: number): Promise<YearExport>;
   /**
    * Tell the desktop shell to widen/narrow its window for the day panel.
    * A no-op in the browser demo and harmless in the HTTP adapter.

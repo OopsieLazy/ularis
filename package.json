@@ -13,6 +13,7 @@
     "preview:ui": "npm run preview --workspace @tabular/ui",
     "build:ui": "npm run build --workspace @tabular/ui",
     "build:desktop": "npm run tauri --workspace @tabular/desktop -- build",
+    "package:windows": "node scripts/package-windows-portable.mjs",
     "lint": "npm run lint --workspace @tabular/ui",
     "typecheck": "npm run typecheck --workspace @tabular/ui",
     "test:ui": "npm run test --workspace @tabular/ui",

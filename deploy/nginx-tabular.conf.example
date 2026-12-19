@@ -1,0 +1,32 @@
+# Example nginx HTTPS server block for a unique Tabular URL on a Linux server
+# hosting multiple applications. Replace the server name, certificate paths,
+# and upstream port; run Tabular bound to loopback with TABULAR_AUTH_TOKEN set.
+server {
+    listen 443 ssl;
+    server_name tabular.example.com;
+
+    ssl_certificate     /etc/ssl/certs/tabular.example.com.crt;
+    ssl_certificate_key /etc/ssl/private/tabular.example.com.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:4173;
+        # Preserve the browser's Host so Tabular's same-origin guard passes
+        # (do not add CORS headers).
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Alternative unique path on a shared host: proxy /tabular/ to the root of the
+# Tabular upstream (the trailing slash on proxy_pass strips the prefix).
+# server {
+#     listen 443 ssl;
+#     server_name apps.example.com;
+#     location /tabular/ {
+#         proxy_pass http://127.0.0.1:4173/;
+#         proxy_set_header Host $http_host;
+#         proxy_set_header X-Forwarded-Proto https;
+#         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+#     }
+# }

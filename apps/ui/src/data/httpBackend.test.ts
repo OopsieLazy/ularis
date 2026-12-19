@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendError } from './errors';
 import {
+  apiBaseForBaseUri,
   checkToken,
   clearStoredToken,
   createHttpBackend,
@@ -204,8 +205,18 @@ describe('httpBackend task, note, and routine mapping', () => {
     expect(lastCall().init.method).toBe('POST');
     expect(JSON.parse(String(lastCall().init.body))).toEqual({ onDate: DATE });
 
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ year: 2026, tasks: [], notes: [] }),
+    );
+    expect(await backend.getYearExport(2026)).toEqual({
+      year: 2026,
+      tasks: [],
+      notes: [],
+    });
+    expect(lastCall().url).toBe('/api/v1/export?year=2026');
+
     await expect(backend.setTaskPanelOpen(true)).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it('sends selected weekdays when creating a scheduled routine', async () => {
@@ -221,6 +232,18 @@ describe('httpBackend task, note, and routine mapping', () => {
       startDate: DATE,
       weekdays: [1, 3, 5],
     });
+  });
+});
+
+describe('httpBackend base path resolution', () => {
+  it('keeps /api/v1 at the origin root and supports a unique subpath deployment', () => {
+    expect(apiBaseForBaseUri('http://localhost:3000/')).toBe('/api/v1');
+    expect(apiBaseForBaseUri('https://apps.example.com/tabular/')).toBe(
+      '/tabular/api/v1',
+    );
+    expect(apiBaseForBaseUri('https://host:8443/apps/tabular/index.html')).toBe(
+      '/apps/tabular/api/v1',
+    );
   });
 });
 

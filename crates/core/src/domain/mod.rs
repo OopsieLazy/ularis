@@ -7,6 +7,7 @@ pub mod day_note;
 pub mod day_summary;
 pub mod routine;
 pub mod task;
+pub mod year_export;
 
 pub use day_note::DayNote;
 pub use day_summary::DaySummary;
@@ -15,3 +16,4 @@ pub use routine::{
     RoutineStats, ALL_WEEKDAYS,
 };
 pub use task::Task;
+pub use year_export::YearExport;

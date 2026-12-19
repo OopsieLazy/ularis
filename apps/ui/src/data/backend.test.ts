@@ -236,6 +236,30 @@ describe('demo backend (browser-only preview transport)', () => {
     ]);
   });
 
+  it('returns a chronological active task/note year export snapshot', async () => {
+    const backend = createDemoBackend();
+    const first = await backend.createTask({
+      title: 'First',
+      notes: 'n1',
+      taskDate: '2026-12-18',
+    });
+    const second = await backend.createTask({
+      title: 'Second',
+      taskDate: '2026-12-19',
+    });
+    await backend.createTask({ title: 'Next year', taskDate: '2027-01-01' });
+    await backend.toggleTask(first.id);
+    await backend.deleteTask(second.id);
+    await backend.saveDayNote('2026-12-19', 'Saved note');
+    await backend.saveDayNote('2026-12-18', '   ');
+
+    const snapshot = await backend.getYearExport(2026);
+    expect(snapshot.year).toBe(2026);
+    expect(snapshot.tasks.map((task) => task.id)).toEqual([first.id]);
+    expect(snapshot.notes).toHaveLength(1);
+    expect(snapshot.notes[0]?.body).toBe('Saved note');
+  });
+
   it('validates routine titles and rejects archiving before the start date', async () => {
     const backend = createDemoBackend();
     await expect(

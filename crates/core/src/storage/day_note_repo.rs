@@ -78,6 +78,31 @@ impl Database {
         find_active_note(&self.conn, date)
     }
 
+    /// All active daily notes whose date falls in `year`, ordered by date.
+    /// Used by year-overview exports (M3.8).
+    pub fn list_year_notes(&self, year: i32) -> Result<Vec<DayNote>, CoreError> {
+        if !(1..=9999).contains(&year) {
+            return Err(CoreError::Validation(format!(
+                "Year {year} is outside the supported range 1-9999."
+            )));
+        }
+        let start = format!("{year:04}-01-01");
+        let end = format!("{year:04}-12-31");
+        let sql = format!(
+            "SELECT {NOTE_COLUMNS}
+             FROM day_notes
+             WHERE date >= ?1 AND date <= ?2 AND deleted_at IS NULL
+             ORDER BY date ASC"
+        );
+        let mut statement = self.conn.prepare(&sql)?;
+        let rows = statement.query_map(params![start, end], DayNoteRow::from_row)?;
+        let mut notes = Vec::new();
+        for row in rows {
+            notes.push(row?.into_note()?);
+        }
+        Ok(notes)
+    }
+
     /// Save a daily note for `date`, returning the stored note.
     ///
     /// - Empty or whitespace-only `body` **clears** the day's note, wipes its

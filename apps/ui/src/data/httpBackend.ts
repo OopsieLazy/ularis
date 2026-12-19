@@ -25,9 +25,21 @@ import type {
   Task,
   TaskBackend,
   UpdateTaskInput,
+  YearExport,
 } from './types';
 
-const API_BASE = '/api/v1';
+/**
+ * Resolve the same-origin API prefix relative to the document base so the app
+ * works at `/` or at a unique reverse-proxy path such as `/tabular/`.
+ */
+export function apiBaseForBaseUri(baseUri: string): string {
+  const path = new URL('api/v1/', baseUri).pathname.replace(/\/+$/, '');
+  return path || '/api/v1';
+}
+
+const API_BASE = apiBaseForBaseUri(
+  typeof document === 'undefined' ? 'http://localhost/' : document.baseURI,
+);
 const TOKEN_STORAGE_KEY = 'tabular.authToken';
 
 /** Read the saved access token from this browser, or `null` when absent. */
@@ -255,6 +267,9 @@ export function createHttpBackend(): TaskBackend {
         method: 'POST',
         body: jsonBody({ onDate: input.onDate }),
       }),
+
+    getYearExport: (year: number): Promise<YearExport> =>
+      request(`/export?year=${encodeURIComponent(String(year))}`),
 
     async setTaskPanelOpen(): Promise<void> {
       // Window sizing is a desktop-shell concern; the browser layout is fluid.

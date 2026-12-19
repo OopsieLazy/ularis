@@ -28,6 +28,7 @@ export type {
   Task,
   TaskBackend,
   UpdateTaskInput,
+  YearExport,
 } from './types';
 
 /**

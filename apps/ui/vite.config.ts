@@ -13,6 +13,10 @@ const tauriDevHost = process.env.TAURI_DEV_HOST;
  */
 export default defineConfig({
   plugins: [react()],
+  // Relative asset URLs let the same production build be hosted at a unique URL
+  // path behind a reverse proxy (e.g. https://apps.example.com/tabular/) as
+  // well as at the origin root and inside the Tauri webview (ADR 0011).
+  base: './',
   // Tauri's CLI owns the terminal; don't wipe its messages.
   clearScreen: false,
   server: {

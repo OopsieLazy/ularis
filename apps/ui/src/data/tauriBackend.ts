@@ -17,6 +17,7 @@ import type {
   Task,
   TaskBackend,
   UpdateTaskInput,
+  YearExport,
 } from './types';
 
 /**
@@ -94,6 +95,9 @@ export function createTauriBackend(): TaskBackend {
 
     archiveRoutine: (input: { id: string; onDate: string }): Promise<Routine> =>
       call('archive_routine', { id: input.id, onDate: input.onDate }),
+
+    getYearExport: (year: number): Promise<YearExport> =>
+      call('get_year_export', { year }),
 
     setTaskPanelOpen: (open: boolean): Promise<void> =>
       call('set_task_panel_open', { open }),

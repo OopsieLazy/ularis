@@ -35,6 +35,10 @@ interface DayPanelProps {
   onRenameTask: (id: string, title: string) => Promise<boolean>;
   onDeleteTask: (task: Task) => void;
   onUndoDelete: () => void;
+  /** Download one task as Markdown/plain text (M3.8). */
+  onExportTask: (task: Task) => void;
+  /** Download the active day's tasks + daily note as Markdown (M3.8). */
+  onExportDay: () => void;
   /** Selected past day's tasks (read-only view). */
   pastTasks: Task[];
   pastTasksLoaded: boolean;
@@ -109,6 +113,21 @@ function CloseIcon() {
   );
 }
 
+function DownloadIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+      <path
+        d="M8 2.5v7.2M5.2 7.2 8 10l2.8-2.8M3 12.7h10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function ArrowLeftIcon() {
   return (
     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
@@ -136,6 +155,7 @@ interface TaskRowProps {
   onCancelEdit: () => void;
   onToggle: (task: Task) => void;
   onDelete: (task: Task) => void;
+  onExport: (task: Task) => void;
 }
 
 function TaskRow({
@@ -149,6 +169,7 @@ function TaskRow({
   onCancelEdit,
   onToggle,
   onDelete,
+  onExport,
 }: TaskRowProps) {
   const isComplete = task.completedAt !== null;
   // Occurrences of recurring routines are managed from the Tasks tab: here the
@@ -215,6 +236,16 @@ function TaskRow({
         </button>
       )}
 
+      <button
+        type="button"
+        className="task-export"
+        onClick={() => onExport(task)}
+        aria-label={`Export task "${task.title}"`}
+        title="Download task notes as Markdown"
+      >
+        <DownloadIcon />
+      </button>
+
       {!isRoutine ? (
         <button
           type="button"
@@ -235,7 +266,13 @@ function TaskRow({
  * disabled checkbox) keep the reading order clean for screen readers and avoid
  * dead form controls.
  */
-function PastTaskRow({ task }: { task: Task }) {
+function PastTaskRow({
+  task,
+  onExport,
+}: {
+  task: Task;
+  onExport: (task: Task) => void;
+}) {
   const isComplete = task.completedAt !== null;
   return (
     <li className={`task-row task-row--readonly${isComplete ? ' is-complete' : ''}`}>
@@ -249,6 +286,15 @@ function PastTaskRow({ task }: { task: Task }) {
           <span className="routine-badge routine-badge--inline">Routine</span>
         ) : null}
       </span>
+      <button
+        type="button"
+        className="task-export"
+        onClick={() => onExport(task)}
+        aria-label={`Export task "${task.title}"`}
+        title="Download task notes as Markdown"
+      >
+        <DownloadIcon />
+      </button>
     </li>
   );
 }
@@ -265,6 +311,8 @@ export function DayPanel({
   onRenameTask,
   onDeleteTask,
   onUndoDelete,
+  onExportTask,
+  onExportDay,
   pastTasks,
   pastTasksLoaded,
   note,
@@ -391,6 +439,16 @@ export function DayPanel({
         <button
           type="button"
           className="icon-button"
+          onClick={onExportDay}
+          disabled={isToday ? !tasksLoaded : !pastTasksLoaded}
+          aria-label="Export day"
+          title="Download this day's tasks and note as Markdown"
+        >
+          <DownloadIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
           onClick={onHide}
           aria-label="Hide task panel"
           title="Hide task panel"
@@ -482,6 +540,7 @@ export function DayPanel({
                     onCancelEdit={cancelEditing}
                     onToggle={onToggleTask}
                     onDelete={handleDelete}
+                    onExport={onExportTask}
                   />
                 ))}
               </ul>
@@ -512,7 +571,11 @@ export function DayPanel({
               aria-label={`Tasks for ${formatReadableDate(activeDate)}`}
             >
               {pastTasks.map((task) => (
-                <PastTaskRow key={task.id} task={task} />
+                <PastTaskRow
+                  key={task.id}
+                  task={task}
+                  onExport={onExportTask}
+                />
               ))}
             </ul>
           ) : null}

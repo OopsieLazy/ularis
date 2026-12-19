@@ -12,6 +12,7 @@
 mod codec;
 mod day_note_repo;
 pub mod db;
+mod export_repo;
 pub mod migrations;
 mod routine_repo;
 mod task_repo;

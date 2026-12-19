@@ -26,6 +26,7 @@ import type {
   Task,
   TaskBackend,
   UpdateTaskInput,
+  YearExport,
 } from './types';
 
 /** Mirrors `TITLE_MAX_CHARS` in `crates/core/src/validation.rs`. */
@@ -587,6 +588,24 @@ export function createDemoBackend(): TaskBackend {
         }
       }
       return cloneRoutine(row);
+    },
+
+    async getYearExport(year: number): Promise<YearExport> {
+      const prefix = `${String(year).padStart(4, '0')}-`;
+      const yearTasks = [...tasks.values()]
+        .filter((task) => !deletedIds.has(task.id) && task.taskDate.startsWith(prefix))
+        .sort(
+          (left, right) =>
+            left.taskDate.localeCompare(right.taskDate) ||
+            left.createdAt.localeCompare(right.createdAt) ||
+            left.id.localeCompare(right.id),
+        )
+        .map(cloneTask);
+      const yearNotes = [...notes.values()]
+        .filter((note) => !note.deleted && note.date.startsWith(prefix))
+        .sort((left, right) => left.date.localeCompare(right.date))
+        .map(toDayNote);
+      return { year, tasks: yearTasks, notes: yearNotes };
     },
 
     // A browser tab cannot resize itself; the panel simply opens in place.
