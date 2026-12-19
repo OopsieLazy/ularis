@@ -471,6 +471,119 @@ describe('<App /> panel and year controls', () => {
   });
 });
 
+describe('<App /> heatmap size toggle', () => {
+  it('defaults to Large auto-fit and Compact hides the panel and shrinks the window; Large restores both', async () => {
+    const backend = wrapBackend();
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    const large = headerQueries().getByRole('button', { name: 'Large' });
+    const compact = headerQueries().getByRole('button', { name: 'Compact' });
+    expect(large.getAttribute('aria-pressed')).toBe('true');
+    expect(compact.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('.heatmap')?.getAttribute('data-size')).toBe('large');
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
+
+    fireEvent.click(compact);
+    expect(large.getAttribute('aria-pressed')).toBe('false');
+    expect(compact.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('.heatmap')?.getAttribute('data-size')).toBe('compact');
+    expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull();
+    expect(
+      headerQueries().getByRole('button', { name: 'Today' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    await waitFor(() => expect(backend.panelCalls).toEqual([false]));
+
+    fireEvent.click(large);
+    expect(large.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('.heatmap')?.getAttribute('data-size')).toBe('large');
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
+    expect(
+      headerQueries().getByRole('button', { name: 'Today' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, true]));
+  });
+
+  it('opens the day panel in Large mode when Today is clicked from Compact', async () => {
+    const backend = wrapBackend();
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(backend.panelCalls).toEqual([false]));
+
+    const todayToggle = headerQueries().getByRole('button', { name: 'Today' });
+    fireEvent.click(todayToggle);
+    expect(container.querySelector('.heatmap')?.getAttribute('data-size')).toBe('large');
+    expect(
+      headerQueries().getByRole('button', { name: 'Large' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(todayToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(todayToggle.getAttribute('aria-controls')).toBe('today-panel');
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, true]));
+  });
+
+  it('remembers a hidden Today panel across Compact → Large and opens it when selecting a day', async () => {
+    const backend = wrapBackend();
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    // Hide the panel first in Large mode.
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(backend.panelCalls).toEqual([false]));
+
+    // Compact then Large keeps the panel hidden (restores prior state).
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, false]));
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Large' }));
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, false, false]));
+    expect(container.querySelector('.heatmap')?.getAttribute('data-size')).toBe('large');
+    expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull();
+
+    // Compact again, then select a day: day detail opens in Large mode so the
+    // panel can be read.
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, false, false, false]));
+    fireEvent.click(heatmapDayButton(container, pickOtherDateInCurrentYear()));
+    expect(container.querySelector('.heatmap')?.getAttribute('data-size')).toBe('large');
+    expect(
+      headerQueries().getByRole('button', { name: 'Large' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      await screen.findByRole('button', { name: 'Back to today' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('complementary')).toBeTruthy();
+  });
+
+  it('keeps Compact while visiting Tasks and shrinks the window again on return', async () => {
+    const backend = wrapBackend();
+    render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(backend.panelCalls).toEqual([false]));
+
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+    await screen.findByRole('heading', { level: 2, name: 'Daily tasks' });
+    // Today and size toggles belong to Overview only.
+    expect(headerQueries().queryByRole('button', { name: 'Compact' })).toBeNull();
+    expect(headerQueries().queryByRole('button', { name: 'Large' })).toBeNull();
+    expect(headerQueries().queryByRole('button', { name: 'Today' })).toBeNull();
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, true]));
+
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));
+    await waitFor(() =>
+      expect(document.querySelector('.heatmap')?.getAttribute('data-size')).toBe('compact'),
+    );
+    await waitFor(() => expect(backend.panelCalls).toEqual([false, true, false]));
+    expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull();
+    expect(
+      headerQueries().getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+});
+
 /** Pick a date in the current year that is definitely not today. */
 function pickOtherDateInCurrentYear(): string {
   const todayIso = toLocalIsoDate(new Date());

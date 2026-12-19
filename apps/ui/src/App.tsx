@@ -39,6 +39,7 @@ import {
   countCompleted,
   levelForCompleted,
   type HeatmapDay,
+  type HeatmapSize,
 } from './features/heatmap/heatmap';
 import { ConsistencyBoard } from './features/routines/ConsistencyBoard';
 import { useRoutineData } from './features/routines/useRoutineData';
@@ -162,14 +163,23 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   // `null` = follow the current year; a number = user navigated to a year.
   const [viewedYear, setViewedYear] = useState<number | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
+  /**
+   * Heatmap sizing (ADR 0006). Large auto-fits square cells to the card;
+   * Compact uses the small 10 px grid and shrinks the desktop window to the
+   * heatmap-only 820 × 304 size. `panelOpen` still remembers the Today panel
+   * preference so returning to Large restores the prior panel/window layout.
+   */
+  const [heatmapSize, setHeatmapSize] = useState<HeatmapSize>('large');
   /** Header tab: overall heatmap + day panel, or per-task consistency cards. */
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks'>('overview');
   // Quick-add takes focus on launch and when the day panel is opened, but not
-  // when returning from the Tasks tab (keyboard focus stays on the tab).
+  // when returning from the Tasks tab or changing heatmap size (keyboard focus
+  // stays on the control that was activated).
   const [autoFocusQuickAdd, setAutoFocusQuickAdd] = useState(true);
 
   const activeDate = pickedDate ?? todayIso;
   const year = viewedYear ?? currentYear;
+  const panelVisible = panelOpen && heatmapSize === 'large';
 
   const {
     tasks,
@@ -284,9 +294,10 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     (task) => task.completedAt !== null,
   ).length;
 
-  /** Open the panel (if needed). Window resizing is cosmetic (ADR 0002). */
+  /** Open the panel (if needed), leaving Compact mode so it can show. Window resizing is cosmetic (ADR 0002). */
   const openPanel = useCallback(() => {
     setAutoFocusQuickAdd(true);
+    setHeatmapSize('large');
     setPanelOpen(true);
     void backend.setTaskPanelOpen(true).catch(() => undefined);
   }, [backend]);
@@ -303,12 +314,38 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   }, [backend, flushNote]);
 
   const handleTogglePanel = useCallback(() => {
-    if (panelOpen) {
+    if (panelVisible) {
       closePanel();
     } else {
       openPanel();
     }
-  }, [closePanel, openPanel, panelOpen]);
+  }, [closePanel, openPanel, panelVisible]);
+
+  /**
+   * Switch between the Large auto-fit heatmap and the Compact small-heatmap +
+   * compact-window layout. Compact behaves like hiding the panel without
+   * erasing the remembered `panelOpen` preference, so choosing Large again
+   * restores the same panel/window state the user had before Compact.
+   */
+  const handleHeatmapSizeChange = useCallback(
+    (next: HeatmapSize) => {
+      if (next === heatmapSize) {
+        return;
+      }
+      // Keep keyboard focus on the header size toggle through the transition.
+      setAutoFocusQuickAdd(false);
+      if (next === 'compact') {
+        void flushNote();
+        setPickedDate(null);
+        setHeatmapSize('compact');
+        void backend.setTaskPanelOpen(false).catch(() => undefined);
+      } else {
+        setHeatmapSize('large');
+        void backend.setTaskPanelOpen(panelOpen).catch(() => undefined);
+      }
+    },
+    [backend, flushNote, heatmapSize, panelOpen],
+  );
 
   /** Open the day panel for a clicked/activated heatmap day. */
   const handleSelectDay = useCallback(
@@ -319,11 +356,11 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
         void flushNote();
         setPickedDate(nextPicked);
       }
-      if (!panelOpen) {
+      if (!panelVisible) {
         openPanel();
       }
     },
-    [flushNote, openPanel, panelOpen, pickedDate, todayIso],
+    [flushNote, openPanel, panelVisible, pickedDate, todayIso],
   );
 
   const handleBackToToday = useCallback(() => {
@@ -374,10 +411,11 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
         // a freshly mounted quick-add input.
         setAutoFocusQuickAdd(false);
         setActiveTab('overview');
-        void backend.setTaskPanelOpen(panelOpen).catch(() => undefined);
+        const nextWindowOpen = heatmapSize !== 'compact' && panelOpen;
+        void backend.setTaskPanelOpen(nextWindowOpen).catch(() => undefined);
       }
     },
-    [activeTab, backend, flushNote, panelOpen],
+    [activeTab, backend, flushNote, heatmapSize, panelOpen],
   );
 
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -517,17 +555,39 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           </div>
 
           {activeTab === 'overview' ? (
-            <button
-              type="button"
-              className="panel-toggle"
-              aria-pressed={panelOpen}
-              aria-controls={panelOpen ? 'today-panel' : undefined}
-              onClick={handleTogglePanel}
-              title={panelOpen ? 'Hide the day panel' : 'Show today and notes'}
-            >
-              <ListIcon />
-              <span>Today</span>
-            </button>
+            <>
+              <div className="size-toggle" role="group" aria-label="Heatmap size">
+                <button
+                  type="button"
+                  className="size-toggle-button"
+                  aria-pressed={heatmapSize === 'large'}
+                  onClick={() => handleHeatmapSizeChange('large')}
+                  title="Scale the heatmap to fill the card"
+                >
+                  Large
+                </button>
+                <button
+                  type="button"
+                  className="size-toggle-button"
+                  aria-pressed={heatmapSize === 'compact'}
+                  onClick={() => handleHeatmapSizeChange('compact')}
+                  title="Small heatmap in the compact 820 × 304 window"
+                >
+                  Compact
+                </button>
+              </div>
+              <button
+                type="button"
+                className="panel-toggle"
+                aria-pressed={panelVisible}
+                aria-controls={panelVisible ? 'today-panel' : undefined}
+                onClick={handleTogglePanel}
+                title={panelVisible ? 'Hide the day panel' : 'Show today and notes'}
+              >
+                <ListIcon />
+                <span>Today</span>
+              </button>
+            </>
           ) : null}
         </div>
       </header>
@@ -554,7 +614,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
         >
           {activeTab === 'overview' ? (
             <div
-              className={`workspace${panelOpen ? ' workspace--panel-open' : ''}`}
+              className={`workspace${panelVisible ? ' workspace--panel-open' : ''}`}
             >
           <section
             className="heatmap-card"
@@ -565,6 +625,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               weeks={weeks}
               highlightDate={year === currentYear ? todayIso : undefined}
               selectedDate={activeDate}
+              size={heatmapSize}
               onSelectDay={handleSelectDay}
             />
 
@@ -597,7 +658,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             </footer>
           </section>
 
-          {panelOpen ? (
+          {panelVisible ? (
             <DayPanel
               todayIso={todayIso}
               activeDate={activeDate}

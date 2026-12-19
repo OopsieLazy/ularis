@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  HEATMAP_MAX_CELL,
+  HEATMAP_MIN_CELL,
+  HEATMAP_WEEKDAY_RESERVE,
   addDaysIso,
   buildHeatmapWeeks,
   countActiveDays,
   countCompleted,
+  fitHeatmapMetrics,
   formatReadableDate,
   heatScale,
   isoDate,
@@ -212,6 +216,43 @@ describe('buildHeatmapWeeks', () => {
 
     expect(countCompleted(weeks)).toBe(6);
     expect(countActiveDays(weeks)).toBe(2);
+  });
+});
+
+describe('fitHeatmapMetrics', () => {
+  it('falls back to the original 10 px cell / 3 px gap on narrow or invalid widths', () => {
+    expect(HEATMAP_MIN_CELL).toBe(10);
+    expect(fitHeatmapMetrics(0, 53)).toEqual({ cell: 10, gap: 3 });
+    expect(fitHeatmapMetrics(-20, 53)).toEqual({ cell: 10, gap: 3 });
+    expect(fitHeatmapMetrics(Number.NaN, 53)).toEqual({ cell: 10, gap: 3 });
+    expect(fitHeatmapMetrics(600, 0)).toEqual({ cell: 10, gap: 3 });
+    // Minimum fitted 53-week grid with a 2 px gap is 666 px; below that the
+    // phone-style horizontal scroller takes over instead of shrinking cells.
+    expect(fitHeatmapMetrics(665, 53)).toEqual({ cell: 10, gap: 3 });
+    expect(fitHeatmapMetrics(666, 53)).toEqual({ cell: 10, gap: 2 });
+  });
+
+  it('grows square cells to fill a desktop card without overflowing it', () => {
+    const metrics = fitHeatmapMetrics(754, 53);
+    expect(metrics).toEqual({ cell: 11.66, gap: 2 });
+    const total =
+      metrics.cell * 53 + (53 - 1) * metrics.gap + HEATMAP_WEEKDAY_RESERVE;
+    expect(total).toBeLessThanOrEqual(754 + 1e-6);
+    expect(754 - total).toBeLessThan(1);
+
+    // A leap year adds a 54th week column, so cells shrink slightly.
+    const leap = fitHeatmapMetrics(754, 54);
+    const leapTotal =
+      leap.cell * 54 + (54 - 1) * leap.gap + HEATMAP_WEEKDAY_RESERVE;
+    expect(leapTotal).toBeLessThanOrEqual(754 + 1e-6);
+    expect(leap.cell).toBeGreaterThan(10);
+    expect(leap.cell).toBeLessThan(metrics.cell);
+  });
+
+  it('caps cell growth on very wide cards with a proportional gap', () => {
+    const huge = fitHeatmapMetrics(4000, 53);
+    expect(huge).toEqual({ cell: HEATMAP_MAX_CELL, gap: 5 });
+    expect(huge.cell).toBeLessThanOrEqual(HEATMAP_MAX_CELL);
   });
 });
 

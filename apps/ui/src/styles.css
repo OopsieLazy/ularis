@@ -428,9 +428,11 @@ input {
   grid-column: 2;
   display: grid;
   column-gap: var(--gap);
-  height: 12px;
+  /* Labels grow a little with auto-fitted large cells, but stay identical at
+     the 10 px compact/default size. */
+  height: clamp(12px, calc(var(--cell) * 1), 16px);
   color: var(--faint);
-  font-size: 9.5px;
+  font-size: clamp(9.5px, calc(var(--cell) * 0.8), 11.5px);
   font-weight: 500;
   line-height: 1;
 }
@@ -456,7 +458,7 @@ input {
   width: var(--weekday-width);
   padding-right: 1px;
   color: var(--faint);
-  font-size: 9px;
+  font-size: clamp(9px, calc(var(--cell) * 0.7), 11px);
   font-weight: 500;
   line-height: var(--cell);
   text-align: right;
@@ -1314,6 +1316,53 @@ input {
   flex-direction: column;
 }
 
+/* Large / Compact heatmap toggle. Sits next to the Today toggle on Overview;
+   Large auto-fits square cells to the white card (ADR 0006), Compact restores
+   the 10 px grid and shrinks the desktop window to heatmap-only 820 × 304. */
+.size-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(23 36 28 / 5%);
+}
+
+.size-toggle-button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.size-toggle-button:hover {
+  background: #f2f7f3;
+  color: var(--ink);
+}
+
+.size-toggle-button[aria-pressed='true'] {
+  background: #e7f2e9;
+  color: var(--accent-strong);
+}
+
+.size-toggle-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* --------------------------------------------------------------------------
    Daily task consistency board (Tasks tab)
    -------------------------------------------------------------------------- */
@@ -2077,6 +2126,11 @@ input {
     font-size: 11px;
   }
 
+  .size-toggle-button {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
   /* Fit the whole year's routine grid into a phone card (53–54 weeks × 5 px
      ≈ 265–270 px) instead of hiding months behind a horizontal scroller. */
   :root {
@@ -2182,6 +2236,11 @@ input {
   .view-tab {
     height: 36px;
     padding: 0 13px;
+  }
+
+  .size-toggle-button {
+    height: 36px;
+    padding: 0 11px;
   }
 
   .routine-add-input {

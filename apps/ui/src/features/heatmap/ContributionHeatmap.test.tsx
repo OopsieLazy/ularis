@@ -22,6 +22,7 @@ function renderHeatmap(overrides: Partial<{
   weeks: ReturnType<typeof buildHeatmapWeeks>;
   highlightDate: string | undefined;
   selectedDate: string | undefined;
+  size: 'large' | 'compact';
   onSelectDay: (date: string) => void;
 }> = {}) {
   const days: HeatmapDay[] = [{ date: TODAY, completed: 3, level: 2 }];
@@ -37,6 +38,7 @@ function renderHeatmap(overrides: Partial<{
       selectedDate={
         'selectedDate' in overrides ? overrides.selectedDate : TODAY
       }
+      size={overrides.size}
       onSelectDay={onSelectDay}
     />,
   );
@@ -115,6 +117,51 @@ describe('<ContributionHeatmap /> rendering and semantics', () => {
     expect(jan1.getAttribute('aria-label')).toBe(
       'Saturday, January 1, 2028: no completed tasks',
     );
+  });
+});
+
+describe('<ContributionHeatmap /> large/compact sizing', () => {
+  it('defaults to large auto-fit and keeps compact free of inline cell variables', () => {
+    const large = renderHeatmap();
+    const largeFigure = large.container.querySelector<HTMLElement>('.heatmap');
+    expect(largeFigure?.getAttribute('data-size')).toBe('large');
+    large.unmount();
+
+    const compact = renderHeatmap({ size: 'compact' });
+    const compactFigure = compact.container.querySelector<HTMLElement>('.heatmap');
+    expect(compactFigure?.getAttribute('data-size')).toBe('compact');
+    // Compact uses the CSS-root 10 px / 3 px defaults rather than fitted vars.
+    expect(compactFigure?.style.getPropertyValue('--cell')).toBe('');
+    expect(compactFigure?.style.getPropertyValue('--gap')).toBe('');
+  });
+
+  it('applies fitted square-cell CSS variables on a measured large card', () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const width = this.classList.contains('heatmap-stage') ? 754 : 0;
+        return {
+          width,
+          height: 0,
+          top: 0,
+          left: 0,
+          right: width,
+          bottom: 0,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        } as DOMRect;
+      });
+    try {
+      const { container } = renderHeatmap();
+      const figure = container.querySelector<HTMLElement>('.heatmap');
+      expect(figure?.style.getPropertyValue('--cell')).toBe('11.66px');
+      expect(figure?.style.getPropertyValue('--gap')).toBe('2px');
+    } finally {
+      spy.mockRestore();
+      expect(original).toBe(HTMLElement.prototype.getBoundingClientRect);
+    }
   });
 });
 

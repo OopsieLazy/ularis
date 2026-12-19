@@ -36,13 +36,16 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent,
+  type RefObject,
 } from 'react';
 import {
   DAYS_PER_WEEK,
@@ -50,10 +53,13 @@ import {
   addDaysIso,
   countActiveDays,
   countCompleted,
+  fitHeatmapMetrics,
   formatReadableDate,
   monthLabels,
   weekdayNameOf,
   type HeatmapDay,
+  type HeatmapFitMetrics,
+  type HeatmapSize,
   type HeatmapWeek,
 } from './heatmap';
 
@@ -70,6 +76,11 @@ interface ContributionHeatmapProps {
    * double up on the same cell.
    */
   selectedDate?: string;
+  /**
+   * `'large'` (default) auto-fits square cells to the card width; `'compact'`
+   * keeps the original fixed 10 px cells for the small heatmap + compact window.
+   */
+  size?: HeatmapSize;
   /** Called when a day is activated by click, Enter, or Space. */
   onSelectDay: (date: string) => void;
 }
@@ -144,17 +155,69 @@ const DayCell = memo(function DayCell({
   );
 });
 
+/**
+ * Track the available card width and solve for the largest square cell size
+ * that fits (ADR 0006). Runs in a layout effect so the resized grid paints
+ * before the user sees the default, then follows window/panel resizes with a
+ * guarded ResizeObserver (absent in jsdom, where the 10 px defaults apply).
+ */
+function useFittedCellMetrics(
+  enabled: boolean,
+  stageRef: RefObject<HTMLDivElement | null>,
+  weekCount: number,
+): HeatmapFitMetrics | null {
+  const [fit, setFit] = useState<HeatmapFitMetrics | null>(null);
+
+  useLayoutEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+
+    const measure = () => {
+      const width =
+        stage.getBoundingClientRect().width || stage.clientWidth || 0;
+      if (!(width > 0)) {
+        return;
+      }
+      const next = fitHeatmapMetrics(width, weekCount);
+      setFit((previous) =>
+        previous &&
+        previous.cell === next.cell &&
+        previous.gap === next.gap
+          ? previous
+          : next,
+      );
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [enabled, stageRef, weekCount]);
+
+  return enabled ? fit : null;
+}
+
 function ContributionHeatmapInner({
   year,
   weeks,
   highlightDate,
   selectedDate,
+  size = 'large',
   onSelectDay,
 }: ContributionHeatmapProps) {
   const instructionsId = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const fit = useFittedCellMetrics(size === 'large', stageRef, weeks.length);
 
   // Always call the latest onSelectDay without making it a dependency of every
   // cell or invalidating the memoised heatmap on unrelated parent renders.
@@ -258,7 +321,7 @@ function ContributionHeatmapInner({
 
   useEffect(() => {
     ensureActiveCellVisible();
-  }, [ensureActiveCellVisible]);
+  }, [ensureActiveCellVisible, fit, size]);
 
   // Re-run when the scroller changes width (window resize, day panel shown or
   // hidden, phone rotation). ResizeObserver is absent in jsdom, so guard it.
@@ -362,8 +425,16 @@ function ContributionHeatmapInner({
 
   const tooltipDay = tooltip ? dayMap.get(tooltip.date) : undefined;
 
+  const sizeStyle =
+    size === 'large' && fit
+      ? ({
+          '--cell': `${fit.cell}px`,
+          '--gap': `${fit.gap}px`,
+        } as CSSProperties)
+      : undefined;
+
   return (
-    <figure className="heatmap">
+    <figure className="heatmap" data-size={size} style={sizeStyle}>
       <figcaption className="sr-only">{summary}</figcaption>
       <p id={instructionsId} className="sr-only">
         {instructions}

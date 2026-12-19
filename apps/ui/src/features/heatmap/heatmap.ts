@@ -102,6 +102,89 @@ export function heatScale(yearPeak: number): number {
   return Math.max(yearPeak, HEAT_BASELINE_PEAK);
 }
 
+/** Header choice for the overall heatmap: auto-fit large or small + compact window. */
+export type HeatmapSize = 'large' | 'compact';
+
+/**
+ * Layout constants for the auto-fit "Large" heatmap grid.
+ *
+ * The weekday label column (24 px) plus the 8 px gap before the week columns
+ * gives 32 px of horizontal space that cannot hold cells; `fitHeatmapMetrics`
+ * reserves it while solving for the largest square cell that still fits the
+ * white heatmap card. Keep these in sync with `--weekday-width`, the 8 px
+ * `.heatmap-inner` / `.heatmap-body` gap, and the compact defaults in
+ * `styles.css` (10 px cell / 3 px gap).
+ */
+export const HEATMAP_WEEKDAY_RESERVE = 32;
+export const HEATMAP_MIN_CELL = 10;
+export const HEATMAP_MAX_CELL = 24;
+const HEATMAP_DEFAULT_GAP = 3;
+const HEATMAP_FIT_GAP_RATIO = 0.22;
+const HEATMAP_MIN_GAP = 2;
+const HEATMAP_MAX_GAP = 6;
+
+/** Square cell size and gap chosen for one rendered heatmap card. */
+export interface HeatmapFitMetrics {
+  cell: number;
+  gap: number;
+}
+
+/**
+ * Pick square cell + gap sizes that fill (but never overflow) the card width
+ * for the visible year's week count.
+ *
+ * Algorithm (plain language): try the small range of gaps 2–6 px. For each
+ * gap, solve how wide a square cell would have to be to use all remaining
+ * width. Keep the candidate whose gap is closest to 22% of its cell size
+ * (a balanced GitHub-like rhythm, preferring larger cells when close). If the
+ * card is narrower than the minimum fitted grid, fall back to the original
+ * 10 px cell / 3 px gap; the existing horizontal scroller then handles phones
+ * without shrinking touch targets or shrinking the cells to unreadable dots.
+ *
+ * Pure and DOM-free so it is cheap to unit test (including leap-year 54-week
+ * layouts). The component applies the returned numbers as the `--cell` /
+ * `--gap` CSS custom properties.
+ */
+export function fitHeatmapMetrics(
+  availableWidth: number,
+  weekCount: number,
+): HeatmapFitMetrics {
+  const fallback: HeatmapFitMetrics = {
+    cell: HEATMAP_MIN_CELL,
+    gap: HEATMAP_DEFAULT_GAP,
+  };
+  if (
+    !Number.isFinite(availableWidth) ||
+    availableWidth <= 0 ||
+    !Number.isFinite(weekCount) ||
+    weekCount < 1
+  ) {
+    return fallback;
+  }
+
+  let best: { metrics: HeatmapFitMetrics; score: number } | null = null;
+  for (let gap = HEATMAP_MIN_GAP; gap <= HEATMAP_MAX_GAP; gap += 1) {
+    const rawCell =
+      (availableWidth -
+        HEATMAP_WEEKDAY_RESERVE -
+        (weekCount - 1) * gap) /
+      weekCount;
+    if (!Number.isFinite(rawCell) || rawCell < HEATMAP_MIN_CELL) {
+      continue;
+    }
+    const cappedCell = Math.min(HEATMAP_MAX_CELL, rawCell);
+    // Round down to hundredths so the rendered grid can never overflow the
+    // measured card by a rounding pixel and trigger a surprise scrollbar.
+    const cell = Math.floor(cappedCell * 100) / 100;
+    const score = Math.abs(gap / cell - HEATMAP_FIT_GAP_RATIO);
+    if (!best || score < best.score - 1e-9) {
+      best = { metrics: { cell, gap }, score };
+    }
+  }
+
+  return best ? best.metrics : fallback;
+}
+
 /**
  * Convert a day's completed-task count into a heat level (0–4) relative to the
  * busiest day in the same displayed year.
