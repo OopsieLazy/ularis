@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import App from './App';
 import {
   BackendError,
@@ -15,6 +15,12 @@ import {
   toLocalIsoDate,
   yearDates,
 } from './features/heatmap/heatmap';
+import { LAYOUT_STORAGE_KEY } from './features/layout/layoutPreference';
+
+afterEach(() => {
+  // Layout persistence writes to localStorage on mount; isolate every App test.
+  window.localStorage.removeItem(LAYOUT_STORAGE_KEY);
+});
 
 /**
  * Wrap the in-memory demo backend so tests can observe panel-resize calls and
@@ -581,6 +587,85 @@ describe('<App /> heatmap size toggle', () => {
     expect(
       headerQueries().getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+});
+
+describe('<App /> layout persistence', () => {
+  it('remembers Compact and restores its compact window and panel memory on relaunch', async () => {
+    const first = wrapBackend();
+    const firstView = render(<App backend={first} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(first.panelCalls).toEqual([false]));
+    firstView.unmount();
+    expect(
+      JSON.parse(window.localStorage.getItem(LAYOUT_STORAGE_KEY) ?? 'null'),
+    ).toEqual({ heatmapSize: 'compact', panelOpen: true });
+
+    const relaunched = wrapBackend();
+    render(<App backend={relaunched} />);
+    // Compact layout asks the desktop shell to restore the 820 × 304 window.
+    await waitFor(() => expect(relaunched.panelCalls).toEqual([false]));
+    expect(document.querySelector('.heatmap')?.getAttribute('data-size')).toBe('compact');
+    expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull();
+    expect(
+      headerQueries().getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    // Large still restores the remembered Today panel preference (open).
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Large' }));
+    await waitFor(() => expect(relaunched.panelCalls).toEqual([false, true]));
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
+  });
+
+  it('remembers a hidden Today panel, restores compact window on launch, and skips resize for large+panel-open', async () => {
+    const first = wrapBackend();
+    const firstView = render(<App backend={first} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(first.panelCalls).toEqual([false]));
+    firstView.unmount();
+    expect(
+      JSON.parse(window.localStorage.getItem(LAYOUT_STORAGE_KEY) ?? 'null'),
+    ).toEqual({ heatmapSize: 'large', panelOpen: false });
+
+    const second = wrapBackend();
+    const secondView = render(<App backend={second} />);
+    await waitFor(() => expect(second.panelCalls).toEqual([false]));
+    expect(document.querySelector('.heatmap')?.getAttribute('data-size')).toBe('large');
+    expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull();
+    await waitFor(() =>
+      expect(
+        headerQueries().getByRole('button', { name: 'Today' }).getAttribute('aria-pressed'),
+      ).toBe('false'),
+    );
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(second.panelCalls).toEqual([false, true]));
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
+    secondView.unmount();
+    expect(
+      JSON.parse(window.localStorage.getItem(LAYOUT_STORAGE_KEY) ?? 'null'),
+    ).toEqual({ heatmapSize: 'large', panelOpen: true });
+
+    // Relaunching large + panel open starts at the desktop with-panel default:
+    // no extra resize IPC is needed.
+    const third = wrapBackend();
+    render(<App backend={third} />);
+    await screen.findByText('Nothing here yet.');
+    expect(third.panelCalls).toEqual([]);
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
+    expect(headerQueries().getByRole('button', { name: 'Large' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('ignores corrupt saved layout and falls back to Large + panel open', async () => {
+    window.localStorage.setItem(LAYOUT_STORAGE_KEY, '{not json');
+    const backend = wrapBackend();
+    render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+    expect(backend.panelCalls).toEqual([]);
+    expect(document.querySelector('.heatmap')?.getAttribute('data-size')).toBe('large');
+    expect(screen.getByRole('complementary', { name: 'Today' })).toBeTruthy();
   });
 });
 

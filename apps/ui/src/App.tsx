@@ -19,6 +19,7 @@
  */
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -41,6 +42,10 @@ import {
   type HeatmapDay,
   type HeatmapSize,
 } from './features/heatmap/heatmap';
+import {
+  loadLayoutPreference,
+  saveLayoutPreference,
+} from './features/layout/layoutPreference';
 import { ConsistencyBoard } from './features/routines/ConsistencyBoard';
 import { useRoutineData } from './features/routines/useRoutineData';
 import { DayPanel } from './features/tasks/DayPanel';
@@ -162,14 +167,23 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   // `null` = follow the current year; a number = user navigated to a year.
   const [viewedYear, setViewedYear] = useState<number | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // Layout (Large/Compact + Today panel) is remembered across relaunches
+  // (ADR 0007); selected year/day, note editor, and tab reset on launch.
+  const [initialLayout] = useState(loadLayoutPreference);
+  const [panelOpen, setPanelOpen] = useState(initialLayout.panelOpen);
   /**
    * Heatmap sizing (ADR 0006). Large auto-fits square cells to the card;
    * Compact uses the small 10 px grid and shrinks the desktop window to the
    * heatmap-only 820 × 304 size. `panelOpen` still remembers the Today panel
    * preference so returning to Large restores the prior panel/window layout.
    */
-  const [heatmapSize, setHeatmapSize] = useState<HeatmapSize>('large');
+  const [heatmapSize, setHeatmapSize] = useState<HeatmapSize>(
+    initialLayout.heatmapSize,
+  );
+  // On desktop relaunch the native window starts at its default with-panel
+  // size, so restore a remembered compact/panel-hidden footprint once.
+  const restoreCompactWindowOnLaunch =
+    initialLayout.heatmapSize === 'compact' || !initialLayout.panelOpen;
   /** Header tab: overall heatmap + day panel, or per-task consistency cards. */
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks'>('overview');
   // Quick-add takes focus on launch and when the day panel is opened, but not
@@ -293,6 +307,21 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const completedToday = tasks.filter(
     (task) => task.completedAt !== null,
   ).length;
+
+  // Save layout changes for the next launch (desktop webview + browser/PWA
+  // each keep their own localStorage).
+  useEffect(() => {
+    saveLayoutPreference({ heatmapSize, panelOpen });
+  }, [heatmapSize, panelOpen]);
+
+  // Restore the saved compact/panel-hidden desktop window size once on launch.
+  // Window sizing is cosmetic: failures never block the UI.
+  useEffect(() => {
+    if (!restoreCompactWindowOnLaunch) {
+      return;
+    }
+    void backend.setTaskPanelOpen(false).catch(() => undefined);
+  }, [backend, restoreCompactWindowOnLaunch]);
 
   /** Open the panel (if needed), leaving Compact mode so it can show. Window resizing is cosmetic (ADR 0002). */
   const openPanel = useCallback(() => {
