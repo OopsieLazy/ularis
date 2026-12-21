@@ -56,6 +56,12 @@ local development dates (UTC offsets may differ on release).
   the past-day list refresh and panel removal after the backend transfer instead
   of asserting synchronously, fixing a race exposed by GitHub CI on a docs-only
   commit (full local `npm run check` passes: 136 UI tests / 14 files).
+- Stabilized the day-tag sync merge test
+  (`crates/core/src/storage/sync_repo.rs`): after creating a tag on device A it
+  now sleeps past millisecond timestamp truncation before device B reassigns it,
+  so the test verifies a strictly newer `updated_at` wins instead of relying on
+  the equal-timestamp lexicographic tiebreak (which could keep the older
+  `Week tag` label under fast CI).
 
 ## [0.19.0] - 2026-12-21
 

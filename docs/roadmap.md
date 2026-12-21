@@ -267,7 +267,11 @@
 > `Verify version metadata` because its CHANGELOG heading landed in the
 > following docs commit; corrected v0.20 release docs commit `d0a7ffc` includes
 > `CHANGELOG.md` and its CI run `50739888344` completed **success** (UI checks,
-> Rust checks, Dependency audits; recorded in HANDOFF). Review
+> Rust checks, Dependency audits; recorded in HANDOFF). Two CI-exposed test
+> flakes were fixed in test-only commits `8dbe5f0` (Move-task UI past-day panel
+> `waitFor`) and `40e7459` (day-tag sync merge same-millisecond tie, 3 ms sleep
+> before reassignment); final CI run `50742027430` on `40e7459` completed
+> **success** (UI checks, Rust checks, Dependency audits). Review
 > `docs/reviews/2026-12-21-nsis-license-release-review.md`. Remaining M5:
 > Linux `.deb`/AppImage + `release.yml` tag run, optional clean OS VM/interactive
 > installer check; M6 hardening/v1; M4.5 hardware deferred until funds.

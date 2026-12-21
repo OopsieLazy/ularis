@@ -154,7 +154,11 @@ commit (`0e27bd1`) briefly failed `Verify version metadata` because its
 `CHANGELOG.md` 0.20.0 heading was in the following docs commit; the corrected
 docs commit (`d0a7ffc`) includes the changelog and its CI run
 `https://github.com/OopsieLazy/ularis/actions/runs/50739888344` completed
-**success** (UI checks, Rust checks, Dependency audits).
+**success** (UI checks, Rust checks, Dependency audits). Later CI runs exposed
+two test flakes fixed in `8dbe5f0` (Move-task UI past-day refresh race) and
+`40e7459` (day-tag sync merge same-millisecond timestamp tie); final CI run
+`https://github.com/OopsieLazy/ularis/actions/runs/50742027430` on `40e7459`
+completed **success** (UI checks, Rust checks, Dependency audits).
 
 ## Release checklist (execute once per release)
 
