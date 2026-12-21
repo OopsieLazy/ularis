@@ -125,9 +125,10 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M3.9 Phone host + M3.8 exports + unique HTTPS path
-support + portable Windows folder, 2026-12-20): `npm run check` passed — **125 UI
-tests** across 12 files, **67 core + 6 desktop + 14 server** unit tests, **3
+and update `docs/HANDOFF.md`. Latest full run (M4 Sync phase 1 merge engine +
+`/api/v1/sync` on top of M3.9 Phone host + M3.8 exports + unique HTTPS path
+support + portable Windows folder, 2026-12-20): `npm run check` passed — **125
+UI tests** across 12 files, **70 core + 6 desktop + 15 server** unit tests, **3
 doctests**. Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
@@ -216,6 +217,19 @@ doctests**. Additional evidence:
 - UI production bundle sizes: **95.97 KB gzip JS / 7.21 KB gzip CSS / 0.50 KB
   gzip HTML** (raw 314.91 KB / 38.00 KB; budgets in `deepseek.md` §5: 100 KB /
   20 KB met; JS ~4.0 KB headroom remains — monitor tightly during M4/M6).
+- **M4 Sync phase 1 (ADR 0014, 2026-12-20):** `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test
+  --workspace` and full `npm run check` pass. Core tests cover merge
+  symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
+  tombstone propagation into active queries, and atomic rejection of invalid
+  rows/empty active notes. Server test covers `POST /api/v1/sync` auth 401,
+  empty snapshot, task+note merge visible through ordinary reads, newer-wins/
+  older-ignored LWW, >128 KiB snapshot (400 tasks) accepted under the 4 MiB
+  route limit, and blank-title validation 400 while ordinary routes retain the
+  128 KiB limit. No UI/desktop/network dependency changes in phase 1; desktop
+  sync settings/client/auto-sync/offline queue are phase 2 and need the owner's
+  HTTP dependency/capability decision. Phase 1 did not rebuild the portable exe
+  (UI unchanged; running release PID 7372 remains on the M3.9 UI).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
@@ -225,7 +239,7 @@ will confirm it.
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Tabular/` containing
-  `Tabular.exe`, `README.txt`, and `Create Desktop Shortcut.cmd`; it also creates
+  `Tabular.exe`, `web/` PWA assets, `README.txt`, and `Create Desktop Shortcut.cmd`; it also creates
   `Desktop\Tabular.lnk` pointing at the folder. Drag the folder into an apps
   folder; if moved, run the included `.cmd` to refresh the shortcut. Data stays
   in `%APPDATA%\com.tabular.desktop\tabular.db`, so moving/updating the folder

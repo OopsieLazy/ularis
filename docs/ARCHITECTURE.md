@@ -1,9 +1,11 @@
 # Architecture
 
-> **Status:** Current through **M3.9 (built-in desktop Phone host + standalone
-> host script, 2026-12-20, ADR 0013)** on top of M3.8 click exports + printable
-> HTML year overview, unique-path HTTPS hosting support (ADR 0011), and Windows
-> portable folder packaging + embedded `web/` assets (ADR 0012), including M3.7
+> **Status:** Current through **M4 Sync phase 1 (shared full-snapshot merge
+> engine + authenticated `POST /api/v1/sync`, 2026-12-20, ADR 0014)** on top of
+> M3.9 built-in desktop Phone host + standalone host script (ADR 0013), M3.8
+> click exports + printable HTML year overview, unique-path HTTPS hosting
+> support (ADR 0011), and Windows portable folder packaging + embedded `web/`
+> assets (ADR 0012), including M3.7
 > day-specific scheduling + accessible schedule markers, M3.6 layout-state
 > persistence + custom desktop widget frame, M3.5 auto-fit Large heatmap +
 > Large/Compact toggle, M2.5 adaptive heat/per-task consistency, and Milestone 3
@@ -27,9 +29,9 @@
 > and click-to-export + printable year overview in
 > [`decisions/0010-task-day-export-and-year-overview.md`](decisions/0010-task-day-export-and-year-overview.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
-> (M4 sync, remaining M5 Linux/CI packaging, M6 hardening). M4's sync ADR is
-> now **0014** after ADRs 0009 scheduling, 0010 exports, 0011 unique-path
-> hosting, and 0012 portable Windows folder.
+> (M4 phase 2 desktop sync client/settings, remaining M5 Linux/CI packaging, M6
+> hardening). M4's sync ADR is **0014** (phase 1 core merge engine + server
+> endpoint implemented; desktop client/settings/auto-sync pending).
 
 ## 1. What we are building
 
@@ -107,10 +109,13 @@ Two ways to use Tabular, sharing one UI and one rulebook:
    confirmed this installable-PWA approach on 2026-12-18 (no native wrapper for
    v1).
 
-A desktop app and a server can later sync with each other (Milestone 4, elevated
-in priority by the owner on 2026-12-18) so the same history appears everywhere.
-Sync is an enhancement; the desktop never depends on it, and each side currently
-keeps its own SQLite database.
+A desktop app and a server sync through the shared full-snapshot merge engine
+(Milestone 4, elevated in priority by the owner on 2026-12-18; ADR 0014). Phase
+1 provides the deterministic symmetric merge in core and authenticated
+`POST /api/v1/sync`; desktop pairing/settings/network client/auto-sync is phase
+2. Sync is an enhancement; the desktop never depends on it, and until phase 2
+each shell keeps its own SQLite database (the desktop's built-in Phone host
+shares its local DB only while running).
 
 ## 3. Components
 
@@ -357,6 +362,7 @@ Everything that must behave identically on desktop and server lives here.
 | `domain::DaySummary` | One heatmap square: date, completed count, heat level |
 | `domain::DayNote` | One local date's note: `date`, `body`, UTC timestamps |
 | `domain::Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap` | Recurring task definition with `weekdays` ISO 1–7 + mask helpers, per-day scheduled/completed flags, consistency stats, year grid + routine |
+| `domain::{SyncTask, SyncNote, SyncRoutine, SyncSnapshot}` | M4 full-row sync wire types incl. `deleted_at` tombstones, canonical sorted ordering, camelCase JSON (ADR 0014) |
 | `heatmap` | Adaptive scoring `heat_scale(year_peak) = max(peak, 8)` and `heat_level_for(completed, year_peak)` → 0..4 |
 | `validation` | `validate_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
@@ -365,6 +371,7 @@ Everything that must behave identically on desktop and server lives here.
 | `storage::task_repo` | Task CRUD, soft delete/restore, toggle, yearly adaptive summaries |
 | `storage::day_note_repo` | `get_day_note`, `save_day_note` upsert + soft-delete clear/revive |
 | `storage::routine_repo` | Routine create/rename/archive/list, weekday-aware idempotent materialization, `list_day_tasks`, per-routine heatmaps/stats (scheduled-occurrence streaks) |
+| `storage::sync_repo` | M4 sync snapshot export (`export_sync_snapshot`) + deterministic symmetric LWW merge (`merge_sync_snapshot`, pure `merge_snapshots`), validation/normalization, atomic table replacement, cross-device routine-occurrence collapse |
 | `error::CoreError` | Typed errors: database, migration, schema, validation, not-found, corrupt data |
 
 Design rules:
@@ -416,20 +423,22 @@ Design rules:
 | --- | --- |
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
 | Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `TABULAR_AUTH_TOKEN` is set) |
-| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
+| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot), `/sync` POST (M4 full-snapshot merge); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `TABULAR_AUTH_TOKEN`, `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
-| Tests | 14 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines incl. weekday schedules, year export snapshot |
+| Tests | 15 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines incl. weekday schedules, year export snapshot, sync snapshot merge/auth/large-body/validation |
 
 Request handling order and middleware:
 
-1. `/api` is a nested router with `DefaultBodyLimit` 128 KiB, the
-   `reject_cross_origin` Origin/Host guard (cross-site browser requests get JSON
-   403 `forbidden`; no-Origin CLI clients allowed), and `require_auth` (public
-   `GET /api/v1/health`; every other API route requires `Authorization: Bearer
-   <token>` when a token is configured; failure counter rate-limits to 429 after
-   10 failures per 60 s window, reset on success). Unknown API paths return
-   JSON 404 `{code:"notFound",message:...}` so clients never parse HTML.
+1. `/api` is a nested router with `DefaultBodyLimit` 128 KiB on ordinary CRUD
+   routes (the M4 `POST /api/v1/sync` subrouter carries its own 4 MiB limit),
+   the `reject_cross_origin` Origin/Host guard (cross-site browser requests get
+   JSON 403 `forbidden`; no-Origin CLI clients allowed), and `require_auth`
+   (public `GET /api/v1/health`; every other API route requires
+   `Authorization: Bearer <token>` when a token is configured; failure counter
+   rate-limits to 429 after 10 failures per 60 s window, reset on success).
+   Unknown API paths return JSON 404 `{code:"notFound",message:...}` so clients
+   never parse HTML.
 2. Everything else is served from `TABULAR_WEB_DIR` by `ServeDir`.
 3. Missing files fall back to `index.html` with HTTP 200 so SPA routes survive
    refresh. `index.html`, `manifest.webmanifest`, `sw.js`, `offline.html`, and
@@ -806,11 +815,26 @@ worker need HTTPS or localhost; see `docs/hosting.md` for reverse proxy/VPN and
 ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 `?demo=1` in-memory demo (badged); production browser `/api/v1` fetch.
 
-### Milestone 4 — sync (proposed, not designed in detail yet)
+### Milestone 4 — sync (phase 1 implemented, ADR 0014; phase 2 desktop client next)
 
-- Both sides already store UUIDv7 IDs, UTC `updated_at`, and `deleted_at`.
-- A sync ADR must settle authentication/pairing, conflict resolution, cursors,
-  and whether the server is a dumb relay or owns state before code is written.
+- Both sides store UUIDv7 IDs, UTC `updated_at`, and `deleted_at`. Phase 1 adds
+  full-row sync wire types (`SyncTask`/`SyncNote`/`SyncRoutine`/`SyncSnapshot`
+  incl. tombstones), `export_sync_snapshot`/`merge_sync_snapshot` in core, and
+  authenticated `POST /api/v1/sync` (4 MiB route cap) returning the canonical
+  merged snapshot.
+- Conflict resolution is a deterministic symmetric last-write-wins union across
+  the union of both sides: total row order starts at `updated_at` (fixed field
+  tiebreak), incoming rows are validated/normalized first, tables are replaced
+  atomically in one transaction, same-id task tombstones win only when newer,
+  and active routine occurrences with the same `(routine_id, task_date)` but
+  different ids collapse to the greater row so the winner id propagates
+  symmetrically. Clock-skew caveat, unbounded tombstones, and 4 MiB snapshot cap
+  are documented in ADR 0014; no cursors/incremental protocol in v1.
+- Phase 2 (not built): desktop pairing/settings (server URL + token + device
+  name), Rust/network HTTP client + owner-approved dependency/capability
+  decision (Tauri currently has no network permission/plugin), manual "Sync
+  now" + optional auto-sync, clear status (synced/pending/offline/error) that
+  never blocks local logging, offline queue replay, and two-device runtime tests.
 - Local-first remains true: offline edits queue locally and reconcile later.
 
 ## 7. How to extend safely
@@ -837,7 +861,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.12; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done**; M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI remaining); M4 Sync next; M6 hardening/v1 | M4 Sync needs ADR 0014; remaining M5 Linux/CI; M6 |
+| Roadmap status | Approved v0.13; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync In progress** (phase 1 core merge engine + `/api/v1/sync` done 2026-12-20, phase 2 desktop client/settings/auto-sync next); M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI remaining); M6 hardening/v1 | M4 phase 2 needs owner transport/dependency decision; remaining M5 Linux/CI; M6 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
@@ -848,5 +872,5 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M4/M6 if profiling shows read contention |
-| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table with weekdays_mask/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR **0014** first |
+| Sync conflict policy | Implemented phase 1 (ADR 0014): full-snapshot deterministic symmetric LWW union across tasks/notes/routines incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap). Desktop pairing/settings/network client/auto-sync/offline queue not built yet | **Phase 1 done**; phase 2 desktop client needs owner HTTP dependency/capability decision; two-device runtime test pending |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

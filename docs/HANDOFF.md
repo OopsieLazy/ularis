@@ -4,15 +4,18 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-20 (M3.9 built-in desktop Phone host + standalone
-host script v0.12; owner-directed Phone/Tailscale request session)
+**Last updated:** 2026-12-20 (M4 Sync phase 1 merge engine + authenticated
+`/api/v1/sync` v0.13; "continue build" session on top of v0.12 Phone host)
 **Branch:** `main`
-**Current milestone:** **M3.9 Built-in desktop Phone host + standalone host
-script — Done (verified)** (owner-directed, ADR 0013), on top of **M3.8
-Click-to-export notes & printable year overview — Done** (ADR 0010), unique
-HTTPS path hosting (ADR 0011), **M5 Windows portable folder/Desktop shortcut +
-embedded `web/` assets — Done; M5 In progress** for Linux/CI/versioning
-(ADR 0012), M3.7 scheduling, M3.6 layout/frame, M3.5 sizing, M3 PWA, M2.5
+**Current milestone:** **M4 Sync (ADR 0014) — In progress** (phase 1 shared
+full-snapshot merge engine + authenticated `POST /api/v1/sync` done and verified
+2026-12-20; desktop pairing/settings/network client/manual+auto sync/offline
+queue/status UI and two-device runtime test are phase 2 next), on top of **M3.9
+Built-in desktop Phone host + standalone host script — Done** (ADR 0013), M3.8
+click exports + printable HTML year overview (ADR 0010), unique HTTPS path
+hosting (ADR 0011), **M5 Windows portable folder/Desktop shortcut + embedded
+`web/` assets — Done; M5 In progress** for Linux/CI/versioning (ADR 0012),
+M3.7 scheduling, M3.6 layout/frame, M3.5 sizing, M3 PWA, M2.5
 routines/adaptive heat, M0–M2.
 **Done milestones:** M0 Foundation, M1 Offline daily loop, M2 Notes/day
 detail/a11y, M2.5 Adaptive heat & routine consistency, M3 Hosted web/PWA, M3.5
@@ -20,31 +23,36 @@ Heatmap auto-fit & size toggle, M3.6 Layout persistence & custom desktop widget
 frame, M3.7 Day-specific scheduling & heatmap markers, M3.8 Click-to-export
 notes & printable year overview, M3.9 Built-in desktop Phone host + standalone
 host script; M5 Windows portable folder/Phone web assets done (Linux/CI
-remaining).
-**Next milestones:** **M4 Sync** (approved, not started — needs ADR **0014**;
-ADRs 0009 scheduling, 0010 exports, 0011 unique-path hosting, 0012 portable
-packaging, 0013 Phone host are used), remaining **M5 Linux `.deb`/AppImage + CI
-artifact builds/checksums/versioning**, **M6 hardening & v1** (budgets, audits,
-native mobile decision, license, tag). Owner-directed "build the rest" still
-not fully completed: sync + M6 remain.
+remaining). **M4 Sync phase 1 done (not full milestone done yet).**
+**Next milestones:** **M4 Sync phase 2** (desktop pairing settings + network
+HTTP client + manual/auto sync + offline status/queue; needs owner
+transport/dependency decision, see §5), remaining **M5 Linux `.deb`/AppImage +
+CI artifact builds/checksums/versioning**, **M6 hardening & v1** (budgets,
+audits, native mobile decision, license, tag). Owner-directed "build the rest"
+still not fully completed: M4 phase 2 + M6 remain.
 **Running app:** `release/Tabular/Tabular.exe` (final v0.12 release portable
 folder, M3.9 UI including desktop Phone button/dialog and `web/` PWA assets;
 embedded hashes `index-IRBrGYZk.css` / `index-CzglABQ_.js`; 12,646,912 bytes)
 launched from clean empty local DB at 1164 × 444 Large + panel open and left
 running for playtest (**PID 7372**; don't kill blindly in a later session).
-Desktop shortcut `%USERPROFILE%\Desktop\Tabular.lnk` points at the folder;
-another copy is `Create Desktop Shortcut.cmd` inside `release/Tabular/` for
-after moving the folder. Local DB path: `%APPDATA%\com.tabular.desktop\tabular.db`
-(schema v3); layout preference lives in WebView2 localStorage
-(`tabular.layout`), not the DB; Phone host token at
+M4 phase 1 changed only `crates/core` + `crates/server` (no UI/desktop changes),
+so this already-running release binary was not rebuilt; it still runs M3.9 UI
+and works against its local DB. Desktop shortcut `%USERPROFILE%\Desktop\Tabular.lnk`
+points at the folder; another copy is `Create Desktop Shortcut.cmd` inside
+`release/Tabular/` for after moving the folder. Local DB path:
+`%APPDATA%\com.tabular.desktop\tabular.db` (schema v3); layout preference lives
+in WebView2 localStorage (`tabular.layout`), not the DB; Phone host token at
 `%APPDATA%\com.tabular.desktop\phone-host-token.txt` (generated on first Phone
 click; deleted for clean final launch). `release/` is git-ignored.
-**Blocking questions for owner:** none for M3.9/v0.12; M4's sync ADR (**0014**)
-still needs owner input on topology/auth/conflict expectations before
-implementation (see §5). Owner playtest/Tailscale phone sign-off on the desktop
-Phone button/dialog, portable folder (`Tabular.exe` + `web/` kept together), and
-`npm run host:pwa` is requested. Actual Linux server DNS/TLS deploy remains
-remote ops using `deploy/` + `docs/hosting.md`.
+**Blocking questions for owner:** M4 phase 1 needs none. **M4 phase 2 needs the
+owner's desktop network HTTP client/dependency decision** before code (Tauri
+currently has no network permission/plugin; options: direct Rust `reqwest`
+dependency in the desktop crate via thin Tauri commands — recommended, keeps UI
+capability list unchanged/offline-friendly — vs adding the Tauri HTTP plugin,
+or another approved client; documented in §5/ADR 0014). Owner playtest/Tailscale
+phone sign-off on the desktop Phone button/dialog, portable folder (`Tabular.exe`
++ `web/` kept together), and `npm run host:pwa` is still requested. Actual Linux
+server DNS/TLS deploy remains remote ops using `deploy/` + `docs/hosting.md`.
 
 ---
 
@@ -81,9 +89,12 @@ remote ops using `deploy/` + `docs/hosting.md`.
 | `08d1f92` | `docs: record v0.9 brand cleanup and refresh screenshots, sizes, and handoff` |
 | M3.7 implementation + docs commits | Weekday routine scheduling (migration 0003/core/desktop/server/demo/UI), future one-off task date quick-add, accessible schedule heatmap markers/legend/tooltip/aria, 115 UI tests + 64 core + 5 desktop + 13 server + 3 doctests, real WebView2 runtime + refreshed screenshots, ADR 0009 (implemented), ADR 0010 (M3.8 export plan), roadmap v0.10, review, docs/handoff, final clean binary (PID 29192) left running |
 | v0.12 Phone host commit | M3.9 embedded desktop Phone server toggle + standalone host script: desktop depends on `tabular-server`/`axum`/`tokio`/uuid v4, thin `start_phone_host`/`stop_phone_host`/`get_phone_host_status` commands, persistent 64-hex token file, server auth always required, bind `0.0.0.0` ports 4173–4182, Tailscale/LAN URL detection, desktop-only Phone pill + accessible dialog with URLs/token/copy/Stop/Close, package script copies `web/` assets + README update, `npm run host:pwa` cross-platform build+host script, tests/desktop 6 + App Phone assertions, release portable rebuilt (12,646,912 bytes + web/), real Tailscale IP HTTP/CDP runtime + standalone script verification, refreshed desktop screenshots, clean release PID 7372 left running; docs ADR 0013/review/roadmap v0.12/M3.9/README/ARCH/UX/dev/hosting/skill/HANDOFF are in this same docs commit | **M3.9 Done; M4 Sync ADR 0014 + remaining M5/M6 pending** |
+| `727fd5b` | `feat(core): add sync snapshot merge engine for tasks, notes, and routines` (M4 phase 1, ADR 0014): sync wire types + export/merge snapshot engine, deterministic symmetric LWW union, validation/atomic replace, routine-occurrence collision handling, unit tests) |
+| `5511d67` | `feat(server): add authenticated POST /api/v1/sync snapshot merge endpoint` (M4 phase 1): sync subrouter 4 MiB body limit, Bearer-protected merge handler, integration test for auth/LWW/visibility/large snapshot/validation) |
+| M4 phase 1 docs commit | ADR 0014 (full-snapshot LWW merge engine + `/api/v1/sync`; phase 2 desktop client/settings/network dependency decision), senior review `2026-12-20-sync-engine-review.md`, roadmap v0.13/M4 In progress phase 1 done, README/ARCHITECTURE/development/verify-tabular skill/HANDOFF updates; no UI/desktop changes so release portable PID 7372 stays running unchanged | **M4 Sync In progress (phase 1 done); phase 2 desktop client/settings pending owner transport/dependency decision; remaining M5 Linux/CI + M6 pending** |
 | v0.11 implementation + docs commits | M3.8 exports (`features/export` builders/download, App task/day/year controls, core YearExport + `get_year_export`, desktop command, HTTP `GET /api/v1/export?year=`, demo/HTTP parity, 125 UI tests/12 files + 67 core + 6 desktop + 14 server + 3 doctests; actual Tauri download verified), unique `/tabular/` path support (Vite relative base, relative index/manifest/SW scope, `apiBaseForBaseUri`, `deploy/` templates, path-proxy runtime verified), `npm run package:windows` portable `release/Tabular` + README + shortcut `.cmd` + Desktop `Tabular.lnk` (release build/exe verified, final clean PID 7372), ADR 0010 updated + 0011/0012 + review + roadmap v0.11/M3.8 Done/M5 In progress + docs/skill/handoff + refreshed screenshots | **M3.8 Done; M5 In progress (Windows portable done); M4 Sync + M6 remaining (ADR 0014)** |
 
-### `tabular-core` (Rust) — working (62 unit tests + 3 doctests)
+### `tabular-core` (Rust) - working (70 unit tests + 3 doctests)
 
 - **Adaptive heat scale** (`crates/core/src/heatmap.rs`):
   `HEAT_BASELINE_PEAK = 8`, `heat_scale(year_peak) = max(peak, 8)`,
@@ -145,7 +156,7 @@ remote ops using `deploy/` + `docs/hosting.md`.
   `CorruptData`. SQLite bundled; migrations 0001 + 0002 + 0003 (schema v3);
   file-backed persistence tests for tasks, notes, routines.
 
-### `tabular-desktop` (Tauri 2) — working (5 unit tests)
+### `tabular-desktop` (Tauri 2) - working (6 unit tests)
 
 - **Frameless transparent rounded card widget (M3.6, ADR 0008 amended):**
   `tauri.conf.json` main window `decorations:false`, `transparent:true`,
@@ -396,7 +407,7 @@ remote ops using `deploy/` + `docs/hosting.md`.
   inline heatmap/stats/consistency/day logs, escaping/safe filenames, narrow
   core/backend year data method, no drag-out plugin/PDF dependency yet.
 
-### `tabular-server` (Axum) — working (14 integration tests)
+### `tabular-server` (Axum) - working (15 integration tests)
 
 - **State/DB:** `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`.
   Handlers call `with_db` → `tokio::task::spawn_blocking` acquires the std mutex
@@ -517,8 +528,8 @@ dates. Schema version is 3.
 | `npm run build:ui` | Pass; CSS 38.00 KB raw / **7.21 KB gzip**; JS 314.91 KB raw / **95.97 KB gzip**; HTML 0.99 KB raw / **0.50 KB gzip** (hashes `index-IRBrGYZk.css`, `index-CzglABQ_.js`; budgets 100 KB / 20 KB met; JS ~4.0 KB headroom remains, monitor tightly M4/M6) |
 | `cargo fmt --all --check` | Pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
-| `cargo test --workspace` | Pass: **67 core + 6 desktop + 14 server** unit tests, **3 core doctests** |
-| `npm run check` | Passed end-to-end after final M3.9/v0.12 code (UI → Rust: 125 UI tests, 67 core + 6 desktop + 14 server + 3 doctests, lint/typecheck/fmt/clippy clean). PowerShell pipes can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check"` if in doubt |
+| `cargo test --workspace` | Pass: **70 core + 6 desktop + 15 server** unit tests, **3 core doctests** (M4 phase 1: 3 new core merge/tombstone/validation tests + 1 new server sync endpoint test) |
+| `npm run check` | Passed end-to-end after final v0.13 M4 phase 1 code (UI → Rust: **125 UI tests/12 files**, **70 core + 6 desktop + 15 server + 3 doctests**, lint/typecheck/fmt/clippy clean; captured exit 0 via `cmd /c "npm run check"`). PowerShell pipelines can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check > log 2>&1"` if in doubt |
 | Tauri release portable build | `npm run package:windows` exit 0; embedded hashes `index-IRBrGYZk.css`, `index-CzglABQ_.js`; `release/Tabular/Tabular.exe` 12,646,912 bytes + README.txt + Create Desktop Shortcut.cmd; Desktop `Tabular.lnk` target/working dir verified; frameless config + five capability permissions validated |
 | M3.8 export/declarative check | Core `YearExport`/`get_year_export` tests + HTTP `/api/v1/export?year=2026` test (tasks+notes, no-store, invalid year 400); 125 UI tests incl. builders escaping/filenames/download, App task/day/year export clicks incl. note flush; real release Tauri CDP verified export buttons/footer fit Large 1164×444 (footer 754×34, year button x705..803, day export 26×26, 2 task exports, panel fits) and Compact 844×328, Tasks tab intact, zero console errors; actual Tauri task export download produced correct Markdown `tabular-task-2026-12-19-Exercise.md` (test file removed). |
 | Unique HTTPS path support | Vite production output relative `./assets` + relative manifest/favicon/icons, manifest `start_url/scope` `./`, scope-relative SW `tabular-shell-v2`, `apiBaseForBaseUri` tested; real prefix-stripping proxy at `http://127.0.0.1:4180/tabular/` + headless Edge: gate/app loaded, API worked, SW scope/controller `/tabular/`, offline cached shell shown, zero console errors; root hosted m3-visual green; `deploy/` Caddy/nginx templates + hosting docs. |
@@ -527,6 +538,7 @@ dates. Schema version is 3.
 | Real desktop render | Seeded throwaway local DB via server HTTP API (dynamic local date 2026-12-19: Exercise 83% 40/48, Read 10 pages 69% 20/29), launched final M3.7 binary, enumerated class `Tauri Window` / title `Tabular`, `PrintWindow(hwnd, hdc, 2)` captured Large 1164 × 444 and Compact 844 × 328; composited over neutral gradient with rounded 22 px clip → refreshed `docs/assets/today-panel.png`, `docs/assets/compact-heatmap.png`; seeded DB deleted afterwards |
 | Browser/PWA & server | Hosted m3-visual rerun on current built UI + real server seeded DB (m3-seed): token gate, adaptive levels 4/3/2/1, Tasks cards stats, 360 px mobile `docWidth=360` on both tabs with coarse pointer, service worker active/controls/offline unreachable shell/back online with scope-relative v2 SW; refreshed `token-gate.png`, `server-overview.png`, `tasks-consistency.png`, `phone-view.png`, `tasks-phone.png`. Full UI suite 125 tests incl. Root/HTTP/a11y/persistence/export; browser-mode App test confirms no desktop stage/window controls/drag attr/handles. Server has M3.8 year export route + optional weekdays; 14 server integration tests pass. Path-hosted proxy CDP check passed (see Unique HTTPS path row). |
 | M3.9 Phone host check | Release portable rebuilt 12,646,912 bytes + `web/` assets + README 2,126 bytes + shortcut cmd; Desktop `Tabular.lnk` target verified. Real Tauri CDP: Large 1164×444 Phone pill present/aria-pressed false (75 px, header fits, brand gap 347), Compact 844×328 header fits (actions x155..814 width 659, brand gap 27, docWidth 844); click Phone → modal "Phone access" shows URLs `http://100.117.108.127:4173/` (Tailscale), `http://192.168.2.56:4173/` (LAN), `http://127.0.0.1:4173/`, token 64 chars, pressed true, zero console errors. HTTP checks: health `authRequired=true`, unauth tasks 401, bearer token tasks 200, index 200 relative assets, manifest 200, Tailscale-IP health 200. Click Stop phone access → dialog closed/pressed false/error banner null, port unreachable. `npm run host:pwa` full build + release server host printed same URLs/token, auth tasks 200, stopped clean port closed. Desktop Large/Compact screenshots refreshed with Phone pill; final clean release PID 7372 left running from empty DB (token removed for clean first use). |
+| M4 Sync phase 1 check | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, full `npm run check` all pass — 70 core (+3 new) + 6 desktop + 15 server (+1 new) + 3 doctests, 125 UI/12 files unchanged. Core tests: merge symmetric/idempotent/LWW + equal-timestamp field tiebreak; routine occurrence same routine/day different ids collapses to newer completion and preserves weekdays; task+note tombstones propagate to active queries; blank title/active empty note rejected atomically leaving stored snapshot unchanged. Server test: `POST /api/v1/sync` 401 without Bearer, empty snapshot 200, task+note snapshot merged and note visible via ordinary `GET /api/v1/notes/2026-12-20`, newer edit wins and stale edit ignored, 400-task >128 KiB snapshot accepted under sync route 4 MiB limit, invalid blank title returns JSON 400 validation; existing oversized task route test still 413. No UI/desktop changes; no release rebuild needed (PID 7372 still running unchanged M3.9 UI). |
 | Owner playtest launch | Seeded screenshot DB deleted; final v0.12 release portable `release/Tabular/Tabular.exe` launched from clean empty local DB at 1164 × 444 Large/panel-open (**PID 7372**; 49 KB empty schema, phone token removed for clean first use) and **left running** (no demo badge; window title Tabular); Desktop `Tabular.lnk` points to it. |
 | CI on GitHub | **Not run** |
 
@@ -574,15 +586,25 @@ dates. Schema version is 3.
   M4/M6, prefer lean sync UI or revisit budget with owner); CSS **7.21 KB**
   gzip (≤ 20 KB); HTML 0.50 KB. M3.7 was 90.40/6.77. Any new dependency needs
   owner approval per ADR 0010.
+- **M4 phase 1 limits / phase 2 gaps:** full-snapshot LWW merge uses device
+  timestamps (significant clock skew can let an older edit win; deterministic
+  tiebreak only on equal timestamps, no manual conflict merge UI); tombstones
+  are kept forever (no purge policy); sync `POST /api/v1/sync` has a 4 MiB body
+  cap (413 above it) and full snapshots rewrite all rows in one transaction (fine
+  for personal scale, not cursors/incremental); desktop looks up no sync server
+  yet — no pairing/settings UI, no HTTP client/permission/plugin, no manual
+  "Sync now"/auto-sync/offline queue/status UI, no schema-version negotiation,
+  and no end-to-end two-device runtime test. Desktop and phone only converge by
+  sharing the built-in Phone host's local DB while it is running. Tauri has no
+  network permission today; adding a desktop HTTP client dependency/plugin needs
+  the owner's decision + ADR entry first.
 - **Previous gaps still open:** physical phone install-to-home-screen/real-device
   touch/PWA test; HTTPS reverse-proxy deployment on a real Linux host; Linux
   desktop/server runtime; CI on GitHub; native screen-reader session;
   `npm run dev:desktop` hot-reload flow; cold/warm startup + idle desktop memory
   + server RSS budgets (M6); password-manager/autofill behavior of token input;
-  sync (M4) not started — desktop and server keep separate DBs; M4's ADR is now
-  **0014** (after ADRs 0009 scheduling, 0010 exports, 0011 unique-path hosting,
-  0012 portable packaging); M4/M6 not completed in v0.11 despite "build the
-  rest" request.
+  M4 phase 2 desktop sync client/settings/auto-sync + remaining M5 Linux/CI and
+  M6 are not completed despite "build the rest" requests.
 - **Accepted M3.5 trade-offs remain:** Large square-cell auto-fit fills card
   width only (vertical whitespace remains at 420 px content height); phones
   below fitted minimum keep 10 px cells + internal horizontal scroll so
@@ -609,7 +631,10 @@ finishing code changes.
 ## 4. Owner decisions (status)
 
 1. **Roadmap M1–M6: APPROVED**; sync at M4. M0–M3 + owner-directed
-   M2.5/M3.5/M3.6 Done; M4 Sync next (approved, not started).
+   M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; **M4 Sync In progress** — phase 1 core
+   merge engine + authenticated `POST /api/v1/sync` implemented/verified
+   2026-12-20 (ADR 0014); phase 2 desktop pairing/settings/network client/
+   auto-sync/offline queue pending owner transport/dependency decision.
 2. **Owner-directed M2.5 (2026-12-18 prompt):** adaptive GitHub-like heat
    colour scaling + Tasks tab with per-task consistency heatmaps — requested
    directly ("Go"), implemented and verified (ADR 0004; roadmap v0.5 approval
@@ -680,51 +705,63 @@ finishing code changes.
    honored (`9495760` then `4b356d7`, baseline `4a4ed76`).
 10. **Git remote:** none configured; owner adds when ready to push.
 
-## 5. Next step — M4 Sync (ADR 0014) and remaining M5/M6
+## 5. Next step — M4 Sync phase 2 (ADR 0014) and remaining M5/M6
 
-Per v0.11, M3.8 exports, unique HTTPS path support (ADR 0011), and the Windows
-portable folder/shortcut (ADR 0012) are implemented and verified. **Remaining
-owner "build the rest" work:** M4 Sync, Linux M5 packaging/CI artifacts/
-versioning, M6 hardening/v1; also actual owner Linux server DNS/TLS deployment
-(remote ops) and visual playtest sign-off. Note bundle JS headroom is now only
-~4.0 KB gzip (95.97/100 KB) — keep sync/UI additions very lean or revisit
-budget with the owner first.
+**Current state:** M4 phase 1 is done and committed — ADR 0014, core
+`SyncTask`/`SyncNote`/`SyncRoutine`/`SyncSnapshot` + `export_sync_snapshot`/
+`merge_sync_snapshot` deterministic symmetric LWW engine, and authenticated
+`POST /api/v1/sync` (4 MiB route cap, JSON validation, integration tests). Phase
+1 added no UI/desktop dependencies or commands; `npm run check` passes with 125
+UI/12 files + 70 core + 6 desktop + 15 server + 3 doctests. **Remaining owner
+"build the rest" work:** M4 phase 2 desktop sync client/settings/auto-sync,
+Linux M5 packaging/CI artifacts/versioning, M6 hardening/v1; also actual owner
+Linux server DNS/TLS deployment (remote ops) and visual playtest sign-off. Bundle
+JS headroom is only ~4.0 KB gzip (95.97/100 KB) — keep sync UI additions very
+lean or revisit budget with the owner first.
 
-Per roadmap M4, **write sync ADR 0014 first and get owner agreement on conflict
-expectations before implementing** (ask focused questions if ambiguity changes
-data shape/UX/sync semantics). ADR numbers 0006 sizing, 0007 layout persistence,
-0008 desktop frame, 0009 scheduling, 0010 exports, 0011 unique-path hosting,
-0012 portable packaging are used.
+**M4 phase 2 is next and needs one owner decision before code:** how the desktop
+talks to the sync server. Tauri currently grants no network permission/plugin,
+and `deepseek.md` §2/§4 requires owner approval for a new runtime dependency/
+capability. Recommended option: add `reqwest` (already in the workspace lockfile
+as a transitive crate version 0.13.5, supports HTTPS/TLS, JSON) to the desktop
+Rust crate only and expose thin Tauri commands (`sync_now`/status/settings),
+keeping JS capabilities unchanged and the UI bundle lean; alternative is the
+Tauri HTTP plugin, or an owner-suggested client. Record the chosen client +
+pairing/credential model in ADR 0014 (extend its phase 2 section) before
+implementing. Then implement:
 
-1. **ADR 0014 — sync topology/auth/conflict policy:** server is authoritative or
-   merge peer? Per-device last-write-wins vs row versioning/field-level merge?
-   How are tombstones purged? Clock-skew assumptions and deterministic tiebreak?
-   Pairing/desktop credentials (reuse `TABULAR_AUTH_TOKEN` or per-device token?)
-   and transport (HTTPS/VPN; never public internet). Document limits honestly.
-   Note the UI bundle budget has ~4.0 KB gzip headroom left after M3.8 exports;
-   keep sync additions lean or revisit budget with the owner.
-2. **Server sync API:** authenticated push/pull with cursors, validation, idempotent
-   retries, transactional writes; must include tasks (incl. `routine_id`),
-   day_notes, and **routines** rows. Tombstones already exist; client-generated
-   UUIDv7 + UTC timestamps + soft deletes are in place. Decide whether sync
-   changes `updated_at` conflict rules and whether `archive`/materialization
-   stats stay derived per device from synced rows. Include `routines.weekdays_mask`
-  (schema v3) and task `task_date` future scheduling; verify sync schema
-  version handling.
-3. **Desktop pairing/sync client:** local-only settings surface for server URL +
-   token + device name; manual "Sync now" and optional automatic sync when
-   reachable + local changes; clear status (synced/pending/offline/error) that
-   never blocks local logging; offline queue/replay with idempotent server
-   writes. Keep desktop fully usable with server off/misconfigured. Remember
-   current UI is one shared React app and Tauri has no network permission/plugin
-   today — a new network capability/plugin requires owner decision + ADR per
-   `deepseek.md` §2/§4.
-4. **Tests:** simulated two-device create/edit/delete/conflict on tasks, notes,
-   routines; offline queue replay; auth failure; schema version mismatch; no
-   silent data loss in tested scenarios. Update `docs/hosting.md` sync/backup
-   notes, roadmap, handoff, review.
-5. **Do not start M5/M6 scope early** without owner approval; M4 is elevated
-   priority in the approved roadmap.
+1. **ADR 0014 phase 2 decision update:** chosen HTTP client dependency/feature
+   set (TLS roots), server URL/token/device-name storage location (local app-data
+   settings file or WebView localStorage; never in repo/bundle/logs), pairing
+   credentials (reuse the server `TABULAR_AUTH_TOKEN` / Phone host token for v1
+   or per-device tokens), transport guidance (HTTPS reverse proxy/Tailscale;
+   never expose publicly without token), schema-version check
+   (`SyncSnapshot` has no version field yet — decide whether to add one/mismatch
+   error), and offline queue approach. Keep ADR status accurate.
+2. **Desktop sync client + settings UI:** local-only sync settings surface for
+   server URL + token + device name; thin Tauri commands wrapping the approved
+   HTTP client (`POST {server}/api/v1/sync` with Bearer token, fetch merge
+   round-trip: export local snapshot → send → merge returned snapshot into local
+   DB via `merge_sync_snapshot`). Manual "Sync now" and automatic sync when local
+   changes exist and server reachable; clear status (synced/pending/offline/
+   error) that never blocks local task logging; offline queue/replay idempotent
+   via snapshot round-trip. Keep desktop fully usable with server off/
+   misconfigured. UI must stay under the 100 KB JS gzip budget (~4.0 KB left) and
+   still fit the compact 844×328 header/panel if adding any header control —
+   prefer putting sync controls inside an existing surface/settings dialog and
+   consider browser/PWA hiding/parity carefully.
+3. **Tests/verification:** simulated two-device create/edit/delete/conflict on
+   tasks, notes, routines through the real desktop sync client (or Tauri command
+   integration harness + HTTP server); offline queue replay; auth failure;
+   schema version mismatch; ensure no silent data loss in tested scenarios and
+   desktop remains usable with server off/misconfigured. Rebuild real desktop
+   release portable if UI changes, verify CDP/runtime, update
+   `docs/hosting.md` sync/backup notes, roadmap, handoff, review, screenshots if
+   UI changed. Confirm M4 exit criteria are met before marking M4 Done.
+4. **Remaining M5/M6:** after M4, Linux `.deb`/AppImage + CI artifact
+   builds/checksums/versioning, then M6 hardening/v1 (budgets, backup/import,
+   a11y/security audits, native mobile decision, license, tag). Do not start
+   M5/M6 scope early without owner approval unless explicitly directed.
 
 ## 6. Gotchas and conventions
 
@@ -906,7 +943,7 @@ data shape/UX/sync semantics). ADR numbers 0006 sizing, 0007 layout persistence,
   is **125 UI tests across 12 files** (heatmap 21, backend 13, httpBackend 10,
   heatmap component 13, layoutPreference 3, note hook 8, rollover 6,
   DesktopFrame 3, App 34, Root 5, axe 4, export builders 5); Rust tests
-  **67 core + 6 desktop + 14 server + 3 doctests**; build **95.97 KB gzip JS /
+  **70 core + 6 desktop + 15 server + 3 doctests**; build **95.97 KB gzip JS /
   7.21 KB gzip CSS / 0.50 KB gzip HTML** (`index-CzglABQ_.js`,
   `index-IRBrGYZk.css`); schema version 3.
 - **CSS/contrast:** `--faint` ≥ `#687a6e`; quick-add/note/gate inputs white for
@@ -980,3 +1017,5 @@ data shape/UX/sync semantics). ADR numbers 0006 sizing, 0007 layout persistence,
 | 2026-12-19 | Owner UI cleanup (roadmap v0.9): removed header tagline "Small wins, one square at a time." and `.brand-copy` wrapper/CSS; `<h1>Tabular</h1>` now sits directly in the `.brand` flex row vertically centered beside the logo mark; regression assertion in App shell test; docs/UX copy changed; `npm run check` passed (109 UI/11 files, 62 core + 5 desktop + 12 server + 3 doctests; build CSS 31.81 KB/6.38 gzip, JS 292.42 KB/88.82 gzip, HTML 0.99 KB/0.49 gzip; hashes `index-DGGfhQ54.css`/`index-BJtqnsGI.js`); Tauri debug build + real WebView2 CDP verified brand text "Tabular", no `<p>`, mark/title vertical center delta 0 px, header fits at Large 1164×444 (brand x30..128, actions x558..1134, gap 430) and Compact 844×328 (actions x238..814, gap 110), dragRegion deep, zero console errors; seeded PrintWindow desktop captures + hosted-server m3-visual refreshed all docs screenshots; seeded DB deleted; clean final binary launched from empty DB at 1164×444 (PID 27652) left running for owner playtest | **M3.6 Done + v0.9 brand cleanup**; M4 Sync next (ADR 0009); frame spans `4b356d7`+`b35e7b6`, revertible |
 | 2026-12-19 | Owner-directed M3.7 day-specific scheduling + heatmap markers (ADR 0009) and M3.8 export plan (ADR 0010): migration 0003 `routines.weekdays_mask` default 127 daily; `Routine.weekdays` ISO 1–7 + mask helpers/validation; `create_routine_with_weekdays`, weekday-aware materialization/archive/stats/streaks (scheduled occurrences, today grace when scheduled/open, previous scheduled date), existing daily create/API calls backward-compatible; desktop/server optional `weekdays` (no new commands/permissions/routes); demo/http parity; Tasks tab "Recurring tasks" + compact 7-button weekday picker + schedule labels + Routine badge; Today quick-add `Day` date row for future one-off tasks using existing `task_date` with polite status/min-today/only-today-list-insertion + future read-only detail; Overview schedule markers from routine day flags + live Today tasks (today counts), teal-blue corner dots with solid/half/hollow/faint shapes + tooltip/aria/legend/caption, `useRoutineData.refresh` on routine toggles; 115 UI tests/11 files (6 new), 64 core + 5 desktop + 13 server + 3 doctests; full `npm run check` + Tauri debug build pass (CSS 34.40 KB/6.77 gzip, JS 297.21 KB/90.40 gzip, HTML 0.99 KB/0.49 gzip; hashes `index-BWJUteHp.css`/`index-DrTvU3DY.js`); real WebView2 CDP verified Overview date row/panel fit/schedule marker aria/legend/Routine badge, Tasks heading/weekday picker fit, Compact 844×328 exact geometry, zero console errors; refreshed desktop PrintWindow + hosted m3-visual screenshots; ADR 0009 (implemented) + ADR 0010 (approved M3.8 next, sync ADR now 0011), roadmap v0.10/M3.7/M3.8, README/ARCHITECTURE/UX/development/skill/handoff, M3.7 review; seeded DB deleted; clean final binary launched from empty DB at 1164×444 (PID 29192) left running for owner playtest | **M3.7 Done; M3.8 exports approved next; M4 Sync ADR 0011 after**; owner playtest pending |
 | 2026-12-19 | v0.11 owner-directed "build the rest" chunk: M3.8 click exports (task/day Markdown + self-contained printable HTML year overview via pure `features/export` builders/download helper; core `YearExport`/`get_year_export` + desktop command + HTTP `/api/v1/export?year=` + demo parity; App task-row/day-header/footer buttons with note flush; real Tauri download verified); relative-base UI + scope-relative PWA/API support for unique HTTPS `/tabular/` path/subdomain (Vite base `./`, relative manifest/index/SW scope, `apiBaseForBaseUri`, `deploy/` Caddy/nginx templates + hosting guide; prefix-stripping proxy runtime verified); `npm run package:windows` portable release `release/Tabular/Tabular.exe` + README.txt + `Create Desktop Shortcut.cmd` + Desktop `Tabular.lnk` (release build + clean-DB launch + runtime CDP verified); 125 UI tests/12 files, 67 core + 6 desktop + 14 server + 3 doctests, full `npm run check` pass, JS 95.97 KB gzip / CSS 7.21 KB gzip / HTML 0.49 KB gzip (~4.0 KB JS headroom); ADR 0010 implemented + ADR 0011/0012 + review + roadmap v0.11/M3.8 Done/M5 In progress + README/ARCHITECTURE/UX/development/hosting/skill/handoff + refreshed screenshots; seeded DB removed; final clean release portable binary PID 7372 left running. **M4 Sync (ADR 0014), remaining M5 Linux/CI, M6 hardening/v1 still pending — "build the rest" not fully complete.** | **M3.8 Done; M5 In progress; M4 Sync + M6 remaining** |
+| 2026-12-20 | v0.12 owner-directed Phone/Tailscale chunk: M3.9 built-in desktop Phone host + standalone `npm run host:pwa` script (ADR 0013): embedded `tabular-server` router in Tauri, token file, ports 4173–4182 all interfaces, Tailscale/LAN URL detection, desktop-only Phone pill/dialog, `release/Tabular/web/` packaging, real Tailscale IP HTTP/CDP/standalone verification, 125 UI/12 files + 67 core + 6 desktop + 14 server + 3 doctests, refreshed screenshots, clean release PID 7372 left running. Commits `12ccdd6` (code) + `22e8aa4` (docs). | **M3.9 Done; M4 Sync ADR 0014 + remaining M5/M6 pending** |
+| 2026-12-20 | v0.13 owner "continue build" chunk — M4 Sync phase 1 (ADR 0014): core sync wire types + deterministic symmetric LWW snapshot export/merge engine (tombstones, validation/atomic replace, routine-occurrence collision collapse) committed `727fd5b`; authenticated `POST /api/v1/sync` with 4 MiB route cap + integration test committed `5511d67`; full `npm run check` passes (125 UI/12 files + 70 core + 6 desktop + 15 server + 3 doctests); docs ADR 0014/review/roadmap v0.13/README/ARCHITECTURE/development/skill/HANDOFF updated. No UI/desktop changes; PID 7372 release remains running unchanged. | **M4 Sync In progress (phase 1 done); phase 2 desktop client/settings needs owner transport/dependency decision; remaining M5 Linux/CI + M6 pending** |
