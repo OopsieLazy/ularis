@@ -1,4 +1,4 @@
-# Tag release pipeline for Tabular (M5).
+# Tag release pipeline for Ularis (M5).
 #
 # Triggered by pushing a version tag such as `v0.18.0` (or manually from the
 # Actions tab). It re-runs full checks, verifies the tag matches package.json,
@@ -108,13 +108,13 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:VERSION
-          $zip = "release/tabular-$version-windows-x64-portable.zip"
-          Compress-Archive -Path "release/Tabular" -DestinationPath $zip -Force
+          $zip = "release/ularis-$version-windows-x64-portable.zip"
+          Compress-Archive -Path "release/Ularis" -DestinationPath $zip -Force
           $installer = Get-ChildItem "target/release/bundle/nsis/*.exe" | Select-Object -First 1
           if (-not $installer) { throw "NSIS installer was not produced" }
-          $setup = "release/tabular-$version-windows-x64-setup.exe"
+          $setup = "release/ularis-$version-windows-x64-setup.exe"
           Copy-Item $installer.FullName $setup -Force
-          $files = @($zip, $setup, "release/Tabular/Tabular.exe")
+          $files = @($zip, $setup, "release/Ularis/Ularis.exe")
           $lines = foreach ($file in $files) {
             $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $(Split-Path $file -Leaf)"
@@ -127,8 +127,8 @@ jobs:
         with:
           name: windows-x64-${{ env.VERSION }}
           path: |
-            release/tabular-${{ env.VERSION }}-windows-x64-portable.zip
-            release/tabular-${{ env.VERSION }}-windows-x64-setup.exe
+            release/ularis-${{ env.VERSION }}-windows-x64-portable.zip
+            release/ularis-${{ env.VERSION }}-windows-x64-setup.exe
             release/SHA256SUMS-windows.txt
           if-no-files-found: error
 

@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn notes_persist_across_closing_and_reopening_a_database_file() {
         let path = std::env::temp_dir().join(format!(
-            "tabular-core-note-persistence-{}.db",
+            "ularis-core-note-persistence-{}.db",
             Uuid::now_v7()
         ));
         let date = day(2026, 12, 18);

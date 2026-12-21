@@ -19,9 +19,10 @@ import {
 import type { DayTag } from '../../data/types';
 import { downloadTextFile } from '../export/download';
 import {
-  TAG_BASE_URL_KEY,
   buildTagSheetHtml,
+  loadTagBaseUrl,
   parseTagScanInput,
+  saveTagBaseUrl,
 } from './tagSheet';
 
 export default function TagsDialog({
@@ -33,13 +34,7 @@ export default function TagsDialog({
 }) {
   const [tags, setTags] = useState<DayTag[] | null>(null);
   const [label, setLabel] = useState('');
-  const [baseUrl, setBaseUrl] = useState(() => {
-    try {
-      return window.localStorage.getItem(TAG_BASE_URL_KEY) ?? '';
-    } catch {
-      return '';
-    }
-  });
+  const [baseUrl, setBaseUrl] = useState(() => loadTagBaseUrl());
   const [scanValue, setScanValue] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -71,11 +66,7 @@ export default function TagsDialog({
 
   function updateBaseUrl(value: string) {
     setBaseUrl(value);
-    try {
-      window.localStorage.setItem(TAG_BASE_URL_KEY, value);
-    } catch {
-      // Saving the printable base URL is a convenience only.
-    }
+    saveTagBaseUrl(value);
   }
 
   function replaceTag(updated: DayTag) {
@@ -170,7 +161,7 @@ export default function TagsDialog({
       return;
     }
     if (!baseUrl.trim()) {
-      setError('Enter the Phone/tag URL base (for example https://apps.example.com/tabular/ or your Tailscale URL).');
+      setError('Enter the Phone/tag URL base (for example https://apps.example.com/ularis/ or your Tailscale URL).');
       return;
     }
     setBusy(true);
@@ -191,7 +182,7 @@ export default function TagsDialog({
         svgs[id] = svg;
       }
       downloadTextFile(
-        'tabular-day-tags.html',
+        'ularis-day-tags.html',
         buildTagSheetHtml(current, svgs),
         'text/html;charset=utf-8',
       );
@@ -278,7 +269,7 @@ export default function TagsDialog({
             type="url"
             value={baseUrl}
             onChange={(event) => updateBaseUrl(event.target.value)}
-            placeholder="Tag URL base, e.g. https://apps.example.com/tabular/"
+            placeholder="Tag URL base, e.g. https://apps.example.com/ularis/"
             autoComplete="off"
             spellCheck={false}
           />

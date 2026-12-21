@@ -73,9 +73,9 @@ describe('export builders', () => {
     expect(sanitizeFilenameSegment('', 'fallback')).toBe('fallback');
     expect(
       taskFilename(task({ title: 'A/B: "test"', taskDate: '2026-12-19' })),
-    ).toBe('tabular-task-2026-12-19-A-B-test.md');
-    expect(dayFilename('2026-12-19')).toBe('tabular-day-2026-12-19.md');
-    expect(yearFilename(2026)).toBe('tabular-2026-overview.html');
+    ).toBe('ularis-task-2026-12-19-A-B-test.md');
+    expect(dayFilename('2026-12-19')).toBe('ularis-day-2026-12-19.md');
+    expect(yearFilename(2026)).toBe('ularis-2026-overview.html');
   });
 
   it('builds Markdown for a task with notes preserved and empty notes marked', () => {
@@ -149,7 +149,7 @@ describe('export builders', () => {
       routineHeatmaps: [routineHeatmap()],
     });
     expect(html.startsWith('<!doctype html>')).toBe(true);
-    expect(html).toContain('Tabular — 2026 Year Overview');
+    expect(html).toContain('Ularis — 2026 Year Overview');
     expect(html).toContain('Generated December 19, 2026');
     expect(html).toContain('<svg class="year-heatmap"');
     expect(html).toContain('Exercise');

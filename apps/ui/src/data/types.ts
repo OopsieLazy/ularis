@@ -1,7 +1,7 @@
 /**
  * Data contracts shared by the UI and its backend adapters.
  *
- * These mirror the camelCase JSON produced by `tabular-core`:
+ * These mirror the camelCase JSON produced by `ularis-core`:
  * - `Task` matches `crates/core/src/domain/task.rs`
  * - `DaySummary` matches `crates/core/src/domain/day_summary.rs`
  *

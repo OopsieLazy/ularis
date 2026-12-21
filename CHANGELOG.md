@@ -1,22 +1,53 @@
 # Changelog
 
-All notable changes to Tabular are recorded here. The project uses pre-1.0
-semantic-style milestone versions (`0.x.0`); the single source of truth is the
-root `package.json`, verified against the other manifests by
-`npm run version:check`. Dates are local development dates (UTC offsets may
-differ on release).
+All notable changes to Ularis (formerly developed under the working name
+Tabular) are recorded here. The project uses pre-1.0 semantic-style milestone
+versions (`0.x.0`); the single source of truth is the root `package.json`,
+verified against the other manifests by `npm run version:check`. Dates are
+local development dates (UTC offsets may differ on release).
 
-## [Unreleased]
+## [0.19.0] - 2026-12-21
 
-### Planned
+### Changed
 
-- Public rename from working name "Tabular" to **Ularis** (derived from
-  Tabularis), including a staged refactor of packages/crates/binary, UI/PWA
-  brand strings, Tauri identifier/data migration decisions, release/CI/deploy
-  names, docs/screenshots, and the repository directory. Owner selected Ularis
-  on 2026-12-21; see `docs/name-research.md` (including derived candidates
-  Tularion/Ularisio/Ularion/Ularity) and `docs/rename-plan.md`. No rename has
-  been executed yet.
+- Public rename from working name Tabular to **Ularis** (derived from
+  Tabularis): UI/PWA titles/strings, desktop window title, npm workspaces
+  (`@ularis/ui`, `@ularis/desktop`), Cargo crates (`ularis-core`,
+  `ularis-server`, `ularis-desktop`), binaries (`Ularis.exe`/`Ularis`), portable
+  release folder/artifacts (`release/Ularis`), CI/release workflow names and
+  artifact filenames, deploy templates (`nginx-ularis.conf.example`), export/QR
+  download filenames (`ularis-task-*`, `ularis-day-*`, `ularis-<year>-overview`,
+  `ularis-day-tags.html`), docs, and skill (`verify-ularis`).
+- Tauri identifier is now `com.ularis.desktop`; portable shortcut helper creates
+  `Ularis.lnk`/`Create Desktop Shortcut.cmd`. Version metadata is bumped to
+  `0.19.0` across npm workspaces, Cargo workspace, Tauri config, lockfiles, and
+  this changelog.
+- Server environment variables/default DB are now `ULARIS_BIND`,
+  `ULARIS_DB_PATH`, `ULARIS_WEB_DIR`, `ULARIS_AUTH_TOKEN`, and `ularis.db`.
+
+### Added (rename compatibility / migration)
+
+- Desktop one-time safe migration: when the legacy working-name app-data folder
+  (`%APPDATA%\com.tabular.desktop` or
+  `~/.local/share/com.tabular.desktop`) contains `tabular.db` and the new
+  Ularis data folder has no `ularis.db`, the app copies the DB plus
+  `sync-settings.json` and `phone-host-token.txt` into
+  `%APPDATA%\com.ularis.desktop` (Unix `~/.local/share/com.ularis.desktop`)
+  without modifying or deleting the legacy folder; an existing new DB is never
+  overwritten.
+- Server reads legacy `TABULAR_*` env vars when the new `ULARIS_*` vars are
+  unset and, with no explicit DB path, keeps using an existing working-directory
+  `tabular.db` instead of silently creating a new `ularis.db` (explicit env path
+  always wins; legacy use logs a deprecation note). `npm run host:pwa` copies
+  legacy desktop DB/token/settings once and accepts legacy env vars.
+- UI localStorage keys renamed to `ularis.authToken`, `ularis.layout`, and
+  `ularis.tagBaseUrl`, with one-time read/migration from the former
+  `tabular.authToken`/`tabular.layout`/`tabular.tagBaseUrl` keys (covered by
+  unit tests).
+- Owner-selected name research and derived candidates recorded in
+  `docs/name-research.md`; staged rename/directory-refactor plan in
+  `docs/rename-plan.md` (Ularis derived from Tabularis; additional checked names
+  Tularion, Ularisio, Ularion, Ularity).
 
 ## [0.18.0] - 2026-12-20
 
@@ -32,14 +63,15 @@ differ on release).
 - CI tag release workflow (`.github/workflows/release.yml`) for verified
   Windows portable/installer and Linux `.deb`/AppImage artifacts with
   checksums, plus npm production dependency/RustSec audit job in CI.
-- Public name-availability research (`docs/name-research.md`): "Tabular" is in
-  use by multiple active software products, stores, and registries; rename
-  candidates and preliminary checks recorded for owner decision.
+- Public name-availability research (`docs/name-research.md`): the working name
+  "Tabular" was found in use by multiple active software products, stores, and
+  registries; rename candidates and preliminary checks were recorded for owner
+  decision (owner later selected Ularis in v0.19.0).
 
 ### Changed
 
 - Portable Windows README now shows the app version, updated hardware guidance,
-  and integrity instructions; `release/Tabular/SHA256SUMS.txt` lists SHA-256
+  and integrity instructions; `release/Ularis/SHA256SUMS.txt` lists SHA-256
   hashes for the executable and bundled PWA assets.
 
 ### Deferred

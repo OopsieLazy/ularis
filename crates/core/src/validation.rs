@@ -30,7 +30,7 @@ pub const DAY_NOTE_MAX_CHARS: usize = 10_000;
 /// the trimmed value is returned so callers store exactly what was validated.
 ///
 /// ```
-/// use tabular_core::validation::validate_title;
+/// use ularis_core::validation::validate_title;
 ///
 /// assert_eq!(validate_title("  Ship it  ").unwrap(), "Ship it");
 /// assert!(validate_title("   ").is_err());

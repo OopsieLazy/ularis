@@ -1,18 +1,18 @@
-# Example nginx HTTPS server block for a unique Tabular URL on a Linux server
+# Example nginx HTTPS server block for a unique Ularis URL on a Linux server
 # hosting multiple applications. Replace the server name, certificate paths,
-# and upstream port; run Tabular bound to loopback with TABULAR_AUTH_TOKEN set.
+# and upstream port; run Ularis bound to loopback with ULARIS_AUTH_TOKEN set.
 server {
     listen 443 ssl;
-    server_name tabular.example.com;
+    server_name ularis.example.com;
 
-    ssl_certificate     /etc/ssl/certs/tabular.example.com.crt;
-    ssl_certificate_key /etc/ssl/private/tabular.example.com.key;
+    ssl_certificate     /etc/ssl/certs/ularis.example.com.crt;
+    ssl_certificate_key /etc/ssl/private/ularis.example.com.key;
 
     add_header Strict-Transport-Security "max-age=31536000" always;
 
     location / {
         proxy_pass http://127.0.0.1:4173;
-        # Preserve the browser's Host so Tabular's same-origin guard passes
+        # Preserve the browser's Host so Ularis's same-origin guard passes
         # (do not add CORS headers).
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-Proto https;
@@ -20,13 +20,13 @@ server {
     }
 }
 
-# Alternative unique path on a shared host: proxy /tabular/ to the root of the
-# Tabular upstream (the trailing slash on proxy_pass strips the prefix).
+# Alternative unique path on a shared host: proxy /ularis/ to the root of the
+# Ularis upstream (the trailing slash on proxy_pass strips the prefix).
 # server {
 #     listen 443 ssl;
 #     server_name apps.example.com;
 #     add_header Strict-Transport-Security "max-age=31536000" always;
-#     location /tabular/ {
+#     location /ularis/ {
 #         proxy_pass http://127.0.0.1:4173/;
 #         proxy_set_header Host $http_host;
 #         proxy_set_header X-Forwarded-Proto https;

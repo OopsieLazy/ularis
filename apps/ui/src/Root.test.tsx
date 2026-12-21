@@ -107,7 +107,7 @@ describe('Root token gate', () => {
 
     render(<Root />);
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Could not reach the Tabular server',
+      'Could not reach the Ularis server',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByText('app-mounted')).toBeTruthy());

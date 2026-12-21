@@ -1,8 +1,8 @@
 {
-  "name": "@tabular/desktop",
-  "version": "0.18.0",
+  "name": "@ularis/desktop",
+  "version": "0.19.0",
   "private": true,
-  "description": "Tauri 2 desktop shell for Tabular (Windows and Linux).",
+  "description": "Tauri 2 desktop shell for Ularis (Windows and Linux).",
   "scripts": {
     "tauri": "tauri"
   },

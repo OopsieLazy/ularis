@@ -1,13 +1,14 @@
 /**
  * Hosted backend adapter: implements `TaskBackend` over the self-hosted
- * server's `/api/v1` JSON API (Axum + shared `tabular-core`).
+ * server's `/api/v1` JSON API (Axum + shared `ularis-core`).
  *
  * Transport details:
  * - All requests are same-origin `fetch` calls; no third-party origins.
  * - When the server requires authentication, the access token is stored in
- *   this browser's `localStorage` (`tabular.authToken`) and sent as
- *   `Authorization: Bearer <token>` on every API request. It never leaves this
- *   browser except to the Tabular server you entered it for.
+ *   this browser's `localStorage` (`ularis.authToken`) and sent as
+ *   `Authorization: Bearer <token>` on every API request. A legacy
+ *   `tabular.authToken` value is read/migrated once. It never leaves this
+ *   browser except to the Ularis server you entered it for.
  * - Server errors use the same `{ code, message }` shape as the desktop's
  *   `CommandError`, so `toBackendError` produces identical user-facing messages.
  * - `fetchServerAuthInfo` and `checkToken` are used by `Root.tsx`'s token gate
@@ -31,7 +32,7 @@ import type {
 
 /**
  * Resolve the same-origin API prefix relative to the document base so the app
- * works at `/` or at a unique reverse-proxy path such as `/tabular/`.
+ * works at `/` or at a unique reverse-proxy path such as `/ularis/`.
  */
 export function apiBaseForBaseUri(baseUri: string): string {
   const path = new URL('api/v1/', baseUri).pathname.replace(/\/+$/, '');
@@ -41,13 +42,29 @@ export function apiBaseForBaseUri(baseUri: string): string {
 const API_BASE = apiBaseForBaseUri(
   typeof document === 'undefined' ? 'http://localhost/' : document.baseURI,
 );
-const TOKEN_STORAGE_KEY = 'tabular.authToken';
+const TOKEN_STORAGE_KEY = 'ularis.authToken';
+/** Pre-v0.19 working-name key read/migrated once to `ularis.authToken`. */
+const LEGACY_TOKEN_STORAGE_KEY = 'tabular.authToken';
 
 /** Read the saved access token from this browser, or `null` when absent. */
 export function getStoredToken(): string | null {
   try {
-    const value = window.localStorage.getItem(TOKEN_STORAGE_KEY);
-    return value && value.trim() ? value : null;
+    const current = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (current && current.trim()) {
+      return current;
+    }
+    const legacy = window.localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY);
+    if (!legacy || !legacy.trim()) {
+      return null;
+    }
+    // Best-effort migration of the saved token from the former working-name key.
+    try {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, legacy.trim());
+      window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+    } catch {
+      // Still return the legacy token for this call.
+    }
+    return legacy.trim();
   } catch {
     // Storage can be disabled (private mode, hardened browser); treat as none.
     return null;
@@ -58,6 +75,7 @@ export function getStoredToken(): string | null {
 export function storeToken(token: string): void {
   try {
     window.localStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
   } catch {
     throw new BackendError(
       'storage',
@@ -70,6 +88,7 @@ export function storeToken(token: string): void {
 export function clearStoredToken(): void {
   try {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
   } catch {
     // Nothing to clear when storage is unavailable/disabled.
   }
@@ -90,13 +109,13 @@ export async function fetchServerAuthInfo(): Promise<ServerAuthInfo> {
   } catch {
     throw new BackendError(
       'network',
-      'Could not reach the Tabular server. Check that it is running, then try again.',
+      'Could not reach the Ularis server. Check that it is running, then try again.',
     );
   }
   if (!response.ok) {
     throw new BackendError(
       'network',
-      'The Tabular server answered unexpectedly. Check that it is running and up to date.',
+      'The Ularis server answered unexpectedly. Check that it is running and up to date.',
     );
   }
   let payload: { authRequired?: unknown };
@@ -105,7 +124,7 @@ export async function fetchServerAuthInfo(): Promise<ServerAuthInfo> {
   } catch {
     throw new BackendError(
       'network',
-      'The Tabular server answered unexpectedly. Check that it is running and up to date.',
+      'The Ularis server answered unexpectedly. Check that it is running and up to date.',
     );
   }
   return { authRequired: payload.authRequired === true };
@@ -125,7 +144,7 @@ export async function checkToken(token: string): Promise<boolean> {
   } catch {
     throw new BackendError(
       'network',
-      'Could not reach the Tabular server. Check that it is running, then try again.',
+      'Could not reach the Ularis server. Check that it is running, then try again.',
     );
   }
   return response.ok;
@@ -153,7 +172,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     throw new BackendError(
       'network',
-      'Could not reach the Tabular server. Your change was not saved. Check the connection and try again.',
+      'Could not reach the Ularis server. Your change was not saved. Check the connection and try again.',
     );
   }
 
@@ -181,7 +200,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw toBackendError(
       payload,
-      `The Tabular server could not complete that request (HTTP ${response.status}).`,
+      `The Ularis server could not complete that request (HTTP ${response.status}).`,
     );
   }
 

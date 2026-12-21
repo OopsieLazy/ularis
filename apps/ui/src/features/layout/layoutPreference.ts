@@ -13,7 +13,9 @@
 import type { HeatmapSize } from '../heatmap/heatmap';
 
 /** Keys are versionless today; unknown fields are ignored when parsing. */
-export const LAYOUT_STORAGE_KEY = 'tabular.layout';
+export const LAYOUT_STORAGE_KEY = 'ularis.layout';
+/** Pre-v0.19 working-name key read once and migrated to `ularis.layout`. */
+export const LEGACY_LAYOUT_STORAGE_KEY = 'tabular.layout';
 
 export interface LayoutPreference {
   heatmapSize: HeatmapSize;
@@ -62,9 +64,22 @@ export function parseLayoutPreference(raw: string | null): LayoutPreference {
 /** Read the saved layout, falling back to defaults if storage is unavailable. */
 export function loadLayoutPreference(): LayoutPreference {
   try {
-    return parseLayoutPreference(
-      window.localStorage.getItem(LAYOUT_STORAGE_KEY),
-    );
+    let raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (raw === null) {
+      const legacy = window.localStorage.getItem(LEGACY_LAYOUT_STORAGE_KEY);
+      if (legacy !== null) {
+        raw = legacy;
+        // Best-effort one-time migration; storage errors are ignored because
+        // layout memory is only a convenience.
+        try {
+          window.localStorage.setItem(LAYOUT_STORAGE_KEY, legacy);
+          window.localStorage.removeItem(LEGACY_LAYOUT_STORAGE_KEY);
+        } catch {
+          // Keep the in-memory fallback value even if migration cannot persist.
+        }
+      }
+    }
+    return parseLayoutPreference(raw);
   } catch {
     return { ...DEFAULT_LAYOUT_PREFERENCE };
   }

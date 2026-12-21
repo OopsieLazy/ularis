@@ -78,7 +78,7 @@ export default function Root() {
           setError(
             toUserMessage(
               infoError,
-              'Could not reach the Tabular server. Check that it is running, then try again.',
+              'Could not reach the Ularis server. Check that it is running, then try again.',
             ),
           );
           setState('unreachable');
@@ -115,7 +115,7 @@ export default function Root() {
       setError(
         toUserMessage(
           submitError,
-          'Could not reach the Tabular server. Check that it is running, then try again.',
+          'Could not reach the Ularis server. Check that it is running, then try again.',
         ),
       );
     } finally {
@@ -137,10 +137,10 @@ export default function Root() {
           <span data-level="3" />
           <span data-level="4" />
         </div>
-        <h1 id="gate-title">Tabular</h1>
+        <h1 id="gate-title">Ularis</h1>
 
         {state === 'checking' ? (
-          <p className="gate-copy">Connecting to your Tabular server…</p>
+          <p className="gate-copy">Connecting to your Ularis server…</p>
         ) : state === 'token' ? (
           <>
             <p className="gate-copy">
@@ -179,7 +179,7 @@ export default function Root() {
         ) : (
           <>
             <p className="gate-copy">
-              Tabular could not reach its server. Check that the server is
+              Ularis could not reach its server. Check that the server is
               running and that this device is on the same network or VPN.
             </p>
             <button

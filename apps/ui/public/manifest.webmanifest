@@ -1,6 +1,6 @@
 {
-  "name": "Tabular — daily consistency tracker",
-  "short_name": "Tabular",
+  "name": "Ularis — daily consistency tracker",
+  "short_name": "Ularis",
   "description": "A local-first daily task tracker built around a calm contribution heatmap, daily notes, and per-task consistency grids.",
   "id": "./",
   "start_url": "./",

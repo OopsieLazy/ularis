@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Verify every Tabular manifest uses the single version from root package.json.
+ * Verify every Ularis manifest uses the single version from root package.json.
  *
  *   npm run version:check
  *
@@ -100,6 +100,14 @@ if (lock) {
     'package-lock.json packages["apps/desktop"] version',
     lock.packages?.['apps/desktop']?.version,
   );
+  if (lock.name !== rootPackage.name) {
+    mismatches.push(`package-lock.json name: expected ${rootPackage.name}, found ${lock.name}`);
+  }
+  if (lock.packages?.['']?.name !== rootPackage.name) {
+    mismatches.push(
+      `package-lock.json packages[""] name: expected ${rootPackage.name}, found ${lock.packages?.['']?.name}`,
+    );
+  }
 }
 
 // A release version must have a matching changelog heading, e.g. `## [0.18.0]`.

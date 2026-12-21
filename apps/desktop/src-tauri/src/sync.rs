@@ -16,8 +16,8 @@ use std::time::Duration;
 use chrono::{SecondsFormat, Utc};
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
-use tabular_core::{Database, SyncSnapshot};
-use tabular_server::MIN_TOKEN_LENGTH;
+use ularis_core::{Database, SyncSnapshot};
+use ularis_server::MIN_TOKEN_LENGTH;
 
 use crate::{AppState, CommandError};
 
@@ -93,14 +93,14 @@ fn load_settings(data_dir: &Path) -> Result<Option<StoredSyncSettings>, CommandE
         return Ok(None);
     }
     let bytes = fs::read(&path).map_err(|error| {
-        eprintln!("[tabular] could not read sync settings: {error}");
+        eprintln!("[ularis] could not read sync settings: {error}");
         CommandError::new(
             "storage",
-            "Tabular could not read the sync settings on this PC.",
+            "Ularis could not read the sync settings on this PC.",
         )
     })?;
     let settings: StoredSyncSettings = serde_json::from_slice(&bytes).map_err(|error| {
-        eprintln!("[tabular] sync settings file is invalid: {error}");
+        eprintln!("[ularis] sync settings file is invalid: {error}");
         CommandError::new(
             "storage",
             "The sync settings file on this PC is invalid. Save the settings again to replace it.",
@@ -111,12 +111,12 @@ fn load_settings(data_dir: &Path) -> Result<Option<StoredSyncSettings>, CommandE
 
 fn save_settings(data_dir: &Path, settings: &StoredSyncSettings) -> Result<(), CommandError> {
     let bytes = serde_json::to_vec_pretty(settings).map_err(|error| {
-        eprintln!("[tabular] could not serialize sync settings: {error}");
+        eprintln!("[ularis] could not serialize sync settings: {error}");
         CommandError::storage()
     })?;
     let path = data_dir.join(SETTINGS_FILE);
     crate::write_private_file(&path, &bytes).map_err(|error| {
-        eprintln!("[tabular] could not write sync settings: {error}");
+        eprintln!("[ularis] could not write sync settings: {error}");
         CommandError::storage()
     })?;
     Ok(())
@@ -192,7 +192,7 @@ fn sync_endpoint(server_url: &str) -> Result<Url, CommandError> {
 /// Stable FNV-1a fingerprint over canonical snapshot JSON (rows already sorted).
 fn snapshot_fingerprint(snapshot: &SyncSnapshot) -> Result<String, CommandError> {
     let bytes = serde_json::to_vec(snapshot).map_err(|error| {
-        eprintln!("[tabular] could not fingerprint sync snapshot: {error}");
+        eprintln!("[ularis] could not fingerprint sync snapshot: {error}");
         CommandError::storage()
     })?;
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -334,7 +334,7 @@ pub async fn run_sync(
     {
         Ok(client) => client,
         Err(client_error) => {
-            eprintln!("[tabular] could not build sync HTTP client: {client_error}");
+            eprintln!("[ularis] could not build sync HTTP client: {client_error}");
             return Ok(error("Could not set up the sync connection.".to_owned()));
         }
     };
@@ -349,7 +349,7 @@ pub async fn run_sync(
         Ok(response) => response,
         Err(send_error) => {
             eprintln!(
-                "[tabular] sync request could not reach the server (timeout={}, connect={})",
+                "[ularis] sync request could not reach the server (timeout={}, connect={})",
                 send_error.is_timeout(),
                 send_error.is_connect()
             );
@@ -384,9 +384,9 @@ pub async fn run_sync(
     let merged: SyncSnapshot = match response.json().await {
         Ok(snapshot) => snapshot,
         Err(parse_error) => {
-            eprintln!("[tabular] sync response was not valid snapshot JSON: {parse_error}");
+            eprintln!("[ularis] sync response was not valid snapshot JSON: {parse_error}");
             return Ok(error(
-                "The sync server returned an unexpected response. Check that the URL points to Tabular."
+                "The sync server returned an unexpected response. Check that the URL points to Ularis."
                     .to_owned(),
             ));
         }
@@ -422,7 +422,7 @@ mod tests {
     use uuid::Uuid;
 
     fn temp_dir(label: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("tabular-sync-{label}-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("ularis-sync-{label}-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).expect("create temp dir");
         dir
     }
@@ -432,17 +432,17 @@ mod tests {
         let dir = temp_dir("settings");
         assert!(load_settings(&dir).expect("missing file").is_none());
         let (url, token, name) = validate_settings(
-            "  https://apps.example.com/tabular/ ",
+            "  https://apps.example.com/ularis/ ",
             "  0123456789abcdef  ",
             "  My PC  ",
         )
         .expect("valid settings");
-        assert_eq!(url, "https://apps.example.com/tabular");
+        assert_eq!(url, "https://apps.example.com/ularis");
         assert_eq!(token, "0123456789abcdef");
         assert_eq!(name, "My PC");
         assert_eq!(
             sync_endpoint(&url).expect("endpoint").as_str(),
-            "https://apps.example.com/tabular/api/v1/sync"
+            "https://apps.example.com/ularis/api/v1/sync"
         );
 
         assert_eq!(
@@ -500,10 +500,10 @@ mod tests {
         let token = "test-sync-token-0123456789";
         let server_db = Database::open(server_dir.join("server.db")).expect("server db");
         let server_state =
-            tabular_server::AppState::new(server_db, Some(token.to_owned())).expect("state");
+            ularis_server::AppState::new(server_db, Some(token.to_owned())).expect("state");
         // A path with a missing index simply falls back to normal 404 handling
         // for non-API requests; /api/v1/sync works independently.
-        let router = tabular_server::app(server_state, server_dir.join("web"));
+        let router = ularis_server::app(server_state, server_dir.join("web"));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind test server");

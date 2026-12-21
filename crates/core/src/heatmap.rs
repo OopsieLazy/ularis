@@ -48,7 +48,7 @@ pub const HEAT_BASELINE_PEAK: u32 = 8;
 /// [`HEAT_BASELINE_PEAK`].
 ///
 /// ```
-/// use tabular_core::heatmap::heat_scale;
+/// use ularis_core::heatmap::heat_scale;
 ///
 /// assert_eq!(heat_scale(0), 8);
 /// assert_eq!(heat_scale(6), 8);
@@ -69,7 +69,7 @@ pub const fn heat_scale(year_peak: u32) -> u32 {
 /// The peak day itself is always level 4 once `completed >= year_peak > 0`.
 ///
 /// ```
-/// use tabular_core::heatmap::heat_level_for;
+/// use ularis_core::heatmap::heat_level_for;
 ///
 /// // Low-volume floor behaves like the original fixed thresholds.
 /// assert_eq!(heat_level_for(0, 0), 0);

@@ -1,5 +1,5 @@
 /**
- * App — the compact Tabular shell (Milestone 2).
+ * App — the compact Ularis shell (Milestone 2).
  *
  * Layout (ADR 0002/0003): header with brand, year switcher, and Today-panel
  * toggle; below it the heatmap card (always visible, hero) and — when open —
@@ -1172,7 +1172,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       >
         <div className="brand">
           <BrandMark />
-          <h1>Tabular</h1>
+          <h1>Ularis</h1>
         </div>
 
         <div className="header-actions">
@@ -1586,9 +1586,9 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               </button>
             </div>
             <p className="phone-host-hint">
-              Keep Tabular open while using your phone. The server uses this
+              Keep Ularis open while using your phone. The server uses this
               PC’s local data and stops when you click Stop phone access or close
-              Tabular.
+              Ularis.
             </p>
             <div className="phone-host-actions">
               <button
@@ -1679,7 +1679,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               </button>
             </header>
             <p className="phone-host-copy">
-              Sync this desktop with your Tabular server. Local changes are saved
+              Sync this desktop with your Ularis server. Local changes are saved
               first; the server merges changes last-write-wins.
             </p>
             <p className="sync-status" role="status" aria-live="polite">
@@ -1712,7 +1712,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                 type="url"
                 value={syncServerUrl}
                 onChange={(event) => setSyncServerUrl(event.target.value)}
-                placeholder="https://apps.example.com/tabular/"
+                placeholder="https://apps.example.com/ularis/"
                 autoComplete="off"
                 spellCheck={false}
                 autoFocus

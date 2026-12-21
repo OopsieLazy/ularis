@@ -199,7 +199,7 @@ function scheduledDaysBetween(
   return count;
 }
 
-/** Create an empty, in-memory Tabular backend. */
+/** Create an empty, in-memory Ularis backend. */
 export function createDemoBackend(): TaskBackend {
   const tasks = new Map<string, Task>();
   const deletedIds = new Set<string>();

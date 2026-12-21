@@ -1,6 +1,6 @@
 //! Shared SQLite text encoding for storage repositories.
 //!
-//! SQLite has no dedicated date/time type, so Tabular stores:
+//! SQLite has no dedicated date/time type, so Ularis stores:
 //! - **calendar days** (`task_date`, `day_notes.date`) as `YYYY-MM-DD` text;
 //! - **instants** (`*_at`) as UTC RFC 3339 text with millisecond precision and
 //!   a trailing `Z`, e.g. `2026-12-18T08:00:00.000Z`.

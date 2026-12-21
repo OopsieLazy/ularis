@@ -62,8 +62,8 @@ mod tests {
     fn tag_url_normalizes_bases_and_rejects_unsafe_forms() {
         let id = Uuid::now_v7().to_string();
         assert_eq!(
-            build_tag_url("  https://apps.example.com/tabular/ ", &id).expect("path base"),
-            format!("https://apps.example.com/tabular/?tag={id}")
+            build_tag_url("  https://apps.example.com/ularis/ ", &id).expect("path base"),
+            format!("https://apps.example.com/ularis/?tag={id}")
         );
         assert_eq!(
             build_tag_url("http://100.117.108.127:4173/", &id).expect("tailscale base"),
@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn qr_svg_is_generated_locally() {
         let id = Uuid::now_v7().to_string();
-        let svg = render_qr_svg(&id, "https://apps.example.com/tabular/").expect("qr svg");
+        let svg = render_qr_svg(&id, "https://apps.example.com/ularis/").expect("qr svg");
         assert!(svg.contains("<svg"));
         assert!(svg.contains("viewBox"));
         assert!(

@@ -38,7 +38,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   try {
     return await invoke<T>(command, args);
   } catch (error) {
-    throw toBackendError(error, 'Tabular could not complete that action. Please try again.');
+    throw toBackendError(error, 'Ularis could not complete that action. Please try again.');
   }
 }
 

@@ -20,7 +20,7 @@ use super::migrations::migrate;
 /// are implemented on `Database` so callers never run SQL themselves.
 pub struct Database {
     /// `pub(super)` lets sibling storage modules reuse the connection without
-    /// exposing it outside `tabular-core`.
+    /// exposing it outside `ularis-core`.
     pub(super) conn: Connection,
 }
 

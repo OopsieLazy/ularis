@@ -1,4 +1,4 @@
-//! Typed errors for `tabular-core`.
+//! Typed errors for `ularis-core`.
 //!
 //! Shells (Tauri commands or HTTP handlers) translate these errors into their
 //! own transport format. Nothing in the core panics on bad user input or I/O.

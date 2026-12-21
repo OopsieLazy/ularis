@@ -1,17 +1,17 @@
-//! # tabular-server
+//! # ularis-server
 //!
-//! Self-hosted Tabular host: a small Axum server that serves the shared React
+//! Self-hosted Ularis host: a small Axum server that serves the shared React
 //! UI (`apps/ui/dist`, including PWA assets) and the `/api/v1/*` JSON API backed
-//! by `tabular-core`. The desktop app and this server use the same core crate,
+//! by `ularis-core`. The desktop app and this server use the same core crate,
 //! so validation, timestamps, note clearing, routine materialisation, and
 //! consistency stats behave identically everywhere.
 //!
 //! ## Architecture (ADR 0004)
 //! - **One database behind a mutex**: `AppState { db: Arc<Mutex<Database>> }`.
-//!   A personal Tabular server has tiny traffic; serialising short SQLite calls
+//!   A personal Ularis server has tiny traffic; serialising short SQLite calls
 //!   keeps transactions simple and avoids a second connection-management layer.
 //!   DB work runs on `spawn_blocking` so the async runtime is never blocked.
-//! - **Auth**: set `TABULAR_AUTH_TOKEN` (â‰¥ 16 characters). When set, every
+//! - **Auth**: set `ULARIS_AUTH_TOKEN` (â‰¥ 16 characters). When set, every
 //!   `/api/v1/*` route except `GET /api/v1/health` requires
 //!   `Authorization: Bearer <token>`; comparisons are constant-time. Repeated
 //!   failures are rate-limited (10 per 60 s window â†’ HTTP 429). Without a token,
@@ -43,11 +43,11 @@ use chrono::NaiveDate;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tabular_core::{
+use tower_http::services::{ServeDir, ServeFile};
+use ularis_core::{
     CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, SyncSnapshot, Task,
     YearExport,
 };
-use tower_http::services::{ServeDir, ServeFile};
 use uuid::Uuid;
 
 /// Maximum accepted JSON body size. Large enough for a maximal 10,000-character
@@ -91,7 +91,7 @@ impl AuthState {
                 let trimmed = raw.trim();
                 if trimmed.chars().count() < MIN_TOKEN_LENGTH {
                     return Err(format!(
-                        "TABULAR_AUTH_TOKEN must be at least {MIN_TOKEN_LENGTH} characters long."
+                        "ULARIS_AUTH_TOKEN must be at least {MIN_TOKEN_LENGTH} characters long."
                     ));
                 }
                 Some(Arc::from(trimmed))
@@ -244,14 +244,14 @@ impl From<CoreError> for ApiError {
             | CoreError::Migration { .. }
             | CoreError::UnsupportedSchema { .. }
             | CoreError::CorruptData(_) => {
-                eprintln!("[tabular-server] storage error: {error}");
+                eprintln!("[ularis-server] storage error: {error}");
                 ApiError::internal()
             }
         }
     }
 }
 
-/// `Json<T>` extractor whose rejections use Tabular's JSON error shape.
+/// `Json<T>` extractor whose rejections use Ularis's JSON error shape.
 struct ApiJson<T>(T);
 
 impl<S, T> FromRequest<S> for ApiJson<T>
@@ -290,7 +290,7 @@ where
     }
 }
 
-/// `Query<T>` extractor whose rejections use Tabular's JSON error shape.
+/// `Query<T>` extractor whose rejections use Ularis's JSON error shape.
 struct ApiQuery<T>(T);
 
 impl<S, T> FromRequestParts<S> for ApiQuery<T>
@@ -347,14 +347,14 @@ where
     tokio::task::spawn_blocking(move || {
         let mut guard = db.lock().map_err(|poisoned| {
             drop(poisoned);
-            eprintln!("[tabular-server] database lock was poisoned by an earlier panic");
+            eprintln!("[ularis-server] database lock was poisoned by an earlier panic");
             ApiError::internal()
         })?;
         action(&mut guard).map_err(ApiError::from)
     })
     .await
     .map_err(|join_error| {
-        eprintln!("[tabular-server] database task failed: {join_error}");
+        eprintln!("[ularis-server] database task failed: {join_error}");
         ApiError::internal()
     })?
 }
@@ -440,7 +440,7 @@ async fn reject_cross_origin(request: Request, next: Next) -> Response {
             return ApiError::new(
                 StatusCode::FORBIDDEN,
                 "forbidden",
-                "Cross-origin requests are not allowed. Open the Tabular UI from this server's address.",
+                "Cross-origin requests are not allowed. Open the Ularis UI from this server's address.",
             )
             .into_response();
         }
@@ -603,7 +603,7 @@ struct UpdateDayTagBody {
 async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
     Json(HealthResponse {
         status: "ok",
-        service: "tabular-server",
+        service: "ularis-server",
         version: env!("CARGO_PKG_VERSION"),
         auth_required: state.auth.required(),
     })
@@ -976,7 +976,7 @@ mod tests {
         let (status, _, body) = send(&router, Method::GET, "/api/v1/health", None, None).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["status"], "ok");
-        assert_eq!(body["service"], "tabular-server");
+        assert_eq!(body["service"], "ularis-server");
         assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(body["authRequired"], false);
 
@@ -998,12 +998,12 @@ mod tests {
     #[tokio::test]
     async fn serves_the_spa_index_with_security_headers() {
         let web_dir =
-            std::env::temp_dir().join(format!("tabular-server-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("ularis-server-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&web_dir);
         std::fs::create_dir_all(&web_dir).expect("create temp web dir");
         std::fs::write(
             web_dir.join("index.html"),
-            "<!doctype html><title>Tabular test shell</title>",
+            "<!doctype html><title>Ularis test shell</title>",
         )
         .expect("write temp index");
 
@@ -1015,7 +1015,7 @@ mod tests {
         assert!(body
             .as_str()
             .unwrap_or_default()
-            .contains("Tabular test shell"));
+            .contains("Ularis test shell"));
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
         assert_eq!(headers[header::REFERRER_POLICY], "no-referrer");
         assert_eq!(headers[header::X_FRAME_OPTIONS], "DENY");

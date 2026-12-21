@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_LAYOUT_PREFERENCE,
   LAYOUT_STORAGE_KEY,
+  LEGACY_LAYOUT_STORAGE_KEY,
   loadLayoutPreference,
   parseLayoutPreference,
   saveLayoutPreference,
@@ -9,6 +10,7 @@ import {
 
 afterEach(() => {
   window.localStorage.removeItem(LAYOUT_STORAGE_KEY);
+  window.localStorage.removeItem(LEGACY_LAYOUT_STORAGE_KEY);
   vi.restoreAllMocks();
 });
 
@@ -41,6 +43,18 @@ describe('layout preference persistence', () => {
       heatmapSize: 'large',
       panelOpen: false,
     });
+  });
+
+  it('reads and migrates the legacy working-name localStorage key', () => {
+    window.localStorage.setItem(
+      LEGACY_LAYOUT_STORAGE_KEY,
+      '{"heatmapSize":"compact","panelOpen":false}',
+    );
+    expect(loadLayoutPreference()).toEqual({ heatmapSize: 'compact', panelOpen: false });
+    expect(window.localStorage.getItem(LAYOUT_STORAGE_KEY)).toBe(
+      '{"heatmapSize":"compact","panelOpen":false}',
+    );
+    expect(window.localStorage.getItem(LEGACY_LAYOUT_STORAGE_KEY)).toBeNull();
   });
 
   it('falls back to defaults and stays quiet when localStorage is blocked', () => {

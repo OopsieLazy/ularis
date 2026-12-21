@@ -1,6 +1,6 @@
 {
-  "name": "tabular",
-  "version": "0.18.0",
+  "name": "ularis",
+  "version": "0.19.0",
   "private": true,
   "description": "A local-first, contribution-heatmap daily task tracker.",
   "workspaces": [
@@ -8,24 +8,24 @@
     "apps/desktop"
   ],
   "scripts": {
-    "dev:ui": "npm run dev --workspace @tabular/ui",
-    "dev:desktop": "npm run tauri --workspace @tabular/desktop -- dev",
-    "preview:ui": "npm run preview --workspace @tabular/ui",
-    "build:ui": "npm run build --workspace @tabular/ui",
-    "build:desktop": "npm run tauri --workspace @tabular/desktop -- build",
+    "dev:ui": "npm run dev --workspace @ularis/ui",
+    "dev:desktop": "npm run tauri --workspace @ularis/desktop -- dev",
+    "preview:ui": "npm run preview --workspace @ularis/ui",
+    "build:ui": "npm run build --workspace @ularis/ui",
+    "build:desktop": "npm run tauri --workspace @ularis/desktop -- build",
     "package:windows": "node scripts/package-windows-portable.mjs",
-    "package:windows:installer": "npm run tauri --workspace @tabular/desktop -- build --bundles nsis",
-    "package:linux": "npm run tauri --workspace @tabular/desktop -- build --bundles deb,appimage",
+    "package:windows:installer": "npm run tauri --workspace @ularis/desktop -- build --bundles nsis",
+    "package:linux": "npm run tauri --workspace @ularis/desktop -- build --bundles deb,appimage",
     "host:pwa": "node scripts/host-pwa.mjs",
     "version:check": "node scripts/check-version.mjs",
-    "lint": "npm run lint --workspace @tabular/ui",
-    "typecheck": "npm run typecheck --workspace @tabular/ui",
-    "test:ui": "npm run test --workspace @tabular/ui",
+    "lint": "npm run lint --workspace @ularis/ui",
+    "typecheck": "npm run typecheck --workspace @ularis/ui",
+    "test:ui": "npm run test --workspace @ularis/ui",
     "check:ui": "npm run lint && npm run typecheck && npm run test:ui && npm run build:ui",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
     "check": "npm run version:check && npm run check:ui && npm run check:rust",
-    "server": "cargo run -p tabular-server",
-    "server:release": "cargo run --release -p tabular-server"
+    "server": "cargo run -p ularis-server",
+    "server:release": "cargo run --release -p ularis-server"
   },
   "engines": {
     "node": ">=20.19.0"

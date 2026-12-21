@@ -83,7 +83,7 @@ describe('useDayNote', () => {
       async saveDayNote(date, body) {
         if (shouldFail) {
           shouldFail = false;
-          throw new BackendError('storage', 'Tabular could not save that change.');
+          throw new BackendError('storage', 'Ularis could not save that change.');
         }
         return base.saveDayNote(date, body);
       },

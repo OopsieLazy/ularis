@@ -1,9 +1,9 @@
 /*
- * Tabular PWA service worker (app-shell caching + offline fallback).
+ * Ularis PWA service worker (app-shell caching + offline fallback).
  *
  * Scope-relative: URLs are resolved from `self.registration.scope`, so the same
  * build works at the origin root (https://host/) or a unique path behind a
- * reverse proxy (https://host/tabular/) without colliding with other apps.
+ * reverse proxy (https://host/ularis/) without colliding with other apps.
  *
  * Strategy:
  * - Never touch non-GET requests or the app's `api/` prefix; task/note data is
@@ -20,7 +20,7 @@
  * When shipping a breaking shell change, bump SHELL_CACHE so `activate` removes
  * the previous cache.
  */
-const SHELL_CACHE = 'tabular-shell-v2';
+const SHELL_CACHE = 'ularis-shell-v2';
 const scopeUrl = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, scopeUrl).href;
 const SHELL_ASSETS = [

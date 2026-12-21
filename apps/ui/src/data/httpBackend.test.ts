@@ -113,6 +113,15 @@ describe('httpBackend task, note, and routine mapping', () => {
     expect(getStoredToken()).toBeNull();
   });
 
+  it('reads and migrates a legacy working-name saved token', () => {
+    window.localStorage.setItem('tabular.authToken', 'legacy-token');
+    expect(getStoredToken()).toBe('legacy-token');
+    expect(window.localStorage.getItem('ularis.authToken')).toBe('legacy-token');
+    expect(window.localStorage.getItem('tabular.authToken')).toBeNull();
+    clearStoredToken();
+    expect(getStoredToken()).toBeNull();
+  });
+
   it('maps task mutations to REST methods, paths, and JSON bodies', async () => {
     const backend = createHttpBackend();
     storeToken('valid-token');
@@ -238,11 +247,11 @@ describe('httpBackend task, note, and routine mapping', () => {
 describe('httpBackend base path resolution', () => {
   it('keeps /api/v1 at the origin root and supports a unique subpath deployment', () => {
     expect(apiBaseForBaseUri('http://localhost:3000/')).toBe('/api/v1');
-    expect(apiBaseForBaseUri('https://apps.example.com/tabular/')).toBe(
-      '/tabular/api/v1',
+    expect(apiBaseForBaseUri('https://apps.example.com/ularis/')).toBe(
+      '/ularis/api/v1',
     );
-    expect(apiBaseForBaseUri('https://host:8443/apps/tabular/index.html')).toBe(
-      '/apps/tabular/api/v1',
+    expect(apiBaseForBaseUri('https://host:8443/apps/ularis/index.html')).toBe(
+      '/apps/ularis/api/v1',
     );
   });
 });
@@ -310,11 +319,11 @@ describe('httpBackend error normalisation', () => {
     const error = await backend.listTasks(DATE).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(BackendError);
     expect((error as BackendError).code).toBe('network');
-    expect((error as BackendError).message).toContain('Could not reach the Tabular server');
+    expect((error as BackendError).message).toContain('Could not reach the Ularis server');
 
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const gateError = await fetchServerAuthInfo().catch((caught: unknown) => caught);
     expect(gateError).toBeInstanceOf(BackendError);
-    expect((gateError as BackendError).message).toContain('Could not reach the Tabular server');
+    expect((gateError as BackendError).message).toContain('Could not reach the Ularis server');
   });
 });

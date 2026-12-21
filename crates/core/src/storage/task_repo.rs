@@ -835,7 +835,7 @@ mod tests {
     fn tasks_survive_closing_and_reopening_a_database_file() {
         // A real file (unlike in-memory) proves persistence across app restarts.
         let path =
-            std::env::temp_dir().join(format!("tabular-core-persistence-{}.db", Uuid::now_v7()));
+            std::env::temp_dir().join(format!("ularis-core-persistence-{}.db", Uuid::now_v7()));
         let date = day(2026, 12, 18);
 
         let (task_id, created_at) = {

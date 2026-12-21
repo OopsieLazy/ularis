@@ -1,13 +1,13 @@
-//! Entry point for the self-hosted Tabular server.
+//! Entry point for the self-hosted Ularis server.
 //!
 //! Configuration comes from environment variables (no CLI parser needed):
-//! - `TABULAR_BIND`       address to listen on (default `127.0.0.1:4173`)
-//! - `TABULAR_DB_PATH`    SQLite file to open/create (default `tabular.db`)
-//! - `TABULAR_WEB_DIR`    folder with the built UI/PWA (default `apps/ui/dist`)
-//! - `TABULAR_AUTH_TOKEN` optional access token (≥ 16 chars after trimming),
+//! - `ULARIS_BIND`       address to listen on (default `127.0.0.1:4173`)
+//! - `ULARIS_DB_PATH`    SQLite file to open/create (default `ularis.db`)
+//! - `ULARIS_WEB_DIR`    folder with the built UI/PWA (default `apps/ui/dist`)
+//! - `ULARIS_AUTH_TOKEN` optional access token (≥ 16 chars after trimming),
 //!   **required** when binding to a non-loopback address. When set,
 //!   `/api/v1/*` (except `/health`) requires `Authorization: Bearer <token>`.
-//! - `RUST_LOG` optional log filter, e.g. `tabular_server=debug`
+//! - `RUST_LOG` optional log filter, e.g. `ularis_server=debug`
 //!
 //! Safety rule: the server refuses to start on a non-loopback address unless an
 //! access token is configured. Binding to `127.0.0.1` stays frictionless for
@@ -16,21 +16,40 @@
 
 use std::{env, net::SocketAddr, path::PathBuf};
 
-use tabular_core::Database;
-use tabular_server::{app, AppState};
 use tracing_subscriber::EnvFilter;
+use ularis_core::Database;
+use ularis_server::{app, AppState};
 
-/// Read an environment variable, falling back to a default when unset or blank.
-fn env_or(name: &str, default: &str) -> String {
-    env::var(name)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| default.to_owned())
+/// Read a non-blank environment variable, if set.
+fn env_lookup(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|value| !value.trim().is_empty())
+}
+
+/// Pick the primary env var, then the legacy working-name env var, then a
+/// default. The bool reports whether the legacy variable supplied the value so
+/// callers can print a one-line deprecation note.
+fn pick_env<F: Fn(&str) -> Option<String>>(
+    lookup: &F,
+    name: &str,
+    legacy_name: &str,
+    default: &str,
+) -> (String, bool) {
+    if let Some(value) = lookup(name) {
+        (value, false)
+    } else if let Some(value) = lookup(legacy_name) {
+        (value, true)
+    } else {
+        (default.to_owned(), false)
+    }
+}
+
+fn warn_legacy(legacy_name: &str, replacement: &str) {
+    eprintln!("[ularis-server] {legacy_name} is deprecated; set {replacement} instead.");
 }
 
 /// Print a configuration error and exit with a non-zero status.
 fn fail_config(message: &str) -> ! {
-    eprintln!("[tabular-server] configuration error: {message}");
+    eprintln!("[ularis-server] configuration error: {message}");
     std::process::exit(2);
 }
 
@@ -42,18 +61,60 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .init();
 
-    let bind: SocketAddr = env_or("TABULAR_BIND", "127.0.0.1:4173").parse()?;
-    let db_path = PathBuf::from(env_or("TABULAR_DB_PATH", "tabular.db"));
-    let web_dir = PathBuf::from(env_or("TABULAR_WEB_DIR", "apps/ui/dist"));
-    let auth_token = env::var("TABULAR_AUTH_TOKEN")
-        .ok()
-        .filter(|value| !value.trim().is_empty());
+    let lookup = env_lookup;
+    let (bind_text, legacy_bind) =
+        pick_env(&lookup, "ULARIS_BIND", "TABULAR_BIND", "127.0.0.1:4173");
+    if legacy_bind {
+        warn_legacy("TABULAR_BIND", "ULARIS_BIND");
+    }
+    let bind: SocketAddr = bind_text.parse()?;
+
+    // Explicit env path wins (new name first, legacy working-name fallback).
+    // With no env path, use ularis.db unless only a legacy tabular.db exists in
+    // the working directory, in which case keep using that database so an
+    // existing server data file is never silently ignored.
+    let (db_env, legacy_db_env) = pick_env(&lookup, "ULARIS_DB_PATH", "TABULAR_DB_PATH", "");
+    let db_path = if db_env.is_empty() {
+        let new_default = PathBuf::from("ularis.db");
+        let legacy_default = PathBuf::from("tabular.db");
+        if !new_default.exists() && legacy_default.exists() {
+            eprintln!(
+                "[ularis-server] using legacy tabular.db; rename it to ularis.db or set ULARIS_DB_PATH"
+            );
+            legacy_default
+        } else {
+            new_default
+        }
+    } else {
+        if legacy_db_env {
+            warn_legacy("TABULAR_DB_PATH", "ULARIS_DB_PATH");
+        }
+        PathBuf::from(db_env)
+    };
+
+    let (web_text, legacy_web) =
+        pick_env(&lookup, "ULARIS_WEB_DIR", "TABULAR_WEB_DIR", "apps/ui/dist");
+    if legacy_web {
+        warn_legacy("TABULAR_WEB_DIR", "ULARIS_WEB_DIR");
+    }
+    let web_dir = PathBuf::from(web_text);
+
+    let (token_text, legacy_token) =
+        pick_env(&lookup, "ULARIS_AUTH_TOKEN", "TABULAR_AUTH_TOKEN", "");
+    if legacy_token {
+        warn_legacy("TABULAR_AUTH_TOKEN", "ULARIS_AUTH_TOKEN");
+    }
+    let auth_token = if token_text.is_empty() {
+        None
+    } else {
+        Some(token_text)
+    };
 
     // Hard safety gate: never expose the API to a network interface without a
     // token. Loopback-only use is allowed without one for local convenience.
     if auth_token.is_none() && !bind.ip().is_loopback() {
         fail_config(&format!(
-            "refusing to listen on non-loopback address {bind} without TABULAR_AUTH_TOKEN. \
+            "refusing to listen on non-loopback address {bind} without ULARIS_AUTH_TOKEN. \
              Set a random token of at least 16 characters, or bind to 127.0.0.1 for local-only use."
         ));
     }
@@ -71,9 +132,41 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db = %db_path.display(),
         web = %web_dir.display(),
         auth_required,
-        "Tabular server listening"
+        "Ularis server listening"
     );
 
     axum::serve(listener, app(state, web_dir)).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pick_env;
+
+    #[test]
+    fn env_prefers_new_name_then_legacy_name_then_default() {
+        let new_lookup = |name: &str| (name == "ULARIS_AUTH_TOKEN").then(|| "new-token".to_owned());
+        assert_eq!(
+            pick_env(&new_lookup, "ULARIS_AUTH_TOKEN", "TABULAR_AUTH_TOKEN", ""),
+            ("new-token".to_owned(), false)
+        );
+
+        let old_lookup =
+            |name: &str| (name == "TABULAR_AUTH_TOKEN").then(|| "old-token".to_owned());
+        assert_eq!(
+            pick_env(&old_lookup, "ULARIS_AUTH_TOKEN", "TABULAR_AUTH_TOKEN", ""),
+            ("old-token".to_owned(), true)
+        );
+
+        let empty_lookup = |_name: &str| None;
+        assert_eq!(
+            pick_env(
+                &empty_lookup,
+                "ULARIS_BIND",
+                "TABULAR_BIND",
+                "127.0.0.1:4173"
+            ),
+            ("127.0.0.1:4173".to_owned(), false)
+        );
+    }
 }

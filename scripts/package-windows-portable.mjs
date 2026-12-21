@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Build a drag-and-drop portable Tabular folder for Windows (M5 packaging).
+ * Build a drag-and-drop portable Ularis folder for Windows (M5 packaging).
  *
  *   npm run package:windows
  *
  * Steps:
  * 1. Run the Tauri release build without installers (embeds the current UI).
- * 2. Copy the release executable into release/Tabular/Tabular.exe.
+ * 2. Copy the release executable into release/Ularis/Ularis.exe.
  * 3. Write README.txt and a "Create Desktop Shortcut.cmd" helper inside the folder.
- * 4. On Windows create/update a Desktop shortcut to the built Tabular.exe.
+ * 4. On Windows create/update a Desktop shortcut to the built Ularis.exe.
  *
  * The folder is self-contained apart from the system WebView2 runtime that
  * current Windows 10/11 already includes. Build output under release/ is
@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const isWindows = process.platform === 'win32';
 const releaseDir = join(root, 'release');
-const appDir = join(releaseDir, 'Tabular');
+const appDir = join(releaseDir, 'Ularis');
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const appVersion = rootPackage.version;
 if (typeof appVersion !== 'string' || appVersion.length === 0) {
@@ -45,9 +45,9 @@ const builtBinary = join(
   root,
   'target',
   'release',
-  isWindows ? 'tabular-desktop.exe' : 'tabular-desktop',
+  isWindows ? 'ularis-desktop.exe' : 'ularis-desktop',
 );
-const appBinaryName = isWindows ? 'Tabular.exe' : 'Tabular';
+const appBinaryName = isWindows ? 'Ularis.exe' : 'Ularis';
 const appBinaryPath = join(appDir, appBinaryName);
 
 function fail(message) {
@@ -55,11 +55,11 @@ function fail(message) {
   process.exit(1);
 }
 
-console.log(`[package] Building Tabular ${appVersion} release app (no installers)...`);
+console.log(`[package] Building Ularis ${appVersion} release app (no installers)...`);
 const npm = isWindows ? 'npm.cmd' : 'npm';
 const build = spawnSync(
   npm,
-  ['run', 'tauri', '--workspace', '@tabular/desktop', '--', 'build', '--no-bundle'],
+  ['run', 'tauri', '--workspace', '@ularis/desktop', '--', 'build', '--no-bundle'],
   { cwd: root, stdio: 'inherit', shell: isWindows },
 );
 if (build.error) {
@@ -86,7 +86,7 @@ if (!existsSync(join(webSource, 'index.html'))) {
 cpSync(webSource, join(appDir, 'web'), { recursive: true });
 
 const readme = [
-  'Tabular — portable build',
+  'Ularis — portable build',
   '=========================',
   '',
   `Version ${appVersion}`,
@@ -95,12 +95,12 @@ const readme = [
   '',
   'How to use',
   '----------',
-  '1. Drag this whole "Tabular" folder into your apps folder (for example',
-  '   C:\\Apps\\Tabular or another folder you like).',
-  '2. Double-click Tabular.exe to start.',
+  '1. Drag this whole "Ularis" folder into your apps folder (for example',
+  '   C:\\Apps\\Ularis or another folder you like).',
+  '2. Double-click Ularis.exe to start.',
   '3. For a Desktop shortcut, run "Create Desktop Shortcut.cmd" inside this',
-  '   folder after moving it. It creates "Tabular" on your Desktop pointing at',
-  '   this folder. You can also right-click Tabular.exe -> Send to -> Desktop',
+  '   folder after moving it. It creates "Ularis" on your Desktop pointing at',
+  '   this folder. You can also right-click Ularis.exe -> Send to -> Desktop',
   '   (create shortcut).',
   '',
   'Settings menu',
@@ -114,19 +114,19 @@ const readme = [
   '  server for your phone. The dialog shows the address(es) and access token;',
   '  open one on your phone (same Tailscale network or Wi-Fi) and enter the token.',
   '- Keep this folder together: the "web" subfolder contains the built PWA assets',
-  '  used by the embedded phone server. The server stops when you close Tabular.',
-  '- The token is stored in %APPDATA%\\com.tabular.desktop\\phone-host-token.txt',
-  '  (delete it while Tabular is closed to rotate the token).',
+  '  used by the embedded phone server. The server stops when you close Ularis.',
+  '- The token is stored in %APPDATA%\\com.ularis.desktop\\phone-host-token.txt',
+  '  (delete it while Ularis is closed to rotate the token).',
   '- For a standalone server host on Windows or Linux instead, run',
   '  "npm run host:pwa" from the repository (builds the PWA + server and prints',
   '  the URLs/token).',
   '',
   'Sync (desktop, optional)',
   '------------------------',
-  '- Open Settings -> "Sync" to connect an optional Tabular server',
+  '- Open Settings -> "Sync" to connect an optional Ularis server',
   '  (URL + access token; use HTTPS or Tailscale/local network). Local changes',
   '  are saved first; "Sync now" and automatic retry merge last-write-wins.',
-  '- Settings/token stay on this PC in %APPDATA%\\com.tabular.desktop\\sync-settings.json.',
+  '- Settings/token stay on this PC in %APPDATA%\\com.ularis.desktop\\sync-settings.json.',
   '',
   'Physical day tags (desktop, QR + NFC)',
   '-------------------------------------',
@@ -151,11 +151,11 @@ const readme = [
   '',
   'Integrity (optional)',
   '--------------------',
-  '- SHA256SUMS.txt lists SHA-256 hashes for Tabular.exe and the web/ assets.',
-  '  On Windows verify Tabular.exe with:',
-  '    certutil -hashfile Tabular.exe SHA256',
+  '- SHA256SUMS.txt lists SHA-256 hashes for Ularis.exe and the web/ assets.',
+  '  On Windows verify Ularis.exe with:',
+  '    certutil -hashfile Ularis.exe SHA256',
   '  or in PowerShell:',
-  '    Get-FileHash .\\Tabular.exe -Algorithm SHA256',
+  '    Get-FileHash .\\Ularis.exe -Algorithm SHA256',
   '  In Git Bash/WSL from this folder: sha256sum -c SHA256SUMS.txt',
   '',
   'Requirements',
@@ -163,14 +163,19 @@ const readme = [
   '- Windows 10/11 with Microsoft Edge WebView2 Runtime (preinstalled on',
   '  current Windows). No server, browser tab, or installer is needed.',
   '- The folder is portable: you can move or copy it. Your tasks and notes stay',
-  '  in your user data folder (%APPDATA%\\com.tabular.desktop\\tabular.db).',
+  '  in your user data folder (%APPDATA%\\com.ularis.desktop\\ularis.db).',
   '',
   'Your data',
   '----------',
-  '- Desktop data is local SQLite at %APPDATA%\\com.tabular.desktop\\tabular.db.',
+  '- Desktop data is local SQLite at %APPDATA%\\com.ularis.desktop\\ularis.db.',
   '- Layout preferences live in the WebView2 localStorage for the app (not the DB).',
   '- To remove the app, close it and delete this folder. Delete the app-data',
   '  folder separately only if you also want to erase your tasks and notes.',
+  '- Upgrading from the former working name "Tabular": on first launch, if',
+  '  %APPDATA%\\com.ularis.desktop\\ularis.db does not exist yet and the legacy',
+  '  %APPDATA%\\com.tabular.desktop\\tabular.db exists, Ularis copies that DB plus',
+  '  sync-settings.json and phone-host-token.txt into the new folder. The legacy',
+  '  folder is left untouched and an existing new DB is never overwritten.',
   '',
   'Phone / web hosting',
   '--------------------',
@@ -184,17 +189,17 @@ if (isWindows) {
   const shortcutCmd = [
     '@echo off',
     'setlocal',
-    'set "TABULAR_APP=%~dp0Tabular.exe"',
-    'set "TABULAR_DIR=%~dp0"',
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath(\'Desktop\'); $lnk = $ws.CreateShortcut((Join-Path $desktop \'Tabular.lnk\')); $lnk.TargetPath = $env:TABULAR_APP; $lnk.WorkingDirectory = $env:TABULAR_DIR; $lnk.IconLocation = $env:TABULAR_APP + \',0\'; $lnk.Description = \'Tabular daily task tracker\'; $lnk.Save()"',
+    'set "ULARIS_APP=%~dp0Ularis.exe"',
+    'set "ULARIS_DIR=%~dp0"',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath(\'Desktop\'); $lnk = $ws.CreateShortcut((Join-Path $desktop \'Ularis.lnk\')); $lnk.TargetPath = $env:ULARIS_APP; $lnk.WorkingDirectory = $env:ULARIS_DIR; $lnk.IconLocation = $env:ULARIS_APP + \',0\'; $lnk.Description = \'Ularis daily task tracker\'; $lnk.Save()"',
     'if errorlevel 1 (echo Could not create the desktop shortcut. & pause & exit /b 1)',
-    'echo Created the Tabular shortcut on your Desktop.',
+    'echo Created the Ularis shortcut on your Desktop.',
     'pause',
     '',
   ].join('\r\n');
   writeFileSync(join(appDir, 'Create Desktop Shortcut.cmd'), shortcutCmd, 'utf8');
 
-  const ps = `$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath('Desktop'); $lnk = $ws.CreateShortcut((Join-Path $desktop 'Tabular.lnk')); $lnk.TargetPath = $env:TABULAR_APP; $lnk.WorkingDirectory = $env:TABULAR_DIR; $lnk.IconLocation = $env:TABULAR_APP + ',0'; $lnk.Description = 'Tabular daily task tracker'; $lnk.Save()`;
+  const ps = `$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath('Desktop'); $lnk = $ws.CreateShortcut((Join-Path $desktop 'Ularis.lnk')); $lnk.TargetPath = $env:ULARIS_APP; $lnk.WorkingDirectory = $env:ULARIS_DIR; $lnk.IconLocation = $env:ULARIS_APP + ',0'; $lnk.Description = 'Ularis daily task tracker'; $lnk.Save()`;
   const shortcut = spawnSync(
     'powershell.exe',
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
@@ -203,8 +208,8 @@ if (isWindows) {
       stdio: 'inherit',
       env: {
         ...process.env,
-        TABULAR_APP: appBinaryPath,
-        TABULAR_DIR: appDir,
+        ULARIS_APP: appBinaryPath,
+        ULARIS_DIR: appDir,
       },
     },
   );
@@ -213,7 +218,7 @@ if (isWindows) {
       'package-windows-portable: could not create the Desktop shortcut automatically; run Create Desktop Shortcut.cmd inside the folder.',
     );
   } else {
-    console.log('[package] Desktop shortcut: Tabular.lnk -> ' + appBinaryPath);
+    console.log('[package] Desktop shortcut: Ularis.lnk -> ' + appBinaryPath);
   }
 }
 

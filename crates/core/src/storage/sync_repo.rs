@@ -405,7 +405,7 @@ impl Database {
     ) -> Result<SyncSnapshot, CoreError> {
         if incoming.schema_version != SYNC_SCHEMA_VERSION {
             return Err(CoreError::Validation(format!(
-                "Unsupported sync schema version {} (this app supports {}). Update Tabular on both devices.",
+                "Unsupported sync schema version {} (this app supports {}). Update Ularis on both devices.",
                 incoming.schema_version, SYNC_SCHEMA_VERSION
             )));
         }

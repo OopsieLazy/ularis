@@ -1,8 +1,8 @@
-# Example Caddy HTTPS reverse proxy for Tabular on a Linux server that hosts
+# Example Caddy HTTPS reverse proxy for Ularis on a Linux server that hosts
 # multiple apps. Copy to /etc/caddy/ and replace the hostname/token/DB paths.
 #
-# Recommended: give Tabular its own unique HTTPS hostname (subdomain).
-tabular.example.com {
+# Recommended: give Ularis its own unique HTTPS hostname (subdomain).
+ularis.example.com {
     encode zstd gzip
     header Strict-Transport-Security "max-age=31536000"
     reverse_proxy 127.0.0.1:4173
@@ -10,10 +10,10 @@ tabular.example.com {
 
 # Alternative: unique HTTPS path on a shared apps hostname. The UI assets, API
 # calls, manifest, and service-worker scope are relative, so stripping the
-# /tabular/ prefix works without rebuilding.
+# /ularis/ prefix works without rebuilding.
 # apps.example.com {
 #     header Strict-Transport-Security "max-age=31536000"
-#     handle_path /tabular/* {
+#     handle_path /ularis/* {
 #         reverse_proxy 127.0.0.1:4173
 #     }
 #     # ... other apps under their own paths ...

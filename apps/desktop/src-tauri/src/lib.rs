@@ -1,13 +1,13 @@
-//! # tabular-desktop
+//! # ularis-desktop
 //!
 //! Tauri 2 desktop shell. It embeds the shared React UI and a local SQLite
-//! database inside `tabular-core`, so the app works fully offline and does not
+//! database inside `ularis-core`, so the app works fully offline and does not
 //! need a browser tab or a running server.
 //!
 //! Milestone 1 connects the UI to the core through the thin commands below:
 //! task CRUD, heatmap summaries, and window sizing for the hideable Today
 //! panel. Commands only parse transport values and delegate to
-//! `tabular_core::Database`; all rules and SQL live in the core crate.
+//! `ularis_core::Database`; all rules and SQL live in the core crate.
 
 use std::fs;
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
@@ -16,12 +16,12 @@ use std::sync::{Mutex, MutexGuard};
 
 use chrono::NaiveDate;
 use serde::Serialize;
-use tabular_core::{
-    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, Task, YearExport,
-};
-use tabular_server::{app as server_app, AppState as ServerState};
 use tauri::{Manager, State};
 use tokio::sync::oneshot;
+use ularis_core::{
+    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, Task, YearExport,
+};
+use ularis_server::{app as server_app, AppState as ServerState};
 use uuid::Uuid;
 
 mod sync;
@@ -42,6 +42,13 @@ const WINDOW_COMPACT: (f64, f64) = (844.0, 328.0);
 /// `tauri.conf.json`'s default width/height.
 const WINDOW_WITH_PANEL: (f64, f64) = (1164.0, 444.0);
 
+/// Legacy identifier/data-folder names from the pre-v0.19 "Tabular" working
+/// name. Kept only for the one-time data-folder copy in `migrate_legacy_app_data`.
+const LEGACY_APP_IDENTIFIER: &str = "com.tabular.desktop";
+const LEGACY_DB_FILE_NAME: &str = "tabular.db";
+/// Current app-data database filename (also used when copying legacy data).
+const DB_FILE_NAME: &str = "ularis.db";
+
 /// Shared application state managed by Tauri.
 ///
 /// SQLite's `Connection` is `Send` but not `Sync`, so a `Mutex` lets Tauri
@@ -61,14 +68,14 @@ impl AppState {
     /// lock; asking the user to restart is safer than panicking again.
     fn lock(&self) -> Result<MutexGuard<'_, Database>, CommandError> {
         self.db.lock().map_err(|_| {
-            eprintln!("[tabular] database mutex was poisoned by an earlier panic");
+            eprintln!("[ularis] database mutex was poisoned by an earlier panic");
             CommandError::storage()
         })
     }
 
     fn lock_phone_host(&self) -> Result<MutexGuard<'_, Option<PhoneHostHandle>>, CommandError> {
         self.phone_host.lock().map_err(|_| {
-            eprintln!("[tabular] phone host mutex was poisoned by an earlier panic");
+            eprintln!("[ularis] phone host mutex was poisoned by an earlier panic");
             CommandError::storage()
         })
     }
@@ -107,6 +114,49 @@ fn resolve_web_dir() -> Option<PathBuf> {
     None
 }
 
+/// Sibling folder under the same OS app-data parent that held the pre-rename
+/// working-name database/settings/token.
+fn legacy_data_dir(data_dir: &Path) -> PathBuf {
+    data_dir.with_file_name(LEGACY_APP_IDENTIFIER)
+}
+
+/// One-time safe migration from the working-name app-data folder to Ularis.
+///
+/// Only copies when the new database is absent and a legacy `tabular.db`
+/// exists. The legacy folder is left untouched so the old build/data remain a
+/// fallback; sync settings and the phone-host token are copied alongside the
+/// DB only when missing in the new folder. Returns `true` when a copy happened.
+fn migrate_legacy_app_data(data_dir: &Path) -> std::io::Result<bool> {
+    let legacy_dir = legacy_data_dir(data_dir);
+    if legacy_dir == data_dir {
+        return Ok(false);
+    }
+    let new_db = data_dir.join(DB_FILE_NAME);
+    if new_db.exists() {
+        return Ok(false);
+    }
+    let legacy_db = legacy_dir.join(LEGACY_DB_FILE_NAME);
+    if !legacy_db.is_file() {
+        return Ok(false);
+    }
+
+    fs::create_dir_all(data_dir)?;
+    fs::copy(&legacy_db, &new_db)?;
+    for file_name in ["sync-settings.json", "phone-host-token.txt"] {
+        let source = legacy_dir.join(file_name);
+        let destination = data_dir.join(file_name);
+        if source.is_file() && !destination.exists() {
+            fs::copy(&source, &destination)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = fs::set_permissions(&destination, fs::Permissions::from_mode(0o600));
+            }
+        }
+    }
+    Ok(true)
+}
+
 /// Read the persistent phone-host token from app data or generate a new one.
 fn load_or_create_host_token(data_dir: &Path) -> Result<String, CommandError> {
     let token_path = data_dir.join("phone-host-token.txt");
@@ -119,7 +169,7 @@ fn load_or_create_host_token(data_dir: &Path) -> Result<String, CommandError> {
     // 64 hex characters from two UUIDv4 values (OS random source).
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     write_private_file(&token_path, token.as_bytes()).map_err(|error| {
-        eprintln!("[tabular] failed to write phone host token: {error}");
+        eprintln!("[ularis] failed to write phone host token: {error}");
         CommandError::storage()
     })?;
     Ok(token)
@@ -195,7 +245,7 @@ async fn bind_phone_listener() -> Result<tokio::net::TcpListener, CommandError> 
             Err(error) => last_error = Some(error),
         }
     }
-    eprintln!("[tabular] phone host could not bind ports 4173-4182: {last_error:?}");
+    eprintln!("[ularis] phone host could not bind ports 4173-4182: {last_error:?}");
     Err(CommandError::new(
         "phoneHost",
         "Could not start the phone server. Ports 4173–4182 are already in use on this PC.",
@@ -230,7 +280,7 @@ impl CommandError {
     fn storage() -> Self {
         Self::new(
             "storage",
-            "Tabular could not access local storage. Your change was not saved.",
+            "Ularis could not access local storage. Your change was not saved.",
         )
     }
 }
@@ -256,7 +306,7 @@ impl From<CoreError> for CommandError {
             | CoreError::Migration { .. }
             | CoreError::UnsupportedSchema { .. }
             | CoreError::CorruptData(_) => {
-                eprintln!("[tabular] storage error: {error}");
+                eprintln!("[ularis] storage error: {error}");
                 Self::storage()
             }
         }
@@ -469,8 +519,8 @@ fn set_task_panel_open(window: tauri::WebviewWindow, open: bool) -> Result<(), C
     window
         .set_size(tauri::LogicalSize::new(width, height))
         .map_err(|error| {
-            eprintln!("[tabular] failed to resize the main window: {error}");
-            CommandError::new("window", "Tabular could not resize its window.")
+            eprintln!("[ularis] failed to resize the main window: {error}");
+            CommandError::new("window", "Ularis could not resize its window.")
         })
 }
 
@@ -497,7 +547,7 @@ async fn start_phone_host(state: State<'_, AppState>) -> Result<PhoneHostInfo, C
 
     let web_dir = state.web_dir.clone().ok_or_else(|| {
         CommandError::validation(
-            "Phone hosting needs the PWA web files. Use the packaged Tabular folder or rebuild the UI first.",
+            "Phone hosting needs the PWA web files. Use the packaged Ularis folder or rebuild the UI first.",
         )
     })?;
     let token = load_or_create_host_token(&state.data_dir)?;
@@ -508,7 +558,7 @@ async fn start_phone_host(state: State<'_, AppState>) -> Result<PhoneHostInfo, C
     let port = listener
         .local_addr()
         .map_err(|error| {
-            eprintln!("[tabular] failed to read phone host address: {error}");
+            eprintln!("[ularis] failed to read phone host address: {error}");
             CommandError::new("phoneHost", "Could not start the phone server.")
         })?
         .port();
@@ -537,7 +587,7 @@ async fn start_phone_host(state: State<'_, AppState>) -> Result<PhoneHostInfo, C
             let _ = shutdown_rx.await;
         });
         if let Err(error) = server.await {
-            eprintln!("[tabular] phone host stopped with an error: {error}");
+            eprintln!("[ularis] phone host stopped with an error: {error}");
         }
     });
 
@@ -657,15 +707,24 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             // Store data in the OS-specific per-app data folder, e.g.
-            //   Windows: %APPDATA%\com.tabular.desktop\
-            //   Linux:   ~/.local/share/com.tabular.desktop/
-            // The identifier comes from `tauri.conf.json`.
+            //   Windows: %APPDATA%\com.ularis.desktop\
+            //   Linux:   ~/.local/share/com.ularis.desktop/
+            // The identifier comes from `tauri.conf.json`. If an older
+            // working-name folder (com.tabular.desktop) exists and this one has
+            // no DB yet, copy the legacy DB/settings/token once without
+            // deleting or modifying the legacy folder.
             let data_dir = app.path().app_data_dir()?;
+            if migrate_legacy_app_data(&data_dir)? {
+                eprintln!(
+                    "[ularis] copied legacy data from {}",
+                    legacy_data_dir(&data_dir).display()
+                );
+            }
             fs::create_dir_all(&data_dir)?;
 
             // Opening the database migrates it. A failure here stops startup
             // with a clear error instead of leaving a half-working window.
-            let db_path = data_dir.join("tabular.db");
+            let db_path = data_dir.join(DB_FILE_NAME);
             let database = Database::open(&db_path)?;
             let web_dir = resolve_web_dir();
 
@@ -714,7 +773,7 @@ pub fn run() {
             render_day_tag_qr
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Tabular");
+        .expect("error while running Ularis");
 }
 
 #[cfg(test)]
@@ -746,9 +805,8 @@ mod tests {
 
     #[test]
     fn internal_errors_are_sanitised_for_the_ui() {
-        let error = CommandError::from(CoreError::CorruptData(
-            "C:\\secret\\path\\tabular.db".into(),
-        ));
+        let error =
+            CommandError::from(CoreError::CorruptData("C:\\secret\\path\\ularis.db".into()));
         assert_eq!(error.code, "storage");
         assert!(!error.message.contains("secret"));
         assert!(error.message.contains("not saved"));
@@ -766,7 +824,7 @@ mod tests {
 
     #[test]
     fn phone_host_token_is_persisted_and_urls_include_loopback() {
-        let dir = std::env::temp_dir().join(format!("tabular-phone-host-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("ularis-phone-host-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).expect("create temp dir");
         let first = load_or_create_host_token(&dir).expect("first token");
         assert!(first.len() >= 64);
@@ -775,5 +833,48 @@ mod tests {
         let urls = phone_host_urls(4173);
         assert!(urls.iter().any(|url| url == "http://127.0.0.1:4173/"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_working_name_data_is_copied_once_without_touching_source() {
+        let root = std::env::temp_dir().join(format!("ularis-legacy-data-{}", Uuid::new_v4()));
+        let legacy = root.join("com.tabular.desktop");
+        let data = root.join("com.ularis.desktop");
+        fs::create_dir_all(&legacy).expect("legacy dir");
+        fs::write(legacy.join("tabular.db"), b"legacy-db").expect("legacy db");
+        fs::write(legacy.join("sync-settings.json"), b"{}").expect("legacy sync");
+        fs::write(legacy.join("phone-host-token.txt"), b"token").expect("legacy token");
+
+        assert!(migrate_legacy_app_data(&data).expect("migration"));
+        assert_eq!(
+            fs::read(data.join("ularis.db")).expect("new db"),
+            b"legacy-db"
+        );
+        assert_eq!(
+            fs::read(data.join("sync-settings.json")).expect("new sync"),
+            b"{}"
+        );
+        assert_eq!(
+            fs::read(data.join("phone-host-token.txt")).expect("new token"),
+            b"token"
+        );
+        // Legacy files remain untouched as a fallback.
+        assert_eq!(
+            fs::read(legacy.join("tabular.db")).expect("legacy stays"),
+            b"legacy-db"
+        );
+
+        // Once a new DB exists, migration does not overwrite it.
+        fs::write(data.join("ularis.db"), b"new-db").expect("newer db");
+        assert!(!migrate_legacy_app_data(&data).expect("second migration"));
+        assert_eq!(
+            fs::read(data.join("ularis.db")).expect("kept db"),
+            b"new-db"
+        );
+
+        // A folder without a legacy DB is left alone.
+        let empty = root.join("empty").join("com.ularis.desktop");
+        assert!(!migrate_legacy_app_data(&empty).expect("empty migration"));
+        let _ = fs::remove_dir_all(&root);
     }
 }

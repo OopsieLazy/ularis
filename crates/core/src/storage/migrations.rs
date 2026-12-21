@@ -53,7 +53,7 @@ pub(crate) fn latest_version() -> u32 {
 /// Apply every migration newer than the database's current `user_version`.
 ///
 /// Returns `UnsupportedSchema` instead of touching a database that was created
-/// by a newer version of Tabular. That can happen if someone downgrades the
+/// by a newer version of Ularis. That can happen if someone downgrades the
 /// app; refusing is safer than misreading new columns.
 pub(crate) fn migrate(conn: &mut Connection) -> Result<(), CoreError> {
     let current: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;

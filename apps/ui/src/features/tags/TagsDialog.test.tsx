@@ -10,9 +10,12 @@ import {
 } from '../../data/desktopTags';
 import { downloadTextFile } from '../export/download';
 import {
+  LEGACY_TAG_BASE_URL_KEY,
   TAG_BASE_URL_KEY,
   buildTagSheetHtml,
+  loadTagBaseUrl,
   parseTagScanInput,
+  saveTagBaseUrl,
   tagUrlFor,
 } from './tagSheet';
 
@@ -39,15 +42,16 @@ const tag: DayTag = {
 afterEach(() => {
   vi.clearAllMocks();
   window.localStorage.removeItem(TAG_BASE_URL_KEY);
+  window.localStorage.removeItem(LEGACY_TAG_BASE_URL_KEY);
 });
 
 describe('physical day tag helpers', () => {
   it('parses scanned tag URLs/UUIDs and builds escaped QR sheets', () => {
-    expect(parseTagScanInput(`https://apps.example.com/tabular/?tag=${TAG_ID}`)).toBe(TAG_ID);
+    expect(parseTagScanInput(`https://apps.example.com/ularis/?tag=${TAG_ID}`)).toBe(TAG_ID);
     expect(parseTagScanInput(` ${TAG_ID} `)).toBe(TAG_ID);
-    expect(parseTagScanInput('https://apps.example.com/tabular/')).toBeNull();
-    expect(tagUrlFor('https://apps.example.com/tabular/', TAG_ID)).toBe(
-      `https://apps.example.com/tabular/?tag=${TAG_ID}`,
+    expect(parseTagScanInput('https://apps.example.com/ularis/')).toBeNull();
+    expect(tagUrlFor('https://apps.example.com/ularis/', TAG_ID)).toBe(
+      `https://apps.example.com/ularis/?tag=${TAG_ID}`,
     );
     const html = buildTagSheetHtml(
       [{ ...tag, label: '<Week & 1>' }],
@@ -57,6 +61,15 @@ describe('physical day tag helpers', () => {
     expect(html).toContain('&lt;Week &amp; 1&gt;');
     expect(html).not.toContain('<Week & 1>');
     expect(html).toContain('NFC NDEF URI');
+  });
+
+  it('reads and migrates the legacy working-name tag URL base key', () => {
+    window.localStorage.setItem(LEGACY_TAG_BASE_URL_KEY, 'https://legacy.example/');
+    expect(loadTagBaseUrl()).toBe('https://legacy.example/');
+    expect(window.localStorage.getItem(TAG_BASE_URL_KEY)).toBe('https://legacy.example/');
+    expect(window.localStorage.getItem(LEGACY_TAG_BASE_URL_KEY)).toBeNull();
+    saveTagBaseUrl('https://new.example/');
+    expect(loadTagBaseUrl()).toBe('https://new.example/');
   });
 });
 
@@ -94,23 +107,23 @@ describe('<TagsDialog />', () => {
     );
 
     fireEvent.change(screen.getByPlaceholderText(/Tag URL base/), {
-      target: { value: 'https://apps.example.com/tabular/' },
+      target: { value: 'https://apps.example.com/ularis/' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Download QR labels' }));
     await waitFor(() => expect(downloadTextFile).toHaveBeenCalled());
     expect(renderDesktopDayTagQr).toHaveBeenCalledWith(
       TAG_ID,
-      'https://apps.example.com/tabular/',
+      'https://apps.example.com/ularis/',
     );
     const [filename, html] = vi.mocked(downloadTextFile).mock.calls[0]!;
-    expect(filename).toBe('tabular-day-tags.html');
+    expect(filename).toBe('ularis-day-tags.html');
     expect(String(html)).toContain('<svg id="qr"></svg>');
     expect(window.localStorage.getItem(TAG_BASE_URL_KEY)).toBe(
-      'https://apps.example.com/tabular/',
+      'https://apps.example.com/ularis/',
     );
 
     fireEvent.change(screen.getByPlaceholderText(/Scan QR\/NFC tag URL/), {
-      target: { value: `https://apps.example.com/tabular/?tag=${TAG_ID}` },
+      target: { value: `https://apps.example.com/ularis/?tag=${TAG_ID}` },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Open tag' }));
     expect(onOpenTag).toHaveBeenCalledWith(TAG_ID);

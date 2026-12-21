@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Tabular",
-  "version": "0.18.0",
-  "identifier": "com.tabular.desktop",
+  "productName": "Ularis",
+  "version": "0.19.0",
+  "identifier": "com.ularis.desktop",
   "build": {
     "beforeDevCommand": "npm --prefix ../ui run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Tabular",
+        "title": "Ularis",
         "width": 1164,
         "height": 444,
         "minWidth": 384,
@@ -36,7 +36,7 @@
     "targets": "all",
     "category": "Productivity",
     "shortDescription": "A calm, contribution-style daily task tracker.",
-    "longDescription": "Tabular turns your daily tasks into a GitHub-style contribution grid. Complete tasks to grow greener squares, leave quick notes, and keep daily momentum without accounts, feeds, or distractions.",
+    "longDescription": "Ularis turns your daily tasks into a GitHub-style contribution grid. Complete tasks to grow greener squares, leave quick notes, and keep daily momentum without accounts, feeds, or distractions.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -1,5 +1,5 @@
 /**
- * ContributionHeatmap — the contribution-style grid that is the heart of Tabular.
+ * ContributionHeatmap — the contribution-style grid that is the heart of Ularis.
  *
  * Layout: one column per week, one row per weekday (Sunday at the top), with
  * short month labels above. The grid scrolls horizontally when its container

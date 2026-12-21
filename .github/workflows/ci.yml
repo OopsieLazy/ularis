@@ -1,4 +1,4 @@
-# CI pipeline for Tabular.
+# CI pipeline for Ularis.
 #
 # Jobs mirror the local checks from `deepseek.md` §7 plus release hygiene:
 #   - ui:       version metadata, ESLint, TypeScript, Vitest, and Vite build.

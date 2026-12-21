@@ -1,9 +1,9 @@
-//! # tabular-core
+//! # ularis-core
 //!
-//! The single source of truth for Tabular's rules and data.
+//! The single source of truth for Ularis's rules and data.
 //!
-//! Both the desktop app (`tabular-desktop`) and the self-hosted server
-//! (`tabular-server`) depend on this crate. Keeping domain logic here means a
+//! Both the desktop app (`ularis-desktop`) and the self-hosted server
+//! (`ularis-server`) depend on this crate. Keeping domain logic here means a
 //! task saved from the desktop app follows the exact same rules as one saved
 //! from a phone through the server.
 //!

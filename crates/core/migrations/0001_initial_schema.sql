@@ -1,5 +1,5 @@
 -- 0001_initial_schema.sql
--- The first schema for Tabular. Applied automatically by `Database::open`.
+-- The first schema for Ularis. Applied automatically by `Database::open`.
 --
 -- Design notes for future maintainers:
 --   * IDs are client-generated UUIDs stored as text, so tasks can be created

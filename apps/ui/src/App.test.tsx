@@ -112,13 +112,13 @@ describe('<App /> shell', () => {
     const currentYear = new Date().getFullYear();
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Tabular' }),
+      screen.getByRole('heading', { level: 1, name: 'Ularis' }),
     ).toBeTruthy();
     // The brand is just logo + title; the old tagline under the title is gone.
     const brand = container.querySelector('.brand');
-    expect(brand?.querySelector('h1')?.textContent).toBe('Tabular');
+    expect(brand?.querySelector('h1')?.textContent).toBe('Ularis');
     expect(brand?.querySelector('p')).toBeNull();
-    expect(brand?.textContent).toBe('Tabular');
+    expect(brand?.textContent).toBe('Ularis');
     expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeTruthy();
 
     // Panel is open by default and empty before any tasks exist.
@@ -177,7 +177,7 @@ describe('<App /> exports (M3.8)', () => {
       }),
     );
     expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
-      `tabular-task-${todayIso}-Export-me.md`,
+      `ularis-task-${todayIso}-Export-me.md`,
       expect.stringContaining('Task note line'),
       'text/markdown;charset=utf-8',
     );
@@ -200,7 +200,7 @@ describe('<App /> exports (M3.8)', () => {
 
     await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
     const [filename, content] = vi.mocked(downloadTextFile).mock.calls[0]!;
-    expect(filename).toBe(`tabular-day-${todayIso}.md`);
+    expect(filename).toBe(`ularis-day-${todayIso}.md`);
     expect(String(content)).toContain('- [ ] Day task');
     expect(String(content)).toContain('Fresh draft line');
     await waitFor(async () =>
@@ -222,9 +222,9 @@ describe('<App /> exports (M3.8)', () => {
     );
     await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
     const [filename, content, mime] = vi.mocked(downloadTextFile).mock.calls[0]!;
-    expect(filename).toBe(`tabular-${year}-overview.html`);
+    expect(filename).toBe(`ularis-${year}-overview.html`);
     expect(mime).toBe('text/html;charset=utf-8');
-    expect(String(content)).toContain(`Tabular — ${year} Year Overview`);
+    expect(String(content)).toContain(`Ularis — ${year} Year Overview`);
     expect(String(content)).toContain('Year task');
   });
 });
@@ -409,14 +409,14 @@ describe('<App /> daily loop', () => {
     expect(taskCheckbox('Optimistic task', true).disabled).toBe(true);
 
     // The write fails → row and heatmap return to their pre-click state.
-    gate.reject(new BackendError('storage', 'Tabular could not save that change.'));
+    gate.reject(new BackendError('storage', 'Ularis could not save that change.'));
     await waitFor(() => {
       expect(todayCell(container).dataset.level).toBe('0');
     });
     expect(taskCheckbox('Optimistic task', false).checked).toBe(false);
     expect(taskCheckbox('Optimistic task', false).disabled).toBe(false);
     expect(screen.getByRole('alert').textContent).toContain(
-      'Tabular could not save that change.',
+      'Ularis could not save that change.',
     );
   });
 

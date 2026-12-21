@@ -1,7 +1,42 @@
 import type { DayTag } from '../../data/types';
 import { escapeHtml } from '../export/builders';
 
-export const TAG_BASE_URL_KEY = 'tabular.tagBaseUrl';
+export const TAG_BASE_URL_KEY = 'ularis.tagBaseUrl';
+/** Pre-v0.19 working-name key read once and migrated to `ularis.tagBaseUrl`. */
+export const LEGACY_TAG_BASE_URL_KEY = 'tabular.tagBaseUrl';
+
+/** Read the saved printable tag URL base, migrating the legacy key if present. */
+export function loadTagBaseUrl(): string {
+  try {
+    const current = window.localStorage.getItem(TAG_BASE_URL_KEY);
+    if (current !== null) {
+      return current;
+    }
+    const legacy = window.localStorage.getItem(LEGACY_TAG_BASE_URL_KEY);
+    if (legacy !== null) {
+      try {
+        window.localStorage.setItem(TAG_BASE_URL_KEY, legacy);
+        window.localStorage.removeItem(LEGACY_TAG_BASE_URL_KEY);
+      } catch {
+        // Still return the legacy value for this call.
+      }
+      return legacy;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+/** Persist the printable tag URL base quietly; storage is a convenience only. */
+export function saveTagBaseUrl(value: string): void {
+  try {
+    window.localStorage.setItem(TAG_BASE_URL_KEY, value);
+    window.localStorage.removeItem(LEGACY_TAG_BASE_URL_KEY);
+  } catch {
+    // Saving the printable base URL is a convenience only.
+  }
+}
 
 export function urlBaseText(baseUrl: string): string {
   return `${baseUrl.trim().replace(/\/+$/, '')}/`;
@@ -32,7 +67,7 @@ export function buildTagSheetHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tabular day tag QR labels</title>
+<title>Ularis day tag QR labels</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:24px;color:#18231c;background:#fff}
 h1{font-size:20px;margin:0 0 6px}p{margin:0 0 16px;color:#4c5b50;font-size:12px}
@@ -45,8 +80,8 @@ h1{font-size:20px;margin:0 0 6px}p{margin:0 0 16px;color:#4c5b50;font-size:12px}
 </style>
 </head>
 <body>
-<h1>Tabular physical day tags</h1>
-<p class="note">Print or Save as PDF, cut out the labels, and attach each to a tag/card. Blank tags can also be written with the same tag URL as an NFC NDEF URI (for example with NFC Tools); reassign days in Tabular without rewriting the tag.</p>
+<h1>Ularis physical day tags</h1>
+<p class="note">Print or Save as PDF, cut out the labels, and attach each to a tag/card. Blank tags can also be written with the same tag URL as an NFC NDEF URI (for example with NFC Tools); reassign days in Ularis without rewriting the tag.</p>
 <section class="sheet">
 ${labels}
 </section>

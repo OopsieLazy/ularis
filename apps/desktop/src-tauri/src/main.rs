@@ -3,5 +3,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    tabular_desktop_lib::run();
+    ularis_desktop_lib::run();
 }

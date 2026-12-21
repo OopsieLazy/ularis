@@ -1,9 +1,9 @@
 [package]
-name = "tabular-core"
+name = "ularis-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Shared domain rules and SQLite storage for Tabular."
+description = "Shared domain rules and SQLite storage for Ularis."
 publish = false
 
 [dependencies]
