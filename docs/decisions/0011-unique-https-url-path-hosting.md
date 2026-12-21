@@ -11,7 +11,7 @@
   `apps/ui/public/manifest.webmanifest`, `apps/ui/public/sw.js`,
   `apps/ui/src/main.tsx`, `apps/ui/src/data/httpBackend.ts`
 - **Numbering note:** ADR 0010 is M3.8 exports; ADR 0012 is portable packaging;
-  M4 sync's future ADR is now **0013**.
+  M4 sync's future ADR is now **0014**.
 
 ## Context
 

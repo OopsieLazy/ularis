@@ -17,16 +17,16 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+Expected (as of M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
 - Vitest: all tests pass (125 across 12 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M3.8: 95.07 KB JS / 6.83 KB CSS / 0.49 KB HTML gzip; ~4.9 KB JS headroom — monitor tightly)
+  (M3.9: 95.97 KB JS / 7.21 KB CSS / 0.50 KB HTML gzip; ~4.0 KB JS headroom — monitor tightly)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (67 core + 5 desktop + 14 server + 3 doctests)
+- `cargo test --workspace`: pass (67 core + 6 desktop + 14 server + 3 doctests)
 
 If anything fails, fix it before going further. Never write "passes" for a
 command you did not run. PowerShell pipelines can surface axe's stderr notice
@@ -143,14 +143,26 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     annual stats/heatmap/routine cards/day log/notes, HTML-escaped user text, no
     external URLs; actual Tauri WebView2 download lands in Downloads. Spot-check
     `task`/`day`/`year` filenames.
-14. **Portable folder & unique URL (v0.11):** `npm run package:windows` creates
-    `release/Tabular/Tabular.exe` + README + `Create Desktop Shortcut.cmd` +
-    `Desktop\Tabular.lnk`; launching the folder exe from clean DB opens 1164×444
-    and creates local DB; move-folder shortcut helper path works. For path
-    hosting, verify built `index.html` uses `./assets`/relative manifest/SW and
-    a prefix-stripping `/tabular/` proxy (Caddy `handle_path`/nginx trailing
-    slash) loads gate/app, `/tabular/api/v1` calls, SW scope `/tabular/`, offline
-    cached shell with no console errors; templates in `deploy/`.
+14. **Portable folder & unique URL (v0.11/v0.12):** `npm run package:windows`
+    creates `release/Tabular/Tabular.exe` + `web/` PWA assets + README +
+    `Create Desktop Shortcut.cmd` + `Desktop\Tabular.lnk`; launching the folder
+    exe from clean DB opens 1164×444 and creates local DB; move-folder shortcut
+    helper path works; keep `web/` beside exe. For path hosting, verify built
+    `index.html` uses `./assets`/relative manifest/SW and a prefix-stripping
+    `/tabular/` proxy (Caddy `handle_path`/nginx trailing slash) loads
+    gate/app, `/tabular/api/v1` calls, SW scope `/tabular/`, offline cached
+    shell with no console errors; templates in `deploy/`.
+15. **Desktop Phone host (M3.9):** in packaged desktop app click header
+    **Phone** → dialog lists detected URLs (Tailscale `100.x` first if routed,
+    LAN, localhost), 64-char token select/copy, pressed true; `curl` health
+    says authRequired true, unauth tasks 401, bearer token tasks 200, `GET /`
+    serves relative-asset index, `/manifest.webmanifest` 200, Tailscale URL
+    health 200 when on tailnet. Click **Stop phone access** → dialog closes,
+    pressed false, port closed. Confirm Compact 844×328 header still fits with
+    Phone pill and browser/PWA has no Phone button/dialog. For standalone host
+    run `npm run host:pwa` (or `-- --no-build`), verify printed Tailscale/LAN/
+    localhost URLs + token, health/auth tasks, then stop with clean port close.
+    Built-in HTTP needs token/Tailscale; HTTPS PWA install still uses `deploy/`.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible

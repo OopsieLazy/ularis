@@ -125,9 +125,9 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M3.8 exports + unique HTTPS path
-support + portable Windows folder, 2026-12-19): `npm run check` passed — **125 UI
-tests** across 12 files, **67 core + 5 desktop + 14 server** unit tests, **3
+and update `docs/HANDOFF.md`. Latest full run (M3.9 Phone host + M3.8 exports + unique HTTPS path
+support + portable Windows folder, 2026-12-20): `npm run check` passed — **125 UI
+tests** across 12 files, **67 core + 6 desktop + 14 server** unit tests, **3
 doctests**. Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
@@ -152,7 +152,7 @@ doctests**. Additional evidence:
   "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
   fail the run.
 - Tauri `build --debug --no-bundle` / release portable build succeeds with the
-  embedded final UI (hashes `index-D-3wmjEv.css`, `index-BPnlve5P.js`) and real
+  embedded final UI (hashes `index-IRBrGYZk.css`, `index-CzglABQ_.js`) and real
   SQLite storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
@@ -189,7 +189,7 @@ doctests**. Additional evidence:
   zero console issues. Real Tauri click on task export downloaded
   `tabular-task-2026-12-19-Exercise.md` to Downloads with correct Markdown
   (removed afterward). `npm run package:windows` exit 0; release `Tabular.exe`
-  10,793,472 bytes + README + shortcut cmd; Desktop `Tabular.lnk` target/working
+  12,646,912 bytes + README + shortcut cmd; Desktop `Tabular.lnk` target/working
   dir verified; clean release launch window 1164×444, empty DB 49 KB.
 - Unique-path HTTPS hosting check via temporary prefix-stripping proxy at
   `http://127.0.0.1:4180/tabular/` + headless Edge CDP: relative script/css/
@@ -213,9 +213,9 @@ doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: **95.07 KB gzip JS / 6.83 KB gzip CSS / 0.49 KB
-  gzip HTML** (raw 311.26 KB / 35.08 KB; budgets in `deepseek.md` §5: 100 KB /
-  20 KB met; JS ~4.9 KB headroom remains — monitor tightly during M4/M6).
+- UI production bundle sizes: **95.97 KB gzip JS / 7.21 KB gzip CSS / 0.50 KB
+  gzip HTML** (raw 314.91 KB / 38.00 KB; budgets in `deepseek.md` §5: 100 KB /
+  20 KB met; JS ~4.0 KB headroom remains — monitor tightly during M4/M6).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push

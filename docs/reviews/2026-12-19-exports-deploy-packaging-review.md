@@ -10,7 +10,7 @@
   `/tabular/` path proxy support (ADR 0011); portable Windows release folder
   `release/Tabular/Tabular.exe` + Desktop shortcut helper (ADR 0012)
 - **Verdict:** **Approved.** All checks/tests/runtime verification pass; M4
-  Sync (ADR 0013) and remaining M6/Linux packaging items remain next.
+  Sync (ADR 0014) and remaining M6/Linux packaging items remain next.
 
 ## Highlights / findings resolved
 
@@ -23,7 +23,7 @@
 | Tauri download behavior | Browser Blob download might be blocked in Tauri WebView2; ADR 0010 required runtime verification. | Real release portable Tauri click on task export downloaded `tabular-task-2026-12-19-Exercise.md` into Downloads with correct Markdown (test file removed); no console errors. |
 | Multi-app HTTPS URL | Root-absolute Vite assets, `/api/v1`, root SW/manifest/scope would collide with other apps on a shared Linux server. | Vite `base:'./'`, relative index/manifest links/icons, scope-relative SW (`tabular-shell-v2`, scoped API exclusion), relative SW registration, `apiBaseForBaseUri` in httpBackend; deploy Caddy/nginx templates + hosting guide for unique subdomain and stripped `/tabular/` path. Real prefix-stripping proxy + Edge CDP at `http://127.0.0.1:4180/tabular/` verified assets/manifest/API/unlock/SW scope `/tabular/`/offline cached shell, zero errors; unit test covers base resolution. |
 | Portable folder + shortcut | Need drag-drop folder and Desktop shortcut, no installer/registry/secret; data must persist across folder moves; build output not committed. | `npm run package:windows` script builds Tauri release `--no-bundle`, writes `release/Tabular/Tabular.exe`, `README.txt`, `Create Desktop Shortcut.cmd`, creates `Desktop\Tabular.lnk`; release folder git-ignored via `release/`; shortcut target verified; release exe launched clean DB, window 1164×444, DB 49 KB, M3.8 UI layout checks passed; README notes WebView2 requirement/data location. |
-| Docs/roadmap | New features/milestones must be reflected and sync ADR number kept coherent. | ADR 0010 marked implemented, ADR 0011 unique URL, ADR 0012 portable folder, roadmap v0.11/M3.8 Done/M5 in-progress Windows portable done, sync ADR now 0013; README/ARCHITECTURE/UX/development/HANDOFF/verify-tabular/hosting updated; refreshed desktop + hosted screenshots; this review. |
+| Docs/roadmap | New features/milestones must be reflected and sync ADR number kept coherent. | ADR 0010 marked implemented, ADR 0011 unique URL, ADR 0012 portable folder, roadmap v0.11/M3.8 Done/M5 in-progress Windows portable done, sync ADR now 0014; README/ARCHITECTURE/UX/development/HANDOFF/verify-tabular/hosting updated; refreshed desktop + hosted screenshots; this review. |
 
 ## Verification summary (final code)
 
@@ -39,7 +39,7 @@
   CDP Large/Compact fits, zero console issues; unique-path proxy runtime verified;
   root hosted `m3-visual` rerun green; refreshed docs screenshots; final clean
   release portable binary left running from empty DB (PID in HANDOFF).
-- **Not done this turn (honest gaps):** M4 Sync (ADR 0013) not started; M6 full
+- **Not done this turn (honest gaps):** M4 Sync (ADR 0014) not started; M6 full
   hardening/performance budgets/native screen-reader/real Linux host/TLS
   deployment/Linux `.deb`/AppImage/CI artifact publishing and code signing
   remain pending; actual owner Linux server DNS/TLS setup is remote ops.

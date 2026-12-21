@@ -42,7 +42,7 @@
 | Minimum desktop window | **384 × 324** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
 | Page max width (browser/PWA) | 1240 px, centered |
 | Desktop chrome | Frameless transparent rounded card widget (Tauri only): 12 px transparent shadow margin around a rounded 22 px paper card with inset ring/hairline and CSS drop shadow (no separate title rail or notch cutouts). The existing app header is the draggable title row; a matching pill of circular Minimize / Maximize↔Restore / Close buttons sits at the right end of the header actions. Browser/PWA keeps browser chrome and has no desktop shell or window-control pill. |
-| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the Window controls pill right |
+| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the **Phone** pill (starts/stops embedded PWA/API server for Tailscale/LAN phone access) plus Window controls pill right |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically in browser/PWA; desktop shell keeps its main/tab/workspace filling the fixed card and lets main scroll if a window is dragged very small. Tasks cards stack one column. |
 | Phone header | ≤ 640 px: brand title stays single-line, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
@@ -128,6 +128,31 @@ Header controls, left to right at the right edge:
   layout stay exactly as before. Desktop window controls use
   `@tauri-apps/api/window` behind five narrow capability permissions and no-op
   outside Tauri.
+
+### Desktop Phone host dialog (Tauri only — ADR 0013)
+
+- The desktop-only **Phone** pill (same pill styling as Today, `aria-pressed`
+  reflects server running, disabled while starting/stopping, sits before the
+  window controls) starts the embedded token-protected PWA/API server on the
+  first free port in 4173–4182 bound to all interfaces. Clicking it when off
+  opens a labelled modal dialog (`role="dialog" aria-modal="true"`); clicking
+  while on reopens the dialog.
+- Dialog contents: title **Phone access** with close icon (autofocus), copy
+  explaining the local server is running, a list of detected URLs (Tailscale
+  100.x first when routed, then LAN IPv4, then `http://127.0.0.1:{port}/`), a
+  read-only **Access token** input (64 hex chars; click selects all) with
+  **Copy** button (`Copied` feedback), a hint to keep Tabular open, and
+  **Stop phone access** (graceful stop, closes port/dialog, clears pressed) +
+  **Close** buttons. Backdrop click closes the dialog without stopping the
+  server.
+- Browser/PWA never renders the Phone pill or dialog. Built-in server is plain
+  HTTP (token-protected; Tailscale encrypts transport in the tailnet); PWA
+  install/offline over HTTPS still uses reverse proxy/Tailscale serve. Phone
+  and desktop open separate SQLite connections to the same local DB; live
+  refresh across devices waits for M4 sync.
+- **Phone's sibling CLI:** `npm run host:pwa` builds the PWA + release server
+  and hosts on Windows or Linux, printing the same URLs + token (uses the same
+  per-user DB/token path; `--no-build` skips rebuilds).
 
 ### Day panel (300 px, right)
 

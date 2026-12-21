@@ -64,8 +64,22 @@
 > `release/Tabular/Tabular.exe` + README + `Create Desktop Shortcut.cmd` +
 > Desktop `Tabular.lnk` via `npm run package:windows` (ADR 0012). M5 remains
 > **In progress** until Linux packages/CI artifacts/versioning; M4 Sync (ADR
-> now **0013**) and M6 hardening/v1 remain next, not completed in this
+> now **0014**) and M6 hardening/v1 remain next, not completed in this
 > increment.
+>
+> Owner-directed v0.12 (2026-12-20 prompt): requested a desktop-hosted PWA
+> build/script for Windows or Linux and, if possible, a toggleable "Phone"
+> button in the desktop app that starts a local server (Tailscale reachable).
+> Delivered **M3.9 Embedded Phone host + standalone host script** (ADR 0013):
+> desktop release folder now includes `web/` PWA assets; header **Phone** pill
+> starts/stops an embedded token-protected Axum PWA/API server on first free
+> port 4173–4182 bound to all interfaces, auto-detects Tailscale/LAN URLs, shows
+> URLs + persistent 64-hex token in an accessible dialog, and stops on
+> Stop/close; `npm run host:pwa` builds UI + release server and hosts on
+> Windows/Linux with the same token/DB. Verified on this PC using detected
+> Tailscale IP `http://100.117.108.127:4173/` (token auth/401/200/static/index/
+> manifest), real Tauri dialog/stop/port close, and standalone script. M4 Sync
+> (ADR **0014**) and remaining M5/M6 still pending.
 >
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
@@ -82,6 +96,7 @@
 | M3.6 | Layout persistence & custom desktop widget frame (owner-directed) | Remember Large/Compact + Today panel across launches; frameless rounded desktop widget with controls integrated in the header line and clean rounded card styling | **Done** (2026-12-19) |
 | M3.7 | Day-specific scheduling & heatmap markers (owner-directed) | Weekday recurring routines + future one-off task dates; Today shows tasks for scheduled days; accessible secondary schedule markers on heatmap | **Done** (2026-12-19) |
 | M3.8 | Click-to-export notes & printable year overview (owner-directed) | Task/day Markdown/text downloads + self-contained printable HTML year overview (heatmap, stats, notes, tasks); no drag-out/PDF dependency | **Done** (2026-12-19) |
+| M3.9 | Built-in desktop Phone host + standalone host script (owner-directed) | Desktop header Phone pill starts/stops embedded token-protected PWA/API server with Tailscale/LAN URLs + token dialog; `npm run host:pwa` builds/hosts on Windows/Linux | **Done** (2026-12-20) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | Approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11, Linux/CI artifacts remaining | **In progress** |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
@@ -704,18 +719,73 @@ contents and format priority to agent recommendation (ADR 0010).
 
 ---
 
-## M5 — Packaging & installers (In progress — Windows portable folder done v0.11; Linux/CI remaining)
+## M3.9 — Built-in desktop Phone host + standalone host script ✅ Done (2026-12-20, owner-directed)
 
-**v0.11 delivered (ADR 0012):** `npm run package:windows` builds Tauri release
-`--no-bundle` and creates git-ignored `release/Tabular/` with `Tabular.exe`,
-`README.txt`, `Create Desktop Shortcut.cmd` and creates `Desktop\Tabular.lnk`;
-verified launch from clean DB (window 1164×444), shortcut target, runtime
-download/UI, data preserved in `%APPDATA%\com.tabular.desktop`. Remaining M5
-scope below (Linux packages, CI artifact builds/checksums, versioning/changelog).
+**Goal (owner request):** create an exe/script that builds and hosts the PWA on
+desktop Windows or Linux; if possible embed the local server in the desktop app
+behind a toggleable "Phone" button (like heic-converter) so with Tailscale this
+PC can serve Tabular to a phone anywhere on the tailnet.
+
+**Delivered** (ADR 0013; review `docs/reviews/2026-12-20-phone-host-review.md`)
+
+- [x] Desktop shell now depends on `tabular-server`/`axum`/`tokio` (workspace
+  `uuid` gained `v4` for random tokens; no new external crates) and embeds a
+  token-protected PWA/API server started/stopped by thin Tauri commands
+  `start_phone_host`, `stop_phone_host`, `get_phone_host_status` (no new
+  capability permissions/plugins). Server opens a separate SQLite connection to
+  the same local DB (schema v3), always enforces the shared server auth token,
+  binds the first free port in `4173–4182` on `0.0.0.0`, and shuts down
+  gracefully via oneshot + process exit.
+- [x] Token is a persistent 64-hex-char random value stored in
+  `%APPDATA%\com.tabular.desktop\phone-host-token.txt` (mode 600 on Unix); delete
+  while closed to rotate. URL detection probes Tailscale MagicDNS route
+  (`100.100.100.100:53`) then LAN default route, dedupes IPv4s, appends
+  localhost; on this PC returns `http://100.117.108.127:4173/` (Tailscale),
+  `http://192.168.2.56:4173/` (LAN), `http://127.0.0.1:4173/`.
+- [x] Desktop-only header **Phone** pill (matching Today/pill styling,
+  `aria-pressed`, disabled while busy, fits Compact header with 27 px brand gap)
+  opens a labelled modal dialog with all URLs, read-only token select-all +
+  Copy button, hint, **Stop phone access**, and **Close**. Clicking Phone while
+  on reopens the dialog; Stop closes port/dialog and clears pressed state;
+  browser/PWA never shows the Phone button/dialog.
+- [x] `npm run package:windows` copies `apps/ui/dist` to
+  `release/Tabular/web/` so the portable release exe can serve the PWA; README
+  documents keeping folder together, Phone button/token file, and host script.
+- [x] `npm run host:pwa` (`scripts/host-pwa.mjs`, Windows/Linux) builds UI +
+  release server (`--no-build` optional), shares the same app-data DB/token or
+  honors `TABULAR_DB_PATH`/`TABULAR_AUTH_TOKEN`, binds `0.0.0.0:4173`, prints
+  Tailscale/LAN/localhost URLs + token, forwards Ctrl+C; verified full build +
+  health/auth tasks + clean stop.
+- [x] Verification: `npm run check` passes — **125 UI tests / 12 files**, **67
+  core + 6 desktop + 14 server** tests + 3 doctests; build CSS 38.00 KB raw /
+  **7.21 KB gzip**, JS 314.91 KB raw / **95.97 KB gzip**, HTML 0.99 KB / **0.50
+  KB gzip** (hashes `index-IRBrGYZk.css`, `index-CzglABQ_.js`; ~4.0 KB JS
+  headroom — monitor); release portable folder includes `web/`; real Tauri CDP
+  + HTTP verified Phone button/dialog/URLs/token, Stop/port close, health
+  authRequired true, unauth 401, token 200, index relative assets/manifest,
+  Tailscale-IP health 200, zero console errors; standalone script verified.
+- [x] Docs: ADR 0013, review, roadmap v0.12/M3.9, README, ARCHITECTURE, UX,
+  development, hosting, HANDOFF, skill, refreshed desktop screenshots.
+- **Limits:** built-in server is plain HTTP (tailnet/LAN encrypted by Tailscale
+  or trusted LAN; token protects API); PWA install/offline still needs HTTPS
+  reverse proxy (`deploy/` + `docs/hosting.md`), phone hardware remote test not
+  performed; desktop UI doesn't live-refresh phone writes until M4 sync.
 
 ---
 
-## M4 — Sync (Approved - not started, elevated priority; next after M3.8/M5 Windows increment; ADR 0013)
+## M5 — Packaging & installers (In progress — Windows portable folder done v0.11/v0.12; Linux/CI remaining)
+
+**v0.11/v0.12 delivered (ADR 0012/0013):** `npm run package:windows` builds
+Tauri release `--no-bundle` and creates git-ignored `release/Tabular/` with
+`Tabular.exe`, `web/` PWA assets (for the embedded Phone host), `README.txt`,
+`Create Desktop Shortcut.cmd` and creates `Desktop\Tabular.lnk`; verified launch
+from clean DB (window 1164×444), shortcut target, runtime download/UI/Phone
+host, data preserved in `%APPDATA%\com.tabular.desktop`. Remaining M5 scope
+below (Linux packages, CI artifact builds/checksums, versioning/changelog).
+
+---
+
+## M4 — Sync (Approved - not started, elevated priority; next after M3.8/M5 Windows increment; ADR 0014)
 
 **Goal:** use Tabular on desktop and phone with the same history, even when one
 side was offline. The owner asked for sync to be an early priority for daily
@@ -811,4 +881,5 @@ Linux builds.
 | 2026-12-19 | **v0.8:** Owner follow-up on the frame: remove the separate titlebar and punch-out holes, shift the top button set and add Minimize/Maximize/Close onto that same header line with matching spacing/styling, keep logo left/buttons right, and keep rounded card styling. Integrated header window controls + header drag region, removed notch mask/titlebar vars, kept inset hairline/ring/shadow; window shrinks to 1164×444 / 844×328 (min 384×324) preserving 1140×420/820×304 content geometry. Committed `b35e7b6`; ADR 0008 amended, screenshots refreshed, 109 tests / 88.85 KB gzip JS pass, real WebView2 header-fit + controls runtime verified, clean final binary (PID 24740) left running. | Owner (2026-12-19 follow-up prompt); refinement implemented and verified by agent |
 | 2026-12-19 | **v0.9:** Owner UI cleanup: remove tagline under "Tabular" and vertically center single-line title beside the logo. Removed `<p>`/brand-copy CSS, direct h1 in `.brand` flex row, regression assertions, docs/UX copy updated; 109 tests pass, 88.82 KB gzip JS / 6.38 KB gzip CSS, real Tauri brand geometry verified (mark/title center delta 0, header fits at 1164×444 and 844×328), screenshots refreshed, clean binary PID 27652 left running. | Owner (2026-12-19 prompt); cleanup implemented and verified by agent |
 | 2026-12-19 | **v0.10:** Owner requested day-specific scheduling (tasks shown only on specific days; weekday routines + future one-off tasks; optional heatmap colour/gradient), click/right-click task/day note export as text/PDF (no drag-out needed), and full-year downloadable overview (heatmap/data/notes/tasks). Answers: follow agent plan/roadmap recommendation, **both** schedule types, export overview/format priority delegated to recommendation, export scope task+day notes. Recorded M3.7 (ADR 0009: weekday mask migration, future one-off task date UI, accessible teal-blue schedule marker/legend/tooltip/aria) and M3.8 (ADR 0010: click downloads, Markdown/text task/day + self-contained printable HTML year overview, no PDF dependency/drag-out) before M4 Sync; M3.7 implemented and verified (115 UI tests/11 files, 64 core + 5 desktop + 13 server + 3 doctests, JS 90.40 KB gzip / CSS 6.77 KB gzip, WebView2 runtime/header/panel fit, refreshed screenshots, clean binary left running). M3.8 is next; M4 sync ADR is now 0011. | Owner (2026-12-19 prompt + answers); M3.7 implemented and verified by agent; M3.8 approved not started |
-| 2026-12-19 | **v0.11:** Owner requested a unique HTTPS URL for multi-app Linux hosting, a drag-and-drop built folder for apps folder with Desktop shortcut, and "build the rest". Implemented M3.8 exports (Markdown task/day + self-contained printable HTML year overview with core/desktop/server/HTTP/demo year snapshot; real Tauri download verified), relative-base UI + scope-relative PWA/API support for unique `/tabular/` path or subdomain with Caddy/nginx templates (prefix-stripping proxy runtime verified), and M5 Windows portable folder `release/Tabular/Tabular.exe` + README + shortcut helper + Desktop `Tabular.lnk` via `npm run package:windows` (release build verified from clean DB). 125 UI tests/12 files, 67 core + 5 desktop + 14 server + 3 doctests, JS 95.07 KB gzip/CSS 6.83 KB gzip; M5 In progress (Linux/CI remaining), M4 Sync ADR now 0013, M6 hardening/v1 next. | Owner (2026-12-19 prompt, "go"); M3.8 + URL support + Windows portable packaging implemented/verified by agent; M4/M6 remaining |
+| 2026-12-19 | **v0.11:** Owner requested a unique HTTPS URL for multi-app Linux hosting, a drag-and-drop built folder for apps folder with Desktop shortcut, and "build the rest". Implemented M3.8 exports (Markdown task/day + self-contained printable HTML year overview with core/desktop/server/HTTP/demo year snapshot; real Tauri download verified), relative-base UI + scope-relative PWA/API support for unique `/tabular/` path or subdomain with Caddy/nginx templates (prefix-stripping proxy runtime verified), and M5 Windows portable folder `release/Tabular/Tabular.exe` + README + shortcut helper + Desktop `Tabular.lnk` via `npm run package:windows` (release build verified from clean DB). 125 UI tests/12 files, 67 core + 5 desktop + 14 server + 3 doctests, JS 95.07 KB gzip/CSS 6.83 KB gzip; M5 In progress (Linux/CI remaining), M4 Sync ADR now 0014, M6 hardening/v1 next. | Owner (2026-12-19 prompt, "go"); M3.8 + URL support + Windows portable packaging implemented/verified by agent; M4/M6 remaining |
+| 2026-12-20 | **v0.12:** Owner requested a desktop PWA build/host exe or script for Windows/Linux and a toggleable desktop "Phone" button starting a local server reachable via Tailscale. Added M3.9 built-in desktop Phone host (ADR 0013: embedded token-protected Axum PWA/API server in Tauri, persistent token file, ports 4173–4182 all interfaces, Tailscale/LAN URL detection, desktop-only Phone pill + accessible dialog with URLs/token/copy/Stop/Close, `release/Tabular/web/` packaging) and standalone `npm run host:pwa` cross-platform build+host script; verified with detected Tailscale IP `http://100.117.108.127:4173/`, 401/200 auth, static index/manifest, real Tauri dialog/stop/port close, standalone script; 67 core + 6 desktop + 14 server + 3 doctests, 125 UI/12 files, JS 95.97 KB gzip/CSS 7.21 KB gzip; refreshed desktop screenshots; clean release portable PID 7372 left running. M4 Sync ADR now 0014; remaining M5 Linux/CI + M6 still pending. | Owner (2026-12-20 prompt); M3.9 implemented/verified by agent; M4/M6 remaining |

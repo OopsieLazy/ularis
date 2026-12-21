@@ -145,6 +145,30 @@ default; tokens are never logged.
 
 Pick one of these. All keep the server off the public internet.
 
+### Quick desktop-hosted option: desktop Phone button or `npm run host:pwa`
+
+- The packaged Windows desktop app has a desktop-only **Phone** pill in its
+  header. Clicking it starts an embedded token-protected Tabular PWA/API server
+  on the first free port in 4173–4182, bound to all interfaces, using the same
+  local DB and a persistent 64-hex token at
+  `%APPDATA%\com.tabular.desktop\phone-host-token.txt`. The dialog shows the
+  detected Tailscale address first (e.g. `http://100.x.x.x:4173/`), LAN address,
+  and localhost, plus token/Copy/Stop controls. Keep the `web/` folder beside
+  `Tabular.exe`, keep the app open, and open the Tailscale URL on your phone
+  (same tailnet) — enter the token once. Closing the app or Stop phone access
+  stops the server.
+- From a source checkout on Windows or Linux, `npm run host:pwa` builds the UI
+  and release `tabular-server`, uses the same per-user DB/token paths (or
+  `TABULAR_DB_PATH`/`TABULAR_AUTH_TOKEN`), binds `0.0.0.0:4173`, prints
+  Tailscale/LAN/localhost URLs + token, and hosts until Ctrl+C (`--no-build`
+  skips rebuilding).
+- The built-in host is plain HTTP protected by the token; Tailscale encrypts
+  traffic inside the tailnet. Phone browsers cannot install the PWA/offline
+  shell from a plain `http://` origin — for HTTPS/PWA install, use the reverse
+  proxy templates below (or Tailscale HTTPS serve) with `deploy/`.
+- `npm run host:pwa` is a convenience host for a dev/desktop machine; for an
+  always-on deployment use systemd + Caddy/nginx as documented below.
+
 ### Unique HTTPS URL when the Linux server runs multiple apps
 
 Give Tabular its own URL so it never collides with other apps on the same

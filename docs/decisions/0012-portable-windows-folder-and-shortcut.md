@@ -8,7 +8,7 @@
 - **Related:** `docs/roadmap.md` M5, `scripts/package-windows-portable.mjs`,
   `package.json` (`package:windows`), `.gitignore` (`release/`),
   `apps/desktop/src-tauri/tauri.conf.json`
-- **Numbering note:** M4 sync's future ADR is now **0013** (after 0009
+- **Numbering note:** M4 sync's future ADR is now **0014** (after 0009
   scheduling, 0010 exports, 0011 unique URL hosting, 0012 portable packaging).
 
 ## Context

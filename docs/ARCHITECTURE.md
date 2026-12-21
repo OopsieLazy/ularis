@@ -1,10 +1,11 @@
 # Architecture
 
-> **Status:** Current through **M3.8 (click exports + printable HTML year
-> overview, 2026-12-19)** plus unique-path HTTPS hosting support (ADR 0011) and
-> Windows portable folder packaging (ADR 0012), including M3.7 day-specific
-> scheduling + accessible schedule markers, M3.6 layout-state persistence +
-> custom desktop widget frame, M3.5 auto-fit Large heatmap +
+> **Status:** Current through **M3.9 (built-in desktop Phone host + standalone
+> host script, 2026-12-20, ADR 0013)** on top of M3.8 click exports + printable
+> HTML year overview, unique-path HTTPS hosting support (ADR 0011), and Windows
+> portable folder packaging + embedded `web/` assets (ADR 0012), including M3.7
+> day-specific scheduling + accessible schedule markers, M3.6 layout-state
+> persistence + custom desktop widget frame, M3.5 auto-fit Large heatmap +
 > Large/Compact toggle, M2.5 adaptive heat/per-task consistency, and Milestone 3
 > hosted web/PWA (2026-12-18); architecture accepted in
 > [`decisions/0001-architecture.md`](decisions/0001-architecture.md), M1 layout in
@@ -27,7 +28,7 @@
 > [`decisions/0010-task-day-export-and-year-overview.md`](decisions/0010-task-day-export-and-year-overview.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
 > (M4 sync, remaining M5 Linux/CI packaging, M6 hardening). M4's sync ADR is
-> now **0013** after ADRs 0009 scheduling, 0010 exports, 0011 unique-path
+> now **0014** after ADRs 0009 scheduling, 0010 exports, 0011 unique-path
 > hosting, and 0012 portable Windows folder.
 
 ## 1. What we are building
@@ -120,7 +121,7 @@ keeps its own SQLite database.
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M3.8 build) | 95.07 KB gzipped JS, 6.83 KB gzipped CSS, 0.49 KB gzipped HTML, no web fonts |
+| Size (M3.9 build) | 95.97 KB gzipped JS, 7.21 KB gzipped CSS, 0.50 KB gzipped HTML, no web fonts |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -176,6 +177,18 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   note draft), footer year overview (fetches `getYearExport(year)` +
   `listRoutineHeatmaps`). No drag-out plugin or bundled PDF dependency; HTML
   overview prints/Saves as PDF.
+- **Built-in desktop Phone host (ADR 0013, Tauri only):** desktop header has a
+  desktop-only **Phone** pill (disabled while busy, `aria-pressed`) that starts
+  an embedded token-protected Axum PWA/API server (`tabular-server` router) on
+  the first free port 4173–4182 bound to `0.0.0.0` using a separate SQLite
+  connection to the same DB and `web/` PWA assets beside the executable (dev
+  fallback `apps/ui/dist`). A persistent 64-hex random token lives in app data
+  (`phone-host-token.txt`; delete while closed to rotate); URLs probe Tailscale
+  route then LAN, then localhost. The modal dialog shows URLs/token (select-all
+  + Copy), Stop phone access (graceful shutdown/port close), and Close.
+  Browser/PWA never renders the Phone button/dialog; standalone
+  `npm run host:pwa` builds UI + release server and hosts on Windows/Linux with
+  the same paths.
 - **Relative-base hosting (ADR 0011):** Vite `base:'./'`, relative
   index/manifest links/icons, scope-relative service worker (`tabular-shell-v2`,
   scoped API exclusion), relative SW registration, and
@@ -220,6 +233,7 @@ Key files:
 | `src/main.tsx` | React mount, synchronous Tauri `desktop-shell` class + production browser-only service-worker registration |
 | `src/features/layout/layoutPreference.ts` | Validated localStorage `tabular.layout` load/save/parse helpers (Large+panel default/fallback) |
 | `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription); safe no-ops outside Tauri |
+| `src/data/desktopHost.ts` | Tauri-only embedded Phone host command wrappers (`get_phone_host_status`, `start_phone_host`, `stop_phone_host`); no-ops outside Tauri (ADR 0013) |
 | `src/features/window/DesktopFrame.tsx` | `DesktopWindowControls` (header pill group: Minimize / Maximize↔Restore / Close) and `DesktopResizeHandles` presentational components |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
 | `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`), auto-fit geometry (`fitHeatmapMetrics`, `HeatmapSize`)/calendar helpers, weekday names, day arithmetic |
@@ -292,6 +306,7 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `list_routine_heatmaps({ year, today })` | `list_routine_heatmaps` | Per-routine year grids + consistency stats |
 | `create_routine({ title, startDate, weekdays? })` | `create_routine_with_weekdays` / `create_routine` | Creates recurring routine on optional ISO weekdays (omit = daily) + materializes start day if scheduled |
 | `get_year_export({ year })` | `get_year_export` | Read-only active tasks + daily notes for the year, chronological (M3.8; no new permission) |
+| `get_phone_host_status()` / `start_phone_host()` / `stop_phone_host()` | embedded `tabular-server` router | Phone host status/start (free port 4173–4182, token auth, Tailscale/LAN/localhost URLs) / graceful stop (M3.9 ADR 0013; no new JS capability permission) |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
 | `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
 | `set_task_panel_open({ open })` | window API | Resizes to 1164 × 444 (open) or 844 × 328 (closed) outer logical widget window |
@@ -822,15 +837,16 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.11; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8 Done**; M5 In progress (Windows portable folder done v0.11, Linux/CI remaining); M4 Sync next; M6 hardening/v1 | M4 Sync needs ADR 0013; remaining M5 Linux/CI; M6 |
+| Roadmap status | Approved v0.12; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done**; M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI remaining); M4 Sync next; M6 hardening/v1 | M4 Sync needs ADR 0014; remaining M5 Linux/CI; M6 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
 | Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009); schedule editing, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
 | Export / year overview | Implemented: click-accessible task/day Markdown downloads + self-contained printable HTML year overview (inline SVG heatmap, stats, consistency, chronological tasks/notes) from core/desktop/server/HTTP/demo `get_year_export` snapshot; escaping/safe filenames; real Tauri download verified; no drag-out plugin/PDF dependency | **Done** (M3.8, ADR 0010) |
-| Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/tabular/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Tabular/Tabular.exe` + README + shortcut helper and creates Desktop `Tabular.lnk`; final clean release binary running from empty DB. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); Linux `.deb`/AppImage, CI artifacts, versioning remain M5 |
+| Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/tabular/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Tabular/Tabular.exe` + `web/` + README + shortcut helper and creates Desktop `Tabular.lnk`; final clean release binary running from empty DB. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); Linux `.deb`/AppImage, CI artifacts, versioning remain M5 |
+| Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `tabular-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M4/M6 if profiling shows read contention |
-| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table with weekdays_mask/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR **0013** first |
+| Sync conflict policy | Not designed; prerequisites exist (UUIDv7, UTC timestamps, soft-delete tombstones on tasks/notes, `routines` table with weekdays_mask/`routine_id`; notes/routines tombstone fields ready) | Milestone 4 — ADR **0014** first |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |
