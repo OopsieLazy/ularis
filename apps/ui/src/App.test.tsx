@@ -1050,8 +1050,10 @@ describe('<App /> day detail', () => {
         (await backend.listTasks(todayIso)).map((task) => task.title),
       ).toContain('Move me'),
     );
-    expect(await backend.listTasks(pastDate)).toHaveLength(0);
-    expect(panelQueries().queryByText('Move me')).toBeNull();
+    await waitFor(async () =>
+      expect(await backend.listTasks(pastDate)).toHaveLength(0),
+    );
+    await waitFor(() => expect(panelQueries().queryByText('Move me')).toBeNull());
   });
 
   it('opens the panel when a day is selected while the panel is hidden', async () => {
