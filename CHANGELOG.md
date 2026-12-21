@@ -50,6 +50,13 @@ local development dates (UTC offsets may differ on release).
   old 0.19 installer removed; final clean portable release running as PID 22976
   in Large 1164x444 layout from clean empty schema-v4 DB 61,440 bytes.
 
+### Fixed
+
+- Stabilized the Move-task UI test (`apps/ui/src/App.test.tsx`): it now waits for
+  the past-day list refresh and panel removal after the backend transfer instead
+  of asserting synchronously, fixing a race exposed by GitHub CI on a docs-only
+  commit (full local `npm run check` passes: 136 UI tests / 14 files).
+
 ## [0.19.0] - 2026-12-21
 
 ### Changed
