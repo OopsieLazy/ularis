@@ -422,6 +422,7 @@ mod tests {
     use super::*;
     use crate::domain::{SyncNote, SyncRoutine, SyncTask};
     use chrono::{DateTime, TimeZone, Utc};
+    use std::time::Duration;
 
     fn ts(ms: i64) -> DateTime<Utc> {
         Utc.timestamp_millis_opt(ms)
@@ -530,6 +531,9 @@ mod tests {
         );
 
         // Device B reassigns to another day; older device A snapshot must not win.
+        // Sleep past the millisecond timestamp truncation so this update is
+        // strictly newer instead of relying on the equal-timestamp tiebreak.
+        std::thread::sleep(Duration::from_millis(3));
         device_b
             .update_day_tag(tag.id, Some("Next day"), Some(Some(day(2026, 12, 21))))
             .expect("b update");
