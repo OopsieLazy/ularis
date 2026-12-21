@@ -197,8 +197,8 @@ function ListIcon() {
   );
 }
 
-/** Phone glyph for the desktop-only embedded phone-server toggle. */
-function PhoneIcon() {
+/** Sliders glyph for the header Settings menu. */
+function SettingsIcon() {
   return (
     <svg
       viewBox="0 0 16 16"
@@ -207,23 +207,16 @@ function PhoneIcon() {
       aria-hidden="true"
       focusable="false"
     >
-      <rect
-        x="4.2"
-        y="1.7"
-        width="7.6"
-        height="12.6"
-        rx="1.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-      />
       <path
-        d="M6.7 11.9h2.6"
+        d="M2.5 4.2h11M2.5 8h11M2.5 11.8h11"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.4"
         strokeLinecap="round"
       />
+      <circle cx="5.8" cy="4.2" r="1.4" fill="currentColor" />
+      <circle cx="10.2" cy="8" r="1.4" fill="currentColor" />
+      <circle cx="7" cy="11.8" r="1.4" fill="currentColor" />
     </svg>
   );
 }
@@ -296,6 +289,10 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const [syncToken, setSyncToken] = useState('');
   const [syncDeviceName, setSyncDeviceName] = useState('');
   const syncInFlight = useRef(false);
+  // Header Settings menu (Phone/Tags/Sync/year overview on desktop; year
+  // overview only in browser/PWA).
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
   // Desktop-only physical day tag provisioning + scan/tag deep-link state.
   const [tagsOpen, setTagsOpen] = useState(false);
   const [pendingTagId, setPendingTagId] = useState<string | null>(() => {
@@ -908,6 +905,62 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   );
 
   useEffect(() => {
+    if (!settingsOpen) {
+      return;
+    }
+    const menu = settingsRef.current?.querySelector<HTMLElement>('[role="menu"]');
+    const menuItems = () =>
+      Array.from(
+        menu?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [],
+      );
+    menuItems()[0]?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      if (!settingsRef.current?.contains(event.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSettingsOpen(false);
+        settingsRef.current
+          ?.querySelector<HTMLButtonElement>('.settings-toggle')
+          ?.focus();
+        return;
+      }
+      if (
+        event.key !== 'ArrowDown' &&
+        event.key !== 'ArrowUp' &&
+        event.key !== 'Home' &&
+        event.key !== 'End'
+      ) {
+        return;
+      }
+      const items = menuItems();
+      if (items.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      let nextIndex = 0;
+      if (event.key === 'ArrowDown') {
+        nextIndex = (current + 1) % items.length;
+      } else if (event.key === 'ArrowUp') {
+        nextIndex = (current - 1 + items.length) % items.length;
+      } else if (event.key === 'End') {
+        nextIndex = items.length - 1;
+      }
+      items[nextIndex]?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [settingsOpen]);
+
+  useEffect(() => {
     if (!pendingTagId) {
       return;
     }
@@ -1205,25 +1258,97 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             </>
           ) : null}
 
-          {isDesktopShell ? (
+          <div className="settings-menu" ref={settingsRef}>
             <button
               type="button"
-              className="phone-toggle"
-              aria-pressed={phoneHost !== null}
-              disabled={phoneHostBusy}
-              onClick={() => {
-                void handlePhoneButton();
-              }}
-              title={
-                phoneHost
-                  ? 'Phone access is on — click to show the link and token'
-                  : 'Start a local server so Tabular works on your phone via Tailscale or Wi-Fi'
-              }
+              className="settings-toggle"
+              aria-haspopup="menu"
+              aria-expanded={settingsOpen}
+              aria-controls="settings-menu"
+              aria-label="Settings"
+              title="Settings and secondary actions"
+              onClick={() => setSettingsOpen((open) => !open)}
             >
-              <PhoneIcon />
-              <span>Phone</span>
+              <SettingsIcon />
+              <span>Settings</span>
             </button>
-          ) : null}
+            {settingsOpen ? (
+              <div
+                id="settings-menu"
+                className="settings-menu-panel"
+                role="menu"
+                aria-label="Settings"
+              >
+                {isDesktopShell ? (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="settings-menu-item"
+                      aria-label="Phone access"
+                      disabled={phoneHostBusy}
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        void handlePhoneButton();
+                      }}
+                    >
+                      <span>Phone access</span>
+                      <span className="settings-menu-meta">
+                        {phoneHost ? 'On — open link' : phoneHostBusy ? 'Starting…' : 'Off'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="settings-menu-item"
+                      aria-label="Day tags"
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        setTagsOpen(true);
+                      }}
+                    >
+                      <span>Day tags</span>
+                      <span className="settings-menu-meta">QR / NFC</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="settings-menu-item"
+                      aria-label={`Sync settings: ${SYNC_LABELS[syncStatus]}`}
+                      title={syncMessage || 'Sync settings'}
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        openSyncDialog();
+                      }}
+                    >
+                      <span>Sync</span>
+                      <span className="settings-menu-meta">
+                        {SYNC_LABELS[syncStatus]}
+                      </span>
+                    </button>
+                    <div
+                      className="settings-menu-separator"
+                      role="separator"
+                    />
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="settings-menu-item"
+                  aria-label="Download year overview"
+                  title="Download a printable year overview (HTML; print to PDF)"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    void handleExportYear();
+                  }}
+                >
+                  <span>Year overview</span>
+                  <span className="settings-menu-meta">HTML · print to PDF</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
 
           {isDesktopShell ? (
             <DesktopWindowControls
@@ -1314,41 +1439,6 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                     Scheduled
                   </span>
                 </div>
-                {isDesktopShell ? (
-                  <button
-                    type="button"
-                    className="export-year-button"
-                    onClick={() => setTagsOpen(true)}
-                    aria-label="Day tags"
-                    title="Link physical QR/NFC tags to days and print labels"
-                  >
-                    Tags
-                  </button>
-                ) : null}
-                {isDesktopShell ? (
-                  <button
-                    type="button"
-                    className="export-year-button sync-toggle"
-                    data-status={syncStatus}
-                    onClick={openSyncDialog}
-                    aria-label={`Sync settings: ${SYNC_LABELS[syncStatus]}`}
-                    title={syncMessage || 'Sync settings'}
-                  >
-                    <span className="sync-dot" aria-hidden="true" />
-                    {SYNC_LABELS[syncStatus]}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="export-year-button"
-                  onClick={() => {
-                    void handleExportYear();
-                  }}
-                  aria-label="Download year overview"
-                  title="Download a printable year overview (HTML; print to PDF)"
-                >
-                  <span aria-hidden="true">↓</span> Year overview
-                </button>
               </div>
             </footer>
           </section>

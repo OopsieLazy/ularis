@@ -216,8 +216,9 @@ describe('<App /> exports (M3.8)', () => {
     render(<App backend={wrapBackend({}, base)} />);
     await panelQueries().findByText('Year task');
 
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      screen.getByRole('button', { name: 'Download year overview' }),
+      await screen.findByRole('menuitem', { name: 'Download year overview' }),
     );
     await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
     const [filename, content, mime] = vi.mocked(downloadTextFile).mock.calls[0]!;
@@ -723,6 +724,14 @@ describe('<App /> desktop shell frame', () => {
     expect(document.querySelector('.desktop-stage')).toBeNull();
     expect(screen.queryByRole('group', { name: 'Window controls' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Phone' })).toBeNull();
+    expect(headerQueries().getByRole('button', { name: 'Settings' })).toBeTruthy();
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    expect(
+      screen.getByRole('menuitem', { name: 'Download year overview' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Phone access' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Day tags' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Sync settings/ })).toBeNull();
     expect(document.querySelector('.desktop-resize-handle')).toBeNull();
     expect(
       document.querySelector('.app-header')?.getAttribute('data-tauri-drag-region'),
@@ -762,10 +771,29 @@ describe('<App /> desktop shell frame', () => {
     expect(headerQueries().getByRole('tab', { name: 'Tasks' })).toBeTruthy();
     expect(headerQueries().getByRole('button', { name: 'Large' })).toBeTruthy();
     expect(headerQueries().getByRole('button', { name: 'Today' })).toBeTruthy();
-    const phoneButton = headerQueries().getByRole('button', { name: 'Phone' });
-    expect(phoneButton.getAttribute('aria-pressed')).toBe('false');
+    const settingsButton = headerQueries().getByRole('button', { name: 'Settings' });
+    fireEvent.click(settingsButton);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Phone access' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Day tags' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Sync settings/ })).toBeTruthy();
+    expect(
+      screen.getByRole('menuitem', { name: 'Download year overview' }),
+    ).toBeTruthy();
+    // Arrow keys cycle menu items; Escape closes and returns focus to Settings.
+    fireEvent.keyDown(document, { key: 'ArrowDown' });
+    expect(
+      screen.getByRole('menuitem', { name: 'Day tags' }),
+    ).toBe(document.activeElement);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(settingsButton.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(settingsButton);
     // Outside the real Tauri runtime the host wrapper is a safe no-op.
-    fireEvent.click(phoneButton);
+    fireEvent.click(settingsButton);
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Phone access' }),
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
     desktopView.unmount();
     expect(document.documentElement.classList.contains('desktop-shell')).toBe(false);
@@ -1134,18 +1162,14 @@ describe('<App /> daily notes', () => {
     const targetButton = heatmapDayButton(container, targetDate);
     expect(document.activeElement).toBe(targetButton);
 
-    // Enter opens that day's detail. The next tab stops are the footer year
-    // overview button (inside the main card), then Back, Export day, Hide, Note.
+    // Enter opens that day's detail. The footer has no action buttons now, so
+    // the next tab stop is the panel's Back button, then Export day, Hide, Note.
     await user.keyboard('{Enter}');
     const headingName = formatReadableDate(targetDate);
     expect(
       await screen.findByRole('heading', { level: 2, name: headingName }),
     ).toBeTruthy();
 
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Download year overview' })).toBe(
-      document.activeElement,
-    );
     await user.tab();
     expect(panelQueries().getByRole('button', { name: 'Back to today' })).toBe(
       document.activeElement,

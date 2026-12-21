@@ -57,10 +57,10 @@ describe('desktop sync controls', () => {
     vi.mocked(autoSyncDesktop).mockResolvedValue(null);
 
     render(<App backend={localBackend()} />);
-    const syncButton = await screen.findByRole('button', {
-      name: 'Sync settings: Sync',
-    });
-    fireEvent.click(syncButton);
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Sync settings: Sync' }),
+    );
 
     const dialog = screen.getByRole('dialog', { name: 'Sync' });
     fireEvent.change(within(dialog).getByLabelText('Server URL'), {
@@ -82,11 +82,13 @@ describe('desktop sync controls', () => {
       token: '0123456789abcdef',
       deviceName: 'Work PC',
     });
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Sync settings: Synced' })).toBeTruthy(),
-    );
     expect(within(dialog).getByText(/Synced with the server/)).toBeTruthy();
     expect(within(dialog).getByText(/Last synced/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Sync settings: Synced' }),
+    ).toBeTruthy();
   });
 
   it('shows inline validation/auth errors and hides sync controls in browser mode', async () => {
@@ -105,10 +107,10 @@ describe('desktop sync controls', () => {
     vi.mocked(autoSyncDesktop).mockResolvedValue(null);
 
     const desktop = render(<App backend={localBackend()} />);
-    const syncButton = await screen.findByRole('button', {
-      name: 'Sync settings: Pending',
-    });
-    fireEvent.click(syncButton);
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Sync settings: Pending' }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Sync' });
     fireEvent.change(within(dialog).getByLabelText('Server URL'), {
       target: { value: 'not a url' },
@@ -124,7 +126,8 @@ describe('desktop sync controls', () => {
     desktop.unmount();
 
     render(<App backend={createDemoBackend()} />);
-    expect(screen.queryByRole('button', { name: /Sync settings/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('menuitem', { name: /Sync settings/ })).toBeNull();
   });
 
   it('auto-syncs configured desktop data after local changes settle', async () => {
@@ -151,7 +154,11 @@ describe('desktop sync controls', () => {
       timeout: 4000,
     });
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Sync settings: Synced' })).toBeTruthy(),
+      expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy(),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Sync settings: Synced' }),
+    ).toBeTruthy();
   });
 });

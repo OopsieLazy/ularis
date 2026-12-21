@@ -538,8 +538,13 @@ html.desktop-shell .app.app--desktop .brand:active {
   outline-offset: 2px;
 }
 
-/* Desktop-only Phone toggle: same pill language as Today; pressed = server on. */
-.phone-toggle {
+/* Header Settings menu toggle: same pill language as Today. */
+.settings-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.settings-toggle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -561,25 +566,86 @@ html.desktop-shell .app.app--desktop .brand:active {
     color 120ms ease;
 }
 
-.phone-toggle:hover:not(:disabled) {
+.settings-toggle:hover:not(:disabled) {
   background: #f3f8f4;
   border-color: #cbd9cd;
 }
 
-.phone-toggle[aria-pressed='true'] {
+.settings-toggle[aria-expanded='true'] {
   background: #e7f2e9;
   border-color: #bdd8c2;
   color: var(--accent-strong);
 }
 
-.phone-toggle:disabled {
+.settings-toggle:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
-.phone-toggle:focus-visible {
+.settings-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.settings-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  width: min(232px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 16px 36px -16px rgb(23 36 28 / 45%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-menu-item:hover:not(:disabled) {
+  background: #f3f8f4;
+}
+
+.settings-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.settings-menu-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.settings-menu-meta {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.settings-menu-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--line-soft);
 }
 
 .phone-host-backdrop {
@@ -783,32 +849,6 @@ html.desktop-shell .app.app--desktop .brand:active {
 
 .sync-primary:hover:not(:disabled) {
   background: #dfeee2;
-}
-
-.sync-toggle .sync-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--faint);
-}
-
-.sync-toggle[data-status='synced'] .sync-dot {
-  background: var(--accent);
-}
-
-.sync-toggle[data-status='pending'] .sync-dot,
-.sync-toggle[data-status='syncing'] .sync-dot {
-  background: #b8860b;
-}
-
-.sync-toggle[data-status='offline'],
-.sync-toggle[data-status='error'] {
-  color: var(--danger);
-}
-
-.sync-toggle[data-status='offline'] .sync-dot,
-.sync-toggle[data-status='error'] .sync-dot {
-  background: var(--danger);
 }
 
 .tags-dialog {
@@ -1254,7 +1294,7 @@ html.desktop-shell .app.app--desktop .brand:active {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px 12px;
+  gap: 4px 14px;
 }
 
 .heatmap-legend--schedule {
@@ -1616,37 +1656,6 @@ html.desktop-shell .app.app--desktop .brand:active {
 }
 
 .task-export:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.export-year-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--accent-strong);
-  font-size: 10.5px;
-  font-weight: 650;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgb(23 36 28 / 5%);
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
-}
-
-.export-year-button:hover {
-  background: #f3f8f4;
-  border-color: #cbd9cd;
-}
-
-.export-year-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -2920,7 +2929,7 @@ html.desktop-shell .app.app--desktop .brand:active {
   }
 
   .panel-toggle,
-  .phone-toggle {
+  .settings-toggle {
     height: 40px;
     padding: 0 14px 0 12px;
   }
