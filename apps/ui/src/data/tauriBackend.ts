@@ -68,6 +68,9 @@ export function createTauriBackend(): TaskBackend {
 
     toggleTask: (id: string): Promise<Task> => call('toggle_task', { id }),
 
+    transferTask: (input: { id: string; taskDate: string }): Promise<Task> =>
+      call('transfer_task', { id: input.id, taskDate: input.taskDate }),
+
     deleteTask: (id: string): Promise<void> => call('delete_task', { id }),
 
     restoreTask: (id: string): Promise<Task> => call('restore_task', { id }),

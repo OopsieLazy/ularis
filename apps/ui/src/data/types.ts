@@ -152,6 +152,8 @@ export interface TaskBackend {
   createTask(input: CreateTaskInput): Promise<Task>;
   updateTask(input: UpdateTaskInput): Promise<Task>;
   toggleTask(id: string): Promise<Task>;
+  /** Move a one-off task to another local day (M4.5 transfer); routines reject. */
+  transferTask(input: { id: string; taskDate: string }): Promise<Task>;
   deleteTask(id: string): Promise<void>;
   restoreTask(id: string): Promise<Task>;
   /**

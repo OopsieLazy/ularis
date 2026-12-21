@@ -1019,6 +1019,41 @@ describe('<App /> day detail', () => {
     }
   });
 
+  it('moves a one-off past task to another day through the Move dialog', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const pastDate = pickOtherDateInCurrentYear();
+    const base = createDemoBackend();
+    await base.createTask({ title: 'Move me', taskDate: pastDate });
+    const backend = wrapBackend({}, base);
+    const { container } = render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+
+    fireEvent.click(heatmapDayButton(container, pastDate));
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: formatReadableDate(pastDate),
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      await panelQueries().findByRole('button', {
+        name: 'Move "Move me" to another day',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Move task' });
+    const dateInput = within(dialog).getByLabelText('New day') as HTMLInputElement;
+    expect(dateInput.value).toBe(todayIso);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move task' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(async () =>
+      expect(
+        (await backend.listTasks(todayIso)).map((task) => task.title),
+      ).toContain('Move me'),
+    );
+    expect(await backend.listTasks(pastDate)).toHaveLength(0);
+    expect(panelQueries().queryByText('Move me')).toBeNull();
+  });
+
   it('opens the panel when a day is selected while the panel is hidden', async () => {
     const backend = wrapBackend();
     const { container } = render(<App backend={backend} />);

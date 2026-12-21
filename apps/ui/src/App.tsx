@@ -106,6 +106,7 @@ const LATEST_YEAR = 2100;
  */
 const defaultBackend = createBackend();
 const TagsDialog = lazy(() => import('./features/tags/TagsDialog'));
+const MoveTaskDialog = lazy(() => import('./features/tasks/MoveTaskDialog'));
 
 /**
  * Brand mark: a tiny 3×3 contribution grid using the same green palette as
@@ -295,6 +296,8 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const settingsRef = useRef<HTMLDivElement | null>(null);
   // Desktop-only physical day tag provisioning + scan/tag deep-link state.
   const [tagsOpen, setTagsOpen] = useState(false);
+  // One-off task transfer dialog (M4.5 phase 2; works in desktop + browser/PWA).
+  const [movingTask, setMovingTask] = useState<Task | null>(null);
   const [pendingTagId, setPendingTagId] = useState<string | null>(() => {
     if (typeof window === 'undefined') {
       return null;
@@ -666,6 +669,19 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       }
     },
     [refreshRoutineData, refreshSummaries, togglePastTask],
+  );
+
+  const handleMoveTaskDate = useCallback(
+    async (newDate: string) => {
+      if (!movingTask) {
+        return;
+      }
+      await backend.transferTask({ id: movingTask.id, taskDate: newDate });
+      await refreshTasks();
+      refreshSummaries();
+      refreshPastDay();
+    },
+    [backend, movingTask, refreshPastDay, refreshSummaries, refreshTasks],
   );
 
   // Routine changes can add/rename/remove occurrences in Today's task list.
@@ -1459,6 +1475,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               onDeleteTask={(task) => {
                 void deleteTask(task);
               }}
+              onMoveTask={setMovingTask}
               onUndoDelete={() => {
                 void undoDelete();
               }}
@@ -1594,6 +1611,17 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             </div>
           </section>
         </div>
+      ) : null}
+
+      {movingTask ? (
+        <Suspense fallback={null}>
+          <MoveTaskDialog
+            task={movingTask}
+            todayIso={todayIso}
+            onClose={() => setMovingTask(null)}
+            onMove={handleMoveTaskDate}
+          />
+        </Suspense>
       ) : null}
 
       {isDesktopShell && tagsOpen ? (

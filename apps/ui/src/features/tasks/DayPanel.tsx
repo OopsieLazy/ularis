@@ -34,6 +34,7 @@ interface DayPanelProps {
   onToggleTask: (task: Task) => void;
   onRenameTask: (id: string, title: string) => Promise<boolean>;
   onDeleteTask: (task: Task) => void;
+  onMoveTask: (task: Task) => void;
   onUndoDelete: () => void;
   /** Download one task as Markdown/plain text (M3.8). */
   onExportTask: (task: Task) => void;
@@ -157,6 +158,7 @@ interface TaskRowProps {
   onCancelEdit: () => void;
   onToggle: (task: Task) => void;
   onDelete: (task: Task) => void;
+  onMove: (task: Task) => void;
   onExport: (task: Task) => void;
 }
 
@@ -171,6 +173,7 @@ function TaskRow({
   onCancelEdit,
   onToggle,
   onDelete,
+  onMove,
   onExport,
 }: TaskRowProps) {
   const isComplete = task.completedAt !== null;
@@ -238,6 +241,18 @@ function TaskRow({
         </button>
       )}
 
+      {!isRoutine ? (
+        <button
+          type="button"
+          className="task-move"
+          onClick={() => onMove(task)}
+          aria-label={`Move "${task.title}" to another day`}
+          title="Move to another day"
+        >
+          <span aria-hidden="true">→</span>
+        </button>
+      ) : null}
+
       <button
         type="button"
         className="task-export"
@@ -271,12 +286,14 @@ function TaskRow({
 function PastTaskRow({
   task,
   onExport,
+  onMove,
   interactive,
   pending,
   onToggle,
 }: {
   task: Task;
   onExport: (task: Task) => void;
+  onMove: (task: Task) => void;
   interactive: boolean;
   pending: boolean;
   onToggle: (task: Task) => void;
@@ -313,6 +330,17 @@ function PastTaskRow({
           <span className="routine-badge routine-badge--inline">Routine</span>
         ) : null}
       </span>
+      {interactive && task.routineId === null ? (
+        <button
+          type="button"
+          className="task-move"
+          onClick={() => onMove(task)}
+          aria-label={`Move "${task.title}" to another day`}
+          title="Move to another day"
+        >
+          <span aria-hidden="true">→</span>
+        </button>
+      ) : null}
       <button
         type="button"
         className="task-export"
@@ -337,6 +365,7 @@ export function DayPanel({
   onToggleTask,
   onRenameTask,
   onDeleteTask,
+  onMoveTask,
   onUndoDelete,
   onExportTask,
   onExportDay,
@@ -570,6 +599,7 @@ export function DayPanel({
                     onCancelEdit={cancelEditing}
                     onToggle={onToggleTask}
                     onDelete={handleDelete}
+                    onMove={onMoveTask}
                     onExport={onExportTask}
                   />
                 ))}
@@ -608,6 +638,7 @@ export function DayPanel({
                   interactive={pastInteractive}
                   pending={pastPendingIds.has(task.id)}
                   onToggle={onTogglePastTask}
+                  onMove={onMoveTask}
                 />
               ))}
             </ul>

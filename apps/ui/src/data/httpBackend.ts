@@ -224,6 +224,12 @@ export function createHttpBackend(): TaskBackend {
     toggleTask: (id: string): Promise<Task> =>
       request(`/tasks/${encodeURIComponent(id)}/toggle`, { method: 'POST' }),
 
+    transferTask: (input: { id: string; taskDate: string }): Promise<Task> =>
+      request(`/tasks/${encodeURIComponent(input.id)}/transfer`, {
+        method: 'POST',
+        body: jsonBody({ taskDate: input.taskDate }),
+      }),
+
     deleteTask: (id: string): Promise<void> =>
       request(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 

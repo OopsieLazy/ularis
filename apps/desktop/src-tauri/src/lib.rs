@@ -320,6 +320,19 @@ fn update_task(
     Ok(db.update_task(id, &title, notes.as_deref())?)
 }
 
+/// Move a one-off task to another local calendar day (M4.5 phase 2).
+#[tauri::command]
+fn transfer_task(
+    state: State<'_, AppState>,
+    id: String,
+    task_date: String,
+) -> Result<Task, CommandError> {
+    let id = parse_task_id(&id)?;
+    let task_date = parse_date(&task_date)?;
+    let mut db = state.lock()?;
+    Ok(db.transfer_task(id, task_date)?)
+}
+
 /// Flip a task between open and complete.
 #[tauri::command]
 fn toggle_task(state: State<'_, AppState>, id: String) -> Result<Task, CommandError> {
@@ -672,6 +685,7 @@ pub fn run() {
             list_tasks,
             create_task,
             update_task,
+            transfer_task,
             toggle_task,
             delete_task,
             restore_task,

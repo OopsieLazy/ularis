@@ -448,6 +448,26 @@ export function createDemoBackend(): TaskBackend {
       return cloneTask(updated);
     },
 
+    async transferTask(input: { id: string; taskDate: string }): Promise<Task> {
+      const existing = findActiveTask(input.id);
+      if (existing.routineId !== null) {
+        throw new BackendError(
+          'validation',
+          "Recurring task occurrences can't be moved to another day.",
+        );
+      }
+      if (existing.taskDate === input.taskDate) {
+        return cloneTask(existing);
+      }
+      const updated: Task = {
+        ...existing,
+        taskDate: input.taskDate,
+        updatedAt: nextTimestamp(existing.updatedAt),
+      };
+      tasks.set(existing.id, updated);
+      return cloneTask(updated);
+    },
+
     async deleteTask(id: string): Promise<void> {
       findActiveTask(id);
       deletedIds.add(id);
