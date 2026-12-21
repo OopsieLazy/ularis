@@ -17,16 +17,16 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M4 Done/v0.14 + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+Expected (as of M4.5 phase 1/v0.15 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (128 across 13 files; 4 axe-core scans print a harmless
+- Vitest: all tests pass (132 across 14 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
-- Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M4/v0.14: 97.38 KB JS / 7.36 KB CSS / 0.50 KB HTML gzip, hashes `index-BlrXCzFo.css` / `index-BFIMXPuJ.js`; ~2.6 KB JS headroom — monitor tightly)
+- Vite production build: check initial JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
+  (M4.5/v0.15: initial 98.80 KB JS `index-CpBAqKV_.js` + lazy 3.10 KB `TagsDialog-1kPMHfYF.js` / 7.45 KB CSS `index-CkdBWi70.css` / 0.50 KB HTML gzip; only ~1.2 KB initial JS headroom — lazy-load/trim future UI)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (70 core + 9 desktop + 15 server + 3 doctests)
+- `cargo test --workspace`: pass (73 core + 12 desktop + 16 server + 3 doctests)
 
 If anything fails, fix it before going further. Never write "passes" for a
 command you did not run. PowerShell pipelines can surface axe's stderr notice
@@ -165,7 +165,7 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     Built-in HTTP needs token/Tailscale; HTTPS PWA install still uses `deploy/`.
 16. **Desktop Sync + merge endpoint (M4 Done, ADR 0014):** with a
     token-protected server verify `POST /api/v1/sync` returns 401 without
-    Bearer, 200 with `{"schemaVersion":3,"tasks":[],"notes":[],"routines":[]}`,
+    Bearer, 200 with `{"schemaVersion":4,"tasks":[],"notes":[],"routines":[],"dayTags":[]}`,
     merges a task+note snapshot so ordinary `GET /api/v1/notes/{date}` sees the
     note, newer `updatedAt` wins and older edits are ignored, >128 KiB snapshots
     (e.g. 400 tasks) are accepted under the 4 MiB sync route limit while
@@ -188,6 +188,20 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     logged/bundled) and delete it/test DB before final clean launch. Phone PWA
     remains online-only; do not claim offline phone write queue or physical
     second-device remote sync test.
+17. **Physical day tags + security audit (M4.5 phase 1, ADR 0015):** desktop
+    footer **Tags** opens lazy **Day tags** dialog; create tag, assign a date,
+    set tag URL base, **Download QR labels** → verify actual
+    `Downloads/tabular-day-tags.html` contains `<svg`, tag ID, escaped label,
+    NFC NDEF note; enter `https://…/?tag=<id>` into **Scan/open tag** → dialog
+    closes, Overview/Large panel opens linked past day date; an open past task
+    has checkbox (`Mark "<title>" as done`) and toggling flips it + updates
+    heatmap; Compact 844×328 footer fits Tags/Sync/Year and brand gap 27,
+    docWidth 844; zero console errors. Browser/PWA hides Tags button. Verify
+    server sends CSP `object-src 'none'`, COOP/CORP same-origin, no-store API;
+    desktop sync rejects redirects (302 outcome error, no follow); tags payload
+    has no task/date/token. No physical QR/NFC/phone hardware or always-open
+    station helper yet; use `scripts/package-windows-portable.mjs` README and
+    `docs/hosting.md` for recommended NTAG213/215 QR/NFC + keyboard-wedge flow.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible
@@ -290,10 +304,10 @@ Before committing or ending the work chunk:
 2. Update `docs/HANDOFF.md`: what changed, exact verification results, what was
    NOT verified, next step, new gotchas.
 3. Update `docs/roadmap.md` checkboxes/status only for genuinely completed items;
-   owner-directed additions must be recorded in the approval log (M0–M4 Done
-   through ADR 0014; remaining M5 Linux/CI/versioning + M6 hardening/v1). Keep
-   risky visual experiments in a separate commit after an owner-requested
-   checkpoint.
+   owner-directed additions must be recorded in the approval log (M0–M4 Done,
+   M4.5 phase 1 In progress through ADR 0015; remaining M4.5 phase 2 hardware/
+   station, M5 Linux/CI/versioning + M6 hardening/v1). Keep risky visual
+   experiments in a separate commit after an owner-requested checkpoint.
 4. Update affected docs/screenshots (architecture, UX, development, hosting,
    README, ADRs). When the owner asks to leave the app running for playtest,
    launch the freshly built binary at the end and do **not** stop it; report the

@@ -55,8 +55,10 @@ Generate a token:
 # Linux/macOS
 openssl rand -hex 32
 
-# Windows PowerShell
--join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
+# Windows PowerShell (cryptographic RNG — avoid Get-Random for secrets)
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+-join ($bytes | ForEach-Object { $_.ToString('x2') })
 ```
 
 Keep the token out of the repository, shell history where possible, screenshots,
@@ -196,6 +198,35 @@ Pick one of these. All keep the server off the public internet.
 - Sync does not replace backups (§7): still back up the server DB and desktop
   `tabular.db`; `sync-settings.json` is credentials/config, not backup data.
 
+### Physical day tags with QR/NFC (M4.5, ADR 0015)
+
+- **Provision tags on desktop:** footer **Tags** → add 7 weekly or 31 monthly
+  tag labels → assign each to a day (or leave unassigned) → enter the **Tag URL
+  base** (for example `https://apps.your-domain/tabular/`, or a Tailscale HTTPS
+  base) → **Download QR labels**. The printable HTML sheet is self-contained
+  with locally rendered SVG QR codes, label/date/ID, and the same URLs for NFC
+  writers. Tag payloads are opaque `{base}/?tag={uuid}` pointers only — no
+  task text, dates, or access tokens.
+- **NFC + QR:** attach printed labels and/or write the same URL to NTAG213/215
+  cards as an NFC NDEF URI (for example with the NFC Tools app). Reassign a
+  tag to another day in the app; you never rewrite its QR/NFC payload.
+- **Phone:** use the phone camera on the QR label or tap the NFC card; the URL
+  opens the hosted Tabular PWA (after the normal access-token gate, saved once
+  per browser). HTTPS/Tailscale is recommended/required for reliable PWA/NFC.
+  Scanning opens the linked day; past-day open tasks can be completed and the
+  heatmap/routines update.
+- **Always-open PC station (phase 1):** recommended reader is a USB 2D QR
+  imager or USB NFC reader configured as **keyboard-wedge HID emitting the tag
+  URL + Enter**, scanned into the Tags dialog's **Scan/open tag** field. A
+  dedicated always-focused helper/OS deep-link/autostart is M4.5 phase 2 after
+  hardware validation (no global keyboard hook by default). Keep station PC on
+  a trusted account; token never appears in a tag URL.
+- **Auth/security:** desktop tags use local SQLite; phone/PWA resolves via
+  authenticated `GET /api/v1/day-tags/{id}` behind the existing Bearer gate.
+  Tags are links, not secrets: do not publish photos of labels alongside a
+  publicly reachable unauthenticated server — keep token auth + Tailscale/HTTPS.
+  The printed sheet and QR generation are local (no online QR service).
+
 ### Unique HTTPS URL when the Linux server runs multiple apps
 
 Give Tabular its own URL so it never collides with other apps on the same
@@ -226,7 +257,12 @@ machine. Two patterns work with the same build; copy-ready templates live in
      CORS headers — Tabular's same-origin guard relies on it.
 3. Keep the token set whenever a proxy exposes Tabular; do not port-forward to
    the public internet. Trust the proxy's certificate (or public CA) on the
-   phone so PWA install/offline works.
+   phone so PWA install/offline works. The example templates include
+   `Strict-Transport-Security`; Tabular itself sends strict CSP (`object-src
+   'none'`), COOP/CORP `same-origin`, frame-deny, no-referrer, Permissions-
+   Policy and `Cache-Control: no-store` on API responses. Desktop sync rejects
+   HTTP redirects so the Bearer token only goes to the configured URL. Token and
+   sync settings files are created with private permissions (0600 on Unix).
 
 ### Option A (recommended): private HTTPS reverse proxy on the LAN
 
@@ -365,7 +401,9 @@ as the desktop build.
 Sync (M4) converges clients but is **not** a backup — keep periodic DB backups
 of both server `tabular.db` and desktop `%APPDATA%\com.tabular.desktop\tabular.db`
 (or `~/.local/share/com.tabular.desktop/tabular.db`); `sync-settings.json` holds
-local credentials/config and need not be backed up.
+local credentials/config and need not be backed up. Physical day-tag mappings
+are in the DB `day_tags` table (schema v4) and sync; printed QR labels/NFC tags
+only hold opaque IDs and can be re-provisioned/reassigned if labels are lost.
 
 Restore: stop the server, put the backup `tabular.db` at `TABULAR_DB_PATH`
 (remove any stale `-wal`/`-shm` files), start the server. Migrations run

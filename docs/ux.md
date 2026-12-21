@@ -1,16 +1,17 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **M3.7** (day-specific weekday routines, future one-off task
-> dates, accessible secondary schedule heatmap markers, 2026-12-19) on top of
-> M3.6/M3.5/M2.5/M3 — remembered layout + rounded desktop widget frame,
-> auto-fit Large heatmap + Large/Compact toggle, adaptive year-peak heat colour
-> scale, Tasks tab consistency grids, real tasks/notes, hideable Day panel
-> (Today + read-only day detail), keyboard heatmap + tooltip, midnight rollover,
-> hosted HTTP server + token gate, installable PWA/offline shell, and 360
-> px/touch pass. M3.8 now adds click exports (task/day Markdown + printable HTML
-> year overview) and the build supports unique HTTPS path hosting/portable
-> Windows folder packaging. See ADR 0002–0012.
+> Current state: **M4.5 phase 1** (physical day tags: reusable QR/NFC unique-ID
+> mappings, `?tag=` scan deep links, past-day completion, lazy desktop Tags
+> dialog/printable QR labels, 2026-12-20) on top of M4 Sync (desktop reqwest
+> client/settings/Sync footer/dialog/offline status/auto-sync/live refresh),
+> M3.9 Phone host, M3.8 click exports + printable HTML year overview + unique
+> HTTPS path hosting/portable Windows folder, remembered layout/rounded desktop
+> widget frame, auto-fit Large heatmap + Large/Compact toggle, adaptive
+> year-peak heat scale, Tasks consistency grids, scheduling/markers, real
+> tasks/notes, hideable Day panel, keyboard heatmap/tooltip, midnight rollover,
+> hosted server/token gate/PWA/offline shell, 360 px/touch pass. See
+> ADR 0002–0015 and security audit review.
 
 ## 1. Feel
 
@@ -42,7 +43,7 @@
 | Minimum desktop window | **384 × 324** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
 | Page max width (browser/PWA) | 1240 px, centered |
 | Desktop chrome | Frameless transparent rounded card widget (Tauri only): 12 px transparent shadow margin around a rounded 22 px paper card with inset ring/hairline and CSS drop shadow (no separate title rail or notch cutouts). The existing app header is the draggable title row; a matching pill of circular Minimize / Maximize↔Restore / Close buttons sits at the right end of the header actions. Browser/PWA keeps browser chrome and has no desktop shell or window-control pill. |
-| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the **Phone** pill (starts/stops embedded PWA/API server for Tailscale/LAN phone access) plus Window controls pill right. Heatmap footer on desktop also has the Sync status button before Year overview |
+| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the **Phone** pill (starts/stops embedded PWA/API server for Tailscale/LAN phone access) plus Window controls pill right. Heatmap footer on desktop also has **Tags** + **Sync** status buttons before Year overview (Compact fits Tags 42×24, Sync 53×24, Year 98×24 inside 746×34 footer; brand gap 27, docWidth 844) |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically in browser/PWA; desktop shell keeps its main/tab/workspace filling the fixed card and lets main scroll if a window is dragged very small. Tasks cards stack one column. |
 | Phone header | ≤ 640 px: brand title stays single-line, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
@@ -182,6 +183,33 @@ Header controls, left to right at the right edge:
   only on this desktop (`sync-settings.json`), never shown in browser/PWA or
   logs.
 
+### Desktop physical day tags dialog (Tauri only — ADR 0015)
+
+- Footer **Tags** button (desktop only; hidden in browser/PWA) opens the
+  lazy-loaded **Day tags** modal dialog (`role=dialog aria-modal`, labelled
+  title, backdrop/Close). Contents: short copy explaining reusable opaque-ID
+  QR/NFC tags; auto-focused **Scan/open tag** field with button (accepts a tag
+  URL containing `?tag={uuid}` or a UUID; Enter opens; invalid value shows
+  inline `role=alert`); **Tag URL base** input (http/https base such as
+  `https://apps.example.com/tabular/` or Tailscale URL, stored locally in
+  `tabular.tagBaseUrl`) + **Download QR labels** (builds self-contained
+  printable `tabular-day-tags.html` with local SVG QR codes, label/date/ID, and
+  same URLs/NFC NDEF note; labels HTML-escaped); **New tag label** + **Add tag**
+  (defaults `Tag N`); tag list rows with editable label (rename on blur),
+  native date input (assign/clear day immediately), delete icon button; footer
+  hint + **Close**. Empty/loading/status `role=status` states.
+- Opening/scanned `?tag={uuid}` deep link resolves through the normal backend
+  after auth (desktop local DB or hosted PWA token gate); unknown/unassigned
+  tags show calm error text (`This day tag is not linked to a day yet.`). On
+  success the app switches to Overview, ensures Large + Day panel open, and
+  selects the tag's assigned date (today maps to Today view). Tags never contain
+  task text/date/token; only unique IDs (QR/NFC payload `{base}/?tag={uuid}`).
+- Recommended physical workflow: use 7 weekly or 31 monthly reusable NTAG213/215
+  cards/QR labels; write same URL to NFC NDEF (e.g., NFC Tools) and/or print
+  QR labels; scan with phone camera/NFC into HTTPS Tailscale/PWA (token once),
+  or at PC with USB 2D QR/NFC keyboard-wedge reader into the Tags scan field
+  (always-open station helper is phase 2).
+
 ### Day panel (300 px, right)
 
 The panel has one DOM container and two views:
@@ -204,9 +232,9 @@ The panel has one DOM container and two views:
 | Area | Behaviour |
 | --- | --- |
 | Header | Back pill `‹ Today` (`aria-label="Back to today"`), the full date heading (e.g., "January 1, 2026"), subtitle `Thursday · no tasks` / `Thursday · 1 of 2 done`, and close button |
-| Tasks | **Read-only** list of that day's tasks (including future one-off tasks scheduled for that date and routine occurrences on scheduled weekdays) with a visual state box (empty rounded square vs green check) and an accessible prefix ("Completed: " / "Open: "). No checkboxes, edit, or delete controls; titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
-| Returning | Back pill returns to Today; hiding the panel also resets to Today; selecting today's square returns to Today. Selecting a day while the panel is hidden opens the panel. |
-| Scope | Tasks scheduled for a future date become normal interactive Today tasks when that date arrives; editing/deleting future or past tasks directly in day detail remains out of scope. |
+| Tasks | **Past dates:** completion checkbox + title (+ ROUTINE badge for routine occurrences) + export icon; toggling calls backend, updates that day's completion count, refreshes heatmap summaries/routine stats (retroactive completion updates that date's history), disables while pending; no inline edit/delete. **Future dates:** read-only list with visual state box + accessible "Completed: "/"Open: " prefix, no checkbox/edit/delete. Titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
+| Returning | Back pill returns to Today; hiding the panel also resets to Today; selecting today's square returns to Today. Selecting a day while the panel is hidden opens the panel. Opening a `?tag=` deep link selects its linked day and opens Overview/Large + panel. |
+| Scope | Tasks scheduled for a future date become normal interactive Today tasks when that date arrives; past tasks can be completed/uncompleted here (M4.5) but inline edit/delete and transfer/reschedule remain out of scope for this view. Future tasks stay read-only until their date.
 
 #### Daily note (both views, bottom of panel)
 
@@ -571,7 +599,8 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   the other header controls in tab order at the right end of the same line;
   maximize↔restore updates the middle button's accessible label.
 - **Remaining limits:** native screen-reader session and real-device phone pass
-  are still recommended (M5/M6); past-day tasks are read-only by design; note
+  are still recommended (M5/M6); past-day tasks are completion-toggled only
+(no edit/delete/transfer); note
   autosave debounce means a hard process kill within 500 ms of the last keystroke
   before blur/flush can lose those keystrokes.
 

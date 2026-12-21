@@ -4,61 +4,62 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-20 (M4 Sync complete — phase 2 desktop reqwest
-client/settings/Sync UI/manual+auto sync/offline status/schema guard/live
-refresh v0.14; "continue build" session on top of v0.13 phase 1 + v0.12 Phone
-host)
+**Last updated:** 2026-12-20 (M4.5 physical day tags phase 1 + security audit
+v0.15 on top of M4 Sync complete v0.14; owner-directed physical wall-calendar
+request + "Continue/Go" session)
 **Branch:** `main`
-**Current milestone:** **M4 Sync (ADR 0014) — Done (verified 2026-12-20)** —
-phase 1 shared full-snapshot merge engine + authenticated `POST /api/v1/sync`,
-schema-version guard (`SYNC_SCHEMA_VERSION = 3`), and phase 2 owner-approved
-Rust `reqwest` desktop client (local settings + reused server token,
-manual/auto sync, FNV-1a pending skip, calm offline/error status, accessible
-desktop-only footer Sync button/dialog, live UI refresh after pull) all
-implemented, tested, committed, and runtime-verified. On top of **M3.9
-Built-in desktop Phone host + standalone host script — Done** (ADR 0013), M3.8
-click exports + printable HTML year overview (ADR 0010), unique HTTPS path
-hosting (ADR 0011), **M5 Windows portable folder/Desktop shortcut + embedded
-`web/` assets — Done; M5 In progress** for Linux/CI/versioning (ADR 0012),
-M3.7 scheduling, M3.6 layout/frame, M3.5 sizing, M3 PWA, M2.5
-routines/adaptive heat, M0–M2.
+**Current milestone:** **M4.5 Physical day tags & scan station — In progress
+(phase 1 done/verified 2026-12-20, owner-directed, ADR 0015)** on top of **M4
+Sync — Done** (ADR 0014; schemaVersion 4 includes day tags), **M3.9 Phone host
+Done**, M3.8 exports, unique HTTPS path hosting (ADR 0011), **M5 Windows
+portable folder/Desktop shortcut + embedded `web/` assets — Done; M5 In
+progress** for Linux/CI/versioning (ADR 0012), M3.7 scheduling, M3.6 layout/
+frame, M3.5 sizing, M3 PWA, M2.5 routines/adaptive heat, M0–M2.
 **Done milestones:** M0 Foundation, M1 Offline daily loop, M2 Notes/day
 detail/a11y, M2.5 Adaptive heat & routine consistency, M3 Hosted web/PWA, M3.5
 Heatmap auto-fit & size toggle, M3.6 Layout persistence & custom desktop widget
 frame, M3.7 Day-specific scheduling & heatmap markers, M3.8 Click-to-export
 notes & printable year overview, M3.9 Built-in desktop Phone host + standalone
-host script, **M4 Sync (desktop↔server, 2026-12-20)**; M5 Windows portable
-folder/Phone web assets done (Linux/CI remaining).
-**Next milestones:** remaining **M5 Linux `.deb`/AppImage + CI artifact
-builds/checksums/versioning**, then **M6 hardening & v1** (budgets,
-backup/import, a11y/security audits, native mobile decision, license, tag).
-M4 Sync complete; owner-directed "build the rest" still leaves M5 remaining +
-M6 not done.
-**Running app:** `release/Tabular/Tabular.exe` (final v0.14 release portable
-folder, M4 UI including desktop Phone button/dialog, footer Sync status
-control/dialog, and `web/` PWA assets; embedded hashes
-`index-BlrXCzFo.css` / `index-BFIMXPuJ.js`; **16,448,512 bytes**) launched from
-clean empty local DB at 1164 × 444 Large + panel open and left running for
-playtest (**PID 23564**; don't kill blindly in a later session). Desktop
-shortcut `%USERPROFILE%\Desktop\Tabular.lnk` points at the folder; another copy
-is `Create Desktop Shortcut.cmd` inside `release/Tabular/` for after moving the
-folder. Local DB path: `%APPDATA%\com.tabular.desktop\tabular.db` (schema v3,
-clean 49,152-byte empty DB); layout preference lives in WebView2 localStorage
-(`tabular.layout`), not the DB; optional desktop sync settings/token live in
-`%APPDATA%\com.tabular.desktop\sync-settings.json` (deleted for clean final
-launch; Unix mode 600; not synced); Phone host token at
-`%APPDATA%\com.tabular.desktop\phone-host-token.txt` (deleted for clean final
-launch). `release/` is git-ignored.
-**Blocking questions for owner:** none for M4/v0.14 (owner chose Rust `reqwest`
-in desktop crate + reuse of server access token). Owner playtest/Tailscale
-phone sign-off on the desktop Phone button/dialog, footer Sync/dialog, portable
-folder (`Tabular.exe` + `web/` kept together), and `npm run host:pwa` is still
-requested. Actual Linux server DNS/TLS deploy remains remote ops using
-`deploy/` + `docs/hosting.md`; physical second-device/real-phone remote sync
-test not performed. Known accepted limits: LWW clock skew, token reuse/no
-per-device revocation, 4 MiB snapshot cap, unbounded tombstones, phone PWA
-online-only (no offline phone write queue). Remaining roadmap: M5 Linux/CI/
-versioning + M6 hardening/v1.
+host script, M4 Sync (desktop↔server, schema v4); M5 Windows portable
+folder/Phone web assets done (Linux/CI remaining). **M4.5 phase 1 done; phase 2
+pending.**
+**Next milestones:** **M4.5 phase 2** (always-open PC station helper/OS
+deep-link or focused capture after hardware validation, optional in-app NFC
+write flow, transfer/reschedule task action, physical QR/NFC/phone hardware
+playtest), remaining **M5 Linux `.deb`/AppImage + CI artifact builds/checksums/
+versioning**, **M6 hardening & v1** (budgets, backup/import, a11y/security
+audits, native mobile decision, license, tag). Security audit done with fixes;
+external CI CVE scan still recommended M5/M6.
+**Running app:** `release/Tabular/Tabular.exe` (final v0.15 release portable
+folder, M4.5 UI including desktop Phone button/dialog, footer Tags + Sync
+controls/dialogs, and `web/` PWA assets; embedded hashes
+`index-CkdBWi70.css` / `index-CpBAqKV_.js` + lazy `TagsDialog-1kPMHfYF.js`;
+**16,742,912 bytes**) launched from clean empty schema-v4 local DB at 1164 ×
+444 Large + panel open and left running for playtest (**PID 32424**; don't kill
+blindly in a later session). Desktop shortcut
+`%USERPROFILE%\Desktop\Tabular.lnk` points at the folder; another copy is
+`Create Desktop Shortcut.cmd` inside `release/Tabular/` for after moving the
+folder. Local DB path: `%APPDATA%\com.tabular.desktop\tabular.db` (schema v4
+with empty `day_tags`, clean 61,440-byte empty DB); layout preference lives in
+WebView2 localStorage (`tabular.layout`), tag URL base in `tabular.tagBaseUrl`
+(cleared for clean launch); optional desktop sync settings/token live in
+`%APPDATA%\com.tabular.desktop\sync-settings.json` (absent for clean launch;
+Unix mode 600; not synced); Phone host token absent for clean launch; day tags
+live in DB `day_tags` (schema v4) and sync. `release/` is git-ignored.
+**Blocking questions for owner:** none for M4.5 phase 1/v0.15. Phase 2 needs
+owner hardware choice/validation (recommended: NTAG213/215 NFC NDEF + printed
+labels; phone camera QR/NFC into HTTPS Tailscale PWA; PC USB 2D QR/NFC
+keyboard-wedge reader emitting URL+Enter; then always-open station helper).
+Owner playtest sign-off requested on Tags dialog/QR sheet/scan flow, M4 Sync/
+Phone buttons, portable folder (`Tabular.exe` + `web/` kept together), and
+`npm run host:pwa`. Actual Linux server DNS/TLS deploy remains remote ops using
+`deploy/` + `docs/hosting.md`; no physical QR/NFC/phone hardware test, no
+always-open station helper, no second-device remote sync test. Known limits:
+initial JS headroom only ~1.2 KB gzip (98.80/100 KB; lazy TagsDialog 3.10 KB);
+LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, unbounded
+tombstones, phone PWA online-only; M4.5 transfer/reschedule deferred; security
+residuals in `docs/reviews/2026-12-20-security-audit.md` (global rate limit,
+shared token, plain HTTP option, no external CVE scan yet).
 
 ---
 
@@ -102,9 +103,12 @@ versioning + M6 hardening/v1.
 | `b2ba41e` | `feat(desktop): add Rust reqwest sync client, settings, and manual/auto sync commands` (M4 phase 2, ADR 0014): owner-approved reqwest/rustls/json in desktop crate, `sync.rs` settings validation/persistence + FNV-1a fingerprint/offline outcomes, thin Tauri commands `get_sync_info`/`save_sync_settings`/`sync_now`/`auto_sync`, real-server/desktop tests, portable README sync note) |
 | `78f2f2e` | `feat(ui): add desktop-only Sync control/dialog and refresh live data after sync` (M4 phase 2): footer Sync status button (browser/PWA hidden), accessible Sync dialog (URL/token/device/status/errors/Save/Sync now/Close), desktopSync wrappers, auto-sync trigger/debounce/focus/online/30s retry, post-sync refresh of tasks/summaries/routines/past-day/unedited note, SyncControls tests |
 | M4 phase 2 docs commit | ADR 0014 updated to implemented phase 1+2 with owner reqwest/token decisions/limits/verification; senior review `2026-12-20-desktop-sync-client-review.md`; roadmap v0.14/M4 Done/M5/M6 next; README/ARCHITECTURE/UX/development/hosting/skill/HANDOFF updated; refreshed Large/Compact screenshots with Sync footer button; final clean release PID 23564 left running | **M4 Sync Done; remaining M5 Linux/CI/versioning + M6 hardening/v1** |
+| `2babd15` | `feat(sync): add physical day tag mappings, sync schema v4, and authenticated day-tag routes` (M4.5 phase 1 + security hardening): migration 0004 `day_tags`, core DayTag repo/validation/sync `SyncDayTag` LWW/tombstones + schemaVersion 4, server day-tag CRUD/resolve routes + tests, CSP `object-src 'none'` + COOP/CORP header hardening + assertions |
+| `1eb438f` | `feat(desktop): add physical day tag QR/NFC station, scanned-day completion, lazy Tags dialog, and sync/security hardening` (M4.5 + audit): desktop tag/QR commands (`tags.rs` local qrcode), sync redirect rejection test, private-file creation perms, Tauri CSP hardening, UI `?tag=` deep links, past-day completion checkboxes/heatmap refresh, lazy desktop Tags dialog/QR sheet, tag tests, Cargo qrcode/reqwest deps, portable README tag/hardware section |
+| M4.5 phase 1 docs commit | ADR 0015 (owner decisions/recommendation why in Tabular, unique-ID QR/NFC mappings, sync v4, past-day completion, lazy Tags/QR sheet, hardware recommendation, limits), physical-tags review + security audit review (findings/fixes/residual risks), roadmap v0.15/M4.5 In progress/approval log, README/ARCHITECTURE/UX/development/hosting/verify-tabular skill/HANDOFF, refreshed Large/Compact screenshots with Tags+Sync footer; deploy HSTS templates; final clean release PID 32424 left running | **M4.5 phase 1 done; phase 2 hardware/station/NFC write/transfer + remaining M5 Linux/CI + M6 pending** |
 | v0.11 implementation + docs commits | M3.8 exports (`features/export` builders/download, App task/day/year controls, core YearExport + `get_year_export`, desktop command, HTTP `GET /api/v1/export?year=`, demo/HTTP parity, 125 UI tests/12 files + 67 core + 6 desktop + 14 server + 3 doctests; actual Tauri download verified), unique `/tabular/` path support (Vite relative base, relative index/manifest/SW scope, `apiBaseForBaseUri`, `deploy/` templates, path-proxy runtime verified), `npm run package:windows` portable `release/Tabular` + README + shortcut `.cmd` + Desktop `Tabular.lnk` (release build/exe verified, final clean PID 7372), ADR 0010 updated + 0011/0012 + review + roadmap v0.11/M3.8 Done/M5 In progress + docs/skill/handoff + refreshed screenshots | **M3.8 Done; M5 In progress (Windows portable done); M4 Sync + M6 remaining (ADR 0014)** |
 
-### `tabular-core` (Rust) - working (70 unit tests + 3 doctests)
+### `tabular-core` (Rust) - working (73 unit tests + 3 doctests)
 
 - **Adaptive heat scale** (`crates/core/src/heatmap.rs`):
   `HEAT_BASELINE_PEAK = 8`, `heat_scale(year_peak) = max(peak, 8)`,
@@ -163,10 +167,10 @@ versioning + M6 hardening/v1.
 - **Validation** (`validation.rs`): shared title (trim 1–200), task notes
   ≤4,000, daily note ≤10,000 (`DAY_NOTE_MAX_CHARS`).
 - Errors: `Database`, `Migration`, `UnsupportedSchema`, `Validation`, `NotFound`,
-  `CorruptData`. SQLite bundled; migrations 0001 + 0002 + 0003 (schema v3);
+  `CorruptData`. SQLite bundled; migrations 0001 + 0002 + 0003 + 0004 (schema v4 with `day_tags`);
   file-backed persistence tests for tasks, notes, routines.
 
-### `tabular-desktop` (Tauri 2) - working (6 unit tests)
+### `tabular-desktop` (Tauri 2) - working (12 unit tests)
 
 - **Frameless transparent rounded card widget (M3.6, ADR 0008 amended):**
   `tauri.conf.json` main window `decorations:false`, `transparent:true`,
@@ -217,7 +221,7 @@ versioning + M6 hardening/v1.
   or panel-hidden asks the shell for `set_task_panel_open(false)` once after
   mount; Large + panel-open relies on the launch default (no extra IPC).
 
-### `apps/ui` (React 19 + TS 6 + Vite 8) — working (128 tests across 13 files)
+### `apps/ui` (React 19 + TS 6 + Vite 8) — working (132 tests across 14 files)
 
 - **Backend boundary (`src/data/`)**:
   - `types.ts`: `Task.routineId`, `Routine.weekdays` ISO 1–7 + optional
@@ -417,7 +421,7 @@ versioning + M6 hardening/v1.
   inline heatmap/stats/consistency/day logs, escaping/safe filenames, narrow
   core/backend year data method, no drag-out plugin/PDF dependency yet.
 
-### `tabular-server` (Axum) - working (15 integration tests)
+### `tabular-server` (Axum) - working (16 integration tests)
 
 - **State/DB:** `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`.
   Handlers call `with_db` → `tokio::task::spawn_blocking` acquires the std mutex
@@ -523,24 +527,24 @@ versioning + M6 hardening/v1.
   rule. Indexed in `docs/skills.md` (row description unchanged).
 - CI workflow still defined only; **not run on GitHub**.
 
-## 2. Verification results (M3.9 + v0.12 final, 2026-12-20)
+## 2. Verification results (M4.5 phase 1 + security audit + v0.15 final, 2026-12-20)
 
 Environment: Windows 11, Node 20.20.2, npm 10.8.2, Rust 1.100.1, MSVC Build Tools
 2022, WebView2 present, headless Edge via CDP. Local system date is 2026-12-19;
 UI tests derive today dynamically, and seeded screenshots use dynamic local
-dates. Schema version is 3.
+dates. Schema version is 4.
 
 | Command / check | Result |
 | --- | --- |
 | `npm run lint` | Pass (0 problems) |
 | `npm run typecheck` | Pass (`tsc -b`) |
-| `npm run test:ui` | **128 passed** / 13 files (heatmap 21, backend 13, httpBackend 10, ContributionHeatmap 13, layoutPreference 3, useDayNote 8, rollover 6, DesktopFrame 3, App 34, Root 5, axe 4, export builders 5, SyncControls 3); 4 axe scans zero violations with `color-contrast` disabled; harmless jsdom canvas notice printed |
-| `npm run build:ui` | Pass; CSS 39.04 KB raw / **7.36 KB gzip**; JS 320.47 KB raw / **97.38 KB gzip**; HTML 0.99 KB raw / **0.50 KB gzip** (hashes `index-BlrXCzFo.css`, `index-BFIMXPuJ.js`; budgets 100 KB / 20 KB met; JS ~2.6 KB headroom remains, monitor tightly M5/M6) |
+| `npm run test:ui` | **132 passed** / 14 files (heatmap 21, backend 13, httpBackend 10, ContributionHeatmap 13, layoutPreference 3, useDayNote 8, rollover 6, DesktopFrame 3, App 36, Root 5, axe 4, export builders 5, SyncControls 3, TagsDialog 2); 4 axe scans zero violations with `color-contrast` disabled; harmless jsdom canvas notice printed |
+| `npm run build:ui` | Pass; CSS 39.50 KB raw / **7.45 KB gzip** (`index-CkdBWi70.css`); initial JS 324.31 KB raw / **98.80 KB gzip** (`index-CpBAqKV_.js`) + lazy `TagsDialog` 7.84 KB raw / **3.10 KB gzip** (`TagsDialog-1kPMHfYF.js`); HTML 0.99 KB raw / **0.50 KB gzip**; initial 100 KB/20 KB budgets met, only ~1.2 KB initial JS headroom remains — lazy-load/trim future UI |
 | `cargo fmt --all --check` | Pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
-| `cargo test --workspace` | Pass: **70 core + 9 desktop + 15 server** unit tests, **3 core doctests** (M4 phase 1: 3 core sync merge/tombstone/validation tests + 1 server sync endpoint test; phase 2: 3 desktop sync settings/fingerprint/real-server roundtrip tests + schema-mismatch assertions in core/server) |
-| `npm run check` | Passed end-to-end after final v0.14 M4 complete code (UI → Rust: **128 UI tests/13 files**, **70 core + 9 desktop + 15 server + 3 doctests**, lint/typecheck/fmt/clippy clean; captured exit 0 via `cmd /c "npm run check"`). PowerShell pipelines can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check > log 2>&1"` if in doubt |
-| Tauri release portable build | `npm run package:windows` exit 0; embedded hashes `index-BlrXCzFo.css`, `index-BFIMXPuJ.js`; `release/Tabular/Tabular.exe` **16,448,512 bytes** + `web/` PWA assets + README.txt (documents optional desktop Sync) + Create Desktop Shortcut.cmd; Desktop `Tabular.lnk` target verified; frameless config + five capability permissions validated, no new JS/network plugin permissions (Rust reqwest only) |
+| `cargo test --workspace` | Pass: **73 core + 12 desktop + 16 server** unit tests, **3 core doctests** (M4.5/core: day_tag repo + sync tag/tombstone tests = 73; desktop: 2 tag/QR tests + 1 redirect rejection test + prior 9 = 12; server: +1 day-tag route flow = 16; includes schema v4/CSP assertions) |
+| `npm run check` | Passed end-to-end after final v0.15 M4.5 phase 1 + security code (UI → Rust: **132 UI tests/14 files**, **73 core + 12 desktop + 16 server + 3 doctests**, lint/typecheck/fmt/clippy clean; captured exit 0 via `cmd /c "npm run check"`). PowerShell pipelines can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check > log 2>&1"` if in doubt |
+| Tauri release portable build | `npm run package:windows` exit 0; embedded hashes `index-CkdBWi70.css`, `index-CpBAqKV_.js` + lazy `TagsDialog-1kPMHfYF.js`; `release/Tabular/Tabular.exe` **16,742,912 bytes** + `web/` PWA assets + README.txt (documents optional desktop Sync + physical QR/NFC tags/hardware) + Create Desktop Shortcut.cmd; Desktop `Tabular.lnk` target verified; frameless config + five capability permissions validated, no new JS/network plugin permissions (Rust reqwest + local qrcode only) |
 | M3.8 export/declarative check | Core `YearExport`/`get_year_export` tests + HTTP `/api/v1/export?year=2026` test (tasks+notes, no-store, invalid year 400); 125 UI tests incl. builders escaping/filenames/download, App task/day/year export clicks incl. note flush; real release Tauri CDP verified export buttons/footer fit Large 1164×444 (footer 754×34, year button x705..803, day export 26×26, 2 task exports, panel fits) and Compact 844×328, Tasks tab intact, zero console errors; actual Tauri task export download produced correct Markdown `tabular-task-2026-12-19-Exercise.md` (test file removed). |
 | Unique HTTPS path support | Vite production output relative `./assets` + relative manifest/favicon/icons, manifest `start_url/scope` `./`, scope-relative SW `tabular-shell-v2`, `apiBaseForBaseUri` tested; real prefix-stripping proxy at `http://127.0.0.1:4180/tabular/` + headless Edge: gate/app loaded, API worked, SW scope/controller `/tabular/`, offline cached shell shown, zero console errors; root hosted m3-visual green; `deploy/` Caddy/nginx templates + hosting docs. |
 | Live Tauri/WebView2 runtime via remote debugging CDP | Launched debug exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` on seeded schema-v3 DB, connected to `http://tauri.localhost/`: Overview Large 1164 × 444, app 1140 × 420 at (12,12), main 1104 × 340; header 1104 × 36, brand x30..128 ("Tabular" only no `<p>`, mark/title center delta 0 px), actions x558..1134 width 576 (`headerFits=true`, `controlsInActions=true`, dragRegion deep, no titlebar/notches/mask, radius 22, 8 handles). M3.7 UI: panel 300 × 340 fits (`panelFits=true`), quick-add 61 px, `Day` date input 112 × 23 px labelled "Task date" value 2026-12-19, task region 153 px, note bottom 403 ≤ panel bottom 414; today cell `data-schedule="done"` with aria "… 2 tasks completed; 2 scheduled recurring tasks, all completed (today)"; footer schedule legend present, Routine badge, no overflow. Tasks tab: heading "Recurring tasks", 2 cards `Daily · 83%…`/`Daily · 69%…`, 7 weekday buttons all pressed, add x647..1117 width 470 + heading x47..350 fit toolbar x47..1117 (`addFits=true`), no overflow. Compact 844 × 328, card 820 × 304, main 784 × 224, docWidth 844, today marker still done; back Large + clear/close exits; zero console errors. Earlier M3.6 checks (maximize 1920×1040/restore, header-brand double-click, minimize `IsIconic`, persisted Compact relaunch) remain valid on same code paths. |
@@ -550,7 +554,9 @@ dates. Schema version is 3.
 | M3.9 Phone host check | Release portable rebuilt 12,646,912 bytes + `web/` assets + README 2,126 bytes + shortcut cmd; Desktop `Tabular.lnk` target verified. Real Tauri CDP: Large 1164×444 Phone pill present/aria-pressed false (75 px, header fits, brand gap 347), Compact 844×328 header fits (actions x155..814 width 659, brand gap 27, docWidth 844); click Phone → modal "Phone access" shows URLs `http://100.117.108.127:4173/` (Tailscale), `http://192.168.2.56:4173/` (LAN), `http://127.0.0.1:4173/`, token 64 chars, pressed true, zero console errors. HTTP checks: health `authRequired=true`, unauth tasks 401, bearer token tasks 200, index 200 relative assets, manifest 200, Tailscale-IP health 200. Click Stop phone access → dialog closed/pressed false/error banner null, port unreachable. `npm run host:pwa` full build + release server host printed same URLs/token, auth tasks 200, stopped clean port closed. Desktop Large/Compact screenshots refreshed with Phone pill; final clean release PID 7372 left running from empty DB (token removed for clean first use). |
 | M4 Sync phase 1 check | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, full `npm run check` all pass — 70 core (+3 new) + 6 desktop + 15 server (+1 new) + 3 doctests, 125 UI/12 files unchanged. Core tests: merge symmetric/idempotent/LWW + equal-timestamp field tiebreak; routine occurrence same routine/day different ids collapses to newer completion and preserves weekdays; task+note tombstones propagate to active queries; blank title/active empty note rejected atomically leaving stored snapshot unchanged; schema-version mismatch rejected atomically. Server test: `POST /api/v1/sync` 401 without Bearer, empty snapshot 200 (`schemaVersion:3`), task+note snapshot merged and note visible via ordinary `GET /api/v1/notes/2026-12-20`, newer edit wins and stale edit ignored, 400-task >128 KiB snapshot accepted under sync route 4 MiB limit, invalid blank title + schemaVersion 999 return JSON 400 validation; existing oversized task route test still 413. |
 | M4 Sync phase 2 check | `npm run check` exit 0: 128 UI/13 files (+3 SyncControls tests), 70 core + 9 desktop (+3: settings validation/persistence/endpoint normalization, fingerprint change, real local server roundtrip with wrong-token/offline/auto-skip/idempotence) + 15 server + 3 doctests. Real release portable (`Tabular.exe` 16,448,512 bytes + `web/`) CDP + live token-protected `tabular-server`: initial footer `Sync settings: Sync`, dialog title Sync/status region/labels Server URL+Access token+Device name/buttons Sync now+Save+Close; manual sync pushed local task, pulled server task + server day note and both refreshed into live UI without restart (`hasServerTask:true`, `hasServerNote:true`, server tasks `["Desktop task before sync","Server seeded task"]`), dialog `Synced · Last synced … — Synced with the server.`; unreachable URL `http://127.0.0.1:1/` produced `Sync settings: Offline` + "Could not reach the sync server. Local changes are saved; retry when it is back." with local task still visible; restoring URL synced again; adding local task auto-synced to server (`["Auto synced task","Desktop task before sync","Server seeded task"]`) within debounce; Compact 844×328 header fits (brand gap 27, docWidth 844), footer 746×34 with Sync 65×24 inside and no horizontal overflow; zero console errors. Large/Compact PrintWindow screenshots refreshed with Sync footer button; seeded DB/settings removed; final clean release launched from empty DB with only 49,152-byte `tabular.db` (no sync-settings/token), **PID 23564** left running. |
-| Owner playtest launch | Seeded screenshot DB deleted; final v0.14 release portable `release/Tabular/Tabular.exe` launched from clean empty local DB at 1164 × 444 Large/panel-open (**PID 23564**; 49 KB empty schema, sync-settings and phone token removed for clean first use) and **left running** (no demo badge; window title Tabular); Desktop `Tabular.lnk` points to it. |
+| M4.5 physical day tags phase 1 check | `npm run check` exit 0: 132 UI/14 files, 73 core + 12 desktop + 16 server + 3 doctests; core tests create/assign/unassign/rename/delete/validation/tombstones + tag sync assignments/tombstones + schema mismatch; server day-tag routes auth 401/create/list/resolve/PATCH preserve date/null clear/delete/validation 400 + schemaVersion 4 response + old/mismatch 400 + CSP object-src/COOP/CORP assertions; desktop tests tag URL normalization/rejection + local QR SVG + sync redirect rejected without follow; UI tests tag sheet escaping/parse, Tags dialog list/create/assign/QR download/scan/close, App `?tag=` open past day + complete open task + heatmap update, unassigned tag calm error. Real release portable (`Tabular.exe` 16,742,912 bytes + `web/`) CDP + seeded DB: footer Tags x586..629, Sync x641..693, Year x705..803 fit Large; Tags dialog opened (title Day tags/buttons Open tag/Download QR labels/Add tag/Close); created tag; assigned 2026-12-09; actual QR download `Downloads/tabular-day-tags.html` 13,674 bytes contains `<svg`, tag ID, label, NFC NDEF note; scanning `https://apps.example.com/tabular/?tag=<id>` in dialog opened "December 9, 2026" past day and completed an open Exercise task (checkbox flipped, heatmap refreshed); Compact 844×328 header fits (brand gap 27, docWidth 844), footer 746×34 with Tags 42×24 + Sync 53×24 + Year 98×24 inside, no overflow; zero console errors. Large/Compact PrintWindow screenshots refreshed with Tags+Sync footer buttons; seeded DB/tag download removed. |
+| Security audit check | Server header test asserts CSP `object-src 'none'`, COOP/CORP same-origin; desktop `sync_rejects_redirects_without_following_them` passes; private-file creation perms used for Phone token + sync settings; HSTS in deploy templates; CSPRNG doc sample; audit review `docs/reviews/2026-12-20-security-audit.md` records fixed + residual findings (global rate limit, shared token, plain HTTP option, no external CVE scan yet). |
+| Owner playtest launch | Seeded screenshot DB deleted; final v0.15 release portable `release/Tabular/Tabular.exe` launched from clean empty schema-v4 local DB at 1164 × 444 Large/panel-open (**PID 32424**; 61,440-byte empty schema v4 DB, sync-settings/phone token absent, localStorage layout/tag base cleared) and **left running** (no demo badge; window title Tabular); Desktop `Tabular.lnk` points to it. |
 | CI on GitHub | **Not run** |
 
 **Not verified / known gaps**
@@ -592,11 +598,26 @@ dates. Schema version is 3.
   publishing and code signing remain M5 open; actual owner Linux DNS/TLS deploy
   is remote ops (templates + path-proxy verification only). Task-note editing UI
   not added (existing task notes data exported if present).
-- **Bundle headroom:** JS is now **97.38 KB gzip** (+1.41 KB from M4 phase 2
-  Sync UI/wrappers; ~2.6 KB left under 100 KB — monitor tightly during M5/M6,
-  prefer lean UI or revisit budget with owner); CSS **7.36 KB** gzip (≤ 20 KB);
-  HTML 0.50 KB. M3.7 was 90.40/6.77. Any new dependency needs owner approval
-  per ADR 0010 (desktop reqwest was owner-approved ADR 0014).
+- **Bundle headroom:** initial JS is now **98.80 KB gzip** (+1.42 KB from M4.5
+  phase 1 deep-link/past-day/footer/lazy import; only ~1.2 KB left under 100 KB
+  — split/lazy-load or revisit budget with owner); lazy `TagsDialog` chunk
+  **3.10 KB gzip** (3.09→3.10 from tag-id data attr); CSS **7.45 KB** gzip (≤ 20
+  KB); HTML 0.50 KB. M3.7 was 90.40/6.77. Any new dependency needs owner
+  approval per ADR 0010 (desktop reqwest ADR 0014 and qrcode svg-only ADR 0015
+  were owner-approved feature dependencies).
+- **M4.5 physical day tags phase 1 limits/follow-ups:** tags are opaque
+  `?tag=<uuid>` pointers in `day_tags` (schema v4/sync), never task/date/token;
+  7 weekly–31 monthly tags reusable; QR labels/NFC NDEF use same URL; NFC
+  writing not in-app yet (use NFC Tools/Web NFC); no physical QR/NFC/phone
+  hardware test or remote tag tap (release CDP verified dialog create/assign,
+  actual QR download, scan URL opens past day, completion + heatmap); always-open
+  PC station helper/OS deep-link/auto-start is phase 2 after hardware choice
+  (current scan field in Tags dialog works with keyboard-wedge reader); no
+  in-app NFC writer; transfer/reschedule task action deferred (routine
+  occurrence unique-constraint/UX rules needed); past-day completion updates
+  that date's history with current UTC completion time; future dates stay
+  read-only; multiple tags may map same date; deleting tag is soft; printed
+  label day text is print-time; initial JS headroom ~1.2 KB.
 - **M4 Sync limits (accepted/documented):** full-snapshot LWW merge uses device
   timestamps (significant clock skew can let an older edit win; deterministic
   tiebreak only on equal timestamps, no manual conflict merge UI); tombstones
@@ -616,8 +637,10 @@ dates. Schema version is 3.
   desktop/server runtime; CI on GitHub; native screen-reader session;
   `npm run dev:desktop` hot-reload flow; cold/warm startup + idle desktop memory
   + server RSS budgets (M6); password-manager/autofill behavior of token input;
-  remaining M5 Linux/CI/versioning and M6 are not completed despite "build the
-  rest" requests.
+  remaining M4.5 phase 2 (hardware station helper/NFC write/transfer/hardware
+  tests), M5 Linux/CI/versioning, M6 hardening/v1, and external CVE/dependency
+  audit in CI (security audit done manually; residual risks listed in
+  `docs/reviews/2026-12-20-security-audit.md`).
 - **Accepted M3.5 trade-offs remain:** Large square-cell auto-fit fills card
   width only (vertical whitespace remains at 420 px content height); phones
   below fitted minimum keep 10 px cells + internal horizontal scroll so
@@ -651,8 +674,17 @@ finishing code changes.
    offline/error status, footer Sync/dialog, live UI refresh, verified. Limits:
    LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, unbounded
    tombstones, phone PWA online-only (no offline phone write queue), no physical
-   second-device/remote test. Remaining milestones: M5 Linux/CI/versioning +
-   M6 hardening/v1.
+   second-device/remote test.
+   **Owner-directed M4.5 (2026-12-20 physical wall-calendar ask + "Continue/Go"):**
+   reusable QR/NFC unique-ID day tags (7–31), linked mapping (not task data on
+   tags), phone + always-open PC scanning opens linked day, complete undone
+   tasks, saves/syncs; kept in Tabular (not separate calendar app); **phase 1
+   Done 2026-12-20** (ADR 0015): schema v4 `day_tags`, auth routes/commands,
+   deep links, past-day completion, lazy Tags dialog/printable QR labels,
+   hardware recommendation; phase 2 (always-open station helper, in-app NFC
+   write, transfer/reschedule action, physical hardware tests) pending.
+   **Security audit 2026-12-20** requested/recorded with fixes + residual risks.
+   Remaining: M4.5 phase 2, M5 Linux/CI/versioning, M6 hardening/v1.
 2. **Owner-directed M2.5 (2026-12-18 prompt):** adaptive GitHub-like heat
    colour scaling + Tasks tab with per-task consistency heatmaps — requested
    directly ("Go"), implemented and verified (ADR 0004; roadmap v0.5 approval
@@ -723,58 +755,54 @@ finishing code changes.
    honored (`9495760` then `4b356d7`, baseline `4a4ed76`).
 10. **Git remote:** none configured; owner adds when ready to push.
 
-## 5. Next step — remaining M5 and M6 (M4 Sync is Done)
+## 5. Next step — M4.5 phase 2 (hardware/station) + remaining M5/M6
 
-**Current state:** M4 Sync is complete and committed on `main` (phase 1 core
-merge engine + authenticated `POST /api/v1/sync`; schemaVersion 3 mismatch
-guard; phase 2 owner-approved Rust `reqwest` desktop client + local
-`sync-settings.json` with reused server token, manual/auto sync, FNV-1a pending
-skip, calm offline/error status, desktop-only footer Sync/dialog, live UI
-refresh; ADR 0014 + reviews). `npm run check` exit 0: **128 UI/13 files + 70
-core + 9 desktop + 15 server + 3 doctests**; build **97.38 KB gzip JS / 7.36 KB
-CSS / 0.50 KB HTML** (hashes `index-BlrXCzFo.css`/`index-BFIMXPuJ.js`); release
-portable `release/Tabular/Tabular.exe` 16,448,512 bytes + `web/`; final clean
-release PID 23564 running from empty DB. **Remaining owner "build the rest"
-work:** M5 Linux `.deb`/AppImage + CI artifact builds/checksums/versioning and
-M6 hardening/v1 (budgets, backup/import, a11y/security audits, native mobile
-decision, license, tag); also owner Linux DNS/TLS deployment (remote ops),
-Tailscale phone sync hardware playtest, and visual sign-off. Bundle JS headroom
-is only ~2.6 KB gzip (97.38/100 KB) — keep any UI additions very lean or ask
-owner before raising budget.
+**Current state:** M4 Sync + M4.5 phase 1 are complete and committed on `main`
+(schema v4). M4: desktop reqwest client/settings/Sync UI/auto-sync/offline
+status/live refresh. M4.5 phase 1: `day_tags` schema v4/sync, authenticated
+day-tag routes + desktop tag/QR commands, `?tag=` deep links after auth,
+past-day completion toggles + heatmap/routine refresh, lazy desktop footer Tags
+dialog/printable QR SVG sheet, recommended QR/NFC NTAG NDEF/phone camera +
+keyboard-wedge PC workflow. Security audit completed with fixes (sync rejects
+redirects, CSP `object-src 'none'` + COOP/CORP, Tauri CSP hardening, HSTS
+templates, private-file perms, CSPRNG token doc); residual risks in
+`docs/reviews/2026-12-20-security-audit.md`. `npm run check` exit 0: **132
+UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests**; build initial
+**98.80 KB gzip JS** + lazy **3.10 KB** TagsDialog / **7.45 KB** CSS / 0.50 KB
+HTML (hashes `index-CpBAqKV_.js`/`index-CkdBWi70.css`/`TagsDialog-1kPMHfYF.js`);
+release portable `release/Tabular/Tabular.exe` 16,742,912 bytes + `web/`; final
+clean release PID 32424 running from empty schema-v4 DB (61,440 bytes).
+**Remaining work:** M4.5 phase 2 hardware/station, M5 Linux `.deb`/AppImage + CI
+artifacts/checksums/versioning, M6 hardening/v1; owner Linux DNS/TLS deploy
+(remote ops), hardware/phone playtest, visual sign-off, external CVE scan in CI.
+Initial JS headroom is only ~1.2 KB gzip (98.80/100 KB) — keep UI split/lean or
+ask owner before raising budget.
 
-**Next milestone: M5 remaining + M6 (approved; owner should direct which).**
-M5 Windows portable folder + Desktop shortcut + embedded `web/` assets are done
-(ADR 0012); ADR 0013 Phone host and ADR 0014 Sync are done. Remaining M5 scope:
-
-1. **Linux packages:** `.deb` and AppImage (or distro-appropriate) build in CI
-   or documented Linux environment; list runtime dependencies; validate Linux
-   frameless/transparent window compositing + resize handles (currently
-   unverified; use existing frame revert commits `4b356d7`+`b35e7b6` if Linux
-   problematic while keeping layout persistence `9495760`); smoke-test server/
-   desktop Linux runtime.
-2. **Versioning/release checklist:** single source of truth across Tauri/Cargo/
-   package manifests; release checklist; changelog; align version currently
-   0.0.1; ensure README/docs reflect actual release.
-3. **CI artifacts/checksums:** `.github/workflows/ci.yml` exists but has never
-   run on GitHub (no remote configured); add tag artifact builds for Windows/
-   Linux, attach checksums, run full checks; code signing explicitly out of scope
-   unless owner decides otherwise.
-4. **M6 hardening/v1:** measure/record performance budgets on reference hardware
-   (cold/warm next start, idle desktop memory, server RSS, bundle budgets);
-   backup/export/import portable JSON (+ optional CSV) with export→wipe→import
-   verification; accessibility audit (keyboard-only + screen reader + contrast);
-   security review/threat model of server+sync; crash/restart/corrupt-DB/log
-   redaction checks; decide native mobile wrapper vs PWA (PWA confirmed for
-   v1); choose SPDX license + LICENSE (MIT recommended); refresh README/
-   screenshots; tag `v1.0.0`.
-5. **M4 follow-ups (optional/later, not blockers):** phone PWA offline write
-   queue/IndexedDB if owner wants offline phone logging; per-device sync tokens
-   if revocation needed; cursor/incremental sync if datasets grow; tombstone
-   purge policy; physical second-device/real-phone remote sync test; consider
-   HTTPS-only sync guard/pinning if desired.
-
-Do not start M5/M6 scope early without owner approval; M4 is now complete so M5
-remaining and M6 are the approved next milestones.
+**Next step options (owner direction):**
+1. **M4.5 phase 2 (recommended next after owner chooses hardware):** validate
+   recommended NTAG213/215 QR/NFC + USB 2D QR/NFC keyboard-wedge reader; build
+   always-open Windows station helper/OS deep-link/focus capture without risky
+   global hooks; optional in-app NFC write flow; add transfer/reschedule task
+   action after UX/routine-occurrence rules; physical QR/NFC/phone playtest.
+   Phase 1 already works with phone camera QR/NFC NDEF URL and PC keyboard-wedge
+   reader typed into Tags dialog scan field.
+2. **M5 remaining:** Linux `.deb`/AppImage (CI or documented Linux env), list
+   runtime deps, verify Linux desktop/server runtime + frameless transparency/
+   resize (revert frame `4b356d7`+`b35e7b6` if needed keeping layout `9495760`);
+   single source version/changelog/release checklist; CI tag artifacts for
+   Windows/Linux + checksums + full checks; CI security/dependency scan.
+3. **M6 hardening/v1:** measure/record performance budgets on reference hardware
+   (cold/warm start, idle desktop memory, server RSS, bundle); backup/export/
+   import portable JSON (+optional CSV) export→wipe→import verification;
+   accessibility audit (keyboard+screen reader+contrast); security threat model
+   follow-ups (per-IP rate limit, per-device tokens, log redaction, corrupt DB,
+   backup encryption/guidance); native mobile wrapper vs PWA decision; SPDX
+   license + LICENSE (MIT recommended); refresh README/screenshots; tag v1.0.0.
+4. **M4/M4.5 follow-ups (optional):** phone PWA offline write queue, cursor/
+   incremental sync, tombstone purge, dev:desktop smoke, physical remote tests.
+Do not start M5/M6 or phase 2 OS-level helper without confirming owner priority/
+hardware details; owner said they will set up git remote shortly (CI still
+never run on GitHub).
 
 ## 6. Gotchas and conventions
 
@@ -953,13 +981,15 @@ remaining and M6 are the approved next milestones.
   `a11y.test.tsx` has 4 scans including desktop frame; integrated window controls
   sit in the existing header landmark as a labelled group (no titlebar region
   needed). Test suite
-  is **128 UI tests across 13 files** (heatmap 21, backend 13, httpBackend 10,
+  is **132 UI tests across 14 files** (heatmap 21, backend 13, httpBackend 10,
   heatmap component 13, layoutPreference 3, note hook 8, rollover 6,
-  DesktopFrame 3, App 34, Root 5, axe 4, export builders 5, SyncControls 3);
-  Rust tests **70 core + 9 desktop + 15 server + 3 doctests**; build **97.38 KB
-  gzip JS / 7.36 KB gzip CSS / 0.50 KB gzip HTML** (`index-BFIMXPuJ.js`,
-  `index-BlrXCzFo.css`); schema version 3; desktop sync settings file in app
-  data `sync-settings.json` (local only, mode 600 Unix); `SYNC_SCHEMA_VERSION=3`.
+  DesktopFrame 3, App 36, Root 5, axe 4, export builders 5, SyncControls 3,
+  TagsDialog 2); Rust tests **73 core + 12 desktop + 16 server + 3 doctests**;
+  build initial **98.80 KB gzip JS** (`index-CpBAqKV_.js`) + lazy **3.10 KB**
+  `TagsDialog-1kPMHfYF.js` / **7.45 KB** CSS (`index-CkdBWi70.css`) / **0.50 KB**
+  HTML; schema version 4 (`day_tags`); desktop sync settings file in app data
+  `sync-settings.json` (local only, mode 600 Unix, created private);
+  `SYNC_SCHEMA_VERSION=4`; tag URL base in localStorage `tabular.tagBaseUrl`.
 - **CSS/contrast:** `--faint` ≥ `#687a6e`; quick-add/note/gate inputs white for
   placeholder AA; coarse pointer targets 36–44 px / 16 px inputs; at 360 px
   `document.scrollWidth === innerWidth === 360` on Overview and Tasks in both
@@ -1033,4 +1063,5 @@ remaining and M6 are the approved next milestones.
 | 2026-12-19 | v0.11 owner-directed "build the rest" chunk: M3.8 click exports (task/day Markdown + self-contained printable HTML year overview via pure `features/export` builders/download helper; core `YearExport`/`get_year_export` + desktop command + HTTP `/api/v1/export?year=` + demo parity; App task-row/day-header/footer buttons with note flush; real Tauri download verified); relative-base UI + scope-relative PWA/API support for unique HTTPS `/tabular/` path/subdomain (Vite base `./`, relative manifest/index/SW scope, `apiBaseForBaseUri`, `deploy/` Caddy/nginx templates + hosting guide; prefix-stripping proxy runtime verified); `npm run package:windows` portable release `release/Tabular/Tabular.exe` + README.txt + `Create Desktop Shortcut.cmd` + Desktop `Tabular.lnk` (release build + clean-DB launch + runtime CDP verified); 125 UI tests/12 files, 67 core + 6 desktop + 14 server + 3 doctests, full `npm run check` pass, JS 95.97 KB gzip / CSS 7.21 KB gzip / HTML 0.49 KB gzip (~4.0 KB JS headroom); ADR 0010 implemented + ADR 0011/0012 + review + roadmap v0.11/M3.8 Done/M5 In progress + README/ARCHITECTURE/UX/development/hosting/skill/handoff + refreshed screenshots; seeded DB removed; final clean release portable binary PID 7372 left running. **M4 Sync (ADR 0014), remaining M5 Linux/CI, M6 hardening/v1 still pending — "build the rest" not fully complete.** | **M3.8 Done; M5 In progress; M4 Sync + M6 remaining** |
 | 2026-12-20 | v0.12 owner-directed Phone/Tailscale chunk: M3.9 built-in desktop Phone host + standalone `npm run host:pwa` script (ADR 0013): embedded `tabular-server` router in Tauri, token file, ports 4173–4182 all interfaces, Tailscale/LAN URL detection, desktop-only Phone pill/dialog, `release/Tabular/web/` packaging, real Tailscale IP HTTP/CDP/standalone verification, 125 UI/12 files + 67 core + 6 desktop + 14 server + 3 doctests, refreshed screenshots, clean release PID 7372 left running. Commits `12ccdd6` (code) + `22e8aa4` (docs). | **M3.9 Done; M4 Sync ADR 0014 + remaining M5/M6 pending** |
 | 2026-12-20 | v0.13 owner "continue build" chunk - M4 Sync phase 1 (ADR 0014): core sync wire types + deterministic symmetric LWW snapshot export/merge engine (tombstones, validation/atomic replace, routine-occurrence collision collapse) committed `727fd5b`; authenticated `POST /api/v1/sync` with 4 MiB route cap + integration test committed `5511d67`; full `npm run check` passes (125 UI/12 files + 70 core + 6 desktop + 15 server + 3 doctests); docs ADR 0014/review/roadmap v0.13/README/ARCHITECTURE/development/skill/HANDOFF updated. No UI/desktop changes; PID 7372 release remains running unchanged. | **M4 Sync In progress (phase 1 done); phase 2 desktop client/settings needs owner transport/dependency decision; remaining M5 Linux/CI + M6 pending** |
-| 2026-12-20 | v0.14 owner "continue build" chunk — M4 Sync complete (ADR 0014): owner chose Rust `reqwest` desktop crate + server token reuse; schemaVersion 3 mismatch guard commit `1e239fb`; desktop reqwest client/settings/FNV-1a fingerprint/offline outcomes/Tauri commands real-server tests commit `b2ba41e`; UI footer Sync/dialog/auto-sync/live refresh/SyncControls tests commit `78f2f2e`; full `npm run check` exit 0 (128 UI/13 files + 70 core + 9 desktop + 15 server + 3 doctests; build 97.38 KB gzip JS/7.36 KB CSS/0.50 KB HTML, hashes `index-BlrXCzFo.css`/`index-BFIMXPuJ.js`); release portable rebuilt 16,448,512 bytes + `web/`, real CDP + token-protected server push/pull/note refresh/offline/restore/auto-sync/compact fit/zero console errors, refreshed Large/Compact screenshots, docs ADR 0014/second review/roadmap v0.14/M4 Done/README/ARCHITECTURE/UX/development/hosting/skill/HANDOFF, final clean release PID 23564 left running from empty DB. | **M4 Sync Done; remaining M5 Linux/CI/versioning + M6 hardening/v1** |
+| 2026-12-20 | v0.14 owner "continue build" chunk - M4 Sync complete (ADR 0014): owner chose Rust `reqwest` desktop crate + server token reuse; schemaVersion 3 mismatch guard commit `1e239fb`; desktop reqwest client/settings/FNV-1a fingerprint/offline outcomes/Tauri commands real-server tests commit `b2ba41e`; UI footer Sync/dialog/auto-sync/live refresh/SyncControls tests commit `78f2f2e`; full `npm run check` exit 0 (128 UI/13 files + 70 core + 9 desktop + 15 server + 3 doctests; build 97.38 KB gzip JS/7.36 KB CSS/0.50 KB HTML, hashes `index-BlrXCzFo.css`/`index-BFIMXPuJ.js`); release portable rebuilt 16,448,512 bytes + `web/`, real CDP + token-protected server push/pull/note refresh/offline/restore/auto-sync/compact fit/zero console errors, refreshed Large/Compact screenshots, docs ADR 0014/second review/roadmap v0.14/M4 Done/README/ARCHITECTURE/UX/development/hosting/skill/HANDOFF, final clean release PID 23564 left running from empty DB. | **M4 Sync Done; remaining M5 Linux/CI/versioning + M6 hardening/v1** |
+| 2026-12-20 | v0.15 owner-directed physical wall-calendar day-tag request + "Continue/Go": added M4.5 physical day tags & scan station (ADR 0015) phase 1 — schema v4 `day_tags` + sync SyncDayTag LWW/tombstones, server authenticated day-tag routes, desktop tag/QR commands/local qrcode SVG, `?tag=` deep-link resolution after auth, past-day completion checkboxes + heatmap/routine refresh, lazy desktop footer Tags dialog/printable QR label sheet, recommended NTAG213/215 QR/NFC + keyboard-wedge workflow; security audit review with fixes (sync no-redirect rejection test, CSP object-src 'none' + COOP/CORP, Tauri CSP hardening, HSTS deploy templates, private-file creation perms, CSPRNG token doc). Commits `2babd15` (core/server), `1eb438f` (desktop/UI/security/package), docs/review/roadmap v0.15. Verified `npm run check` exit 0 (132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; initial 98.80 KB gzip JS + lazy 3.10 KB TagsDialog / 7.45 KB CSS / 0.50 KB HTML, hashes `index-CpBAqKV_.js`/`index-CkdBWi70.css`/`TagsDialog-1kPMHfYF.js`); release portable 16,742,912 bytes + `web/`, CDP+seeded DB verified Tags dialog/assign, actual QR label download 13,674 bytes, scan opens Dec 9 2026 past day + completes open Exercise task, Compact footer fit, zero console errors; screenshots refreshed; final clean schema-v4 release PID 32424 left running. | **M4 Sync Done; M4.5 phase 1 Done, phase 2 hardware/station/NFC write/transfer + M5 Linux/CI + M6 pending** |

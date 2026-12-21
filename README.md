@@ -18,10 +18,14 @@ people with ADHD.
 > script) complete — 2026-12-20, and **M4 Sync is Done in v0.14** (shared
 > full-snapshot deterministic merge engine + authenticated `POST /api/v1/sync`,
 > schema-version guard, and desktop `reqwest` client/settings/Sync footer
-> dialog/manual+auto sync/offline status/live refresh; ADR 0014); M5 Windows
-> portable folder `release/Tabular` + embedded `web/` PWA assets + Desktop
-> shortcut helper built (`npm run package:windows`), with Linux/CI packaging
-> still in progress.**
+> dialog/manual+auto sync/offline status/live refresh; ADR 0014); **M4.5
+> Physical day tags phase 1 in v0.15** (reusable unique-ID QR/NFC day tags
+> linked to days, sync schema v4, scan `?tag=` deep links, past-day completion,
+> lazy desktop Tags dialog + printable QR labels, security audit fixes; ADR
+> 0015 — always-open station helper/NFC write flow/physical hardware tests
+> remain); M5 Windows portable folder `release/Tabular` + embedded `web/` PWA
+> assets + Desktop shortcut helper built (`npm run package:windows`), with
+> Linux/CI packaging still in progress.**
 > The desktop app stores tasks, daily notes, and recurring tasks in local
 > SQLite. The self-hosted Rust server exposes the same core through a
 > token-protected `/api/v1` API, serves the shared UI with PWA manifest/service
@@ -40,10 +44,13 @@ people with ADHD.
 > self-contained printable HTML year overview, and host the hosted UI under a
 > unique HTTPS URL path/subdomain on a multi-app Linux server (relative assets,
 > API, PWA manifest/service worker; deploy templates in `deploy/`). **Next:
-> M5 remaining Linux/CI packaging + versioning, then M6 hardening/v1** (M4 Sync
-> is Done). Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 done; M4 Sync done
-> (desktop↔server, limits documented); M5 in progress (Windows portable folder
-> done); M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
+> M4.5 phase 2 (always-open station helper, in-app NFC write, transfer/
+> reschedule action, physical QR/NFC hardware tests), M5 remaining Linux/CI
+> packaging + versioning, then M6 hardening/v1** (M4 Sync Done).
+> Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 done; M4 Sync done
+> (desktop↔server, limits documented); M4.5 In progress (phase 1 done);
+> M5 in progress (Windows portable folder done); M6 approved.
+> See [`docs/roadmap.md`](docs/roadmap.md).
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -182,7 +189,7 @@ in [`docs/assets/`](docs/assets/)._
     (`schemaVersion`/`SyncTask`/`SyncNote`/`SyncRoutine`/`SyncSnapshot` incl.
     tombstones) and a deterministic symmetric last-write-wins merge engine
     (validated incoming rows, atomic table replacement, cross-device
-    routine-occurrence collision handling, `SYNC_SCHEMA_VERSION = 3` mismatch
+    routine-occurrence collision handling, `SYNC_SCHEMA_VERSION = 4` mismatch
     rejection). `POST /api/v1/sync` (Bearer-protected, 4 MiB route limit)
     transactionally merges a snapshot with the server DB and returns the
     canonical merged snapshot. The desktop footer has a desktop-only **Sync**
@@ -201,9 +208,11 @@ in [`docs/assets/`](docs/assets/)._
     Loopback (`127.0.0.1`/`::1`) works without a token for local convenience;
     **non-loopback binds refuse to start without a token**. Constant-time token
     comparison, failure rate limit (10/60 s → 429), no token logging, strict CSP
-    + nosniff/no-referrer/frame-deny/Permissions-Policy headers, API
-    `no-store`, 128 KiB body limit, JSON `{code,message}` errors everywhere, no
-    CORS, and an Origin/Host guard rejecting cross-site browser API requests;
+    (including `object-src 'none'`) + nosniff/no-referrer/frame-deny/
+    Permissions-Policy/COOP/CORP headers, API `no-store`, 128 KiB body limit,
+    JSON `{code,message}` errors everywhere, no CORS, and an Origin/Host guard
+    rejecting cross-site browser API requests; sync client rejects redirects so
+    the Bearer token only goes to the configured server URL;
   - **token gate:** production browser/PWA shows a clean unlock screen when the
     server requires auth, validates saved tokens on every load (stale token
     cleared on rotation/401), stores the token only in that browser's
@@ -215,10 +224,22 @@ in [`docs/assets/`](docs/assets/)._
   - **mobile polish:** phone layout stacks the Day panel and Tasks cards;
     header actions wrap cleanly at 360 px; coarse pointers get ~40–44 px targets
     and 16 px input text; no horizontal page overflow on Overview or Tasks.
+- **Physical day tags (M4.5 phase 1, ADR 0015):** desktop footer **Tags** opens
+  a dialog to create/assign reusable QR/NFC tags (7 weekly or 31 monthly unique
+  IDs), enter the Phone/tag URL base, and download printable QR label HTML
+  (local Rust-rendered SVGs) plus the same URLs for NFC NDEF writing. Tag
+  payload is only `{base}/?tag={uuid}` — no dates/tasks/token. Scanning/opening
+  `?tag=` resolves through the authenticated backend (desktop local or phone/
+  PWA token gate), opens the linked day on Overview/Large + panel, and past-day
+  detail rows now allow completing undone tasks (future stays read-only) with
+  heatmap/routine refresh. Recommended reliable setup: phone camera QR/NFC tap
+  into hosted HTTPS PWA; PC USB 2D QR/NFC keyboard-wedge reader emitting URL+
+  Enter into the Tags scan field (always-open station helper is phase 2).
 - **Local-first storage:** bundled SQLite, numbered forward-only migrations
-  (0001 tasks/notes, 0002 routines/`tasks.routine_id`), UUIDv7 IDs, UTC
-  timestamps, soft-delete tombstones for tasks/notes, and M4 full-snapshot sync
-  with the self-hosted server (ADR 0014).
+  (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 weekday mask, 0004
+  physical day tags; schema v4), UUIDv7 IDs, UTC timestamps, soft-delete
+  tombstones for tasks/notes/routines/day tags, and M4 full-snapshot sync with
+  the self-hosted server (ADR 0014).
 - **Browser demo mode:** Vite dev or `?demo=1` uses an in-memory backend clearly
   badged **"Demo · not saved"** (tasks, notes, routines live only in that tab).
   Production browser builds always talk to the real server, never fake data.
@@ -353,13 +374,15 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = UI lint + typecheck + Vitest (128 tests across 13 files; includes 4 axe-core scans) + production build
+# = UI lint + typecheck + Vitest (132 tests across 14 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (70 core + 9 desktop + 15 server unit tests, 3 doctests)
+#   (73 core + 12 desktop + 16 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.38 KB gzip JS / 7.36 KB gzip CSS / 0.50 KB
-gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~2.6 KB JS headroom remains). The header brand is just the
+Current production UI build: **98.80 KB gzip initial JS** (`index-CpBAqKV_.js`)
++ lazy **3.10 KB gzip** `TagsDialog-1kPMHfYF.js`, **7.45 KB gzip CSS**
+(`index-CkdBWi70.css`), **0.50 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS;
+~1.2 KB initial JS headroom remains — lazy-load/trim future UI). The header brand is just the
 tiled logo mark + single-line "Tabular" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
 `~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at
@@ -372,9 +395,9 @@ databases are never committed.
 | --- | --- |
 | `deepseek.md` | Operating rules every contributor and agent reads first |
 | `apps/ui/` | Shared React UI: adaptive keyboard heatmap, `TaskBackend` adapters (Tauri/HTTP/demo), token gate, Day panel, Tasks consistency board, note editor, rollover, PWA assets, tests |
-| `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync commands (`sync.rs` reqwest client), window config, CSP, icons |
-| `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001/0002/0003 + task/note/routine repos + M4 sync snapshot schema/merge engine |
-| `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/sync), token auth/rate limit/Origin guard, security headers, static UI/PWA hosting, integration tests |
+| `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync (`sync.rs` reqwest client)/physical tag + local QR (`tags.rs` qrcode) commands, window config, CSP, icons |
+| `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0004 + task/note/routine/day_tag repos + M4 sync snapshot schema v4/merge engine |
+| `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
 | `scripts/`, `deploy/` | Portable Windows packaging script (`npm run package:windows`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, skills, ADRs, handoff, reviews |
 | `.opencode/skills/` | Repo-scoped agent skills (indexed in `docs/skills.md`) |
@@ -384,7 +407,7 @@ databases are never committed.
 
 - [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) — M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M5 in progress (Windows portable folder done, Linux/CI remaining); M6 hardening/v1 remaining
+- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 done); M5 in progress (Windows portable folder done, Linux/CI remaining); M6 hardening/v1 remaining
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
@@ -397,6 +420,7 @@ databases are never committed.
 - [`docs/decisions/0012-portable-windows-folder-and-shortcut.md`](docs/decisions/0012-portable-windows-folder-and-shortcut.md) — drag-and-drop Windows portable folder `release/Tabular` + Desktop shortcut helper via `npm run package:windows`
 - [`docs/decisions/0013-desktop-phone-host-toggle.md`](docs/decisions/0013-desktop-phone-host-toggle.md) — embedded desktop Phone server toggle (Tailscale/LAN URLs + token dialog) and standalone `npm run host:pwa` script
 - [`docs/decisions/0014-sync-snapshot-merge-engine.md`](docs/decisions/0014-sync-snapshot-merge-engine.md) — M4 Sync (implemented): full-snapshot schema-versioned LWW merge engine, authenticated `/api/v1/sync`, desktop Rust reqwest client/settings/manual+auto sync, offline/error status, live refresh
+- [`docs/decisions/0015-physical-day-tags-and-scan-station.md`](docs/decisions/0015-physical-day-tags-and-scan-station.md) — M4.5 physical day tags (phase 1): opaque unique-ID QR/NFC day mappings, sync schema v4, `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable QR labels, recommended hardware workflow
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
@@ -410,6 +434,8 @@ databases are never committed.
 - [`docs/reviews/2026-12-20-phone-host-review.md`](docs/reviews/2026-12-20-phone-host-review.md) — senior review of M3.9 embedded desktop Phone host + standalone host script
 - [`docs/reviews/2026-12-20-sync-engine-review.md`](docs/reviews/2026-12-20-sync-engine-review.md) — senior review of M4 Sync phase 1 merge engine + `/api/v1/sync`
 - [`docs/reviews/2026-12-20-desktop-sync-client-review.md`](docs/reviews/2026-12-20-desktop-sync-client-review.md) — senior review of M4 Sync phase 2 desktop reqwest client, Sync UI, schema guard, and live refresh
+- [`docs/reviews/2026-12-20-physical-day-tags-review.md`](docs/reviews/2026-12-20-physical-day-tags-review.md) — senior review of M4.5 physical day tags phase 1 (unique QR/NFC IDs, sync v4, past-day completion, Tags dialog/QR labels, hardware recommendations/limits)
+- [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License
 

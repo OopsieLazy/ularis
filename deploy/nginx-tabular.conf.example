@@ -8,6 +8,8 @@ server {
     ssl_certificate     /etc/ssl/certs/tabular.example.com.crt;
     ssl_certificate_key /etc/ssl/private/tabular.example.com.key;
 
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
     location / {
         proxy_pass http://127.0.0.1:4173;
         # Preserve the browser's Host so Tabular's same-origin guard passes
@@ -23,6 +25,7 @@ server {
 # server {
 #     listen 443 ssl;
 #     server_name apps.example.com;
+#     add_header Strict-Transport-Security "max-age=31536000" always;
 #     location /tabular/ {
 #         proxy_pass http://127.0.0.1:4173/;
 #         proxy_set_header Host $http_host;

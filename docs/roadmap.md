@@ -118,6 +118,34 @@
 > token reuse/no per-device revocation, 4 MiB snapshot cap, unbounded
 > tombstones, no physical second-device sync run.
 >
+> **Owner-directed v0.15 / M4.5 phase 1 (2026-12-20):** owner requested a
+> physical wall-calendar tracker using reusable QR/NFC tags (7 weekly–31
+> monthly) with unique IDs linked to days, scanning on phone/always-open PC to
+> open a day and complete undone tasks (transfer/reschedule noted as possible
+> later), and security audit utmost priority. Recommendation kept it inside
+> Tabular (not a separate calendar app) and added **M4.5 Physical day tags +
+> scan station** (ADR 0015). Phase 1 delivered: migration 0004 `day_tags` + core
+> repo/validation + sync schema v4 with tombstones; authenticated
+> `/api/v1/day-tags` routes + desktop Tauri commands; `?tag=` deep-link
+> resolution on desktop/phone/PWA; interactive completion checkboxes on past
+> day detail (future read-only) refreshing heatmap/routines; lazy desktop
+> footer **Tags** dialog (create/rename/assign/delete, scan/open field, tag URL
+> base, printable QR label sheet via local Rust `qrcode` SVG) with
+> recommended QR/NFC keyboard-wedge workflow. Security audit completed and
+> fixes applied (no sync redirects, CSP `object-src 'none'` + COOP/CORP + HSTS
+> templates, private-file creation perms, CSPRNG token docs). Verified `npm run
+> check` exit 0: **132 UI tests/14 files + 73 core + 12 desktop + 16 server + 3
+> doctests**; build initial **98.80 KB gzip JS / 7.45 KB CSS / 0.50 KB HTML**
+> (`index-CpBAqKV_.js`, `index-CkdBWi70.css`) + lazy **3.10 KB gzip**
+> `TagsDialog-1kPMHfYF.js` (~1.2 KB initial JS headroom remains — split/trim
+> future UI); real release portable 16,742,912 bytes CDP+seeded DB verified Tags
+> dialog create/assign, actual QR label download (13,674 bytes SVG/URL/NFC
+> note), scan opens Dec 9 2026 past day and completes open Exercise task,
+> compact footer fits (Tags+Sync+Year inside 746×34), zero console errors;
+> refreshed screenshots. **M4.5 In progress (phase 1 done):** always-open
+> station helper, in-app NFC write flow, transfer/reschedule action, physical
+> QR/NFC/phone hardware tests remain; M5 Linux/CI/versioning + M6 still pending.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -135,6 +163,7 @@
 | M3.8 | Click-to-export notes & printable year overview (owner-directed) | Task/day Markdown/text downloads + self-contained printable HTML year overview (heatmap, stats, notes, tasks); no drag-out/PDF dependency | **Done** (2026-12-19) |
 | M3.9 | Built-in desktop Phone host + standalone host script (owner-directed) | Desktop header Phone pill starts/stops embedded token-protected PWA/API server with Tailscale/LAN URLs + token dialog; `npm run host:pwa` builds/hosts on Windows/Linux | **Done** (2026-12-20) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **Done** (2026-12-20) — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/Sync UI/manual+auto/offline status/schema guard/live refresh verified (honest limits: LWW clock skew, token reuse, 4 MiB cap, phone PWA online-only) |
+| M4.5 | Physical day tags & scan station (owner-directed) | QR/NFC unique-ID day tags (7–31 reusable), sync schema v4 mappings, scan `?tag=` deep links, past-day completion, printable QR labels, recommended station hardware workflow | **In progress** — phase 1 done 2026-12-20 (data/server/desktop/UI/QR/deep-link/past completion); always-open station helper, NFC write flow, transfer action, physical hardware tests pending |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11, Linux/CI artifacts remaining | **In progress** |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
 
@@ -905,6 +934,74 @@ reuse of server access token):**
 
 ---
 
+## M4.5 — Physical day tags & scan station (In progress — phase 1 done 2026-12-20, owner-directed; ADR 0015)
+
+**Goal:** bring the heatmap calendar into the physical world with a small set
+of reusable unique-ID tags (7 weekly or 31 monthly) linked to days, scannable
+by phone (QR/NFC) or an always-open PC station to open that day and complete
+undone tasks, saving to the app and syncing.
+
+**Phase 1 delivered (2026-12-20, ADR 0015):**
+
+- Stays in Tabular (recommended, not a separate calendar app): tags are thin
+  physical pointers to days/tasks; optional station helper later is a small
+  companion module sharing Tabular DB/API/auth/sync.
+- `day_tags` migration 0004 + core repo/validation (UUIDv7 opaque ID, optional
+  label ≤80, optional assigned_date, tombstones) + sync schemaVersion 4
+  (`SyncDayTag` LWW merge, assignments/tombstones propagate; old clients fail
+  clearly 400).
+- Authenticated server routes `/api/v1/day-tags` GET/POST and
+  `/api/v1/day-tags/{id}` GET resolve/PATCH/DELETE; desktop Tauri commands
+  `list_day_tags`, `get_day_tag`, `create_day_tag`, `rename_day_tag`,
+  `assign_day_tag`, `delete_day_tag`, `render_day_tag_qr`; shared backend
+  `resolveDayTag` for desktop/HTTP.
+- QR/NFC payload is only `{validated base}/?tag={uuid}` (no dates/tasks/token).
+  App reads `?tag=` after existing auth on phone/PWA and resolves via backend;
+  unassigned/unknown gives calm error; opens Overview/Large + Day panel.
+- Past day detail rows now have completion checkboxes (future stays read-only)
+  updating heatmap summaries/routine stats; a transfer/reschedule action is
+  deferred phase 2.
+- Desktop-only footer **Tags** button opens lazy-loaded dialog (create/rename/
+  assign/delete, scan/open field, tag URL base stored locally, Download QR
+  labels printable HTML with local Rust `qrcode` SVG + same URLs/NFC NDEF
+  note). Browser/PWA hides Tags; initial JS 98.80 KB gzip + 3.10 KB lazy chunk.
+- Recommended hardware: phone camera QR/NFC NTAG213/215 NDEF URI into HTTPS
+  Tailscale/PWA; PC USB 2D QR/NFC keyboard-wedge reader emitting URL+Enter into
+  focused scan field; dedicated always-open station helper/OS deep-link is
+  phase 2 after hardware validation.
+- Security audit recorded in `docs/reviews/2026-12-20-security-audit.md` with
+  fixes applied alongside feature: sync rejects redirects (tested), server CSP
+  `object-src 'none'` + COOP/CORP, Tauri CSP hardening, HSTS in deploy
+  templates, private-file creation permissions, CSPRNG token doc. Physical tag
+  design uses opaque IDs + auth-protected resolve + local QR + escaped sheet.
+- Review: `docs/reviews/2026-12-20-physical-day-tags-review.md`.
+- Verified: `npm run check` exit 0 — **132 UI tests/14 files + 73 core + 12
+  desktop + 16 server + 3 doctests**; lint/tsc/fmt/clippy clean. Build initial
+  **98.80 KB gzip JS / 7.45 KB CSS / 0.50 KB HTML** (`index-CpBAqKV_.js`,
+  `index-CkdBWi70.css`) + lazy **3.10 KB gzip** `TagsDialog-1kPMHfYF.js`.
+  Real release portable (`Tabular.exe` 16,742,912 bytes + `web/`) CDP + seeded
+  DB verified Tags/Sync/Year footer fit Large and Compact 844×328 (footer
+  746×34; Tags 42×24, Sync 53×24, Year 98×24 inside; header brand gap 27;
+  docWidth 844); Tags dialog create/assign 2026-12-09, actual QR download
+  13,674 bytes containing `<svg`/tag ID/label/NFC note; scan `?tag=` URL opened
+  Dec 9, 2026 past day and completed open Exercise task; zero console errors;
+  screenshots refreshed.
+
+**Remaining phase 2 / follow-ups:**
+
+- Always-open PC station helper: choose reader interface (USB keyboard-wedge
+  focus capture vs serial/HID SDK vs OS URL handler), validate with actual
+  hardware on Windows, optionally autostart/kiosk setup without risky global
+  keyboard hooks.
+- Optional in-app NFC write flow (Web NFC Android Chrome only) and physical
+  NFC tap/QR phone remote test; document NFC Tools/NDEF workflow.
+- Transfer/reschedule task to another day (including routine occurrence rules)
+  after UX decision.
+- Physical tag hardware tests and owner playtest; watch 1.2 KB initial JS
+  headroom. M5 Linux/CI/versioning + M6 hardening/v1 remain separately pending.
+
+---
+
 ## M5 — Packaging & installers (Approved - not started)
 
 **Goal:** install Tabular like a normal app on Windows, and produce repeatable
@@ -976,3 +1073,4 @@ Linux builds.
 | 2026-12-20 | **v0.12:** Owner requested a desktop PWA build/host exe or script for Windows/Linux and a toggleable desktop "Phone" button starting a local server reachable via Tailscale. Added M3.9 built-in desktop Phone host (ADR 0013: embedded token-protected Axum PWA/API server in Tauri, persistent token file, ports 4173-4182 all interfaces, Tailscale/LAN URL detection, desktop-only Phone pill + accessible dialog with URLs/token/copy/Stop/Close, `release/Tabular/web/` packaging) and standalone `npm run host:pwa` cross-platform build+host script; verified with detected Tailscale IP `http://100.117.108.127:4173/`, 401/200 auth, static index/manifest, real Tauri dialog/stop/port close, standalone script; 67 core + 6 desktop + 14 server + 3 doctests, 125 UI/12 files, JS 95.97 KB gzip/CSS 7.21 KB gzip; refreshed desktop screenshots; clean release portable PID 7372 left running. M4 Sync ADR now 0014; remaining M5 Linux/CI + M6 still pending. | Owner (2026-12-20 prompt); M3.9 implemented/verified by agent; M4/M6 remaining |
 | 2026-12-20 | **v0.13:** Owner asked to continue building and confirm commits are recorded with good history. M4 phase 1 delivered in separate commits: core sync snapshot merge engine (deterministic symmetric LWW union across tasks/notes/routines incl. tombstones, validation, atomic replace, routine-occurrence collision handling) and authenticated `POST /api/v1/sync` (4 MiB route limit, JSON validation, integration tests); ADR 0014 + review + docs/handoff. `npm run check` passes: 125 UI/12 files, 70 core + 6 desktop + 15 server + 3 doctests. M4 remains In progress: phase 2 desktop pairing/settings/network client/auto-sync/offline queue pending owner transport/dependency decision; remaining M5 Linux/CI + M6 pending. | Owner (2026-12-20 "continue build" prompt); M4 phase 1 implemented/verified by agent; M4 phase 2 + M5/M6 remaining |
 | 2026-12-20 | **v0.14:** Owner chose direct Rust `reqwest` in the desktop crate + reuse of server access token for M4 phase 2; completed M4 Sync: desktop sync settings/commands/manual+auto sync/offline/error status/FNV-1a pending fingerprint/live UI refresh, `SYNC_SCHEMA_VERSION = 3` mismatch rejection, desktop-only footer Sync button + accessible dialog (browser hidden), refreshed desktop screenshots. Verified full `npm run check` exit 0 (128 UI/13 files + 70 core + 9 desktop + 15 server + 3 doctests; build 97.38 KB gzip JS/7.36 KB CSS/0.50 KB HTML; release portable 16,448,512 bytes + web/), real release desktop + token-protected server CDP push/pull/note refresh/offline/restore/auto-sync/compact fit/zero console errors; final clean release PID 23564 left running. M4 Done; remaining M5 Linux/CI/versioning + M6 hardening/v1. | Owner (2026-12-20 transport/credential choices); M4 phase 2 implemented/verified by agent; M5 remaining + M6 pending |
+| 2026-12-20 | **v0.15:** Owner requested physical wall-calendar QR/NFC day tags (7–31 reusable, unique IDs linked to days, scan on phone/always-open PC opens day, complete undone tasks, sync; recommend hardware/station; security audit utmost priority; keep in Tabular vs separate app). Added owner-directed **M4.5 Physical day tags & scan station** (ADR 0015) and delivered phase 1: `day_tags` migration 0004/core repo/validation, sync schemaVersion 4 + tombstones, auth-protected `/api/v1/day-tags` routes + desktop tag/QR commands, `?tag=` deep-link resolution after auth, interactive past-day completion checkboxes + heatmap/routine refresh, lazy desktop footer Tags dialog (create/assign/delete/scan field/QR printable sheet via local Rust qrcode), recommended QR/NFC NTAG NDEF + keyboard-wedge workflow, and security audit with fixes (sync rejects redirects, CSP object-src/COOP/CORP, Tauri CSP hardening, HSTS templates, private-file perms, CSPRNG token doc). Verified `npm run check` exit 0: 132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; build 98.80 KB initial JS gzip + 3.10 KB lazy TagsDialog / 7.45 KB CSS / 0.50 KB HTML; release portable 16,742,912 bytes + web/, CDP verified tags dialog/assign/actual QR download/scan opens Dec 9 2026 past day and completes open Exercise task/compact footer fit/zero console errors; screenshots refreshed. M4.5 In progress (phase 1 done; always-open station helper, in-app NFC write, transfer/reschedule action, physical hardware tests pending); M5 remaining + M6 pending. | Owner (2026-12-20 request + follow-up answers, "Continue/Go"); phase 1 implemented/verified by agent; phase 2 + hardware tests + M5/M6 remaining |

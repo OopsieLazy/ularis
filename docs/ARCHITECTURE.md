@@ -1,12 +1,14 @@
 # Architecture
 
-> **Status:** Current through **M4 Sync complete (merge engine + `POST
-> /api/v1/sync` + desktop Rust reqwest client/settings/Sync UI/manual+auto
-> sync/schema-version guard/live refresh, 2026-12-20, ADR 0014)** on top of
-> M3.9 built-in desktop Phone host + standalone host script (ADR 0013), M3.8
-> click exports + printable HTML year overview, unique-path HTTPS hosting
-> support (ADR 0011), and Windows portable folder packaging + embedded `web/`
-> assets (ADR 0012), including M3.7
+> **Status:** Current through **M4.5 physical day tags phase 1 (reusable
+> opaque QR/NFC tag IDs, sync schema v4, `?tag=` deep links, past-day
+> completion, lazy Tags dialog + printable QR labels, 2026-12-20, ADR 0015)**
+> on top of M4 Sync complete (merge engine + `POST /api/v1/sync` + desktop Rust
+> reqwest client/settings/Sync UI/manual+auto sync/schema guard/live refresh,
+> ADR 0014), M3.9 built-in desktop Phone host + standalone host script (ADR
+> 0013), M3.8 click exports + printable HTML year overview, unique-path HTTPS
+> hosting support (ADR 0011), and Windows portable folder packaging + embedded
+> `web/` assets (ADR 0012), including M3.7
 > day-specific scheduling + accessible schedule markers, M3.6 layout-state
 > persistence + custom desktop widget frame, M3.5 auto-fit Large heatmap +
 > Large/Compact toggle, M2.5 adaptive heat/per-task consistency, and Milestone 3
@@ -30,9 +32,11 @@
 > and click-to-export + printable year overview in
 > [`decisions/0010-task-day-export-and-year-overview.md`](decisions/0010-task-day-export-and-year-overview.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
-> (remaining M5 Linux/CI packaging/versioning, M6 hardening/v1). M4's sync ADR
-> is **0014** (implemented: core merge engine + server endpoint + desktop
-> reqwest client/settings/Sync UI/auto-sync/offline status/live refresh).
+> (M4.5 phase 2 always-open station helper/NFC writing/transfer/physical
+> hardware tests, remaining M5 Linux/CI packaging/versioning, M6 hardening/v1).
+> M4's sync ADR is **0014** (implemented); M4.5 physical day tags ADR **0015**
+> (phase 1 implemented 2026-12-20). Security audit/fixes recorded in
+> `docs/reviews/2026-12-20-security-audit.md`.
 
 ## 1. What we are building
 
@@ -131,7 +135,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M4/v0.14 build) | 97.38 KB gzipped JS, 7.36 KB gzipped CSS, 0.50 KB gzipped HTML, no web fonts (~2.6 KB JS headroom remains) |
+| Size (M4.5/v0.15 build) | 98.80 KB gzipped initial JS (`index-CpBAqKV_.js`) + 3.10 KB lazy `TagsDialog` chunk, 7.45 KB gzipped CSS, 0.50 KB gzipped HTML, no web fonts (~1.2 KB initial JS headroom remains — split/trim future UI) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -245,6 +249,8 @@ Key files:
 | `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription); safe no-ops outside Tauri |
 | `src/data/desktopHost.ts` | Tauri-only embedded Phone host command wrappers (`get_phone_host_status`, `start_phone_host`, `stop_phone_host`); no-ops outside Tauri (ADR 0013) |
 | `src/data/desktopSync.ts` | Tauri-only desktop sync command wrappers (`get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`); no-ops outside Tauri; footer Sync control hidden in browser/PWA (ADR 0014) |
+| `src/data/desktopTags.ts` | Tauri-only physical day tag management/QR wrappers (`list_day_tags`, `create_day_tag`, `rename_day_tag`, `assign_day_tag`, `delete_day_tag`, `render_day_tag_qr`); no-ops outside Tauri; footer Tags control hidden in browser/PWA (ADR 0015) |
+| `src/features/tags/TagsDialog.tsx`, `tagSheet.ts` | Lazy-loaded desktop day-tag provisioning dialog (create/rename/assign/delete, scan/open field, base URL, printable escaped QR/NFC sheet) and tag scan/URL/QR sheet helpers (ADR 0015) |
 | `src/features/window/DesktopFrame.tsx` | `DesktopWindowControls` (header pill group: Minimize / Maximize↔Restore / Close) and `DesktopResizeHandles` presentational components |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
 | `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`), auto-fit geometry (`fitHeatmapMetrics`, `HeatmapSize`)/calendar helpers, weekday names, day arithmetic |
@@ -267,7 +273,7 @@ Key files:
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 128 tests across 13 files (helpers incl. fit metrics/layout preference/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads, SyncControls manual/validation/auto-sync, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 132 tests across 14 files (helpers incl. fit metrics/layout preference/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/scanned tag deep link & past-day completion, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR tests, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -318,7 +324,8 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `create_routine({ title, startDate, weekdays? })` | `create_routine_with_weekdays` / `create_routine` | Creates recurring routine on optional ISO weekdays (omit = daily) + materializes start day if scheduled |
 | `get_year_export({ year })` | `get_year_export` | Read-only active tasks + daily notes for the year, chronological (M3.8; no new permission) |
 | `get_phone_host_status()` / `start_phone_host()` / `stop_phone_host()` | embedded `tabular-server` router | Phone host status/start (free port 4173–4182, token auth, Tailscale/LAN/localhost URLs) / graceful stop (M3.9 ADR 0013; no new JS capability permission) |
-| `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `tabular_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
+| `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `tabular_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout/no redirects, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
+| `list_day_tags()` / `get_day_tag({ id })` / `create_day_tag({ label, assignedDate })` / `rename_day_tag` / `assign_day_tag` / `delete_day_tag` / `render_day_tag_qr({ tagId, baseUrl })` | `tabular_core` day tag repo + `tags.rs` local `qrcode` SVG | Desktop physical day tag provisioning/resolve (`?tag=` deep link uses backend `resolveDayTag`; local QR SVG from validated URL; no task/token/date in tag payload); desktop-only management, resolution works via local backend/HTTP route after auth (M4.5 ADR 0015) |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
 | `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
 | `set_task_panel_open({ open })` | window API | Resizes to 1164 × 444 (open) or 844 × 328 (closed) outer logical widget window |
@@ -347,7 +354,8 @@ Security posture:
   `start-resize-dragging`, `minimize`, `toggle-maximize`, `close`) to the
   `main` window. No filesystem, shell, network, or plugin permissions; desktop
   sync networking lives in Rust `reqwest` behind thin Tauri commands
-  (`sync.rs`, owner-approved ADR 0014), not in JS capabilities. Window wrappers
+  (`sync.rs`, owner-approved ADR 0014), and QR generation lives in local Rust
+  `qrcode` (`tags.rs`, ADR 0015), not in JS capabilities. Window wrappers
   in `desktopWindow.ts` no-op outside Tauri and catch failures. Add permissions
   only when a feature truly needs them (ADR 0008).
 - Production CSP (`app.security.csp`) allows only self-hosted assets, Tauri IPC
@@ -371,7 +379,8 @@ Everything that must behave identically on desktop and server lives here.
 | `domain::DaySummary` | One heatmap square: date, completed count, heat level |
 | `domain::DayNote` | One local date's note: `date`, `body`, UTC timestamps |
 | `domain::Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap` | Recurring task definition with `weekdays` ISO 1–7 + mask helpers, per-day scheduled/completed flags, consistency stats, year grid + routine |
-| `domain::{SyncTask, SyncNote, SyncRoutine, SyncSnapshot}` | M4 full-row sync wire types incl. `deleted_at` tombstones, `schemaVersion` (`SYNC_SCHEMA_VERSION = 3`), canonical sorted ordering, camelCase JSON (ADR 0014) |
+| `domain::DayTag` | Physical day tag shape: opaque UUIDv7 ID, optional label, optional assigned local day, timestamps/tombstone (ADR 0015) |
+| `domain::{SyncTask, SyncNote, SyncRoutine, SyncDayTag, SyncSnapshot}` | M4 full-row sync wire types incl. `deleted_at` tombstones, `schemaVersion` (`SYNC_SCHEMA_VERSION = 4`), canonical sorted ordering, camelCase JSON (ADR 0014 + 0015) |
 | `heatmap` | Adaptive scoring `heat_scale(year_peak) = max(peak, 8)` and `heat_level_for(completed, year_peak)` → 0..4 |
 | `validation` | `validate_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
@@ -380,7 +389,8 @@ Everything that must behave identically on desktop and server lives here.
 | `storage::task_repo` | Task CRUD, soft delete/restore, toggle, yearly adaptive summaries |
 | `storage::day_note_repo` | `get_day_note`, `save_day_note` upsert + soft-delete clear/revive |
 | `storage::routine_repo` | Routine create/rename/archive/list, weekday-aware idempotent materialization, `list_day_tasks`, per-routine heatmaps/stats (scheduled-occurrence streaks) |
-| `storage::sync_repo` | M4 sync snapshot export (`export_sync_snapshot`) + deterministic symmetric LWW merge (`merge_sync_snapshot`, pure `merge_snapshots`), schema-version mismatch rejection, validation/normalization, atomic table replacement, cross-device routine-occurrence collapse |
+| `storage::sync_repo` | M4 sync snapshot export (`export_sync_snapshot`) + deterministic symmetric LWW merge (`merge_sync_snapshot`, pure `merge_snapshots`), schema-version mismatch rejection, validation/normalization, atomic table replacement, cross-device routine-occurrence collapse, day-tag mappings/tombstones |
+| `storage::day_tag_repo` | Physical day tag CRUD (UUIDv7 opaque IDs, optional label ≤80/control-free, optional assigned date, rename/assign/unassign/soft-delete tombstones) (ADR 0015) |
 | `error::CoreError` | Typed errors: database, migration, schema, validation, not-found, corrupt data |
 
 Design rules:
@@ -432,10 +442,10 @@ Design rules:
 | --- | --- |
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
 | Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `TABULAR_AUTH_TOKEN` is set) |
-| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot), `/sync` POST (M4 schema-versioned full-snapshot merge incl. `schemaVersion`); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
+| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 4 full-snapshot merge incl. tasks/notes/routines/dayTags); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `TABULAR_AUTH_TOKEN`, `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
-| Tests | 15 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers, errors, body limit, tasks/notes/routines incl. weekday schedules, year export snapshot, sync snapshot merge/auth/large-body/validation/schema-mismatch |
+| Tests | 16 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules, year export snapshot, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch |
 
 Request handling order and middleware:
 
@@ -454,8 +464,10 @@ Request handling order and middleware:
    icons are served as static files.
 4. `security_headers` middleware wraps all responses: strict CSP (self scripts,
    inline styles allowed for grid positioning, self connect/img/font/manifest/
-   worker, `frame-ancestors 'none'`), nosniff, no-referrer, `X-Frame-Options:
-   DENY`, Permissions-Policy, and `Cache-Control: no-store` on `/api`.
+   worker, `object-src 'none'`, `frame-ancestors 'none'`), nosniff, no-referrer,
+   `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`,
+   `Cross-Origin-Resource-Policy: same-origin`, Permissions-Policy, and
+   `Cache-Control: no-store` on `/api`.
 
 Server startup opens and migrates the database, refuses non-loopback binding
 without a token (exit code 2), validates token length (≥16 trimmed chars), then
@@ -482,7 +494,7 @@ operations and ADR 0005 for the security decision record.
   desktop logging + retry through full snapshots.
 - PWA install/service worker require HTTPS or localhost (`docs/hosting.md`).
 
-## 4. Data model (migrations 0001 + 0002 + 0003)
+## 4. Data model (migrations 0001 + 0002 + 0003 + 0004 — schema v4)
 
 ```
 tasks
@@ -513,6 +525,14 @@ routines                                   -- migration 0002 + 0003
   updated_at    TEXT NOT NULL      UTC ISO-8601
   deleted_at    TEXT NULL          soft-delete tombstone (reserved; archive is the UI path)
 
+day_tags                                   -- migration 0004 (ADR 0015)
+  id            TEXT PK            opaque UUIDv7 physical tag ID (QR/NFC ?tag= payload)
+  label         TEXT NOT NULL      optional printable label, default '', CHECK length ≤ 80
+  assigned_date TEXT NULL          linked local day 'YYYY-MM-DD' (NULL = unassigned; tags reusable)
+  created_at    TEXT NOT NULL      UTC ISO-8601
+  updated_at    TEXT NOT NULL      UTC ISO-8601
+  deleted_at    TEXT NULL          soft-delete tombstone for sync
+
 indexes
   idx_tasks_active_date ON tasks(task_date) WHERE deleted_at IS NULL
   idx_tasks_updated_at  ON tasks(updated_at)
@@ -523,7 +543,9 @@ indexes
 
 Migration 0002 adds the nullable `routine_id` column in place so every existing
 one-off task keeps `routine_id = NULL` and all earlier queries continue to work.
-Migration 0003 adds `routines.weekdays_mask` with default 127 so every existing
+Migration 0004 adds the `day_tags` table + assigned-date index for physical QR/
+NFC day tags (metadata only; no task content in tags). Migration 0003 adds
+`routines.weekdays_mask` with default 127 so every existing
 routine stays daily and keeps identical history/stats; new routines may select
 any non-empty subset of ISO weekdays. The same migration chain covers desktop
 and server databases.
@@ -830,8 +852,8 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 
 - Both sides store UUIDv7 IDs, UTC `updated_at`, and `deleted_at`. Core adds
   full-row sync wire types (`schemaVersion`/`SyncTask`/`SyncNote`/`SyncRoutine`/
-  `SyncSnapshot` incl. tombstones), `SYNC_SCHEMA_VERSION = 3` validation,
-  `export_sync_snapshot`/`merge_sync_snapshot`, and authenticated
+  `SyncDayTag`/`SyncSnapshot` incl. tombstones), `SYNC_SCHEMA_VERSION = 4`
+  validation, `export_sync_snapshot`/`merge_sync_snapshot`, and authenticated
   `POST /api/v1/sync` (4 MiB route cap) returning the canonical merged snapshot.
 - Conflict resolution is a deterministic symmetric last-write-wins union across
   the union of both sides: total row order starts at `updated_at` (fixed field
@@ -858,7 +880,26 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
   sent on the next successful full-snapshot sync. Phone PWA remains online-only
   (no local offline write queue) and converges via server state pulled by
   desktop sync; sync limits/no physical second-device test documented in ADR
-  0014/review.
+  0014/review. Sync client disables redirects (Bearer token only sent to the
+  configured server URL — security audit).
+
+### Milestone 4.5 — physical day tags & scan station (phase 1 implemented 2026-12-20, ADR 0014/0015)
+
+- `day_tags` maps opaque UUIDv7 tag IDs to optional label/assigned date;
+  included in sync schemaVersion 4 with tombstones. Authenticated server routes
+  and desktop commands provision/resolve tags; App resolves `?tag=` URLs after
+  normal auth and opens Overview/Large + Day panel (unassigned/unknown shows a
+  calm error). Past-day detail rows allow completion toggles (future stays
+  read-only) and refresh heatmap/routine stats; transfer/reschedule deferred.
+- Desktop footer **Tags** opens a lazy-loaded dialog (`TagsDialog` chunk) to
+  create/rename/assign/delete tags, save tag URL base locally, test/open a
+  scanned URL/ID, and download printable QR labels (locally rendered Rust
+  `qrcode` SVG + same URLs/NFC NDEF notes). QR/NFC payload is only
+  `{base}/?tag={uuid}`; no task content/date/token. Browser/PWA hides Tags.
+- Recommended hardware path: phone camera QR/NFC NTAG NDEF tap into hosted HTTPS
+  PWA; PC USB 2D QR/NFC keyboard-wedge reader emitting URL+Enter into the Tags
+  scan field; always-open station helper/OS deep link + optional NFC writer are
+  phase 2 after hardware validation. No global keyboard hook by default.
 
 ## 7. How to extend safely
 
@@ -884,7 +925,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.14; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done 2026-12-20** (merge engine + `/api/v1/sync` + desktop reqwest client/settings/Sync UI/auto-sync/offline status/schema guard/live refresh verified); M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI/versioning remaining); M6 hardening/v1 | Remaining M5 Linux/CI/versioning; M6 hardening/v1 |
+| Roadmap status | Approved v0.15; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 done 2026-12-20)**; M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI/versioning remaining); M6 hardening/v1 | M4.5 phase 2 (station helper/NFC write/transfer/physical hardware tests); remaining M5 Linux/CI/versioning; M6 hardening/v1 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
@@ -895,5 +936,6 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
-| Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |
+| Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |
+| Physical day tags / scan station | **Implemented phase 1 (ADR 0015, M4.5):** reusable opaque UUIDv7 QR/NFC tags linked to days (`day_tags` schema v4/sync), authenticated resolve + desktop provisioning commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/routine refresh, lazy desktop Tags dialog/printable local QR SVG labels, recommended NTAG NDEF/phone camera + keyboard-wedge PC workflow | **Phase 1 done**; always-open station helper, in-app NFC write, transfer/reschedule action, physical QR/NFC/phone hardware tests pending; initial JS headroom ~1.2 KB |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

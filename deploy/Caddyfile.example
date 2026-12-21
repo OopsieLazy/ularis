@@ -4,6 +4,7 @@
 # Recommended: give Tabular its own unique HTTPS hostname (subdomain).
 tabular.example.com {
     encode zstd gzip
+    header Strict-Transport-Security "max-age=31536000"
     reverse_proxy 127.0.0.1:4173
 }
 
@@ -11,6 +12,7 @@ tabular.example.com {
 # calls, manifest, and service-worker scope are relative, so stripping the
 # /tabular/ prefix works without rebuilding.
 # apps.example.com {
+#     header Strict-Transport-Security "max-age=31536000"
 #     handle_path /tabular/* {
 #         reverse_proxy 127.0.0.1:4173
 #     }
