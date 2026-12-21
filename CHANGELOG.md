@@ -6,6 +6,18 @@ root `package.json`, verified against the other manifests by
 `npm run version:check`. Dates are local development dates (UTC offsets may
 differ on release).
 
+## [Unreleased]
+
+### Planned
+
+- Public rename from working name "Tabular" to **Ularis** (derived from
+  Tabularis), including a staged refactor of packages/crates/binary, UI/PWA
+  brand strings, Tauri identifier/data migration decisions, release/CI/deploy
+  names, docs/screenshots, and the repository directory. Owner selected Ularis
+  on 2026-12-21; see `docs/name-research.md` (including derived candidates
+  Tularion/Ularisio/Ularion/Ularity) and `docs/rename-plan.md`. No rename has
+  been executed yet.
+
 ## [0.18.0] - 2026-12-20
 
 ### Added

@@ -4,11 +4,14 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-20 (v0.18 release engineering: single-source version
-0.18.0 + version check, CHANGELOG, release checklist, portable SHA-256 manifest,
-NSIS installer build, Linux bundle script, CI audits + tag release workflow
-config; M4.5 remaining physical hardware deferred until owner funds; "Tabular"
-name research + candidates recorded, no rename performed)
+**Last updated:** 2026-12-21 (owner selected new name **Ularis**, derived from
+Tabularis, asked for more Ularis/Tabularis-derived names, and noted an upcoming
+rename including directory refactor; name checks + staged rename plan recorded
+in `docs/name-research.md` + `docs/rename-plan.md`, no rename executed yet.
+On top of v0.18 release engineering 2026-12-20: single-source version 0.18.0 +
+version check, CHANGELOG, release checklist, portable SHA-256 manifest, NSIS
+installer build, Linux bundle script, CI audits + tag release workflow config;
+M4.5 remaining physical hardware deferred until owner funds)
 **Branch:** `main`
 **Current milestone:** **M4.5 Physical day tags & scan station — In progress
 (phase 1 + one-off task transfer done/verified 2026-12-20, owner-directed, ADR
@@ -64,16 +67,25 @@ installer built at `target/release/bundle/nsis/Tabular_0.18.0_x64-setup.exe`
 (4,599,566 bytes, SHA-256
 `45736a06abb07e415137c2802fc75b4e496ae6a9d4846998cb2574bd3293b479`, unsigned;
 install/upgrade/uninstall not yet verified).
-**Blocking questions for owner:** (1) **Public name** — "Tabular" is in active
-use by several products/stores/registries; see `docs/name-research.md` for
-evidence and preliminary-checked candidates **Fernwins / Plotfern / Yeargrove /
-Tallyear** (no rename performed; owner decision needed before public release,
-domain purchases, or store listings; changing the Tauri identifier later needs
-a data migration or keeping identifier). (2) **M4.5 hardware** — purchase funds
-and timing for the approved recommended NFC/QR tag + scanner station setup;
-implementation resumes then. (3) **M5/M6** — owner git remote so GitHub CI/
-release workflows can run; SPDX license (MIT recommended); clean-profile
-installer/Linux verification sign-off. Owner playtest sign-off requested on
+**Blocking questions for owner:** (1) **Rename execution / compatibility
+decisions** — owner selected **Ularis** (derived from Tabularis) on 2026-12-21;
+"Tabularis" itself is taken by an active Tauri + React SQL desktop client
+(`tabularis.dev`), while Ularis checks are cleaner but not perfect (npm/crates
+free, `.app`/`.io` free at check, `.com` registered/active, GitHub handle taken,
+minor music/personal-alias noise). Additional preliminary-checked derivations:
+**Tularion** (cleanest namespace), **Ularisio** (all checked free/no web hits),
+**Ularion** (agency/`.com` taken), **Ularity** (publishing/`.com`/handle taken),
+plus Ularisly/Ularisian caveat — see `docs/name-research.md`. Before executing
+the staged rename in `docs/rename-plan.md`, owner must confirm: (a) Tauri
+identifier/data folder (`com.ularis.desktop` + copy legacy DB/settings/token vs
+keep `com.tabular.desktop`), (b) server env vars/default DB clean rename vs
+legacy fallback, (c) localStorage keys rename + fallback, (d) when/how to rename
+the repository root folder `Desktop\Tabular` -> `Desktop\Ularis`. **No rename
+has been performed; current builds still use Tabular.** (2) **M4.5 hardware** —
+purchase funds and timing for the approved recommended NFC/QR tag + scanner
+station setup; implementation resumes then. (3) **M5/M6** — owner git remote so
+GitHub CI/release workflows can run; SPDX license (MIT recommended);
+clean-profile installer/Linux verification sign-off. Owner playtest sign-off requested on
 header Settings menu (Phone access/Day tags/Sync/Year overview), Tags dialog/QR
 sheet/scan flow, Move arrow/Move task dialog for one-off tasks (routine
 occurrences stay on schedule), portable folder (`Tabular.exe` + `web/` kept
@@ -789,7 +801,18 @@ work. Use the `verify-tabular` skill before finishing code changes.
    single-source check, CHANGELOG, release checklist, portable SHA-256 manifest,
    NSIS installer build, Linux bundle script, CI dependency-audit job + tag
    release workflow config. Remaining: M5 Linux/CI runs + installer clean-profile
-   verification, M6 hardening/v1, owner name/license/remote decisions.
+   verification, M6 hardening/v1, owner license/remote decisions.
+   **Owner-directed rename decision (2026-12-21):** owner selected **Ularis**
+   (derived from Tabularis) and asked for a few more names based on that
+   derivation; a rename including directory refactor is planned next.
+   `docs/name-research.md` now checks Ularis (Tabularis itself active at
+   `tabularis.dev`; Ularis npm/crates free, `.app`/`.io` free, `.com`/GitHub
+   handle taken, minor music/dev-alias mentions) and derived candidates
+   **Tularion** (cleanest), **Ularisio**, **Ularion** (caveat), **Ularity**
+   (caveat). `docs/rename-plan.md` records the staged plan, compatibility
+   decisions, inventory, verification, and rollback; **no rename executed yet** —
+   awaiting owner confirmation on identifier/data migration, env/DB names,
+   localStorage fallback, and root-folder timing.
 2. **Owner-directed M2.5 (2026-12-18 prompt):** adaptive GitHub-like heat
    colour scaling + Tasks tab with per-task consistency heatmaps — requested
    directly ("Go"), implemented and verified (ADR 0004; roadmap v0.5 approval
@@ -913,6 +936,16 @@ playtest/visual sign-off. Initial JS headroom is only ~0.5 KB gzip (99.50/100
 KB) — keep UI split/lean or ask owner before raising budget.
 
 **Next step options (owner direction):**
+0. **Rename Tabular -> Ularis (owner-selected 2026-12-21; next planned work
+   after owner confirms plan decisions):** follow `docs/rename-plan.md` staged
+   commits (Rust crates/server/desktop -> UI/PWA -> packaging/CI/deploy ->
+   docs/skills/screenshots -> final root folder + release rebuild), bumping to
+   0.19.0 and updating tests/docs/screenshots. Confirm decisions first: Tauri
+   identifier/data-folder migration, env var/default DB rename vs legacy
+   fallback, localStorage key fallback, and when to rename
+   `C:\Users\znott\Desktop\Tabular` -> `Ularis` (stop PID 33560, rename from
+   parent, move session/rebuild `release/Ularis`, update shortcut). Do not
+   rename code/data/root folder before owner confirms these choices.
 1. **M4.5 hardware remainder — on hold until owner funds are available:** the
    recommended path is approved (NTAG213/215 NFC NDEF + printed QR labels, USB
    2D QR/NFC keyboard-wedge reader + always-open PC station helper, optional
@@ -1206,4 +1239,5 @@ set up git remote shortly (CI/release still never run on GitHub).
 | 2026-12-20 | v0.16 owner UI refinement: consolidated footer Tags/Sync/Year overview + header Phone pill into accessible header Settings dropdown (desktop Phone access/Day tags/Sync/Year overview; browser/PWA Year overview only) with keyboard Arrow/Home/End/Escape/outside-click/first-item focus; footer restored to Today stat + plain legends. Commit `e45f014` code + docs; 132 UI/14 files tests updated; build initial 99.18 KB gzip JS (`index-Bsg7N9-G.js`) + lazy 3.11 KB TagsDialog (`TagsDialog-RreKoaWS.js`) / 7.48 KB CSS (`index-MUpsmxSz.css`) / 0.50 KB HTML (~0.8 KB headroom); release portable 16,742,912 bytes + updated README Settings instructions; runtime CDP verified menu 232×153 inside viewport/items/keyboard focus/ArrowDown/Escape/Tags+Sync+Phone dialogs open+stop/compact Settings 85×34 brand gap 17 footer 746×27 0 buttons/headerFits true/zero console errors; screenshots refreshed; final clean schema-v4 release PID 34448 left running. | **v0.16 Settings menu done; plan continues M4.5 phase 2 hardware/station/NFC write/transfer + M5 Linux/CI + M6** |
 | 2026-12-20 | v0.17 M4.5 phase 2 one-off task transfer: core `Database::transfer_task` (preserves title/notes/completion/created, bumps updated_at, same-date no-op, routine occurrences rejected validation, NotFound unknown, summaries follow new date; core 74 tests); authenticated `POST /api/v1/tasks/{id}/transfer {taskDate}` + integration test (old/new lists, routine 400, bad date 400; server 17); desktop `transfer_task` + shared backend `transferTask` (Tauri/HTTP/demo); compact Move arrow on one-off Today/past rows (hidden for routine/future) + lazy `MoveTaskDialog` (date min today, defaults past→today/today→tomorrow/future→today, inline errors, busy guard, Move task/Close) + App refresh of Today/past lists/heatmap + App test past task→today (133 UI/14 files); review `docs/reviews/2026-12-20-task-transfer-review.md`; commits `9a405c0` (core/server) + `8069eee` (desktop/UI/package); docs ADR 0015/roadmap v0.17/README/ARCHITECTURE/UX/development/HANDOFF/skill. Build initial 99.50 KB gzip JS (`index-BklRs4hZ.js`) + lazy MoveTaskDialog 1.02 KB (`MoveTaskDialog-BICGPmbh.js`) + TagsDialog 3.10 KB (`TagsDialog-xBFJYuap.js`) / 7.52 KB CSS (`index-DvCVP5RG.css`) / 0.50 KB HTML (~0.5 KB headroom); release portable 16,772,608 bytes; real release CDP + seeded DB verified Dec 8 2026 past one-off task moved to Today via dialog (routine row no Move arrow), past day/today refresh, dialog title/default date/copy, zero console errors; final clean schema-v4 release PID 33400 left running from empty 61,440-byte DB. | **M4.5 phase 1 + one-off transfer done; remaining hardware station helper/in-app NFC write/physical hardware tests + M5 Linux/CI + M6** |
 | 2026-12-20 | v0.18 owner-directed deferral + name check + "Continue": documented M4.5 remaining physical hardware deferral until owner funds (recommended NTAG213/215 NFC + printed QR labels, USB 2D QR/NFC keyboard-wedge/always-open station helper, optional in-app NFC write, physical tests will be implemented then) in roadmap/ADR 0015/README/HANDOFF/portable README/skill; researched "Tabular" public availability (`docs/name-research.md` — Databricks Tabular, tabular.email, Tabular Editor, tablature app, App Store CSV scanner, npm/crates `tabular`, registered `.com`/GitHub handle) and preliminary-checked candidates Fernwins/Plotfern/Yeargrove/Tallyear + Heatfern caveat (not legal clearance; no rename). Continued M5 release engineering: version 0.18.0 single-source alignment + `scripts/check-version.mjs` (`npm run version:check` in `npm run check`), `CHANGELOG.md`, `docs/release.md`, portable README/version + `SHA256SUMS.txt` (14 files verified, exe SHA-256 `914b4ca4...de8f`), `package:windows:installer` (NSIS `Tabular_0.18.0_x64-setup.exe` 4,599,566 bytes SHA-256 `45736a06...b479`, not installed) + `package:linux` scripts, CI version check + `security` job (npm prod audit 0 vulns locally + RustSec cargo audit), tag `release.yml` Windows portable/NSIS + Linux `.deb`/AppImage workflow artifacts/checksums (YAML parsed, not run on GitHub), review `docs/reviews/2026-12-20-release-versioning-review.md`; commits `0553784` (release tooling) + `c9916da` (CI/release workflow) + docs commit; full `npm run check` exit 0 (version check + 133 UI/14 files + 74 core + 12 desktop + 17 server + 3 doctests; UI build hashes unchanged), exe FileVersion/ProductVersion 0.18.0, clean final release PID **33560** from empty 61,440-byte schema-v4 DB. | **v0.18 release engineering done; M4.5 hardware deferred pending owner funds; M5 Linux/CI runs + installer clean-profile verification + public name/license decisions + M6 pending** |
+| 2026-12-21 | Owner selected new name **Ularis** (derived from Tabularis), asked for additional Ularis/Tabularis-based names, and noted rename including directory refactor next. Public checks recorded in `docs/name-research.md`: Tabularis itself taken by active Tauri+React desktop SQL client `tabularis.dev`; Ularis npm/crates free, `.app`/`.io` free at check, `.com` registered/active (Ualaris LLC email-domain mention), GitHub handle taken, music track/dev alias "Ularis Badler" mentions, no active task-tracker product found. Derived candidates: **Tularion** (cleanest — npm/crates/GitHub/domains free, only WoW character noise), **Ularisio** (all checked free/no exact web hits), **Ularion** (active agency + `.com` registered), **Ularity** (Ularity Publishing + `.com`/handle taken), Ularisly/Ularisian caveat. Wrote `docs/rename-plan.md` (compatibility decisions, inventory, staged commits, verification, rollback) + README/release/CHANGELOG Unreleased/roadmap/HANDOFF updates. No rename executed; awaiting owner confirmation on Tauri identifier/legacy data copy, env/DB rename vs fallback, localStorage fallback, root-folder timing. | **Owner selected Ularis + derived recommendations done; rename/directory refactor planned and awaiting compatibility/timing confirmation; current builds still Tabular; hardware deferred; M5/M6 pending** |
 | 2026-12-20 | v0.15 owner-directed physical wall-calendar day-tag request + "Continue/Go": added M4.5 physical day tags & scan station (ADR 0015) phase 1 — schema v4 `day_tags` + sync SyncDayTag LWW/tombstones, server authenticated day-tag routes, desktop tag/QR commands/local qrcode SVG, `?tag=` deep-link resolution after auth, past-day completion checkboxes + heatmap/routine refresh, lazy desktop footer Tags dialog/printable QR label sheet, recommended NTAG213/215 QR/NFC + keyboard-wedge workflow; security audit review with fixes (sync no-redirect rejection test, CSP object-src 'none' + COOP/CORP, Tauri CSP hardening, HSTS deploy templates, private-file creation perms, CSPRNG token doc). Commits `2babd15` (core/server), `1eb438f` (desktop/UI/security/package), docs/review/roadmap v0.15. Verified `npm run check` exit 0 (132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; initial 98.80 KB gzip JS + lazy 3.10 KB TagsDialog / 7.45 KB CSS / 0.50 KB HTML, hashes `index-CpBAqKV_.js`/`index-CkdBWi70.css`/`TagsDialog-1kPMHfYF.js`); release portable 16,742,912 bytes + `web/`, CDP+seeded DB verified Tags dialog/assign, actual QR label download 13,674 bytes, scan opens Dec 9 2026 past day + completes open Exercise task, Compact footer fit, zero console errors; screenshots refreshed; final clean schema-v4 release PID 32424 left running. | **M4 Sync Done; M4.5 phase 1 Done, phase 2 hardware/station/NFC write/transfer + M5 Linux/CI + M6 pending** |

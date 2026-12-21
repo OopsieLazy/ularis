@@ -5,9 +5,12 @@ versioning scheme, local Windows builds, Linux CI bundles, checksums, and the
 owner sign-off steps still required before a public release.
 
 > **Naming note:** "Tabular" is a working/internal name. Public availability
-> checks show active products using it; see
-> [`docs/name-research.md`](name-research.md). Resolve the name before buying a
-> domain, publishing store listings, or tagging a public v1 release.
+> checks show active products using it; the owner selected **Ularis** (derived
+> from Tabularis) on 2026-12-21, but the rename has not been executed yet — see
+> [`docs/name-research.md`](name-research.md) and
+> [`docs/rename-plan.md`](rename-plan.md). Complete formal name clearance and
+> the staged rename before buying a domain, publishing store listings, or
+> tagging a public v1 release; current v0.18 artifacts still use Tabular.
 
 ## Versioning (single source of truth)
 

@@ -1,8 +1,12 @@
 # Name availability research: "Tabular" and candidates
 
-- **Date checked:** 2026-12-20
-- **Status:** Research memo for owner decision. No rename performed; the app,
-  package names, identifiers, data folder, and docs still use "Tabular".
+- **Date checked:** 2026-12-20 (original candidates); **owner update
+  2026-12-21** (see bottom section: owner selected **Ularis**, derived from
+  Tabularis, and asked for more Ularis/Tabularis-based recommendations).
+- **Status:** Owner selected **Ularis** on 2026-12-21; formal trademark/domain
+  clearance and the actual rename have **not** been executed. The app, package
+  names, identifiers, data folder, and docs still use "Tabular" until the staged
+  rename in `docs/rename-plan.md` is approved/run.
 - **Scope:** Preliminary public availability check before choosing a name for a
   public release. **This is not legal advice or trademark clearance.**
 
@@ -101,3 +105,66 @@ software product in public web searches.
    `com.tabular.desktop` for data compatibility or implement a migration, and
    update product name, package names, identifiers, docs, screenshots, and
    local data guidance in one documented change.
+
+## Owner update (2026-12-21): Ularis selected, derived candidates
+
+**Owner decision:** New name is **Ularis**, derived from "Tabularis". Owner
+asked for a few more names based on this and noted that a rename (including
+directory refactor) will follow. No rename was executed in this research step;
+see `docs/rename-plan.md` for the staged plan and compatibility decisions.
+
+### Source name "Tabularis" — already taken
+
+Public search shows **Tabularis** (`tabularis.dev`) is an active open-source
+cross-platform desktop SQL workspace built with **Tauri + React** (PostgreSQL,
+MySQL/MariaDB, SQLite drivers, plugin-based drivers, Reddit/Hacker News/blog
+posts, `oursqlfoundation.org` listing). npm registry has a `tabularis` package
+(HTTP 200), the GitHub handle `tabularis` is taken, and `tabularis.com` is
+registered. Full "Tabularis" is therefore **not recommended** — it is very
+close to an existing same-technology desktop product.
+
+### Chosen name "Ularis" — check on 2026-12-21
+
+| Check | Result |
+| --- | --- |
+| npm registry / crates.io | `ularis` not found (HTTP 404 both) |
+| GitHub handle | `ularis` taken (lookup HTTP 200) |
+| `.com` | `ularis.com` registered/active (RDAP 200, resolving DNS); public search shows "International Trading House Ualaris LLC" uses `@ularis.com` email format, so treat the domain as in use |
+| `.app` / `.io` | No DNS records at check time; `.io` RDAP not found (preliminary — not a purchase guarantee) |
+| Alternative domains | `getularis.com` and `ularisapp.com` were not registered (RDAP 404, no DNS at check); `ularis.app`/`ularis.io` no DNS |
+| Public web/search footprint | Music track "Ularis (Original Mix)" by KoRs (Purple Haze Records, 2020); "Ularis Badler" is a solo game developer alias (Archrebel Tactics) — no active task-tracker/habit/product named Ularis found in public search |
+| App category | No task tracker/habit app using the Ularis name surfaced in search results |
+
+**Preliminary verdict:** **Ularis is usable for this product category** and is
+much clearer than "Tabular"/"Tabularis" for software, with caveats: `.com` is
+not available, GitHub handle `ularis` is taken, and there are minor music/
+personal-alias mentions. Recommended to use `ularis.app` or `ularis.io` (or
+`getularis.com`/`ularisapp.com`) and to run formal trademark/store/social
+checks before public release. These checks are preliminary, not legal advice.
+
+### Additional names derived from Ularis / Tabularis (checked 2026-12-21)
+
+All candidates below were checked with public web search, npm registry,
+crates.io, GitHub handle lookup, `.com` RDAP registration, and DNS-over-HTTPS
+for `.com`/`.app`/`.io`:
+
+| Name | Derivation / feel | Preliminary checks | Notes / caveats |
+| --- | --- | --- | --- |
+| **Tularion** | Blend of Tabularis/Ularis + `-ion`; sounds like a focused software product/company | npm/crates 404 free; GitHub handle free; `.com` RDAP not found + no DNS; `.app`/`.io` no DNS; web search only shows a WoW character name/Instagram tags — no software/company found | **Cleanest derived alternative** if you want a namespace without the `ularis.com`/GitHub-handle collisions |
+| **Ularisio** | Ularis + soft `-io`; distinctive, slightly Romance/Latin feel | npm/crates 404 free; GitHub handle free; `.com` RDAP not found + no DNS; `.app`/`.io` no DNS; exact web search returned no results | Very clean namespace but less immediately natural to say/spell than Ularis; good if you want to own all three domains |
+| **Ularion** | Ularis + `-ion`; compact variant of Ularis | npm/crates 404 free; GitHub handle free; `.app`/`.io` no DNS; however `.com` is registered/active and there is an active **Ularion** digital-services agency (Midland-Odessa, TX) in web/social search | Only if accepting `.io`/`.app` and existing agency noise; lower choice |
+| **Ularity** | Ularis + clarity/regularity/quality suffix | npm/crates 404 free; `.app`/`.io` no DNS; however `.com` is registered/active and GitHub handle is taken; public hits include "Ularity Publishing Group" | Less clean namespace; only a fallback |
+| **Ularisly** / **Ularisian** | Ularis + adverbial/adjectival suffix | npm/crates/GitHub/domains free at check time | Namespace clean, but read like adverbs/demonyms rather than a product brand; not recommended |
+
+### Other notes for the rename (see `docs/rename-plan.md`)
+
+- Do **not** use "Tabularis" as the public product name because of the active
+  Tauri/React SQL client at `tabularis.dev`; "Ularis" keeps the derivation while
+  avoiding a direct collision.
+- "Ularis" capitalization: use **Ularis** in UI/docs, `ularis` for lowercase
+  identifiers/paths/package names, `ULARIS_*` for environment variables if the
+  full rename is approved.
+- The existing Tauri identifier `com.tabular.desktop` controls the local app
+  data folder; changing it affects where the SQLite database, sync settings,
+  and phone token live. Decide between keeping it vs. `com.ularis.desktop` with
+  a one-time migration; see `docs/rename-plan.md`.

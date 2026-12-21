@@ -65,8 +65,12 @@ people with ADHD.
 > pending); M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
 >
 > **Name note:** "Tabular" is a working/internal name — public checks found
-> active products using it. See [`docs/name-research.md`](docs/name-research.md)
-> for evidence and rename candidates pending owner decision.
+> active products using it. On 2026-12-21 the owner selected **Ularis** (derived
+> from Tabularis); the actual rename has not been executed yet and current builds
+> still use Tabular internally. See [`docs/name-research.md`](docs/name-research.md)
+> for evidence/Ularis-derived candidates and
+> [`docs/rename-plan.md`](docs/rename-plan.md) for the staged rename plan
+> (including compatibility decisions and directory refactor).
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -448,7 +452,8 @@ databases are never committed.
 - [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + versioning/release workflow done, Linux/CI runs + installer clean-profile verification remaining); M6 hardening/v1 remaining
 - [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums, and CI release workflow
 - [`CHANGELOG.md`](CHANGELOG.md) - milestone history and v0.18.0 release notes
-- [`docs/name-research.md`](docs/name-research.md) - public availability check showing "Tabular" is already in use, plus preliminary rename candidates for owner decision
+- [`docs/name-research.md`](docs/name-research.md) - public availability check showing "Tabular" is already in use, owner-selected name **Ularis** (from Tabularis) check, and additional Ularis-derived candidates (Tularion, Ularisio, Ularion, Ularity)
+- [`docs/rename-plan.md`](docs/rename-plan.md) - staged rename plan from Tabular to Ularis (compatibility decisions, package/crate/UI/data/CI/docs inventory, directory refactor, verification)
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
