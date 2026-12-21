@@ -16,10 +16,11 @@ members = [
 ]
 
 [workspace.package]
-version = "0.19.0"
+version = "0.20.0"
 edition = "2021"
 rust-version = "1.92"
-# License is intentionally omitted until the owner chooses one (see docs/HANDOFF.md).
+license = "MIT"
+repository = "https://github.com/OopsieLazy/ularis"
 
 [workspace.dependencies]
 # Shared dependencies are pinned in one place so every crate uses the same

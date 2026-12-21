@@ -12,7 +12,7 @@
  *
  * The script only reads files and exits non-zero with a clear list of mismatches.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -114,6 +114,14 @@ if (lock) {
 const changelog = read('CHANGELOG.md');
 if (!new RegExp(`^## \\[${expected.replace(/\./g, '\\.')}\\]`, 'm').test(changelog)) {
   mismatches.push(`CHANGELOG.md: missing heading "## [${expected}]"`);
+}
+
+// Keep the public open-source license metadata and root LICENSE file present.
+if (rootPackage.license !== 'MIT') {
+  mismatches.push(`package.json license: expected MIT, found ${rootPackage.license ?? 'missing'}`);
+}
+if (!existsSync(join(root, 'LICENSE'))) {
+  mismatches.push('LICENSE: root license file is missing');
 }
 
 if (mismatches.length > 0) {

@@ -3,6 +3,8 @@ name = "ularis-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Shared domain rules and SQLite storage for Ularis."
 publish = false
 

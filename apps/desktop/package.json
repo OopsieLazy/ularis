@@ -1,8 +1,14 @@
 {
   "name": "@ularis/desktop",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "description": "Tauri 2 desktop shell for Ularis (Windows and Linux).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OopsieLazy/ularis.git",
+    "directory": "apps/desktop"
+  },
   "scripts": {
     "tauri": "tauri"
   },

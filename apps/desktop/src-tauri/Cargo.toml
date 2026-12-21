@@ -3,6 +3,8 @@ name = "ularis-desktop"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Ularis desktop shell for Windows and Linux."
 publish = false
 

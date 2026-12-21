@@ -3,6 +3,8 @@ name = "ularis-server"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Self-hosted Axum server for Ularis: API plus the hosted web/PWA UI."
 publish = false
 
