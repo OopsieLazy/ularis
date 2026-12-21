@@ -156,16 +156,18 @@ tests, **3 doctests**. Additional evidence:
   future-date quick-add test, Tasks tab add/toggle/rename/archive + keyboard-tab
   tests, export builder/download/escaping tests, App task/day/year export click
   tests (incl. daily-note flush), demo/HTTP year-export and API base-path tests,
-  SyncControls tests (desktop footer status/dialog/manual sync, inline
+  SyncControls tests (Settings menu Sync status/dialog/manual sync, inline
   validation + browser hidden, auto-sync trigger), TagsDialog/tagSheet tests
   (QR sheet escaping, scan parser, list/create/assign/QR download/scan/close),
   App scanned-tag deep-link past-day completion/heatmap + unassigned-tag error
-  tests, and a keyboard-only App flow (updated for footer year-overview + day
-  export tab stops). The axe scan prints a harmless jsdom "HTMLCanvasElement
-  getContext not implemented" notice to stderr; it does not fail the run.
+  tests, header Settings menu items/keyboard Arrow/Escape/focus/browser-only
+  Year overview, and a keyboard-only App flow (updated tab stops without
+  footer action buttons). The axe scan prints a harmless jsdom
+  "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
+  fail the run.
 - Tauri `build --debug --no-bundle` / release portable build succeeds with the
-  embedded final UI (hashes `index-CkdBWi70.css`, `index-CpBAqKV_.js` +
-  lazy `TagsDialog-1kPMHfYF.js`) and real SQLite storage. The debug
+  embedded final UI (hashes `index-MUpsmxSz.css`, `index-Bsg7N9-G.js` +
+  lazy `TagsDialog-RreKoaWS.js`) and real SQLite storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
   shrinks/compacts to **844 × 328** (12 px margin + 820 × 304 card; main
@@ -225,12 +227,12 @@ tests, **3 doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: initial **98.80 KB gzip JS** (raw 324.31 KB,
-  `index-CpBAqKV_.js`) + lazy **3.10 KB gzip** `TagsDialog` chunk (raw 7.84 KB,
-  `TagsDialog-1kPMHfYF.js`) / **7.45 KB gzip CSS** (raw 39.50 KB,
-  `index-CkdBWi70.css`) / **0.50 KB gzip HTML**; budgets in `deepseek.md` §5:
-  100 KB initial JS / 20 KB CSS met; only ~1.2 KB initial JS headroom remains —
-  lazy-load/trim future UI or revisit budget with owner.
+- UI production bundle sizes: initial **99.18 KB gzip JS** (raw 325.97 KB,
+  `index-Bsg7N9-G.js`) + lazy **3.11 KB gzip** `TagsDialog` chunk (raw 7.84 KB,
+  `TagsDialog-RreKoaWS.js`) / **7.48 KB gzip CSS** (raw 39.51 KB,
+  `index-MUpsmxSz.css`) / **0.50 KB gzip HTML**; budgets in `deepseek.md` §5:
+  100 KB initial JS / 20 KB CSS met; only ~0.8 KB initial JS headroom remains —
+  lazy-load/trim future UI or revisit budget with owner before adding UI.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link
@@ -247,11 +249,26 @@ tests, **3 doctests**. Additional evidence:
   actual QR label download `Downloads/tabular-day-tags.html` 13,674 bytes with
   `<svg`, tag ID, label, NFC NDEF note; scanning full `?tag=` URL opened
   "December 9, 2026" past day and completed an open Exercise task; zero console
-  errors; screenshots refreshed. Final clean release PID 32424 left running
+  errors; screenshots refreshed. Final clean release PID 34448 left running
   from empty schema-v4 DB (61,440 bytes) with no sync-settings/token/tag base.
   Always-open station helper, in-app NFC write, transfer/reschedule action,
   physical QR/NFC/phone hardware tests, and phone PWA offline queue remain
-  future; initial JS headroom ~1.2 KB.
+  future.
+- **v0.16 header Settings menu refinement (2026-12-20):** footer Tags/Sync/Year
+  pills + header Phone pill consolidated into one Settings pill/dropdown
+  (desktop Phone access/Day tags/Sync/Year overview; browser/PWA Year overview
+  only); footer now Today stat + plain legends. UI/SyncControls tests updated
+  (132/14 still pass): desktop/browser menu contents, keyboard ArrowDown/Escape
+  focus return, manual sync via menu item, clean footer keyboard tab order.
+  Real release portable CDP: Settings 85×34, Large headerFits true brand gap
+  337; footer 754×27 with 0 buttons/text `Today… Less More Scheduled`; menu
+  232×153 inside viewport at x804..1036/y69..222 with 4 items (Phone access Off
+  focused first, Day tags QR/NFC, Sync settings: Sync, Year overview HTML ·
+  print to PDF); ArrowDown focuses Day tags, Escape closes/focuses Settings;
+  opened Tags/Sync/Phone dialogs from menu and stopped Phone; Compact 844×328
+  Settings 85×34, headerFits true, brand gap 17, footer 746×27 0 buttons,
+  headerOverflow false/docWidth 844; zero console errors; screenshots refreshed;
+  final clean release PID 34448 from empty 61,440-byte schema-v4 DB.
 - **M4 Sync complete (ADR 0014 phase 1+2, 2026-12-20):** core tests cover merge
   symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
   tombstone propagation into active queries, atomic rejection of invalid

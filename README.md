@@ -17,8 +17,10 @@ people with ADHD.
 > (built-in desktop Phone server toggle + standalone `npm run host:pwa` host
 > script) complete — 2026-12-20, and **M4 Sync is Done in v0.14** (shared
 > full-snapshot deterministic merge engine + authenticated `POST /api/v1/sync`,
-> schema-version guard, and desktop `reqwest` client/settings/Sync footer
-> dialog/manual+auto sync/offline status/live refresh; ADR 0014); **M4.5
+> schema-version guard, and desktop `reqwest` client/settings/Sync dialog/
+> manual+auto sync/offline status/live refresh; ADR 0014); v0.16 **header
+> Settings menu** consolidates Phone access, Day tags, Sync, and Year overview
+> while the heatmap footer returns to plain legends; **M4.5
 > Physical day tags phase 1 in v0.15** (reusable unique-ID QR/NFC day tags
 > linked to days, sync schema v4, scan `?tag=` deep links, past-day completion,
 > lazy desktop Tags dialog + printable QR labels, security audit fixes; ADR
@@ -122,8 +124,9 @@ in [`docs/assets/`](docs/assets/)._
   - **Click-to-export (M3.8, ADR 0010):** each task row has a download action
     (Markdown/plain text with title, date, status, routine/one-off type, task
     notes); the day panel header exports the active day's tasks + daily note
-    (flushing pending autosave draft first); the heatmap footer **Year overview**
-    button downloads a self-contained printable HTML year overview (annual stats,
+    (flushing pending autosave draft first); **Settings → Year overview**
+    (desktop header; browser/PWA Settings menu) downloads a self-contained
+    printable HTML year overview (annual stats,
     inline SVG heatmap with schedule dots, recurring-task consistency cards,
     chronological day log of tasks/task notes/daily notes; all user text
     HTML-escaped). Use the browser/OS Print → Save as PDF dialog for a PDF copy;
@@ -192,8 +195,9 @@ in [`docs/assets/`](docs/assets/)._
     routine-occurrence collision handling, `SYNC_SCHEMA_VERSION = 4` mismatch
     rejection). `POST /api/v1/sync` (Bearer-protected, 4 MiB route limit)
     transactionally merges a snapshot with the server DB and returns the
-    canonical merged snapshot. The desktop footer has a desktop-only **Sync**
-    button (hidden in browser/PWA) with an accessible settings/status dialog:
+    canonical merged snapshot. The header **Settings** menu contains the
+    desktop-only **Sync** item (browser/PWA only shows Year overview) with an
+    accessible settings/status dialog:
     server URL + reused server access token + device name stored only in local
     `sync-settings.json`; manual **Sync now**, automatic sync after local
     changes/focus/online/30 s retry when pending (FNV-1a last-synced
@@ -224,8 +228,8 @@ in [`docs/assets/`](docs/assets/)._
   - **mobile polish:** phone layout stacks the Day panel and Tasks cards;
     header actions wrap cleanly at 360 px; coarse pointers get ~40–44 px targets
     and 16 px input text; no horizontal page overflow on Overview or Tasks.
-- **Physical day tags (M4.5 phase 1, ADR 0015):** desktop footer **Tags** opens
-  a dialog to create/assign reusable QR/NFC tags (7 weekly or 31 monthly unique
+- **Physical day tags (M4.5 phase 1, ADR 0015):** desktop **Settings → Day tags**
+  opens a dialog to create/assign reusable QR/NFC tags (7 weekly or 31 monthly unique
   IDs), enter the Phone/tag URL base, and download printable QR label HTML
   (local Rust-rendered SVGs) plus the same URLs for NFC NDEF writing. Tag
   payload is only `{base}/?tag={uuid}` — no dates/tasks/token. Scanning/opening
@@ -284,18 +288,19 @@ apps/ui (React + TS + Vite)
 - **UI (`apps/ui`):** shared React interface, runtime transport selection,
   token gate, auto-fit adaptive heatmap with Large/Compact toggle + persisted
   layout preference, schedule markers, Tauri-only header window-control
-  pill/resize handles and footer Sync status button + settings/sync dialog,
-  recurring tasks with weekday picker, future-dated one-off quick-add,
+  pill/resize handles, accessible header **Settings** dropdown (desktop: Phone
+  access/Day tags/Sync/Year overview; browser/PWA: Year overview) + modal
+  dialogs, recurring tasks with weekday picker, future-dated one-off quick-add,
   task/day/year exports, daily notes, keyboard accessibility, PWA assets.
-- **Desktop Sync (M4, ADR 0014):** click **Sync** in the heatmap footer to pair
-  with a Tabular server (URL including optional unique path prefix, server
+- **Desktop Sync (M4, ADR 0014):** click **Settings → Sync** to pair with a
+  Tabular server (URL including optional unique path prefix, server
   access token, device name); Save/Sync now/Close; status never blocks local
   tasks or notes. Use HTTPS reverse proxy (or Tailscale/trusted LAN); token
   stays local in `%APPDATA%\com.tabular.desktop\sync-settings.json` (delete/
   resave to pair a rotated token). Auto-sync pushes/pulls merged changes after
   edits settle and on focus/online/retry.
 - **Built-in desktop Phone host + standalone host script (M3.9, ADR 0013):**
-  the desktop header has a **Phone** pill; clicking it starts an embedded
+  desktop **Settings → Phone access** starts an embedded
   token-protected Axum PWA/API server (first free port 4173–4182, all
   interfaces, same local DB) and opens a dialog with auto-detected Tailscale /
   LAN / localhost URLs, a persistent 64-hex access token (select/copy), and
@@ -307,7 +312,7 @@ apps/ui (React + TS + Vite)
 - **Portable Windows build (`scripts/package-windows-portable.mjs`):**
   `npm run package:windows` builds the Tauri release binary without installers
   and creates git-ignored `release/Tabular/` containing `Tabular.exe`, `web/`
-  (built PWA assets for the Phone button), `README.txt`, and `Create Desktop
+  (built PWA assets for Phone access/Day tags), `README.txt`, and `Create Desktop
   Shortcut.cmd`; it also creates/updates `Desktop\Tabular.lnk` pointing at the
   folder so the folder can be dragged into an apps folder (run the included
   `.cmd` after moving to refresh the shortcut). Keeps the folder together if you
@@ -379,10 +384,10 @@ npm run check
 #   (73 core + 12 desktop + 16 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **98.80 KB gzip initial JS** (`index-CpBAqKV_.js`)
-+ lazy **3.10 KB gzip** `TagsDialog-1kPMHfYF.js`, **7.45 KB gzip CSS**
-(`index-CkdBWi70.css`), **0.50 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS;
-~1.2 KB initial JS headroom remains — lazy-load/trim future UI). The header brand is just the
+Current production UI build: **99.18 KB gzip initial JS** (`index-Bsg7N9-G.js`)
++ lazy **3.11 KB gzip** `TagsDialog-RreKoaWS.js`, **7.48 KB gzip CSS**
+(`index-MUpsmxSz.css`), **0.50 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS;
+~0.8 KB initial JS headroom remains — lazy-load/trim future UI or revisit budget). The header brand is just the
 tiled logo mark + single-line "Tabular" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
 `~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at

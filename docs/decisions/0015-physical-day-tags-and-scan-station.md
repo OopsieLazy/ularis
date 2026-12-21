@@ -5,6 +5,10 @@
   the feature and choices (unique IDs, linked mapping not task data on tags,
   NFC + QR, 7 weekly–31 monthly tags, security utmost priority, recommend
   hardware/station). Added to roadmap as owner-directed **M4.5**.
+- **UI amendment (v0.16, 2026-12-20):** footer Tags button moved into the header
+  **Settings** dropdown as **Settings → Day tags** alongside Phone access, Sync,
+  and Year overview; footer is now plain legends only (Tags dialog/behavior
+  unchanged).
 - **Deciders:** Owner (2026-12-20 feature request + follow-up answers); Agent
   (Tag-as-pointer design, DB/sync schema v4, lazy desktop provisioning dialog,
   QR generation, interactive past-day completion, recommended hardware path)
@@ -73,8 +77,9 @@ are the core; tags bring that existing data to a physical wall.
    A separate "transfer/reschedule task to another day" action is deferred to
    phase 2 because routine-occurrence unique constraints and UX need explicit
    rules.
-5. **Desktop-only tag manager + QR labels (lazy-loaded):** footer **Tags**
-   button (desktop only; hidden in browser/PWA) opens a lazy-loaded dialog
+5. **Desktop-only tag manager + QR labels (lazy-loaded):** **Settings → Day tags**
+   header menu item (desktop only; hidden in browser/PWA; originally footer
+   **Tags** button) opens a lazy-loaded dialog
    ([`apps/ui/src/features/tags/TagsDialog.tsx`]) so the initial bundle stays
    under 100 KB. Dialog lets you create tags, rename inline, assign/clear a day,
    delete, enter a tag URL base (stored locally in localStorage), test/open a

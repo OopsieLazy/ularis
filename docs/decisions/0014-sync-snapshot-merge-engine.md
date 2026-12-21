@@ -1,5 +1,10 @@
 # ADR 0014 — M4 Sync: full-snapshot last-write-wins merge, authenticated server endpoint, and desktop reqwest client
 
+- **UI amendment (v0.16, 2026-12-20):** the footer Sync button and header
+  Phone pill were consolidated into the header **Settings** dropdown (desktop
+  items: Phone access, Day tags, Sync, Year overview; browser/PWA: Year overview
+  only) and the footer returned to plain legends; Sync dialog/status behavior is
+  unchanged (status now shown as the Settings menu item meta label).
 - **Status:** Accepted and **Implemented (phase 1 + phase 2 complete 2026-12-20)**
   — core merge engine + server `/api/v1/sync` verified; desktop reqwest client,
   local sync settings, Sync footer/dialog, manual/auto sync, offline/error
@@ -100,7 +105,8 @@ capabilities unchanged.
    detected without schema migration by comparing the current local snapshot
    fingerprint to the saved fingerprint; `auto_sync` returns immediately when
    unchanged.
-4. **Desktop UI (desktop-only):** compact footer **Sync** button (hidden in
+4. **Desktop UI (desktop-only):** header **Settings → Sync** menu item (v0.16
+   consolidation; originally a compact footer button; hidden in
    browser/PWA) shows unconfigured/pending/syncing/synced/offline/error states
    and opens an accessible `Sync` modal dialog (`role=dialog aria-modal`,
    labelled inputs Server URL / Access token / Device name, status region,

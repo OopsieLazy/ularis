@@ -146,6 +146,27 @@
 > station helper, in-app NFC write flow, transfer/reschedule action, physical
 > QR/NFC/phone hardware tests remain; M5 Linux/CI/versioning + M6 still pending.
 >
+> **Owner-directed v0.16 UI refinement (2026-12-20):** footer action pills
+> (`Tags`, `Sync`, `Year overview`) and the header `Phone` pill did not fit the
+> calm style; owner asked for a Settings button dropdown (Phone optional,
+> recommendation requested). Implemented a header **Settings** pill/menu
+> (`role=menu`, keyboard Arrow/Home/End/Escape, outside-click close, first-item
+> focus) containing desktop **Phone access** (Off/On meta; starts/reopens Phone
+> dialog), **Day tags**, **Sync** (status meta/dialog), separator, **Year
+> overview**; browser/PWA Settings shows **Year overview** only. Footer now holds
+> only Today stat + plain Less/More and Scheduled legends (no buttons). Compact
+> 844×328 fits (Settings 85×34, brand gap 17, footer 746×27, docWidth 844).
+> Verified `npm run check` exit 0 (132 UI/14 files + 73 core + 12 desktop + 16
+> server + 3 doctests); build initial **99.18 KB gzip JS** (`index-Bsg7N9-G.js`)
+> + lazy **3.11 KB** `TagsDialog-RreKoaWS.js` / **7.48 KB** CSS
+> (`index-MUpsmxSz.css`) / **0.50 KB** HTML (~0.8 KB initial JS headroom —
+> monitor/lazy-load); release portable rebuilt 16,742,912 bytes, runtime CDP
+> verified menu layout/items inside viewport, keyboard ArrowDown/Escape focus,
+> Tags/Sync/Phone dialogs opened/stopped from menu, compact fit, zero console
+> errors; Large/Compact screenshots refreshed; final clean release PID 34448
+> left running from empty schema-v4 DB. Plan continues with M4.5 phase 2
+> hardware/station/NFC write/transfer, M5 Linux/CI/versioning, M6 hardening/v1.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -961,7 +982,8 @@ undone tasks, saving to the app and syncing.
 - Past day detail rows now have completion checkboxes (future stays read-only)
   updating heatmap summaries/routine stats; a transfer/reschedule action is
   deferred phase 2.
-- Desktop-only footer **Tags** button opens lazy-loaded dialog (create/rename/
+- Desktop-only **Settings → Day tags** item (v0.16 header menu; originally footer
+  button) opens lazy-loaded dialog (create/rename/
   assign/delete, scan/open field, tag URL base stored locally, Download QR
   labels printable HTML with local Rust `qrcode` SVG + same URLs/NFC NDEF
   note). Browser/PWA hides Tags; initial JS 98.80 KB gzip + 3.10 KB lazy chunk.
@@ -1074,3 +1096,4 @@ Linux builds.
 | 2026-12-20 | **v0.13:** Owner asked to continue building and confirm commits are recorded with good history. M4 phase 1 delivered in separate commits: core sync snapshot merge engine (deterministic symmetric LWW union across tasks/notes/routines incl. tombstones, validation, atomic replace, routine-occurrence collision handling) and authenticated `POST /api/v1/sync` (4 MiB route limit, JSON validation, integration tests); ADR 0014 + review + docs/handoff. `npm run check` passes: 125 UI/12 files, 70 core + 6 desktop + 15 server + 3 doctests. M4 remains In progress: phase 2 desktop pairing/settings/network client/auto-sync/offline queue pending owner transport/dependency decision; remaining M5 Linux/CI + M6 pending. | Owner (2026-12-20 "continue build" prompt); M4 phase 1 implemented/verified by agent; M4 phase 2 + M5/M6 remaining |
 | 2026-12-20 | **v0.14:** Owner chose direct Rust `reqwest` in the desktop crate + reuse of server access token for M4 phase 2; completed M4 Sync: desktop sync settings/commands/manual+auto sync/offline/error status/FNV-1a pending fingerprint/live UI refresh, `SYNC_SCHEMA_VERSION = 3` mismatch rejection, desktop-only footer Sync button + accessible dialog (browser hidden), refreshed desktop screenshots. Verified full `npm run check` exit 0 (128 UI/13 files + 70 core + 9 desktop + 15 server + 3 doctests; build 97.38 KB gzip JS/7.36 KB CSS/0.50 KB HTML; release portable 16,448,512 bytes + web/), real release desktop + token-protected server CDP push/pull/note refresh/offline/restore/auto-sync/compact fit/zero console errors; final clean release PID 23564 left running. M4 Done; remaining M5 Linux/CI/versioning + M6 hardening/v1. | Owner (2026-12-20 transport/credential choices); M4 phase 2 implemented/verified by agent; M5 remaining + M6 pending |
 | 2026-12-20 | **v0.15:** Owner requested physical wall-calendar QR/NFC day tags (7–31 reusable, unique IDs linked to days, scan on phone/always-open PC opens day, complete undone tasks, sync; recommend hardware/station; security audit utmost priority; keep in Tabular vs separate app). Added owner-directed **M4.5 Physical day tags & scan station** (ADR 0015) and delivered phase 1: `day_tags` migration 0004/core repo/validation, sync schemaVersion 4 + tombstones, auth-protected `/api/v1/day-tags` routes + desktop tag/QR commands, `?tag=` deep-link resolution after auth, interactive past-day completion checkboxes + heatmap/routine refresh, lazy desktop footer Tags dialog (create/assign/delete/scan field/QR printable sheet via local Rust qrcode), recommended QR/NFC NTAG NDEF + keyboard-wedge workflow, and security audit with fixes (sync rejects redirects, CSP object-src/COOP/CORP, Tauri CSP hardening, HSTS templates, private-file perms, CSPRNG token doc). Verified `npm run check` exit 0: 132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; build 98.80 KB initial JS gzip + 3.10 KB lazy TagsDialog / 7.45 KB CSS / 0.50 KB HTML; release portable 16,742,912 bytes + web/, CDP verified tags dialog/assign/actual QR download/scan opens Dec 9 2026 past day and completes open Exercise task/compact footer fit/zero console errors; screenshots refreshed. M4.5 In progress (phase 1 done; always-open station helper, in-app NFC write, transfer/reschedule action, physical hardware tests pending); M5 remaining + M6 pending. | Owner (2026-12-20 request + follow-up answers, "Continue/Go"); phase 1 implemented/verified by agent; phase 2 + hardware tests + M5/M6 remaining |
+| 2026-12-20 | **v0.16:** Owner asked to refine footer Scheduled/Tags/Sync/Year overview styling and consolidate actions into a Settings dropdown (Phone included if recommended), then continue as planned. Applied recommendation: header **Settings** pill/menu holds desktop Phone access/Day tags/Sync/Year overview (browser/PWA only Year overview), keyboard + outside-click/Escape + focus management, status meta; removed footer action pills and header Phone pill so footer is Today stat + plain legends only. Verified `npm run check` exit 0 (132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests); build initial 99.18 KB gzip JS (`index-Bsg7N9-G.js`) + lazy 3.11 KB TagsDialog (`TagsDialog-RreKoaWS.js`) / 7.48 KB CSS (`index-MUpsmxSz.css`) / 0.50 KB HTML (~0.8 KB initial JS headroom); release portable rebuilt 16,742,912 bytes, runtime CDP verified menu 232×153 inside viewport/items/keyboard focus/ArrowDown/Escape/Tags+Sync+Phone dialogs open+stop/compact Settings 85×34 brand gap 17 footer 746×27 headerFits true/zero console errors; screenshots refreshed; final clean release PID 34448 left running from empty schema-v4 DB 61,440 bytes. | Owner (2026-12-20 prompt); recommendation/menu implemented/verified by agent; plan continues M4.5 phase 2 + M5 + M6 |

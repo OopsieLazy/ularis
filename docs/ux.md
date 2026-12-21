@@ -1,9 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **M4.5 phase 1** (physical day tags: reusable QR/NFC unique-ID
+> Current state: **v0.16 header Settings menu** consolidates secondary actions
+> (desktop: Phone access, Day tags, Sync, Year overview; browser/PWA: Year
+> overview only) and restores the heatmap footer to plain legends, on top of
+> **M4.5 phase 1** (physical day tags: reusable QR/NFC unique-ID
 > mappings, `?tag=` scan deep links, past-day completion, lazy desktop Tags
-> dialog/printable QR labels, 2026-12-20) on top of M4 Sync (desktop reqwest
+> dialog/printable QR labels, 2026-12-20) and M4 Sync (desktop reqwest
 > client/settings/Sync footer/dialog/offline status/auto-sync/live refresh),
 > M3.9 Phone host, M3.8 click exports + printable HTML year overview + unique
 > HTTPS path hosting/portable Windows folder, remembered layout/rounded desktop
@@ -43,7 +46,7 @@
 | Minimum desktop window | **384 × 324** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
 | Page max width (browser/PWA) | 1240 px, centered |
 | Desktop chrome | Frameless transparent rounded card widget (Tauri only): 12 px transparent shadow margin around a rounded 22 px paper card with inset ring/hairline and CSS drop shadow (no separate title rail or notch cutouts). The existing app header is the draggable title row; a matching pill of circular Minimize / Maximize↔Restore / Close buttons sits at the right end of the header actions. Browser/PWA keeps browser chrome and has no desktop shell or window-control pill. |
-| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the **Phone** pill (starts/stops embedded PWA/API server for Tailscale/LAN phone access) plus Window controls pill right. Heatmap footer on desktop also has **Tags** + **Sync** status buttons before Year overview (Compact fits Tags 42×24, Sync 53×24, Year 98×24 inside 746×34 footer; brand gap 27, docWidth 844) |
+| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle, **Today** toggle (both Overview only), **Settings** pill menu (all modes; desktop contains Phone access/Day tags/Sync/Year overview, browser/PWA contains Year overview only) and (desktop only) Window controls pill right. Heatmap footer is stat + plain legends only (Less/More, Scheduled) — no action buttons. Compact 844×328: Settings 85×34, header fits with brand gap 17, footer 746×27, docWidth 844 |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically in browser/PWA; desktop shell keeps its main/tab/workspace filling the fixed card and lets main scroll if a window is dragged very small. Tasks cards stack one column. |
 | Phone header | ≤ 640 px: brand title stays single-line, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
@@ -130,23 +133,47 @@ Header controls, left to right at the right edge:
   `@tauri-apps/api/window` behind five narrow capability permissions and no-op
   outside Tauri.
 
+### Header Settings menu (all modes — v0.16 refinement)
+
+- One pill button **Settings** (sliders glyph + text, same pill language as
+  Today, sits before the desktop window controls) replaces the old header Phone
+  pill and crowded footer Tags/Sync/Year overview buttons. Recommendation
+  applied: Phone access moved into Settings too because it is an occasional
+  setup/status action, not a daily control; the footer is now only Today's stat +
+  plain legends.
+- Button `aria-haspopup="menu" aria-expanded aria-controls="settings-menu"`;
+  opening focuses the first enabled `role="menuitem"`; ArrowDown/ArrowUp/Home/
+  End cycle items; Escape closes and returns focus to Settings; pointerdown
+  outside closes. Panel is right-aligned beneath the header (232px wide,
+  inside viewport, calm card styling, subtle shadow, faded metadata on the
+  right of each row).
+- Desktop items: **Phone access** (meta `Off` / `On — open link` / `Starting…`;
+  disabled while busy; starts embedded PWA/API server or reopens its dialog),
+  **Day tags** (meta `QR / NFC`; opens Tags dialog), **Sync** (meta
+  `Sync`/`Pending`/`Syncing…`/`Synced`/`Offline`/`Error`, `aria-label="Sync
+  settings: <status>"`, title last message; opens Sync dialog), separator, and
+  **Year overview** (meta `HTML · print to PDF`; downloads printable year HTML).
+  Browser/PWA renders only **Year overview** inside Settings (no desktop-only
+  items/dialogs).
+- Compact desktop 844×328: header still fits with Settings 85×34 (brand gap 17,
+  headerFits true, no overflow); footer is 746×27 legends-only.
+
 ### Desktop Phone host dialog (Tauri only — ADR 0013)
 
-- The desktop-only **Phone** pill (same pill styling as Today, `aria-pressed`
-  reflects server running, disabled while starting/stopping, sits before the
-  window controls) starts the embedded token-protected PWA/API server on the
-  first free port in 4173–4182 bound to all interfaces. Clicking it when off
-  opens a labelled modal dialog (`role="dialog" aria-modal="true"`); clicking
-  while on reopens the dialog.
+- The desktop-only **Settings → Phone access** item (meta reflects Off/On,
+  disabled while starting/stopping) starts the embedded token-protected PWA/API
+  server on the first free port in 4173–4182 bound to all interfaces. Choosing
+  it when off opens the labelled modal dialog (`role="dialog"
+  aria-modal="true"`); choosing it while on reopens the dialog.
 - Dialog contents: title **Phone access** with close icon (autofocus), copy
   explaining the local server is running, a list of detected URLs (Tailscale
   100.x first when routed, then LAN IPv4, then `http://127.0.0.1:{port}/`), a
   read-only **Access token** input (64 hex chars; click selects all) with
   **Copy** button (`Copied` feedback), a hint to keep Tabular open, and
-  **Stop phone access** (graceful stop, closes port/dialog, clears pressed) +
+  **Stop phone access** (graceful stop, closes port/dialog, clears status) +
   **Close** buttons. Backdrop click closes the dialog without stopping the
   server.
-- Browser/PWA never renders the Phone pill or dialog. Built-in server is plain
+- Browser/PWA never renders Phone access or its dialog. Built-in server is plain
   HTTP (token-protected; Tailscale encrypts transport in the tailnet); PWA
   install/offline over HTTPS still uses reverse proxy/Tailscale serve. Phone
   and desktop open separate SQLite connections to the same local DB; the
@@ -158,12 +185,12 @@ Header controls, left to right at the right edge:
 
 ### Desktop Sync control/dialog (Tauri only — ADR 0014)
 
-- The desktop-only heatmap-footer **Sync** button (same pill styling as Year
-  overview; hidden in browser/PWA) shows the current status via a dot + word:
-  **Sync** (not configured), **Pending**, **Syncing…**, **Synced**, **Offline**,
-  or **Error**; `aria-label` starts `Sync settings: <status>` and `title` carries
-  the last status message. Clicking opens the modal dialog (`role="dialog"
-  aria-modal="true"` labelled **Sync**).
+- The desktop-only **Settings → Sync** menu item (hidden in browser/PWA) shows
+  the current status as its meta label: **Sync** (not configured), **Pending**,
+  **Syncing…**, **Synced**, **Offline**, or **Error**; `aria-label` is
+  `Sync settings: <status>` and `title` carries the last status message.
+  Choosing it opens the modal dialog (`role="dialog" aria-modal="true"` labelled
+  **Sync**).
 - Dialog contents: title **Sync** + close icon; short copy explaining local
   changes save first and the server merges last-write-wins; a `role="status"`
   line showing status, optional last-synced time, and message (`Not set up yet.`
@@ -185,7 +212,7 @@ Header controls, left to right at the right edge:
 
 ### Desktop physical day tags dialog (Tauri only — ADR 0015)
 
-- Footer **Tags** button (desktop only; hidden in browser/PWA) opens the
+- **Settings → Day tags** item (desktop only; hidden in browser/PWA) opens the
   lazy-loaded **Day tags** modal dialog (`role=dialog aria-modal`, labelled
   title, backdrop/Close). Contents: short copy explaining reusable opaque-ID
   QR/NFC tags; auto-focused **Scan/open tag** field with button (accepts a tag

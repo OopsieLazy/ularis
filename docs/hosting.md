@@ -147,10 +147,10 @@ default; tokens are never logged.
 
 Pick one of these. All keep the server off the public internet.
 
-### Quick desktop-hosted option: desktop Phone button or `npm run host:pwa`
+### Quick desktop-hosted option: desktop Settings → Phone access or `npm run host:pwa`
 
-- The packaged Windows desktop app has a desktop-only **Phone** pill in its
-  header. Clicking it starts an embedded token-protected Tabular PWA/API server
+- The packaged Windows desktop app has **Settings → Phone access** in its
+  header (v0.16 dropdown). Choosing it starts an embedded token-protected Tabular PWA/API server
   on the first free port in 4173–4182, bound to all interfaces, using the same
   local DB and a persistent 64-hex token at
   `%APPDATA%\com.tabular.desktop\phone-host-token.txt`. The dialog shows the
@@ -173,7 +173,7 @@ Pick one of these. All keep the server off the public internet.
 
 ### Connect desktop app to a server (M4 Sync, ADR 0014)
 
-- In the packaged desktop app click **Sync** in the heatmap footer. Enter the
+- In the packaged desktop app open header **Settings → Sync**. Enter the
   **Server URL** (for example `https://tabular.your-domain`, Tailscale/LAN
   `http://100.x.x.x:4173/`, or path-hosted `https://apps.your-domain/tabular` —
   the app appends `/api/v1/sync`), the server **Access token** (same
@@ -200,7 +200,7 @@ Pick one of these. All keep the server off the public internet.
 
 ### Physical day tags with QR/NFC (M4.5, ADR 0015)
 
-- **Provision tags on desktop:** footer **Tags** → add 7 weekly or 31 monthly
+- **Provision tags on desktop:** **Settings → Day tags** → add 7 weekly or 31 monthly
   tag labels → assign each to a day (or leave unassigned) → enter the **Tag URL
   base** (for example `https://apps.your-domain/tabular/`, or a Tailscale HTTPS
   base) → **Download QR labels**. The printable HTML sheet is self-contained

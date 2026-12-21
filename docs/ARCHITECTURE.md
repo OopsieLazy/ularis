@@ -135,7 +135,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (M4.5/v0.15 build) | 98.80 KB gzipped initial JS (`index-CpBAqKV_.js`) + 3.10 KB lazy `TagsDialog` chunk, 7.45 KB gzipped CSS, 0.50 KB gzipped HTML, no web fonts (~1.2 KB initial JS headroom remains — split/trim future UI) |
+| Size (v0.16 build) | 99.18 KB gzipped initial JS (`index-Bsg7N9-G.js`) + 3.11 KB lazy `TagsDialog` chunk, 7.48 KB gzipped CSS, 0.50 KB gzipped HTML, no web fonts (~0.8 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -188,7 +188,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   with schedule dots, routine cards/mini-grids, chronological day log; all user
   text HTML-escaped, safe filenames). `features/export/download.ts` triggers
   Blob/anchor downloads; App wires task-row export, day-header export (flushes
-  note draft), footer year overview (fetches `getYearExport(year)` +
+  note draft), Settings → Year overview (fetches `getYearExport(year)` +
   `listRoutineHeatmaps`). No drag-out plugin or bundled PDF dependency; HTML
   overview prints/Saves as PDF.
 - **Built-in desktop Phone host (ADR 0013, Tauri only):** desktop header has a
@@ -200,7 +200,8 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   (`phone-host-token.txt`; delete while closed to rotate); URLs probe Tailscale
   route then LAN, then localhost. The modal dialog shows URLs/token (select-all
   + Copy), Stop phone access (graceful shutdown/port close), and Close.
-  Browser/PWA never renders the Phone button/dialog; standalone
+  Browser/PWA never renders Phone access/Day tags/Sync menu items or the Phone/
+Tags/Sync dialogs (its Settings menu only offers Year overview); standalone
   `npm run host:pwa` builds UI + release server and hosts on Windows/Linux with
   the same paths.
 - **Relative-base hosting (ADR 0011):** Vite `base:'./'`, relative
@@ -248,8 +249,8 @@ Key files:
 | `src/features/layout/layoutPreference.ts` | Validated localStorage `tabular.layout` load/save/parse helpers (Large+panel default/fallback) |
 | `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription); safe no-ops outside Tauri |
 | `src/data/desktopHost.ts` | Tauri-only embedded Phone host command wrappers (`get_phone_host_status`, `start_phone_host`, `stop_phone_host`); no-ops outside Tauri (ADR 0013) |
-| `src/data/desktopSync.ts` | Tauri-only desktop sync command wrappers (`get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`); no-ops outside Tauri; footer Sync control hidden in browser/PWA (ADR 0014) |
-| `src/data/desktopTags.ts` | Tauri-only physical day tag management/QR wrappers (`list_day_tags`, `create_day_tag`, `rename_day_tag`, `assign_day_tag`, `delete_day_tag`, `render_day_tag_qr`); no-ops outside Tauri; footer Tags control hidden in browser/PWA (ADR 0015) |
+| `src/data/desktopSync.ts` | Tauri-only desktop sync command wrappers (`get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`); no-ops outside Tauri; Sync settings item lives in desktop header Settings menu (browser/PWA hidden) (ADR 0014) |
+| `src/data/desktopTags.ts` | Tauri-only physical day tag management/QR wrappers (`list_day_tags`, `create_day_tag`, `rename_day_tag`, `assign_day_tag`, `delete_day_tag`, `render_day_tag_qr`); no-ops outside Tauri; Day tags item lives in desktop header Settings menu (browser/PWA hidden) (ADR 0015) |
 | `src/features/tags/TagsDialog.tsx`, `tagSheet.ts` | Lazy-loaded desktop day-tag provisioning dialog (create/rename/assign/delete, scan/open field, base URL, printable escaped QR/NFC sheet) and tag scan/URL/QR sheet helpers (ADR 0015) |
 | `src/features/window/DesktopFrame.tsx` | `DesktopWindowControls` (header pill group: Minimize / Maximize↔Restore / Close) and `DesktopResizeHandles` presentational components |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
@@ -873,7 +874,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
   response into local DB, and records fingerprint; auto sync skips unchanged
   snapshots and runs after UI data changes settle, focus/online, and 30 s retry.
   Offline/unreachable and auth/413/429/bad-JSON errors return calm statuses
-  without blocking local logging. Desktop-only footer Sync button + accessible
+  without blocking local logging. Desktop-only header Settings menu → Sync item + accessible
   dialog show unconfigured/pending/syncing/synced/offline/error and refresh
   tasks/heatmap/routines/past-day/unedited note after successful pull.
 - Local-first remains true: offline desktop edits stay in local SQLite and are
@@ -891,7 +892,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
   normal auth and opens Overview/Large + Day panel (unassigned/unknown shows a
   calm error). Past-day detail rows allow completion toggles (future stays
   read-only) and refresh heatmap/routine stats; transfer/reschedule deferred.
-- Desktop footer **Tags** opens a lazy-loaded dialog (`TagsDialog` chunk) to
+- Desktop header **Settings → Day tags** opens a lazy-loaded dialog (`TagsDialog` chunk) to
   create/rename/assign/delete tags, save tag URL base locally, test/open a
   scanned URL/ID, and download printable QR labels (locally rendered Rust
   `qrcode` SVG + same URLs/NFC NDEF notes). QR/NFC payload is only

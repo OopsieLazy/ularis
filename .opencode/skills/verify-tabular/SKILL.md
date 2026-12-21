@@ -17,13 +17,13 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M4.5 phase 1/v0.15 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+Expected (as of v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
 - Vitest: all tests pass (132 across 14 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check initial JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M4.5/v0.15: initial 98.80 KB JS `index-CpBAqKV_.js` + lazy 3.10 KB `TagsDialog-1kPMHfYF.js` / 7.45 KB CSS `index-CkdBWi70.css` / 0.50 KB HTML gzip; only ~1.2 KB initial JS headroom — lazy-load/trim future UI)
+  (v0.16: initial 99.18 KB JS `index-Bsg7N9-G.js` + lazy 3.11 KB `TagsDialog-RreKoaWS.js` / 7.48 KB CSS `index-MUpsmxSz.css` / 0.50 KB HTML gzip; only ~0.8 KB initial JS headroom — lazy-load/trim future UI or revisit budget)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
 - `cargo test --workspace`: pass (73 core + 12 desktop + 16 server + 3 doctests)
@@ -139,7 +139,7 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
 13. **Exports (M3.8):** click a task-row download button → Markdown file
     downloads (title/date/status/type/notes); click day header **Export day** →
     Markdown includes tasks + current daily note draft (pending autosave flushed);
-    click footer **Year overview** → self-contained printable HTML downloads with
+    open header **Settings → Year overview** → self-contained printable HTML downloads with
     annual stats/heatmap/routine cards/day log/notes, HTML-escaped user text, no
     external URLs; actual Tauri WebView2 download lands in Downloads. Spot-check
     `task`/`day`/`year` filenames.
@@ -152,17 +152,21 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     `/tabular/` proxy (Caddy `handle_path`/nginx trailing slash) loads
     gate/app, `/tabular/api/v1` calls, SW scope `/tabular/`, offline cached
     shell with no console errors; templates in `deploy/`.
-15. **Desktop Phone host (M3.9):** in packaged desktop app click header
-    **Phone** → dialog lists detected URLs (Tailscale `100.x` first if routed,
-    LAN, localhost), 64-char token select/copy, pressed true; `curl` health
+15. **Desktop Phone host (M3.9, moved into Settings menu v0.16):** in packaged
+    desktop app click header **Settings** (role=menu, first item focused) →
+    **Phone access** (meta Off) → dialog lists detected URLs (Tailscale `100.x`
+    first if routed, LAN, localhost), 64-char token select/copy; `curl` health
     says authRequired true, unauth tasks 401, bearer token tasks 200, `GET /`
     serves relative-asset index, `/manifest.webmanifest` 200, Tailscale URL
     health 200 when on tailnet. Click **Stop phone access** → dialog closes,
-    pressed false, port closed. Confirm Compact 844×328 header still fits with
-    Phone pill and browser/PWA has no Phone button/dialog. For standalone host
-    run `npm run host:pwa` (or `-- --no-build`), verify printed Tailscale/LAN/
-    localhost URLs + token, health/auth tasks, then stop with clean port close.
-    Built-in HTTP needs token/Tailscale; HTTPS PWA install still uses `deploy/`.
+    port closed; menu meta returns Off. Confirm keyboard Arrow/Home/End/Escape/
+    outside-click/first-item focus and Compact 844×328 header fits (Settings
+    85×34, brand gap 17, footer 746×27 legends-only, docWidth 844); browser/PWA
+    Settings menu has only Year overview (no Phone access/Day tags/Sync items).
+    For standalone host run `npm run host:pwa` (or `-- --no-build`), verify
+    printed Tailscale/LAN/localhost URLs + token, health/auth tasks, then stop
+    with clean port close. Built-in HTTP needs token/Tailscale; HTTPS PWA
+    install still uses `deploy/`.
 16. **Desktop Sync + merge endpoint (M4 Done, ADR 0014):** with a
     token-protected server verify `POST /api/v1/sync` returns 401 without
     Bearer, 200 with `{"schemaVersion":4,"tasks":[],"notes":[],"routines":[],"dayTags":[]}`,
@@ -175,33 +179,34 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     routine-occurrence different-id collapse, atomic invalid-snapshot rejection,
     and desktop reqwest client settings/validation/fingerprint/real-server
     roundtrip (wrong token, offline, auto-skip, idempotence). Runtime: launch
-    packaged desktop with CDP + local token-protected server; click footer
-    **Sync** (desktop only, browser/PWA must hide it) → dialog labelled **Sync**
+    packaged desktop with CDP + local token-protected server; open header
+    **Settings -> Sync** (desktop only, browser/PWA hides it) → dialog labelled **Sync**
     with Server URL/Access token/Device name, status region, Sync now/Save/Close;
     enter URL + token + device, click **Sync now** → footer `Sync settings:
     Synced`, local task reaches server, server task + day note appear live in UI;
     set URL to unreachable port and sync → Offline message while local task stays
     visible; restore URL → Synced; add local task and wait ~2 s → auto-sync pushes
-    to server; Compact 844×328 keeps header brand gap 27 and footer 746×34 with
-    Sync 65×24 inside footer, zero console errors. Check local
+    to server; v0.16 Settings menu keyboard/outside-click/focus + compact fit verified
+    (Settings 85×34, brand gap 17, footer 746×27 legends only), zero console errors. Check local
     `sync-settings.json` exists only in app data (mode 600 Unix; token never
     logged/bundled) and delete it/test DB before final clean launch. Phone PWA
     remains online-only; do not claim offline phone write queue or physical
     second-device remote sync test.
-17. **Physical day tags + security audit (M4.5 phase 1, ADR 0015):** desktop
-    footer **Tags** opens lazy **Day tags** dialog; create tag, assign a date,
-    set tag URL base, **Download QR labels** → verify actual
-    `Downloads/tabular-day-tags.html` contains `<svg`, tag ID, escaped label,
-    NFC NDEF note; enter `https://…/?tag=<id>` into **Scan/open tag** → dialog
-    closes, Overview/Large panel opens linked past day date; an open past task
-    has checkbox (`Mark "<title>" as done`) and toggling flips it + updates
-    heatmap; Compact 844×328 footer fits Tags/Sync/Year and brand gap 27,
-    docWidth 844; zero console errors. Browser/PWA hides Tags button. Verify
-    server sends CSP `object-src 'none'`, COOP/CORP same-origin, no-store API;
-    desktop sync rejects redirects (302 outcome error, no follow); tags payload
-    has no task/date/token. No physical QR/NFC/phone hardware or always-open
-    station helper yet; use `scripts/package-windows-portable.mjs` README and
-    `docs/hosting.md` for recommended NTAG213/215 QR/NFC + keyboard-wedge flow.
+17. **Physical day tags + security audit (M4.5 phase 1, ADR 0015; v0.16
+    Settings menu):** desktop **Settings → Day tags** opens lazy **Day tags**
+    dialog; create tag, assign a date, set tag URL base, **Download QR labels** →
+    verify actual `Downloads/tabular-day-tags.html` contains `<svg`, tag ID,
+    escaped label, NFC NDEF note; enter `https://…/?tag=<id>` into
+    **Scan/open tag** → dialog closes, Overview/Large panel opens linked past day
+    date; an open past task has checkbox (`Mark "<title>" as done`) and toggling
+    flips it + updates heatmap; footer has 0 buttons (plain legends only), zero
+    console errors. Browser/PWA hides Day tags item (Settings only Year
+    overview). Verify server sends CSP `object-src 'none'`, COOP/CORP
+    same-origin, no-store API; desktop sync rejects redirects (302 outcome
+    error, no follow); tags payload has no task/date/token. No physical
+    QR/NFC/phone hardware or always-open station helper yet; use
+    `scripts/package-windows-portable.mjs` README and `docs/hosting.md` for
+    recommended NTAG213/215 QR/NFC + keyboard-wedge flow.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible
