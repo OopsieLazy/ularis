@@ -44,7 +44,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tabular_core::{
-    CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task, YearExport,
+    CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, SyncSnapshot, Task,
+    YearExport,
 };
 use tower_http::services::{ServeDir, ServeFile};
 use uuid::Uuid;
@@ -52,6 +53,10 @@ use uuid::Uuid;
 /// Maximum accepted JSON body size. Large enough for a maximal 10,000-character
 /// daily note even when JSON escaping expands it, small enough to stop abuse.
 const MAX_BODY_BYTES: usize = 128 * 1024;
+
+/// Full-row sync snapshots can be larger than ordinary CRUD bodies; the merge
+/// route gets a higher limit while all other API routes keep 128 KiB.
+const SYNC_MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
 /// Minimum access-token length accepted by `AuthState`.
 pub const MIN_TOKEN_LENGTH: usize = 16;
@@ -710,6 +715,16 @@ async fn get_year_export(
     Ok(Json(snapshot))
 }
 
+/// Merge an incoming full sync snapshot (tasks/notes/routines incl. tombstones)
+/// with the server database and return the winning merged snapshot.
+async fn sync_snapshot(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<SyncSnapshot>,
+) -> Result<Json<SyncSnapshot>, ApiError> {
+    let merged = with_db(&state, move |db| db.merge_sync_snapshot(&body)).await?;
+    Ok(Json(merged))
+}
+
 /// JSON 404 for unknown API routes so clients never try to parse HTML as JSON.
 async fn api_not_found() -> impl IntoResponse {
     ApiError::new(
@@ -734,7 +749,7 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
     let index_file = web_dir.join("index.html");
     let static_files = ServeDir::new(web_dir).fallback(ServeFile::new(index_file));
 
-    let api = Router::new()
+    let standard_api = Router::new()
         .route("/v1/health", get(health))
         .route("/v1/auth/check", get(auth_check))
         .route("/v1/tasks", get(list_tasks).post(create_task))
@@ -747,8 +762,13 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
         .route("/v1/routines/{id}", patch(rename_routine))
         .route("/v1/routines/{id}/archive", post(archive_routine))
         .route("/v1/export", get(get_year_export))
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
+    let sync_api = Router::new()
+        .route("/v1/sync", post(sync_snapshot))
+        .layer(DefaultBodyLimit::max(SYNC_MAX_BODY_BYTES));
+    let api = standard_api
+        .merge(sync_api)
         .fallback(api_not_found)
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(state.clone(), require_auth))
         .layer(middleware::from_fn(reject_cross_origin));
 
@@ -1551,6 +1571,167 @@ mod tests {
 
         let (status, _, error) =
             send(&router, Method::GET, "/api/v1/export?year=0", None, None).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+    }
+
+    #[tokio::test]
+    async fn sync_endpoint_requires_auth_merges_lww_and_accepts_large_snapshots() {
+        let token = "correct-horse-battery-staple";
+        let router = test_app_with(Some(token));
+        let empty = json!({ "tasks": [], "notes": [], "routines": [] });
+        let (status, _, _) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(empty.clone()),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        let (status, _, merged) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(empty),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(merged, json!({ "tasks": [], "notes": [], "routines": [] }));
+
+        let task_id = Uuid::now_v7();
+        let task = json!({
+            "updatedAt": "2026-12-20T10:00:00.123Z",
+            "createdAt": "2026-12-20T09:00:00.000Z",
+            "deletedAt": null,
+            "taskDate": "2026-12-20",
+            "completedAt": null,
+            "id": task_id,
+            "routineId": null,
+            "title": "Synced task",
+            "notes": "from device A"
+        });
+        let snapshot = json!({
+            "tasks": [task],
+            "notes": [{
+                "updatedAt": "2026-12-20T10:00:00.000Z",
+                "createdAt": "2026-12-20T09:00:00.000Z",
+                "deletedAt": null,
+                "date": "2026-12-20",
+                "body": "Synced note"
+            }],
+            "routines": []
+        });
+        let (status, _, merged) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(snapshot),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(merged["tasks"][0]["title"], "Synced task");
+        assert_eq!(merged["notes"][0]["body"], "Synced note");
+
+        // Newer edit wins; older edit is ignored (last-write-wins, symmetric).
+        let mut newer = json!({
+            "updatedAt": "2026-12-20T11:00:00.000Z",
+            "createdAt": "2026-12-20T09:00:00.000Z",
+            "deletedAt": null,
+            "taskDate": "2026-12-20",
+            "completedAt": "2026-12-20T11:00:00.000Z",
+            "id": task_id,
+            "routineId": null,
+            "title": "Edited title",
+            "notes": "from device A"
+        });
+        let (status, _, merged) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(json!({ "tasks": [newer], "notes": [], "routines": [] })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(merged["tasks"][0]["title"], "Edited title");
+        newer["updatedAt"] = json!("2026-12-20T10:30:00.000Z");
+        newer["title"] = json!("Stale title");
+        let (_, _, merged) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(json!({ "tasks": [newer], "notes": [], "routines": [] })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(merged["tasks"][0]["title"], "Edited title");
+
+        // The server's ordinary reads see the merged day note + export task.
+        let (status, _, notes) = send(
+            &router,
+            Method::GET,
+            "/api/v1/notes/2026-12-20",
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(notes["body"], "Synced note");
+
+        // Large sync snapshots (>128 KiB) are accepted by the sync route.
+        let mut many = Vec::new();
+        for index in 0..400u128 {
+            let notes = "n".repeat(380);
+            many.push(json!({
+                "updatedAt": "2026-12-20T10:00:00.000Z",
+                "createdAt": "2026-12-20T09:00:00.000Z",
+                "deletedAt": null,
+                "taskDate": "2026-12-20",
+                "completedAt": null,
+                "id": Uuid::from_u128(index + 100),
+                "routineId": null,
+                "title": format!("Bulk {index}"),
+                "notes": notes
+            }));
+        }
+        let (status, _, merged) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(json!({ "tasks": many, "notes": [], "routines": [] })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(merged["tasks"].as_array().expect("tasks").len() >= 400);
+
+        // Invalid incoming rows are rejected with JSON validation errors.
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(json!({
+                "tasks": [{
+                    "updatedAt": "2026-12-20T10:00:00.000Z",
+                    "createdAt": "2026-12-20T09:00:00.000Z",
+                    "deletedAt": null,
+                    "taskDate": "2026-12-20",
+                    "completedAt": null,
+                    "id": task_id,
+                    "routineId": null,
+                    "title": "   ",
+                    "notes": ""
+                }],
+                "notes": [],
+                "routines": []
+            })),
+            Some(token),
+        )
+        .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error["code"], "validation");
     }
