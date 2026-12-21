@@ -44,7 +44,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tabular_core::{
-    CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, SyncSnapshot, Task,
+    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, SyncSnapshot, Task,
     YearExport,
 };
 use tower_http::services::{ServeDir, ServeFile};
@@ -460,8 +460,8 @@ async fn security_headers(request: Request, next: Next) -> Response {
         HeaderValue::from_static(
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
              img-src 'self' data:; font-src 'self'; connect-src 'self'; \
-             manifest-src 'self'; worker-src 'self'; base-uri 'self'; \
-             form-action 'self'; frame-ancestors 'none'",
+             manifest-src 'self'; worker-src 'self'; object-src 'none'; \
+             base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
         ),
     );
     headers.insert(
@@ -473,6 +473,14 @@ async fn security_headers(request: Request, next: Next) -> Response {
         HeaderValue::from_static("no-referrer"),
     );
     headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        header::HeaderName::from_static("cross-origin-opener-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
+    headers.insert(
+        header::HeaderName::from_static("cross-origin-resource-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
     headers.insert(
         header::HeaderName::from_static("permissions-policy"),
         HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
@@ -552,6 +560,33 @@ struct RenameRoutineBody {
 #[serde(rename_all = "camelCase")]
 struct ArchiveRoutineBody {
     on_date: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateDayTagBody {
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    assigned_date: Option<String>,
+}
+
+fn deserialize_optional_nullable<'de, D>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    <Option<String> as serde::Deserialize>::deserialize(deserializer).map(Some)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateDayTagBody {
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_nullable")]
+    assigned_date: Option<Option<String>>,
 }
 
 // ---------------------------------------------------------------------------
@@ -706,6 +741,59 @@ async fn archive_routine(
     Ok(Json(routine))
 }
 
+async fn list_day_tags(State(state): State<AppState>) -> Result<Json<Vec<DayTag>>, ApiError> {
+    let tags = with_db(&state, |db| db.list_day_tags()).await?;
+    Ok(Json(tags))
+}
+
+async fn get_day_tag(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<Option<DayTag>>, ApiError> {
+    let id = parse_id(&id)?;
+    let tag = with_db(&state, move |db| db.get_day_tag(id)).await?;
+    Ok(Json(tag))
+}
+
+async fn create_day_tag(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<CreateDayTagBody>,
+) -> Result<(StatusCode, Json<DayTag>), ApiError> {
+    let assigned_date = body.assigned_date.as_deref().map(parse_date).transpose()?;
+    let tag = with_db(&state, move |db| {
+        db.create_day_tag(&body.label, assigned_date)
+    })
+    .await?;
+    Ok((StatusCode::CREATED, Json(tag)))
+}
+
+async fn update_day_tag(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<UpdateDayTagBody>,
+) -> Result<Json<DayTag>, ApiError> {
+    let id = parse_id(&id)?;
+    let assigned_date = match body.assigned_date {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(raw)) => Some(Some(parse_date(&raw)?)),
+    };
+    let tag = with_db(&state, move |db| {
+        db.update_day_tag(id, body.label.as_deref(), assigned_date)
+    })
+    .await?;
+    Ok(Json(tag))
+}
+
+async fn delete_day_tag(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let id = parse_id(&id)?;
+    with_db(&state, move |db| db.delete_day_tag(id)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Read-only snapshot of one year's tasks + daily notes for M3.8 exports.
 async fn get_year_export(
     State(state): State<AppState>,
@@ -762,6 +850,13 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
         .route("/v1/routines/{id}", patch(rename_routine))
         .route("/v1/routines/{id}/archive", post(archive_routine))
         .route("/v1/export", get(get_year_export))
+        .route("/v1/day-tags", get(list_day_tags).post(create_day_tag))
+        .route(
+            "/v1/day-tags/{id}",
+            get(get_day_tag)
+                .patch(update_day_tag)
+                .delete(delete_day_tag),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     let sync_api = Router::new()
         .route("/v1/sync", post(sync_snapshot))
@@ -911,7 +1006,10 @@ mod tests {
             .expect("csp header");
         assert!(csp.contains("default-src 'self'"));
         assert!(csp.contains("connect-src 'self'"));
+        assert!(csp.contains("object-src 'none'"));
         assert!(csp.contains("frame-ancestors 'none'"));
+        assert_eq!(headers["cross-origin-opener-policy"], "same-origin");
+        assert_eq!(headers["cross-origin-resource-policy"], "same-origin");
 
         std::fs::remove_dir_all(&web_dir).expect("clean up temp web dir");
     }
@@ -1576,6 +1674,98 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn day_tag_routes_create_resolve_reassign_and_delete() {
+        let token = "correct-horse-battery-staple";
+        let router = test_app_with(Some(token));
+
+        let (status, _, _) = send(&router, Method::GET, "/api/v1/day-tags", None, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        let (status, _, created) = send(
+            &router,
+            Method::POST,
+            "/api/v1/day-tags",
+            Some(json!({ "label": "  Week 1  ", "assignedDate": "2026-12-20" })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(created["label"], "Week 1");
+        assert_eq!(created["assignedDate"], "2026-12-20");
+        let tag_id = created["id"].as_str().expect("tag id");
+
+        let (status, _, list) =
+            send(&router, Method::GET, "/api/v1/day-tags", None, Some(token)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(list.as_array().expect("tags").len(), 1);
+
+        let (status, _, resolved) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/day-tags/{tag_id}"),
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(resolved["assignedDate"], "2026-12-20");
+
+        // PATCH rename only keeps the assigned date; null clears it.
+        let (status, _, renamed) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/day-tags/{tag_id}"),
+            Some(json!({ "label": "Sunday" })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(renamed["label"], "Sunday");
+        assert_eq!(renamed["assignedDate"], "2026-12-20");
+        let (status, _, cleared) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/day-tags/{tag_id}"),
+            Some(json!({ "assignedDate": null })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(cleared["assignedDate"].is_null());
+
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            "/api/v1/day-tags",
+            Some(json!({ "label": "x".repeat(81) })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&error, "validation");
+
+        let (status, _, _) = send(
+            &router,
+            Method::DELETE,
+            &format!("/api/v1/day-tags/{tag_id}"),
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _, gone) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/day-tags/{tag_id}"),
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(gone.is_null());
+    }
+
+    #[tokio::test]
     async fn sync_endpoint_requires_auth_merges_lww_and_accepts_large_snapshots() {
         let token = "correct-horse-battery-staple";
         let router = test_app_with(Some(token));
@@ -1601,7 +1791,13 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
             merged,
-            json!({ "schemaVersion": 3, "tasks": [], "notes": [], "routines": [] })
+            json!({
+                "schemaVersion": 4,
+                "tasks": [],
+                "notes": [],
+                "routines": [],
+                "dayTags": []
+            })
         );
 
         let task_id = Uuid::now_v7();

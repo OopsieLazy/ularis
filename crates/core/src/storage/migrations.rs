@@ -38,6 +38,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "routine_weekdays",
         sql: include_str!("../../migrations/0003_routine_weekdays.sql"),
     },
+    Migration {
+        version: 4,
+        name: "day_tags",
+        sql: include_str!("../../migrations/0004_day_tags.sql"),
+    },
 ];
 
 /// Highest schema version understood by this build.
@@ -98,12 +103,12 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
         assert_eq!(version, latest_version());
-        assert_eq!(version, 3, "update this assertion when adding a migration");
+        assert_eq!(version, 4, "update this assertion when adding a migration");
 
         let mut stmt = conn
             .prepare(
                 "SELECT name FROM sqlite_master
-                 WHERE type = 'table' AND name IN ('tasks', 'day_notes', 'routines')
+                 WHERE type = 'table' AND name IN ('tasks', 'day_notes', 'routines', 'day_tags')
                  ORDER BY name",
             )
             .expect("prepare table query");
@@ -117,6 +122,7 @@ mod tests {
             tables,
             vec![
                 "day_notes".to_owned(),
+                "day_tags".to_owned(),
                 "routines".to_owned(),
                 "tasks".to_owned()
             ]

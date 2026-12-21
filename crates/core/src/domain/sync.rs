@@ -48,9 +48,21 @@ pub struct SyncRoutine {
     pub weekdays: Vec<u8>,
 }
 
-/// Wire schema version for `SyncSnapshot` (matches SQLite schema v3:
-/// `routines.weekdays_mask` plus the current task/note/routine fields).
-pub const SYNC_SCHEMA_VERSION: u32 = 3;
+/// One physical day tag mapping row including its tombstone (ADR 0015).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncDayTag {
+    pub updated_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub id: Uuid,
+    pub label: String,
+    pub assigned_date: Option<NaiveDate>,
+}
+
+/// Wire schema version for `SyncSnapshot` (matches SQLite schema v4:
+/// `routines.weekdays_mask` plus task/note/routine fields and `day_tags`).
+pub const SYNC_SCHEMA_VERSION: u32 = 4;
 
 fn default_sync_schema_version() -> u32 {
     SYNC_SCHEMA_VERSION
@@ -66,16 +78,24 @@ pub struct SyncSnapshot {
     pub tasks: Vec<SyncTask>,
     pub notes: Vec<SyncNote>,
     pub routines: Vec<SyncRoutine>,
+    #[serde(default)]
+    pub day_tags: Vec<SyncDayTag>,
 }
 
 impl SyncSnapshot {
     /// Build a snapshot for the current wire/schema version.
-    pub fn current(tasks: Vec<SyncTask>, notes: Vec<SyncNote>, routines: Vec<SyncRoutine>) -> Self {
+    pub fn current(
+        tasks: Vec<SyncTask>,
+        notes: Vec<SyncNote>,
+        routines: Vec<SyncRoutine>,
+        day_tags: Vec<SyncDayTag>,
+    ) -> Self {
         Self {
             schema_version: SYNC_SCHEMA_VERSION,
             tasks,
             notes,
             routines,
+            day_tags,
         }
     }
 
@@ -84,6 +104,7 @@ impl SyncSnapshot {
         self.tasks.sort_by_key(|row| row.id);
         self.notes.sort_by_key(|row| row.date);
         self.routines.sort_by_key(|row| row.id);
+        self.day_tags.sort_by_key(|row| row.id);
         self
     }
 }

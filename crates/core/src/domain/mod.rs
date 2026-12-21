@@ -5,6 +5,7 @@
 
 pub mod day_note;
 pub mod day_summary;
+pub mod day_tag;
 pub mod routine;
 pub mod sync;
 pub mod task;
@@ -12,10 +13,11 @@ pub mod year_export;
 
 pub use day_note::DayNote;
 pub use day_summary::DaySummary;
+pub use day_tag::DayTag;
 pub use routine::{
     mask_contains_date, weekdays_from_mask, weekdays_to_mask, Routine, RoutineDay, RoutineHeatmap,
     RoutineStats, ALL_WEEKDAYS,
 };
-pub use sync::{SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION};
+pub use sync::{SyncDayTag, SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION};
 pub use task::Task;
 pub use year_export::YearExport;

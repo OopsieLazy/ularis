@@ -19,10 +19,14 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection, Row};
 use uuid::Uuid;
 
-use crate::domain::sync::{SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION};
+use crate::domain::sync::{
+    SyncDayTag, SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION,
+};
 use crate::domain::{weekdays_from_mask, weekdays_to_mask};
 use crate::error::CoreError;
-use crate::validation::{validate_day_note_body, validate_notes, validate_title};
+use crate::validation::{
+    validate_day_note_body, validate_day_tag_label, validate_notes, validate_title,
+};
 
 use super::codec::{format_date, format_timestamp, parse_stored_date, parse_stored_timestamp};
 use super::Database;
@@ -139,11 +143,40 @@ fn load_routines(conn: &Connection) -> Result<Vec<SyncRoutine>, CoreError> {
     Ok(out)
 }
 
+fn load_day_tags(conn: &Connection) -> Result<Vec<SyncDayTag>, CoreError> {
+    let mut statement = conn.prepare(
+        "SELECT id, label, assigned_date, created_at, updated_at, deleted_at
+         FROM day_tags ORDER BY id ASC",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(SyncDayTag {
+            updated_at: parse_stored_timestamp(&row.get::<_, String>(4)?, "updated_at")?,
+            created_at: parse_stored_timestamp(&row.get::<_, String>(3)?, "created_at")?,
+            deleted_at: row
+                .get::<_, Option<String>>(5)?
+                .as_deref()
+                .map(|value| parse_stored_timestamp(value, "deleted_at"))
+                .transpose()?,
+            id: parse_uuid(&row.get::<_, String>(0)?, "day tag id")?,
+            label: row.get(1)?,
+            assigned_date: row
+                .get::<_, Option<String>>(2)?
+                .as_deref()
+                .map(parse_stored_date)
+                .transpose()?,
+        });
+    }
+    Ok(out)
+}
+
 fn load_snapshot(conn: &Connection) -> Result<SyncSnapshot, CoreError> {
     Ok(SyncSnapshot::current(
         load_tasks(conn)?,
         load_notes(conn)?,
         load_routines(conn)?,
+        load_day_tags(conn)?,
     ))
 }
 
@@ -184,7 +217,14 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
             ..row.clone()
         });
     }
-    Ok(SyncSnapshot::current(tasks, notes, routines))
+    let mut day_tags = Vec::with_capacity(snapshot.day_tags.len());
+    for row in &snapshot.day_tags {
+        day_tags.push(SyncDayTag {
+            label: validate_day_tag_label(&row.label)?,
+            ..row.clone()
+        });
+    }
+    Ok(SyncSnapshot::current(tasks, notes, routines, day_tags))
 }
 
 /// Pure symmetric merge of two snapshots (existing + incoming).
@@ -251,10 +291,23 @@ pub fn merge_snapshots(existing: &SyncSnapshot, incoming: &SyncSnapshot) -> Sync
         final_tasks.insert(task.id, task);
     }
 
+    let mut day_tags: HashMap<Uuid, SyncDayTag> = HashMap::new();
+    for row in existing.day_tags.iter().chain(incoming.day_tags.iter()) {
+        day_tags
+            .entry(row.id)
+            .and_modify(|current| {
+                if row > current {
+                    *current = row.clone();
+                }
+            })
+            .or_insert_with(|| row.clone());
+    }
+
     SyncSnapshot::current(
         final_tasks.into_values().collect(),
         notes.into_values().collect(),
         routines.into_values().collect(),
+        day_tags.into_values().collect(),
     )
     .sorted()
 }
@@ -268,6 +321,21 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
     tx.execute("DELETE FROM tasks", [])?;
     tx.execute("DELETE FROM day_notes", [])?;
     tx.execute("DELETE FROM routines", [])?;
+    tx.execute("DELETE FROM day_tags", [])?;
+    for tag in &snapshot.day_tags {
+        tx.execute(
+            "INSERT INTO day_tags (id, label, assigned_date, created_at, updated_at, deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                tag.id.to_string(),
+                tag.label,
+                tag.assigned_date.map(format_date),
+                format_timestamp(tag.created_at),
+                format_timestamp(tag.updated_at),
+                format_opt_timestamp(tag.deleted_at),
+            ],
+        )?;
+    }
     for routine in &snapshot.routines {
         let mask = weekdays_to_mask(&routine.weekdays)?;
         tx.execute(
@@ -380,6 +448,7 @@ mod tests {
             }],
             vec![],
             vec![],
+            vec![],
         )
     }
 
@@ -432,13 +501,50 @@ mod tests {
                 archived_on: None,
                 weekdays: vec![1, 3, 5],
             }],
+            vec![],
         );
-        let snap_b = SyncSnapshot::current(vec![b.clone()], vec![], vec![]);
+        let snap_b = SyncSnapshot::current(vec![b.clone()], vec![], vec![], vec![]);
         let merged = merge_snapshots(&snap_a, &snap_b);
         assert_eq!(merged.tasks.len(), 1);
         assert_eq!(merged.tasks[0].id, b.id);
         assert!(merged.tasks[0].completed_at.is_some());
         assert_eq!(merged.routines[0].weekdays, vec![1, 3, 5]);
+    }
+
+    #[test]
+    fn merge_syncs_day_tags_assignments_and_tombstones() {
+        let mut device_a = empty_db();
+        let mut device_b = empty_db();
+        let tag = device_a
+            .create_day_tag("Week tag", Some(day(2026, 12, 20)))
+            .expect("tag");
+        let snap_a = device_a.export_sync_snapshot().expect("a snapshot");
+        device_b.merge_sync_snapshot(&snap_a).expect("b merge");
+        assert_eq!(
+            device_b
+                .get_day_tag(tag.id)
+                .expect("get")
+                .expect("tag on b")
+                .assigned_date,
+            Some(day(2026, 12, 20))
+        );
+
+        // Device B reassigns to another day; older device A snapshot must not win.
+        device_b
+            .update_day_tag(tag.id, Some("Next day"), Some(Some(day(2026, 12, 21))))
+            .expect("b update");
+        let snap_b = device_b.export_sync_snapshot().expect("b snapshot");
+        device_a.merge_sync_snapshot(&snap_a).expect("a old merge");
+        device_a.merge_sync_snapshot(&snap_b).expect("a new merge");
+        let merged = device_a.get_day_tag(tag.id).expect("get").expect("tag");
+        assert_eq!(merged.assigned_date, Some(day(2026, 12, 21)));
+        assert_eq!(merged.label, "Next day");
+
+        // Tombstone propagates and removes the active tag on the other device.
+        device_b.delete_day_tag(tag.id).expect("b delete");
+        let deleted = device_b.export_sync_snapshot().expect("b deleted");
+        device_a.merge_sync_snapshot(&deleted).expect("a tombstone");
+        assert!(device_a.get_day_tag(tag.id).expect("get").is_none());
     }
 
     #[test]
@@ -494,6 +600,7 @@ mod tests {
                 date: day(2026, 12, 21),
                 body: "  ".into(),
             }],
+            vec![],
             vec![],
         );
         assert!(db.merge_sync_snapshot(&invalid_note).is_err());

@@ -15,6 +15,9 @@ pub const TITLE_MAX_CHARS: usize = 200;
 /// Maximum number of characters allowed in a task's optional notes.
 pub const NOTES_MAX_CHARS: usize = 4000;
 
+/// Maximum number of characters allowed in a physical day tag's label.
+pub const DAY_TAG_LABEL_MAX_CHARS: usize = 80;
+
 /// Maximum number of characters allowed in one day's free-form daily note.
 ///
 /// Generous enough for a journal paragraph or a long reflection (roughly
@@ -62,6 +65,24 @@ pub fn validate_notes(raw: &str) -> Result<String, CoreError> {
     }
 
     Ok(raw.to_owned())
+}
+
+/// Validate and normalise a physical day tag label. Empty labels are allowed
+/// (the UI shows a fallback name), but excessive length or control characters
+/// are rejected so labels stay printable and safe in QR sheets.
+pub fn validate_day_tag_label(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > DAY_TAG_LABEL_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Tag label must be {DAY_TAG_LABEL_MAX_CHARS} characters or fewer."
+        )));
+    }
+    if trimmed.chars().any(|character| character.is_control()) {
+        return Err(CoreError::Validation(
+            "Tag label cannot contain control characters.".to_owned(),
+        ));
+    }
+    Ok(trimmed.to_owned())
 }
 
 /// Validate a daily note body, preserving its formatting exactly.
