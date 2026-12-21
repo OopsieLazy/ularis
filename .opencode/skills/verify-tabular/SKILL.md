@@ -17,16 +17,16 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of M4 phase 1 + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+Expected (as of M4 Done/v0.14 + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (125 across 12 files; 4 axe-core scans print a harmless
+- Vitest: all tests pass (128 across 13 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (M3.9: 95.97 KB JS / 7.21 KB CSS / 0.50 KB HTML gzip; ~4.0 KB JS headroom — monitor tightly)
+  (M4/v0.14: 97.38 KB JS / 7.36 KB CSS / 0.50 KB HTML gzip, hashes `index-BlrXCzFo.css` / `index-BFIMXPuJ.js`; ~2.6 KB JS headroom — monitor tightly)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (70 core + 6 desktop + 15 server + 3 doctests)
+- `cargo test --workspace`: pass (70 core + 9 desktop + 15 server + 3 doctests)
 
 If anything fails, fix it before going further. Never write "passes" for a
 command you did not run. PowerShell pipelines can surface axe's stderr notice
@@ -163,17 +163,31 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     run `npm run host:pwa` (or `-- --no-build`), verify printed Tailscale/LAN/
     localhost URLs + token, health/auth tasks, then stop with clean port close.
     Built-in HTTP needs token/Tailscale; HTTPS PWA install still uses `deploy/`.
-16. **Sync merge endpoint (M4 phase 1, ADR 0014):** with a token-protected
-    server verify `POST /api/v1/sync` returns 401 without Bearer, 200 with
-    `{"tasks":[],"notes":[],"routines":[]}`, merges a task+note snapshot so
-    ordinary `GET /api/v1/notes/{date}` sees the note, newer `updatedAt` wins
-    and older edits are ignored, >128 KiB snapshots (e.g. 400 tasks) are
-    accepted under the 4 MiB sync route limit while ordinary CRUD routes still
-    reject >128 KiB with 413, invalid rows return JSON 400 validation, and
-    `cargo test --workspace` covers core symmetry/idempotence/LWW/tiebreak,
-    tombstone propagation, routine-occurrence different-id collapse, and atomic
-    invalid-snapshot rejection. Desktop sync client/settings/phase 2 is not
-    built yet; do not claim end-to-end two-device sync until it is.
+16. **Desktop Sync + merge endpoint (M4 Done, ADR 0014):** with a
+    token-protected server verify `POST /api/v1/sync` returns 401 without
+    Bearer, 200 with `{"schemaVersion":3,"tasks":[],"notes":[],"routines":[]}`,
+    merges a task+note snapshot so ordinary `GET /api/v1/notes/{date}` sees the
+    note, newer `updatedAt` wins and older edits are ignored, >128 KiB snapshots
+    (e.g. 400 tasks) are accepted under the 4 MiB sync route limit while
+    ordinary CRUD routes still reject >128 KiB with 413, invalid rows/schema
+    version mismatch return JSON 400 validation, and `cargo test --workspace`
+    covers core symmetry/idempotence/LWW/tiebreak, tombstone propagation,
+    routine-occurrence different-id collapse, atomic invalid-snapshot rejection,
+    and desktop reqwest client settings/validation/fingerprint/real-server
+    roundtrip (wrong token, offline, auto-skip, idempotence). Runtime: launch
+    packaged desktop with CDP + local token-protected server; click footer
+    **Sync** (desktop only, browser/PWA must hide it) → dialog labelled **Sync**
+    with Server URL/Access token/Device name, status region, Sync now/Save/Close;
+    enter URL + token + device, click **Sync now** → footer `Sync settings:
+    Synced`, local task reaches server, server task + day note appear live in UI;
+    set URL to unreachable port and sync → Offline message while local task stays
+    visible; restore URL → Synced; add local task and wait ~2 s → auto-sync pushes
+    to server; Compact 844×328 keeps header brand gap 27 and footer 746×34 with
+    Sync 65×24 inside footer, zero console errors. Check local
+    `sync-settings.json` exists only in app data (mode 600 Unix; token never
+    logged/bundled) and delete it/test DB before final clean launch. Phone PWA
+    remains online-only; do not claim offline phone write queue or physical
+    second-device remote sync test.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible
@@ -276,11 +290,10 @@ Before committing or ending the work chunk:
 2. Update `docs/HANDOFF.md`: what changed, exact verification results, what was
    NOT verified, next step, new gotchas.
 3. Update `docs/roadmap.md` checkboxes/status only for genuinely completed items;
-   owner-directed additions must be recorded in the approval log (e.g. M2.5
-   adaptive/routines, M3.5 auto-fit Large + Large/Compact toggle, M3.6 layout
-   persistence + custom desktop widget frame; ADRs 0006–0008 used, next M4 sync
-   ADR is 0009). Keep risky visual experiments in a separate commit after an
-   owner-requested checkpoint.
+   owner-directed additions must be recorded in the approval log (M0–M4 Done
+   through ADR 0014; remaining M5 Linux/CI/versioning + M6 hardening/v1). Keep
+   risky visual experiments in a separate commit after an owner-requested
+   checkpoint.
 4. Update affected docs/screenshots (architecture, UX, development, hosting,
    README, ADRs). When the owner asks to leave the app running for playtest,
    launch the freshly built binary at the end and do **not** stop it; report the

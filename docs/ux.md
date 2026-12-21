@@ -42,7 +42,7 @@
 | Minimum desktop window | **384 × 324** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
 | Page max width (browser/PWA) | 1240 px, centered |
 | Desktop chrome | Frameless transparent rounded card widget (Tauri only): 12 px transparent shadow margin around a rounded 22 px paper card with inset ring/hairline and CSS drop shadow (no separate title rail or notch cutouts). The existing app header is the draggable title row; a matching pill of circular Minimize / Maximize↔Restore / Close buttons sits at the right end of the header actions. Browser/PWA keeps browser chrome and has no desktop shell or window-control pill. |
-| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the **Phone** pill (starts/stops embedded PWA/API server for Tailscale/LAN phone access) plus Window controls pill right |
+| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle and **Today** toggle (both Overview only), and (desktop only) the **Phone** pill (starts/stops embedded PWA/API server for Tailscale/LAN phone access) plus Window controls pill right. Heatmap footer on desktop also has the Sync status button before Year overview |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically in browser/PWA; desktop shell keeps its main/tab/workspace filling the fixed card and lets main scroll if a window is dragged very small. Tasks cards stack one column. |
 | Phone header | ≤ 640 px: brand title stays single-line, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
@@ -148,11 +148,39 @@ Header controls, left to right at the right edge:
 - Browser/PWA never renders the Phone pill or dialog. Built-in server is plain
   HTTP (token-protected; Tailscale encrypts transport in the tailnet); PWA
   install/offline over HTTPS still uses reverse proxy/Tailscale serve. Phone
-  and desktop open separate SQLite connections to the same local DB; live
-  refresh across devices waits for M4 sync.
+  and desktop open separate SQLite connections to the same local DB; the
+  desktop UI does not live-refresh Phone writes from that shared file on its
+  own (restart/day switch/configured sync updates it).
 - **Phone's sibling CLI:** `npm run host:pwa` builds the PWA + release server
   and hosts on Windows or Linux, printing the same URLs + token (uses the same
   per-user DB/token path; `--no-build` skips rebuilds).
+
+### Desktop Sync control/dialog (Tauri only — ADR 0014)
+
+- The desktop-only heatmap-footer **Sync** button (same pill styling as Year
+  overview; hidden in browser/PWA) shows the current status via a dot + word:
+  **Sync** (not configured), **Pending**, **Syncing…**, **Synced**, **Offline**,
+  or **Error**; `aria-label` starts `Sync settings: <status>` and `title` carries
+  the last status message. Clicking opens the modal dialog (`role="dialog"
+  aria-modal="true"` labelled **Sync**).
+- Dialog contents: title **Sync** + close icon; short copy explaining local
+  changes save first and the server merges last-write-wins; a `role="status"`
+  line showing status, optional last-synced time, and message (`Not set up yet.`
+  when unconfigured); optional inline `role="alert"` errors; labelled **Server
+  URL** (autofocus, `type=url`, http/https, optional path prefix such as
+  `/tabular/`), **Access token** (`type=password`, reused server token ≥16
+  chars) and **Device name** inputs; **Sync now** (primary, disabled while running
+  — saves the fields first then syncs), **Save** (validation/persist only,
+  resets pending), and **Close**. Backdrop click/Close closes without syncing.
+- Successful sync shows Synced + last-synced time and refreshes today's tasks,
+  heatmap summaries, routines, past-day tasks, and reloads an unedited daily
+  note so pulled changes appear without restart; a dirty note draft is not
+  clobbered. Auto-sync runs ~1.5 s after local data changes settle, on
+  focus/online, and on a 30 s retry while configured; Rust skips when the local
+  snapshot fingerprint matches the last synced snapshot. Unreachable/server
+  errors show Offline/Error and never block local logging. Token/settings stay
+  only on this desktop (`sync-settings.json`), never shown in browser/PWA or
+  logs.
 
 ### Day panel (300 px, right)
 
@@ -483,7 +511,8 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   (cached shell fallback, then `offline.html`), caches same-origin static GET
   cache-first, and never caches `/api/*`. An offline launch with a cached shell
   shows the honest "could not reach its server" retry screen; task/note writes
-  need connectivity (M4 sync will add offline capture). PWA install/service
+  need connectivity (phone PWA remains online-only; desktop sync handles
+  offline desktop logging + retry). PWA install/service
   worker require HTTPS or localhost — plain LAN HTTP works online only; see
   `docs/hosting.md`. Native mobile wrappers are not planned for v1 (owner
   confirmed PWA).

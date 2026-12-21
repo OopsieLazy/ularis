@@ -169,6 +169,33 @@ Pick one of these. All keep the server off the public internet.
 - `npm run host:pwa` is a convenience host for a dev/desktop machine; for an
   always-on deployment use systemd + Caddy/nginx as documented below.
 
+### Connect desktop app to a server (M4 Sync, ADR 0014)
+
+- In the packaged desktop app click **Sync** in the heatmap footer. Enter the
+  **Server URL** (for example `https://tabular.your-domain`, Tailscale/LAN
+  `http://100.x.x.x:4173/`, or path-hosted `https://apps.your-domain/tabular` —
+  the app appends `/api/v1/sync`), the server **Access token** (same
+  `TABULAR_AUTH_TOKEN` as the server, or the Phone host token when syncing with
+  the built-in host), and an optional device name; click **Sync now** (saves
+  settings first) or **Save**. Status shows Synced/Pending/Offline/Error and
+  never blocks local logging.
+- Settings and token stay only on that desktop in
+  `%APPDATA%\com.tabular.desktop\sync-settings.json` (Linux
+  `~/.local/share/com.tabular.desktop/`; Unix mode 600). They are never sent to
+  the browser/PWA or bundled/logged. To rotate a reused token, change/restart
+  the server token and re-save sync settings on each desktop; per-device tokens
+  are not implemented yet.
+- Sync posts the full local snapshot (tasks, notes, routines incl. tombstones;
+  ≤4 MiB) with Bearer auth to `{server}/api/v1/sync`, merges last-write-wins
+  (device timestamps; large clock skew can affect which edit wins), and refreshes
+  the desktop UI after success. Auto-sync runs after local changes settle, on
+  focus/online, and retries every 30 s while configured. HTTPS uses rustls;
+  plain `http://` is appropriate only over loopback/Tailscale/trusted LAN. The
+  phone PWA remains online-only (no offline phone write queue), so phone edits
+  made online show up on desktop at the next sync.
+- Sync does not replace backups (§7): still back up the server DB and desktop
+  `tabular.db`; `sync-settings.json` is credentials/config, not backup data.
+
 ### Unique HTTPS URL when the Linux server runs multiple apps
 
 Give Tabular its own URL so it never collides with other apps on the same
@@ -287,7 +314,8 @@ Do not use this for daily phone use; use A or B.
 4. Load it once online so the service worker can cache the app shell. Later
    offline launches show the cached shell with an honest "could not reach its
    server / Your tasks and notes are safe on the server" screen; reconnect and
-   reload. Toggling/notes need the server (offline writes/sync are M4).
+   reload. Toggling/notes need the server (phone PWA is online-only; desktop
+   sync handles offline desktop edits/retry).
 5. If the browser address bar has no install option on a plain `http://<lan-ip>`
    URL, that is expected — switch to an HTTPS origin (§5 A/B).
 
@@ -324,14 +352,20 @@ set RUST_LOG=info
 The server keeps everything in one SQLite file (`TABULAR_DB_PATH`), same schema
 as the desktop build.
 
-1. Stop the server (desktop and server are separate databases until M4 sync —
-   back up each independently if you use both).
+1. Stop the server (desktop and server keep separate databases even with sync,
+   which merges copies rather than acting as backup — back up each independently
+   if you use both).
 2. Copy `tabular.db` to a safe/versioned location (a timestamped folder outside
    the app folder is fine). If you ever enable WAL/SQLite sidecar files
    (`tabular.db-wal`, `tabular.db-shm`), copy them together or checkpoint first;
    the current server uses default journal mode so a stopped copy of
    `tabular.db` is sufficient.
 3. Restart.
+
+Sync (M4) converges clients but is **not** a backup — keep periodic DB backups
+of both server `tabular.db` and desktop `%APPDATA%\com.tabular.desktop\tabular.db`
+(or `~/.local/share/com.tabular.desktop/tabular.db`); `sync-settings.json` holds
+local credentials/config and need not be backed up.
 
 Restore: stop the server, put the backup `tabular.db` at `TABULAR_DB_PATH`
 (remove any stale `-wal`/`-shm` files), start the server. Migrations run

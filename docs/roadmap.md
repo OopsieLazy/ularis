@@ -96,6 +96,28 @@
 > owner's transport/dependency decision**; remaining M5 Linux/CI + M6 still
 > pending.
 >
+> **M4 phase 2 completed in v0.14 (2026-12-20):** owner chose direct Rust
+> `reqwest` in the desktop crate + reuse of the server access token. Added
+> `apps/desktop/src-tauri/src/sync.rs` + thin Tauri commands
+> `get_sync_info`/`save_sync_settings`/`sync_now`/`auto_sync` (validated
+> app-data `sync-settings.json`, FNV-1a last-synced fingerprint pending/auto
+> skip, full-snapshot POST `{server}/api/v1/sync` with Bearer token/20 s
+> timeout/rustls, merge into local DB, calm offline/error outcomes),
+> `SYNC_SCHEMA_VERSION = 3` mismatch rejection in core/server, desktop-only
+> footer **Sync** button + accessible dialog/status (browser/PWA hides it), and
+> live UI refresh of tasks/heatmap/routines/past-day note after pull.
+> Verified: full `npm run check` exit 0 — **128 UI tests/13 files + 70 core + 9
+> desktop + 15 server + 3 doctests**; build **97.38 KB gzip JS / 7.36 KB gzip
+> CSS / 0.50 KB HTML** (hashes `index-BlrXCzFo.css`, `index-BFIMXPuJ.js`);
+> real release desktop + token-protected server CDP verified manual push/pull,
+> server task/day-note live refresh, offline message with local task visible,
+> restore sync, auto-sync push, compact 844×328 fit, zero console errors;
+> refreshed Large/Compact screenshots. **M4 Sync is now Done**; remaining
+> roadmap is M5 Linux/CI/versioning + M6 hardening/v1. Honest limits: phone PWA
+> remains online-only (no offline phone write queue), LWW clock-skew caveat,
+> token reuse/no per-device revocation, 4 MiB snapshot cap, unbounded
+> tombstones, no physical second-device sync run.
+>
 > Status values: `Done`, `In progress`, `Approved` (not started yet), `Blocked`.
 
 ## Summary
@@ -112,7 +134,7 @@
 | M3.7 | Day-specific scheduling & heatmap markers (owner-directed) | Weekday recurring routines + future one-off task dates; Today shows tasks for scheduled days; accessible secondary schedule markers on heatmap | **Done** (2026-12-19) |
 | M3.8 | Click-to-export notes & printable year overview (owner-directed) | Task/day Markdown/text downloads + self-contained printable HTML year overview (heatmap, stats, notes, tasks); no drag-out/PDF dependency | **Done** (2026-12-19) |
 | M3.9 | Built-in desktop Phone host + standalone host script (owner-directed) | Desktop header Phone pill starts/stops embedded token-protected PWA/API server with Tailscale/LAN URLs + token dialog; `npm run host:pwa` builds/hosts on Windows/Linux | **Done** (2026-12-20) |
-| M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **In progress** — phase 1 core merge engine + `/api/v1/sync` done 2026-12-20; desktop sync client/settings/auto-sync next |
+| M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **Done** (2026-12-20) — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/Sync UI/manual+auto/offline status/schema guard/live refresh verified (honest limits: LWW clock skew, token reuse, 4 MiB cap, phone PWA online-only) |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11, Linux/CI artifacts remaining | **In progress** |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved |
 
@@ -800,7 +822,7 @@ below (Linux packages, CI artifact builds/checksums, versioning/changelog).
 
 ---
 
-## M4 — Sync (In progress — phase 1 merge engine + `/api/v1/sync` done 2026-12-20; desktop client/settings/auto-sync next; ADR 0014)
+## M4 — Sync (Done 2026-12-20 — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/UI/schema guard/live refresh; ADR 0014)
 
 **Goal:** use Tabular on desktop and phone with the same history, even when one
 side was offline. The owner asked for sync to be an early priority for daily
@@ -815,52 +837,71 @@ desktop data can converge before packaging/hardening.
   `updated_at` with fixed field tiebreak); validation/normalization of incoming
   rows before merging; atomic replacement transaction; same-id task tombstones
   and cross-device routine-occurrence collisions (same `(routine_id, task_date)`
-  different ids collapse to the greater row, winner id propagates).
+  different ids collapse to the greater row, winner id propagates); schema
+  version `SYNC_SCHEMA_VERSION = 3` mismatch rejection before touching data.
 - Server `POST /api/v1/sync`: authenticated full-snapshot merge returning the
-  canonical merged snapshot; route-specific 4 MiB body limit (ordinary routes
-  stay 128 KiB); JSON validation errors; integration test covers auth, merge
-  visibility via ordinary reads, LWW, >128 KiB snapshot, and validation.
-- Tests: **70 core + 6 desktop + 15 server** unit tests + 3 doctests; 125 UI
-  tests/12 files unchanged (no UI/desktop changes in phase 1). Claims in the
-  original scope below that remain not done: cursors/incremental sync (full
-  snapshot chosen instead for personal scale), desktop pairing/settings/UI,
-  network HTTP client, automatic/offline queue replay, two-device runtime test,
-  schema-version negotiation.
-- ADR 0014 records deterministic LWW semantics, clock-skew caveat, unbounded
-  tombstones, and the 4 MiB sync cap; review at
-  `docs/reviews/2026-12-20-sync-engine-review.md`.
+  canonical merged snapshot including `schemaVersion`; route-specific 4 MiB
+  body limit (ordinary routes stay 128 KiB); JSON validation errors including
+  schema mismatch; integration test covers auth, merge visibility via ordinary
+  reads, LWW, >128 KiB snapshot, validation, and mismatch 400.
+- Review: `docs/reviews/2026-12-20-sync-engine-review.md`.
 
-**Remaining phase 2 (next):**
+**Phase 2 delivered (2026-12-20, ADR 0014; owner chose Rust `reqwest` +
+reuse of server access token):**
 
-- Desktop pairing screen/settings (server URL + token + device name, local
-  storage), manual "sync now", optional automatic sync when reachable/local
-  changes exist, clear status (synced/pending/offline/error) that never blocks
-  local logging, and merging the server snapshot into the desktop DB via
-  `merge_sync_snapshot`.
-- Tauri currently has no network permission/plugin; a new HTTP client
-  dependency/plugin decision requires owner approval + ADR entry per
-  `deepseek.md` §2/§4 (keep the UI bundle lean — ~4.0 KB JS headroom).
-- Tests: simulated two-device create/edit/delete/conflict through the real
-  desktop client, offline replay, auth failure, schema version mismatch.
-- Security review of auth and transport completed/recorded.
+- Desktop `apps/desktop/src-tauri/src/sync.rs` + thin async Tauri commands
+  `get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`;
+  owner-approved `reqwest` 0.13.5 in desktop crate (`json` + `rustls`, 20 s
+  timeout), no new JS/Tauri plugin permissions. Settings stored locally at
+  `sync-settings.json` (server URL validated http/https, no credentials/query/
+  fragment; token ≥16 chars no whitespace; device name ≤80; Unix mode 600);
+  token never logged/bundled; saving resets fingerprint. Sync posts full
+  snapshot with Bearer token to `{server}/api/v1/sync`, merges canonical response
+  into local DB, records FNV-1a last-synced fingerprint for pending/auto skip,
+  and returns calm `synced`/`offline`/`error` outcomes (unreachable, 401/403,
+  413 >4 MiB, 429, bad JSON) without blocking local logging.
+- Desktop-only footer **Sync** button (hidden in browser/PWA) showing
+  unconfigured/pending/syncing/synced/offline/error + accessible modal dialog
+  (Server URL, Access token, Device name, status `role=status`, inline
+  `role=alert` errors, Save/Sync now/Close). Auto-sync triggers ~1.5 s after
+  local data changes settle, on focus/online, and 30 s retry while configured.
+  Successful sync refreshes today's tasks, heatmap summaries, routines,
+  past-day tasks, and reloads an unedited daily note so pulled server changes
+  appear without restart.
+- Tests/verification: full `npm run check` exit 0 — **128 UI tests across 13
+  files** (3 new `SyncControls.test.tsx`), **70 core + 9 desktop + 15 server**
+  unit tests + **3 doctests**; build **97.38 KB gzip JS / 7.36 KB gzip CSS /
+  0.50 KB HTML** (`index-BlrXCzFo.css`, `index-BFIMXPuJ.js`; ~2.6 KB JS
+  headroom remains — monitor). Real release desktop (`release/Tabular`, 16.45 MB
+  + `web/`) CDP + token-protected server verified manual push/pull, pulled server
+  task + day note appearing live, offline message with local task intact,
+  restore sync, auto-sync push, compact 844×328 fit (footer 746×34, Sync 65×24,
+  header gap 27, docWidth 844), zero console errors; Large/Compact screenshots
+  refreshed; final clean release PID 23564 left running from empty DB.
+- Review: `docs/reviews/2026-12-20-desktop-sync-client-review.md`.
 
-**Original scope / exit criteria (for tracking):**
+**Original scope / exit criteria (status):**
 
-- ADR first: sync topology, auth/pairing, conflict resolution (e.g., per-row
-  versioning vs. last-write-wins with explicit caveats), deletion handling via
-  tombstones, clock-skew assumptions, limits. *(Delivered ADR 0014.)*
+- ADR first: sync topology, auth/pairing, conflict resolution, deletion
+  handling via tombstones, clock-skew assumptions, limits. *(Delivered ADR
+  0014 phase 1+2.)*
 - API: authenticated push/pull endpoints with cursors; server-side validation;
   idempotent retries; transactional writes. *(Delivered as full-snapshot
-  `POST /api/v1/sync`; cursors deferred.)*
+  `POST /api/v1/sync`; cursors deferred as accepted personal-scale choice.)*
 - Desktop: pairing screen/settings, manual "sync now", automatic sync when
-  local changes exist and server reachable, clear status (synced/pending/error)
-  that never blocks local use. *(Pending phase 2.)*
+  local changes exist and server reachable, clear status (synced/pending/offline/
+  error) that never blocks local use. *(Delivered phase 2.)*
 - Tests: simulated two-device create/edit/delete/conflict, offline queue replay,
-  auth failure, schema version mismatch. *(Core/server simulated tests done;
-  desktop/offline/queue/schema-version tests pending phase 2.)*
+  auth failure, schema version mismatch. *(Core/server snapshots simulate two
+  devices incl. tombstones/conflicts; desktop real-server test covers auth
+  failure/idempotence/offline/auto skip; real UI run covers offline replay/
+  auto-sync/live pull refresh; schema mismatch rejected in core/server.)*
 - Exit criteria: two clients converge after offline edits; no data loss in
   tested conflicts; desktop usable with server off/misconfigured; security
-  review recorded. *(Not yet met end-to-end until phase 2.)*
+  review recorded. *(Met for simulated/verified flows; honest limits: LWW clock
+  skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never
+  purged, phone PWA remains online-only with no offline phone write queue, no
+  physical second-desktop/real-phone remote run.)*
 
 ---
 
@@ -934,3 +975,4 @@ Linux builds.
 | 2026-12-19 | **v0.11:** Owner requested a unique HTTPS URL for multi-app Linux hosting, a drag-and-drop built folder for apps folder with Desktop shortcut, and "build the rest". Implemented M3.8 exports (Markdown task/day + self-contained printable HTML year overview with core/desktop/server/HTTP/demo year snapshot; real Tauri download verified), relative-base UI + scope-relative PWA/API support for unique `/tabular/` path or subdomain with Caddy/nginx templates (prefix-stripping proxy runtime verified), and M5 Windows portable folder `release/Tabular/Tabular.exe` + README + shortcut helper + Desktop `Tabular.lnk` via `npm run package:windows` (release build verified from clean DB). 125 UI tests/12 files, 67 core + 5 desktop + 14 server + 3 doctests, JS 95.07 KB gzip/CSS 6.83 KB gzip; M5 In progress (Linux/CI remaining), M4 Sync ADR now 0014, M6 hardening/v1 next. | Owner (2026-12-19 prompt, "go"); M3.8 + URL support + Windows portable packaging implemented/verified by agent; M4/M6 remaining |
 | 2026-12-20 | **v0.12:** Owner requested a desktop PWA build/host exe or script for Windows/Linux and a toggleable desktop "Phone" button starting a local server reachable via Tailscale. Added M3.9 built-in desktop Phone host (ADR 0013: embedded token-protected Axum PWA/API server in Tauri, persistent token file, ports 4173-4182 all interfaces, Tailscale/LAN URL detection, desktop-only Phone pill + accessible dialog with URLs/token/copy/Stop/Close, `release/Tabular/web/` packaging) and standalone `npm run host:pwa` cross-platform build+host script; verified with detected Tailscale IP `http://100.117.108.127:4173/`, 401/200 auth, static index/manifest, real Tauri dialog/stop/port close, standalone script; 67 core + 6 desktop + 14 server + 3 doctests, 125 UI/12 files, JS 95.97 KB gzip/CSS 7.21 KB gzip; refreshed desktop screenshots; clean release portable PID 7372 left running. M4 Sync ADR now 0014; remaining M5 Linux/CI + M6 still pending. | Owner (2026-12-20 prompt); M3.9 implemented/verified by agent; M4/M6 remaining |
 | 2026-12-20 | **v0.13:** Owner asked to continue building and confirm commits are recorded with good history. M4 phase 1 delivered in separate commits: core sync snapshot merge engine (deterministic symmetric LWW union across tasks/notes/routines incl. tombstones, validation, atomic replace, routine-occurrence collision handling) and authenticated `POST /api/v1/sync` (4 MiB route limit, JSON validation, integration tests); ADR 0014 + review + docs/handoff. `npm run check` passes: 125 UI/12 files, 70 core + 6 desktop + 15 server + 3 doctests. M4 remains In progress: phase 2 desktop pairing/settings/network client/auto-sync/offline queue pending owner transport/dependency decision; remaining M5 Linux/CI + M6 pending. | Owner (2026-12-20 "continue build" prompt); M4 phase 1 implemented/verified by agent; M4 phase 2 + M5/M6 remaining |
+| 2026-12-20 | **v0.14:** Owner chose direct Rust `reqwest` in the desktop crate + reuse of server access token for M4 phase 2; completed M4 Sync: desktop sync settings/commands/manual+auto sync/offline/error status/FNV-1a pending fingerprint/live UI refresh, `SYNC_SCHEMA_VERSION = 3` mismatch rejection, desktop-only footer Sync button + accessible dialog (browser hidden), refreshed desktop screenshots. Verified full `npm run check` exit 0 (128 UI/13 files + 70 core + 9 desktop + 15 server + 3 doctests; build 97.38 KB gzip JS/7.36 KB CSS/0.50 KB HTML; release portable 16,448,512 bytes + web/), real release desktop + token-protected server CDP push/pull/note refresh/offline/restore/auto-sync/compact fit/zero console errors; final clean release PID 23564 left running. M4 Done; remaining M5 Linux/CI/versioning + M6 hardening/v1. | Owner (2026-12-20 transport/credential choices); M4 phase 2 implemented/verified by agent; M5 remaining + M6 pending |

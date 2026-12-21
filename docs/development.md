@@ -118,6 +118,10 @@ Server environment variables:
   `com.tabular.desktop`:
   - Windows: `%APPDATA%\com.tabular.desktop\tabular.db`
   - Linux: `~/.local/share/com.tabular.desktop/tabular.db`
+  - Optional desktop sync settings/token live beside it in
+    `sync-settings.json` (local-only, Unix mode 600; not synced; delete/resave
+    in the Sync dialog to rotate a token). Phone host token lives in
+    `phone-host-token.txt`.
 - **Server:** wherever `TABULAR_DB_PATH` points.
 - Neither file is committed (`*.db*` is ignored). Do not put test databases in
   the repository.
@@ -125,11 +129,12 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M4 Sync phase 1 merge engine +
-`/api/v1/sync` on top of M3.9 Phone host + M3.8 exports + unique HTTPS path
-support + portable Windows folder, 2026-12-20): `npm run check` passed — **125
-UI tests** across 12 files, **70 core + 6 desktop + 15 server** unit tests, **3
-doctests**. Additional evidence:
+and update `docs/HANDOFF.md`. Latest full run (M4 Sync complete — phase 2
+desktop reqwest client/settings/Sync UI/schema guard/live refresh on top of
+phase 1 merge engine + `/api/v1/sync`, M3.9 Phone host, M3.8 exports, unique
+HTTPS path support, and portable Windows folder, 2026-12-20): `npm run check`
+passed exit 0 — **128 UI tests** across 13 files, **70 core + 9 desktop + 15
+server** unit tests, **3 doctests**. Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -148,12 +153,13 @@ doctests**. Additional evidence:
   future-date quick-add test, Tasks tab add/toggle/rename/archive + keyboard-tab
   tests, export builder/download/escaping tests, App task/day/year export click
   tests (incl. daily-note flush), demo/HTTP year-export and API base-path tests,
-  and a keyboard-only App flow (updated for footer year-overview + day export
-  tab stops). The axe scan prints a harmless jsdom
-  "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
-  fail the run.
+  SyncControls tests (desktop footer status/dialog/manual sync, inline
+  validation + browser hidden, auto-sync trigger), and a keyboard-only App flow
+  (updated for footer year-overview + day export tab stops). The axe scan
+  prints a harmless jsdom "HTMLCanvasElement getContext not implemented" notice
+  to stderr; it does not fail the run.
 - Tauri `build --debug --no-bundle` / release portable build succeeds with the
-  embedded final UI (hashes `index-IRBrGYZk.css`, `index-CzglABQ_.js`) and real
+  embedded final UI (hashes `index-BlrXCzFo.css`, `index-BFIMXPuJ.js`) and real
   SQLite storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
@@ -214,22 +220,31 @@ doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: **95.97 KB gzip JS / 7.21 KB gzip CSS / 0.50 KB
-  gzip HTML** (raw 314.91 KB / 38.00 KB; budgets in `deepseek.md` §5: 100 KB /
-  20 KB met; JS ~4.0 KB headroom remains — monitor tightly during M4/M6).
-- **M4 Sync phase 1 (ADR 0014, 2026-12-20):** `cargo fmt --all --check`,
-  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test
-  --workspace` and full `npm run check` pass. Core tests cover merge
+- UI production bundle sizes: **97.38 KB gzip JS / 7.36 KB gzip CSS / 0.50 KB
+  gzip HTML** (raw 320.47 KB / 39.04 KB; budgets in `deepseek.md` §5: 100 KB /
+  20 KB met; JS ~2.6 KB headroom remains — monitor tightly during M5/M6).
+- **M4 Sync complete (ADR 0014 phase 1+2, 2026-12-20):** full `npm run check`
+  exit 0; `cargo fmt --all --check`/`clippy`/`test` clean. Core tests cover merge
   symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
-  tombstone propagation into active queries, and atomic rejection of invalid
-  rows/empty active notes. Server test covers `POST /api/v1/sync` auth 401,
-  empty snapshot, task+note merge visible through ordinary reads, newer-wins/
-  older-ignored LWW, >128 KiB snapshot (400 tasks) accepted under the 4 MiB
-  route limit, and blank-title validation 400 while ordinary routes retain the
-  128 KiB limit. No UI/desktop/network dependency changes in phase 1; desktop
-  sync settings/client/auto-sync/offline queue are phase 2 and need the owner's
-  HTTP dependency/capability decision. Phase 1 did not rebuild the portable exe
-  (UI unchanged; running release PID 7372 remains on the M3.9 UI).
+  tombstone propagation into active queries, atomic rejection of invalid
+  rows/empty active notes, and schema-version mismatch rejection. Server test
+  covers `POST /api/v1/sync` auth 401, empty snapshot, task+note merge visible
+  through ordinary reads, newer-wins/older-ignored LWW, >128 KiB snapshot (400
+  tasks) accepted under 4 MiB route limit, blank-title validation 400, schema
+  mismatch 400, and ordinary routes still 413. Desktop tests cover settings
+  validation/persistence/endpoint normalization, fingerprint changes, real local
+  server roundtrip (push/pull, wrong token error, offline outcome, idempotent
+  second sync, auto-skip), plus existing token/URL tests. Real release portable
+  (`Tabular.exe` 16,448,512 bytes + `web/`) CDP + token-protected server check:
+  footer Sync opened accessible dialog (labels Server URL/Access token/Device
+  name, status region, Sync now/Save/Close); manual sync pushed local task and
+  pulled server task + server day note that refreshed live in UI; offline URL
+  showed Offline message with local task still visible; restoring URL synced
+  again; new local task auto-synced to server; compact 844×328 header unchanged
+  (brand gap 27) and footer 746×34 with Sync 65×24 inside; zero console errors.
+  Large/Compact screenshots refreshed with Sync footer button; final clean
+  release PID 23564 left running from empty DB with no sync-settings/token
+  files. Phone PWA remains online-only (no offline phone write queue).
 
 CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
 pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
@@ -239,7 +254,8 @@ will confirm it.
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Tabular/` containing
-  `Tabular.exe`, `web/` PWA assets, `README.txt`, and `Create Desktop Shortcut.cmd`; it also creates
+  `Tabular.exe`, `web/` PWA assets, `README.txt` (now documents optional
+  desktop Sync), and `Create Desktop Shortcut.cmd`; it also creates
   `Desktop\Tabular.lnk` pointing at the folder. Drag the folder into an apps
   folder; if moved, run the included `.cmd` to refresh the shortcut. Data stays
   in `%APPDATA%\com.tabular.desktop\tabular.db`, so moving/updating the folder
