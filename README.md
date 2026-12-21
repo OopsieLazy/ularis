@@ -25,10 +25,14 @@ people with ADHD.
 > (reusable unique-ID QR/NFC day tags linked to days, sync schema v4, scan
 > `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable
 > QR labels, Move dialog for one-off tasks, security audit fixes; ADR 0015 —
-> always-open station helper/NFC write flow/physical hardware tests remain);
-> M5 Windows portable folder `release/Tabular` + embedded `web/` PWA
-> assets + Desktop shortcut helper built (`npm run package:windows`), with
-> Linux/CI packaging still in progress.**
+> remaining physical hardware items are deferred until the owner has funds);
+> **v0.18 release engineering starts M5 packaging cleanup:** single-source
+> version `0.18.0` + `npm run version:check`, changelog, release checklist,
+> Windows portable folder with `SHA256SUMS.txt`, NSIS installer script, Linux
+> `.deb`/AppImage script, and CI tag-release workflow config (Linux/CI runs and
+> clean-profile installer verification still pending). M5 Windows portable
+> folder `release/Tabular` + embedded `web/` PWA assets + Desktop shortcut
+> helper built (`npm run package:windows`).**
 > The desktop app stores tasks, daily notes, and recurring tasks in local
 > SQLite. The self-hosted Rust server exposes the same core through a
 > token-protected `/api/v1` API, serves the shared UI with PWA manifest/service
@@ -47,13 +51,22 @@ people with ADHD.
 > self-contained printable HTML year overview, and host the hosted UI under a
 > unique HTTPS URL path/subdomain on a multi-app Linux server (relative assets,
 > API, PWA manifest/service worker; deploy templates in `deploy/`). **Next:
-> M4.5 phase 2 (always-open station helper, in-app NFC write, physical QR/NFC
-> hardware tests), M5 remaining Linux/CI packaging + versioning, then M6
-> hardening/v1** (M4 Sync Done; one-off task transfer Done).
+> M4.5 recommended physical hardware path (NTAG213/215 NFC NDEF tags + printed
+> QR labels, phone camera/NFC into HTTPS Tailscale PWA, USB 2D QR/NFC
+> keyboard-wedge reader/always-open PC station helper, optional in-app NFC
+> write, physical hardware tests) is deferred until the owner has funds for
+> hardware and will be implemented then. Meanwhile: M5 remaining Linux/CI
+> artifact runs + clean-profile installer verification, then M6 hardening/v1**
+> (M4 Sync Done; one-off task transfer Done; v0.18 release engineering done).
 > Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 done; M4 Sync done
 > (desktop↔server, limits documented); M4.5 In progress (phase 1 + task
-> transfer done); M5 in progress (Windows portable folder done); M6 approved.
-> See [`docs/roadmap.md`](docs/roadmap.md).
+> transfer done; hardware deferred pending owner funds); M5 in progress
+> (Windows portable/NSIS + versioning/release workflow done; Linux/CI runs
+> pending); M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
+>
+> **Name note:** "Tabular" is a working/internal name — public checks found
+> active products using it. See [`docs/name-research.md`](docs/name-research.md)
+> for evidence and rename candidates pending owner decision.
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -375,12 +388,24 @@ npm run server
 # Fast embedded-UI desktop build without installers
 npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
 
+# Version consistency (root package.json + workspaces + Cargo + Tauri + lockfile + CHANGELOG)
+npm run version:check
+
 # Portable Windows release folder + Desktop shortcut (release/Tabular/Tabular.exe)
 npm run package:windows
+# NSIS installer only (target/release/bundle/nsis/Tabular_<version>_x64-setup.exe)
+npm run package:windows:installer
+# Linux .deb + AppImage bundles (Linux host / CI)
+npm run package:linux
 
 # Standalone cross-platform host: builds UI + release server and prints URLs/token
 npm run host:pwa
 ```
+
+Current version: **0.18.0**. Release process, artifact checksums, CI
+workflows, and the pre-release screening checklist live in
+[`docs/release.md`](docs/release.md); user-facing history is in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 Run every check before committing:
 
@@ -411,16 +436,19 @@ databases are never committed.
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync (`sync.rs` reqwest client)/physical tag + local QR (`tags.rs` qrcode) commands, window config, CSP, icons |
 | `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0004 + task/note/routine/day_tag repos + M4 sync snapshot schema v4/merge engine |
 | `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
-| `scripts/`, `deploy/` | Portable Windows packaging script (`npm run package:windows`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
-| `docs/` | Architecture, roadmap, UX, hosting guide, development guide, skills, ADRs, handoff, reviews |
+| `scripts/`, `deploy/` | Portable Windows packaging script with SHA-256 manifest (`npm run package:windows`), version check (`npm run version:check`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
+| `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, skills, ADRs, handoff, reviews |
 | `.opencode/skills/` | Repo-scoped agent skills (indexed in `docs/skills.md`) |
-| `.github/workflows/ci.yml` | CI definition for UI + Rust checks (not yet run on GitHub) |
+| `.github/workflows/` | CI definition (UI + Rust checks + dependency audits) and tag release workflow for Windows/Linux artifacts + checksums (not yet run on GitHub) |
 
 ## Documentation
 
 - [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done); M5 in progress (Windows portable folder done, Linux/CI remaining); M6 hardening/v1 remaining
+- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + versioning/release workflow done, Linux/CI runs + installer clean-profile verification remaining); M6 hardening/v1 remaining
+- [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums, and CI release workflow
+- [`CHANGELOG.md`](CHANGELOG.md) - milestone history and v0.18.0 release notes
+- [`docs/name-research.md`](docs/name-research.md) - public availability check showing "Tabular" is already in use, plus preliminary rename candidates for owner decision
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
@@ -449,6 +477,7 @@ databases are never committed.
 - [`docs/reviews/2026-12-20-desktop-sync-client-review.md`](docs/reviews/2026-12-20-desktop-sync-client-review.md) — senior review of M4 Sync phase 2 desktop reqwest client, Sync UI, schema guard, and live refresh
 - [`docs/reviews/2026-12-20-physical-day-tags-review.md`](docs/reviews/2026-12-20-physical-day-tags-review.md) - senior review of M4.5 physical day tags phase 1 (unique QR/NFC IDs, sync v4, past-day completion, Tags dialog/QR labels, hardware recommendations/limits)
 - [`docs/reviews/2026-12-20-task-transfer-review.md`](docs/reviews/2026-12-20-task-transfer-review.md) - senior review of M4.5 phase 2 one-off task transfer (core/server/desktop/UI Move dialog, routine-occurrence rejection, refresh/e2e evidence, limits)
+- [`docs/reviews/2026-12-20-release-versioning-review.md`](docs/reviews/2026-12-20-release-versioning-review.md) - senior review of v0.18 release engineering (version 0.18.0 single-source check, portable checksums, NSIS/Linux scripts, CI audits/release workflow, M4.5 hardware deferral, name research, limits)
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

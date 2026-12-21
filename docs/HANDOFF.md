@@ -4,18 +4,21 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-20 (v0.17 M4.5 phase 2 one-off task transfer: Move
-arrow + lazy Move task dialog, core/server/desktop/HTTP/demo `transferTask`,
-routine occurrences rejected/hidden; on top of v0.16 header Settings menu, M4.5
-phase 1 + security audit v0.15, and M4 Sync v0.14)
+**Last updated:** 2026-12-20 (v0.18 release engineering: single-source version
+0.18.0 + version check, CHANGELOG, release checklist, portable SHA-256 manifest,
+NSIS installer build, Linux bundle script, CI audits + tag release workflow
+config; M4.5 remaining physical hardware deferred until owner funds; "Tabular"
+name research + candidates recorded, no rename performed)
 **Branch:** `main`
 **Current milestone:** **M4.5 Physical day tags & scan station — In progress
 (phase 1 + one-off task transfer done/verified 2026-12-20, owner-directed, ADR
-0015)** on top of **M4 Sync — Done** (ADR 0014; schemaVersion 4 includes day
-tags), **M3.9 Phone host Done**, M3.8 exports, unique HTTPS path hosting (ADR
-0011), **M5 Windows portable folder/Desktop shortcut + embedded `web/` assets —
-Done; M5 In progress** for Linux/CI/versioning (ADR 0012), M3.7 scheduling,
-M3.6 layout/frame, M3.5 sizing, M3 PWA, M2.5 routines/adaptive heat, M0–M2.
+0015; remaining recommended hardware work deferred until owner funds are
+available)** and **M5 Packaging & installers — In progress (v0.18 release
+engineering started 2026-12-20)** on top of **M4 Sync — Done** (ADR 0014;
+schemaVersion 4 includes day tags), **M3.9 Phone host Done**, M3.8 exports,
+unique HTTPS path hosting (ADR 0011), **Windows portable folder + NSIS
+installer + embedded `web/` assets done (ADR 0012)**, M3.7 scheduling, M3.6
+layout/frame, M3.5 sizing, M3 PWA, M2.5 routines/adaptive heat, M0–M2.
 **Done milestones:** M0 Foundation, M1 Offline daily loop, M2 Notes/day
 detail/a11y, M2.5 Adaptive heat & routine consistency, M3 Hosted web/PWA, M3.5
 Heatmap auto-fit & size toggle, M3.6 Layout persistence & custom desktop widget
@@ -23,23 +26,31 @@ frame, M3.7 Day-specific scheduling & heatmap markers, M3.8 Click-to-export
 notes & printable year overview, M3.9 Built-in desktop Phone host + standalone
 host script, M4 Sync (desktop↔server, schema v4), M4.5 phase 1 physical day
 tags + phase 2 one-off task transfer; M5 Windows portable folder/Phone web
-assets done (Linux/CI remaining). **M4.5 phase 1 + transfer done; station
-helper/NFC write/physical hardware tests remain.**
-**Next milestones:** **M4.5 phase 2 remaining** (always-open PC station
-helper/OS deep-link or focused capture after hardware validation, optional
-in-app NFC write flow, physical QR/NFC/phone hardware playtest), remaining **M5
-Linux `.deb`/AppImage + CI artifact builds/checksums/versioning**, **M6
-hardening & v1** (budgets, backup/import, a11y/security audits, native mobile
-decision, license, tag). Security audit done with fixes; external CI CVE scan
-still recommended M5/M6.
-**Running app:** `release/Tabular/Tabular.exe` (final v0.17 release portable
-folder, M4.5 UI including header **Settings** dropdown for Phone access/Day
+assets/NSIS artifact/versioning/release workflow config done (Linux/CI runs +
+installer clean-profile verification remaining). **M4.5 phase 1 + transfer
+done; recommended hardware deferred pending owner funds.**
+**Next milestones:** **M4.5 hardware on hold until owner funds are available**
+(recommended path approved: NTAG213/215 NFC NDEF tags + printed QR labels;
+phone camera QR/NFC into HTTPS Tailscale PWA; USB 2D QR/NFC keyboard-wedge
+reader/always-open PC station helper; optional in-app NFC write; physical
+hardware tests), remaining **M5** (Linux `.deb`/AppImage build + runtime,
+first GitHub CI/release workflow run, clean-profile Windows install/upgrade/
+uninstall verification, install docs), **M6 hardening & v1** (budgets,
+backup/import, a11y/security audits, native mobile decision, license, public
+name decision, tag). Security audit done with fixes; CI dependency-audit job
+configured (npm production audit passes locally; cargo audit/GitHub runs not
+yet exercised).
+**Running app:** `release/Tabular/Tabular.exe` (final **v0.18** release
+portable folder, version **0.18.0** with Windows FileVersion/ProductVersion
+0.18.0, M4.5 UI including header **Settings** dropdown for Phone access/Day
 tags/Sync/Year overview + dialogs, clean legend-only heatmap footer, one-off
 task Move arrows + Move task dialog, and `web/` PWA assets; embedded hashes
 `index-DvCVP5RG.css` / `index-BklRs4hZ.js` + lazy `MoveTaskDialog-BICGPmbh.js`
-and `TagsDialog-xBFJYuap.js`; **16,772,608 bytes**) launched from clean empty
+and `TagsDialog-xBFJYuap.js`; **16,772,608 bytes**; SHA-256
+`914b4ca430957caeca9bb634da27afb4e212412b9275c3999710cf13e819de8f`; portable
+`SHA256SUMS.txt` lists 14 files, all 14 verified) launched from clean empty
 schema-v4 local DB at 1164 × 444 Large + panel open and left running for
-playtest (**PID 33400**; don't kill blindly in a later session). Desktop shortcut
+playtest (**PID 33560**; don't kill blindly in a later session). Desktop shortcut
 `%USERPROFILE%\Desktop\Tabular.lnk` points at the folder; another copy is
 `Create Desktop Shortcut.cmd` inside `release/Tabular/` for after moving the
 folder. Local DB path: `%APPDATA%\com.tabular.desktop\tabular.db` (schema v4
@@ -48,25 +59,36 @@ WebView2 localStorage (`tabular.layout`), tag URL base in `tabular.tagBaseUrl`
 (cleared for clean launch); optional desktop sync settings/token live in
 `%APPDATA%\com.tabular.desktop\sync-settings.json` (absent for clean launch;
 Unix mode 600; not synced); Phone host token absent for clean launch; day tags
-live in DB `day_tags` (schema v4) and sync. `release/` is git-ignored.
-**Blocking questions for owner:** none for M4.5 phase 1/transfer. Phase 2
-hardware items need owner hardware choice/validation (recommended: NTAG213/215
-NFC NDEF + printed labels; phone camera QR/NFC into HTTPS Tailscale PWA; PC USB
-2D QR/NFC keyboard-wedge reader emitting URL+Enter; then always-open station
-helper). Owner playtest sign-off requested on header Settings menu (Phone
-access/Day tags/Sync/Year overview), Tags dialog/QR sheet/scan flow, Move arrow/
-Move task dialog for one-off tasks (routine occurrences stay on schedule),
-portable folder (`Tabular.exe` + `web/` kept together), and `npm run host:pwa`.
-Actual Linux server DNS/TLS deploy remains remote ops using `deploy/` +
-`docs/hosting.md`; no physical QR/NFC/phone hardware test, no always-open
-station helper, no second-device remote sync test. Known limits: initial JS
-headroom only ~0.5 KB gzip (99.50/100 KB; lazy MoveTaskDialog 1.02 KB +
-TagsDialog 3.10 KB); LWW clock skew, token reuse/no per-device revocation,
-4 MiB cap, unbounded tombstones, phone PWA online-only; Move dialog destinations
-limited to today/future (routine occurrences rejected/hidden; core/server
-accept any valid date); security residuals in
+live in DB `day_tags` (schema v4) and sync. `release/` is git-ignored. NSIS
+installer built at `target/release/bundle/nsis/Tabular_0.18.0_x64-setup.exe`
+(4,599,566 bytes, SHA-256
+`45736a06abb07e415137c2802fc75b4e496ae6a9d4846998cb2574bd3293b479`, unsigned;
+install/upgrade/uninstall not yet verified).
+**Blocking questions for owner:** (1) **Public name** — "Tabular" is in active
+use by several products/stores/registries; see `docs/name-research.md` for
+evidence and preliminary-checked candidates **Fernwins / Plotfern / Yeargrove /
+Tallyear** (no rename performed; owner decision needed before public release,
+domain purchases, or store listings; changing the Tauri identifier later needs
+a data migration or keeping identifier). (2) **M4.5 hardware** — purchase funds
+and timing for the approved recommended NFC/QR tag + scanner station setup;
+implementation resumes then. (3) **M5/M6** — owner git remote so GitHub CI/
+release workflows can run; SPDX license (MIT recommended); clean-profile
+installer/Linux verification sign-off. Owner playtest sign-off requested on
+header Settings menu (Phone access/Day tags/Sync/Year overview), Tags dialog/QR
+sheet/scan flow, Move arrow/Move task dialog for one-off tasks (routine
+occurrences stay on schedule), portable folder (`Tabular.exe` + `web/` kept
+together), and `npm run host:pwa`. Actual Linux server DNS/TLS deploy remains
+remote ops using `deploy/` + `docs/hosting.md`; no physical QR/NFC/phone
+hardware test, no always-open station helper, no second-device remote sync
+test. Known limits: initial JS headroom only ~0.5 KB gzip (99.50/100 KB; lazy
+MoveTaskDialog 1.02 KB + TagsDialog 3.10 KB); LWW clock skew, token reuse/no
+per-device revocation, 4 MiB cap, unbounded tombstones, phone PWA online-only;
+Move dialog destinations limited to today/future (routine occurrences rejected/
+hidden; core/server accept any valid date); Linux `.deb`/AppImage + GitHub
+Actions + cargo audit + clean-profile installer install/upgrade/uninstall not
+yet verified; security residuals in
 `docs/reviews/2026-12-20-security-audit.md` (global rate limit, shared token,
-plain HTTP option, no external CVE scan yet).
+plain HTTP option; external CI dependency scans now configured but not yet run).
 
 ---
 
@@ -118,6 +140,9 @@ plain HTTP option, no external CVE scan yet).
 | `9a405c0` | `feat(core): add one-off task transfer between days with server route` (M4.5 phase 2): `Database::transfer_task` preserves title/notes/completion/created, bumps `updated_at`, same-date no-op, rejects routine occurrences validation, heatmap summaries follow new date, NotFound unknown; core test; authenticated `POST /api/v1/tasks/{id}/transfer {taskDate}` route + integration test (old/new day lists, routine 400, bad date 400) |
 | `8069eee` | `feat(ui): add Move task dialog and row arrows for one-off tasks` (M4.5 phase 2): desktop `transfer_task` command + shared backend `transferTask` (Tauri/HTTP/demo); compact Move arrow on one-off Today/past rows (hidden for routine/future read-only); lazy `MoveTaskDialog` (date min today, defaults, inline errors, busy, Move task/Close); App refresh of today/past lists + heatmap; App move test; styles; portable README; release rebuilt/re-verified |
 | v0.17 transfer docs commit | ADR 0015 status/task-transfer amendment + review `docs/reviews/2026-12-20-task-transfer-review.md` + roadmap v0.17/approval log/status/M4.5 remaining + README/ARCHITECTURE/UX/development/HANDOFF/verify-tabular skill; final clean release PID 33400 left running from empty schema-v4 DB | **M4.5 phase 1 + one-off transfer done; remaining station helper/NFC write/physical hardware tests + M5/M6 pending** |
+| `0553784` | `chore(release): align version 0.18.0 and add version check, checksums, and installer/Linux scripts` (v0.18 M5): root single-source version 0.18.0 across npm workspaces/package-lock/Cargo workspace/Cargo.lock/Tauri config, `scripts/check-version.mjs` (`npm run version:check` first in `npm run check`, checks member `version.workspace = true`), `CHANGELOG.md`, portable script version/README/integrity + `release/Tabular/SHA256SUMS.txt`, `package:windows:installer` (NSIS) and `package:linux` (`.deb`/AppImage) scripts; clean rebuild verified PID 33560 |
+| `c9916da` | `ci: add dependency audits, version check, and tag release workflow for Windows/Linux artifacts` (v0.18): `ci.yml` version step + `security` job (npm production audit + `cargo install cargo-audit --locked` + `cargo audit`); new `release.yml` tag/manual workflow (tag vs manifest check, full `npm run check`, Windows portable zip/NSIS + checksums, Linux `.deb`/AppImage + checksums as workflow artifacts; read-only permissions); YAML parsed, **not yet run on GitHub** |
+| v0.18 release docs commit | M4.5 hardware deferral (roadmap/ADR 0015/README/HANDOFF/skill), `docs/name-research.md` (Tabular taken; Fernwins/Plotfern/Yeargrove/Tallyear checked) + review `docs/reviews/2026-12-20-release-versioning-review.md` + `docs/release.md` + roadmap v0.18/approval log/status + ARCHITECTURE/UX/development/hosting/README/verify-tabular skill/HANDOFF; final clean v0.18 release PID 33560 left running | **v0.18 release engineering done; M4.5 hardware deferred pending owner funds; M5 Linux/CI runs + installer clean-profile verification + name/license decisions remain; M6 pending** |
 | v0.11 implementation + docs commits | M3.8 exports (`features/export` builders/download, App task/day/year controls, core YearExport + `get_year_export`, desktop command, HTTP `GET /api/v1/export?year=`, demo/HTTP parity, 125 UI tests/12 files + 67 core + 6 desktop + 14 server + 3 doctests; actual Tauri download verified), unique `/tabular/` path support (Vite relative base, relative index/manifest/SW scope, `apiBaseForBaseUri`, `deploy/` templates, path-proxy runtime verified), `npm run package:windows` portable `release/Tabular` + README + shortcut `.cmd` + Desktop `Tabular.lnk` (release build/exe verified, final clean PID 7372), ADR 0010 updated + 0011/0012 + review + roadmap v0.11/M3.8 Done/M5 In progress + docs/skill/handoff + refreshed screenshots | **M3.8 Done; M5 In progress (Windows portable done); M4 Sync + M6 remaining (ADR 0014)** |
 
 ### `tabular-core` (Rust) - working (74 unit tests + 3 doctests)
@@ -556,7 +581,7 @@ plain HTTP option, no external CVE scan yet).
   rule. Indexed in `docs/skills.md` (row description unchanged).
 - CI workflow still defined only; **not run on GitHub**.
 
-## 2. Verification results (v0.17 one-off task transfer + M4.5 phase 1 + security audit + v0.16 Settings menu, 2026-12-20)
+## 2. Verification results (v0.18 release engineering + v0.17 task transfer + M4.5 phase 1 + security audit + v0.16 Settings menu, 2026-12-20)
 
 Environment: Windows 11, Node 20.20.2, npm 10.8.2, Rust 1.100.1, MSVC Build Tools
 2022, WebView2 present, headless Edge via CDP. Local system date is 2026-12-19;
@@ -572,8 +597,9 @@ dates. Schema version is 4.
 | `cargo fmt --all --check` | Pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
 | `cargo test --workspace` | Pass: **74 core + 12 desktop + 17 server** unit tests, **3 core doctests** (v0.17 core task transfer test; desktop tag/QR + redirect rejection + sync tests = 12; server task-transfer route + day-tag route flow = 17; includes schema v4/CSP assertions) |
-| `npm run check` | Passed end-to-end after final v0.17 transfer code (UI → Rust: **133 UI tests/14 files**, **74 core + 12 desktop + 17 server + 3 doctests**, lint/typecheck/fmt/clippy clean; captured exit 0 via `cmd /c "npm run check"`). PowerShell pipelines can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check > log 2>&1"` if in doubt |
-| Tauri release portable build | `npm run package:windows` exit 0; embedded hashes `index-DvCVP5RG.css`, `index-BklRs4hZ.js` + lazy `MoveTaskDialog-BICGPmbh.js` and `TagsDialog-xBFJYuap.js`; `release/Tabular/Tabular.exe` **16,772,608 bytes** + `web/` PWA assets + README.txt (documents moving tasks, header Settings menu, Phone access/Sync/Day tags/hardware) + Create Desktop Shortcut.cmd; Desktop `Tabular.lnk` target verified; frameless config + five capability permissions validated, no new JS/network plugin permissions (Rust reqwest + local qrcode only) |
+| `npm run check` | Passed end-to-end after v0.18 release engineering (starts with `npm run version:check`, then UI → Rust: **133 UI tests/14 files**, **74 core + 12 desktop + 17 server + 3 doctests**, lint/typecheck/fmt/clippy clean; captured exit 0 via `cmd /c "npm run check"`). PowerShell pipelines can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check > log 2>&1"` if in doubt |
+| Tauri release portable build | `npm run package:windows` exit 0; embedded hashes `index-DvCVP5RG.css`, `index-BklRs4hZ.js` + lazy `MoveTaskDialog-BICGPmbh.js` and `TagsDialog-xBFJYuap.js`; `release/Tabular/Tabular.exe` **16,772,608 bytes**, Windows FileVersion/ProductVersion **0.18.0**, SHA-256 `914b4ca430957caeca9bb634da27afb4e212412b9275c3999710cf13e819de8f` + `web/` PWA assets + README.txt (Version 0.18.0; Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware) + `SHA256SUMS.txt` (14 files, all 14 recomputed/verified; excludes itself) + Create Desktop Shortcut.cmd; Desktop `Tabular.lnk` target verified; frameless config + five capability permissions validated, no new JS/network plugin permissions (Rust reqwest + local qrcode only) |
+| v0.18 release tooling check | `npm run version:check` reports 0.18.0 matches workspace manifests/Cargo/Tauri/package-lock/CHANGELOG and member Cargo inherits `version.workspace = true`; `node --check` passes for check-version + package scripts; portable checksum verifier recomputed all 14 SHA256SUMS lines ok; `npm run package:windows:installer` exit 0 producing `target/release/bundle/nsis/Tabular_0.18.0_x64-setup.exe` **4,599,566 bytes** SHA-256 `45736a06abb07e415137c2802fc75b4e496ae6a9d4846998cb2574bd3293b479` (unsigned; install/upgrade/uninstall NOT performed); `npm audit --omit=dev --audit-level=high` reports 0 vulnerabilities; `.github/workflows/ci.yml` + `release.yml` parse with Python `yaml.safe_load`; **CI/release workflows not run on GitHub, Linux `.deb`/AppImage not built, `cargo audit` not run locally**. Portable README describes deferred hardware path + integrity commands. Clean launch from empty schema-v4 DB PID 33560 (61,440 bytes, no sync-settings/phone token/tag base). |
 | M3.8 export/declarative check | Core `YearExport`/`get_year_export` tests + HTTP `/api/v1/export?year=2026` test (tasks+notes, no-store, invalid year 400); 125 UI tests incl. builders escaping/filenames/download, App task/day/year export clicks incl. note flush; real release Tauri CDP verified export buttons/footer fit Large 1164×444 (footer 754×34, year button x705..803, day export 26×26, 2 task exports, panel fits) and Compact 844×328, Tasks tab intact, zero console errors; actual Tauri task export download produced correct Markdown `tabular-task-2026-12-19-Exercise.md` (test file removed). |
 | Unique HTTPS path support | Vite production output relative `./assets` + relative manifest/favicon/icons, manifest `start_url/scope` `./`, scope-relative SW `tabular-shell-v2`, `apiBaseForBaseUri` tested; real prefix-stripping proxy at `http://127.0.0.1:4180/tabular/` + headless Edge: gate/app loaded, API worked, SW scope/controller `/tabular/`, offline cached shell shown, zero console errors; root hosted m3-visual green; `deploy/` Caddy/nginx templates + hosting docs. |
 | Live Tauri/WebView2 runtime via remote debugging CDP | Launched debug exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` on seeded schema-v3 DB, connected to `http://tauri.localhost/`: Overview Large 1164 × 444, app 1140 × 420 at (12,12), main 1104 × 340; header 1104 × 36, brand x30..128 ("Tabular" only no `<p>`, mark/title center delta 0 px), actions x558..1134 width 576 (`headerFits=true`, `controlsInActions=true`, dragRegion deep, no titlebar/notches/mask, radius 22, 8 handles). M3.7 UI: panel 300 × 340 fits (`panelFits=true`), quick-add 61 px, `Day` date input 112 × 23 px labelled "Task date" value 2026-12-19, task region 153 px, note bottom 403 ≤ panel bottom 414; today cell `data-schedule="done"` with aria "… 2 tasks completed; 2 scheduled recurring tasks, all completed (today)"; footer schedule legend present, Routine badge, no overflow. Tasks tab: heading "Recurring tasks", 2 cards `Daily · 83%…`/`Daily · 69%…`, 7 weekday buttons all pressed, add x647..1117 width 470 + heading x47..350 fit toolbar x47..1117 (`addFits=true`), no overflow. Compact 844 × 328, card 820 × 304, main 784 × 224, docWidth 844, today marker still done; back Large + clear/close exits; zero console errors. Earlier M3.6 checks (maximize 1920×1040/restore, header-brand double-click, minimize `IsIconic`, persisted Compact relaunch) remain valid on same code paths. |
@@ -587,8 +613,8 @@ dates. Schema version is 4.
 | Security audit check | Server header test asserts CSP `object-src 'none'`, COOP/CORP same-origin; desktop `sync_rejects_redirects_without_following_them` passes; private-file creation perms used for Phone token + sync settings; HSTS in deploy templates; CSPRNG doc sample; audit review `docs/reviews/2026-12-20-security-audit.md` records fixed + residual findings (global rate limit, shared token, plain HTTP option, no external CVE scan yet). |
 | v0.16 Settings menu check | `npm run check` exit 0 after UI refactor: 132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; lint/tsc/fmt/clippy clean. Real release portable (`16,742,912 bytes`, hashes `index-MUpsmxSz.css`/`index-Bsg7N9-G.js`/lazy `TagsDialog-RreKoaWS.js`): header Settings 85×34, Large headerFits true (brand gap 337), footer 754×27 with 0 buttons and text `Today… Less More Scheduled`; menu role=menu/label Settings, 232×153 rect inside viewport (x804..1036, y69..222), items Phone access (Off, focused first), Day tags QR/NFC, Sync settings: Sync status Sync, Download year overview HTML · print to PDF; keyboard ArrowDown focuses Day tags, Escape closes and focuses Settings; opened Tags dialog, Sync dialog, and Phone access dialog (start/stop) from menu; Compact 844×328 Settings 85×34, headerFits true, brand gap 17, footer 746×27 0 buttons, headerOverflow false, docWidth 844; zero console errors. Large/Compact screenshots refreshed (Settings header, clean footer); final clean release PID 34448 left running from empty schema-v4 DB (61,440 bytes, no sync-settings/phone token). |
 | v0.17 task transfer check | `npm run check` exit 0 after transfer code: **133 UI/14 files + 74 core + 12 desktop + 17 server + 3 doctests**, lint/tsc/fmt/clippy clean. Core test moves a completed one-off task preserving notes/completion, same-date no-op, old date empty/new date one, heatmap summary follows new date, routine occurrence rejected validation, unknown UUID NotFound. Server integration test moves one-off via `POST /api/v1/tasks/{id}/transfer {taskDate}`, old/new day lists, routine occurrence 400 validation, bad date 400 validation. UI App test opens a past day, clicks `Move "Move me" to another day`, sees `Move task` dialog default date today, submits, dialog closes, backend lists show task on today and not past, panel removes it. Real release portable (`16,772,608 bytes`, hashes `index-DvCVP5RG.css`/`index-BklRs4hZ.js`/lazy `MoveTaskDialog-BICGPmbh.js`/`TagsDialog-xBFJYuap.js`) CDP + seeded DB: opened Dec 8 2026 past day, only one-off "Transfer check" row had Move arrow (routine Exercise row none), dialog title `Move task`/default date 2026-12-20/copy, moved to Today, past list refreshed without task, Today showed open task row with Move arrow; zero console errors. Final clean schema-v4 release PID 33400 left running from empty 61,440-byte DB with no sync-settings/phone token/tag base. |
-| Owner playtest launch | Seeded screenshot DB deleted; final v0.17 release portable `release/Tabular/Tabular.exe` launched from clean empty schema-v4 local DB at 1164 × 444 Large/panel-open (**PID 33400**; 61,440-byte empty schema v4 DB, sync-settings/phone token absent, localStorage layout/tag base cleared) and **left running** (no demo badge; window title Tabular); Desktop `Tabular.lnk` points to it. |
-| CI on GitHub | **Not run** |
+| Owner playtest launch | Seeded screenshot DB deleted; final **v0.18** release portable `release/Tabular/Tabular.exe` launched from clean empty schema-v4 local DB at 1164 × 444 Large/panel-open (**PID 33560**; 61,440-byte empty schema v4 DB, sync-settings/phone token absent, localStorage layout/tag base cleared) and **left running** (no demo badge; window title Tabular); Desktop `Tabular.lnk` points to it. |
+| CI on GitHub | **Not run** (ci.yml has ui/rust/security; release.yml for `v*` tags/manual; both YAML parsed locally only) |
 
 **Not verified / known gaps**
 
@@ -641,17 +667,20 @@ dates. Schema version is 4.
   7 weekly–31 monthly tags reusable; QR labels/NFC NDEF use same URL; NFC
   writing not in-app yet (use NFC Tools/Web NFC); no physical QR/NFC/phone
   hardware test or remote tag tap (release CDP verified dialog create/assign,
-  actual QR download, scan URL opens past day, completion + heatmap); always-open
-  PC station helper/OS deep-link/auto-start is phase 2 after hardware choice
-  (current scan field in Tags dialog works with keyboard-wedge reader); no
-  in-app NFC writer; **one-off task transfer done v0.17** (Move arrow + lazy
-  Move dialog, destination today/future in UI; core/server accept any valid
-  date; routine occurrences rejected/hidden and routine schedule editing/moving
-  remains out of scope; moving completed task keeps completion timestamp while
-  changing heatmap day); past-day completion updates that date's history with
-  current UTC completion time; future dates stay read-only; multiple tags may
-  map same date; deleting tag is soft; printed label day text is print-time;
-  initial JS headroom ~0.5 KB.
+  actual QR download, scan URL opens past day, completion + heatmap);
+  **remaining physical hardware work deferred until owner funds are available
+  (owner decision 2026-12-20, recommended path approved):** always-open PC
+  station helper/OS deep-link/auto-start + keyboard-wedge reader validation
+  (current scan field in Tags dialog works with keyboard-wedge reader), optional
+  in-app NFC writer (Web NFC/NFC Tools), physical QR/NFC/phone hardware tests;
+  **one-off task transfer done v0.17** (Move arrow + lazy Move dialog,
+  destination today/future in UI; core/server accept any valid date; routine
+  occurrences rejected/hidden and routine schedule editing/moving remains out of
+  scope; moving completed task keeps completion timestamp while changing
+  heatmap day); past-day completion updates that date's history with current UTC
+  completion time; future dates stay read-only; multiple tags may map same date;
+  deleting tag is soft; printed label day text is print-time; initial JS headroom
+  ~0.5 KB.
 - **M4 Sync limits (accepted/documented):** full-snapshot LWW merge uses device
   timestamps (significant clock skew can let an older edit win; deterministic
   tiebreak only on equal timestamps, no manual conflict merge UI); tombstones
@@ -666,16 +695,28 @@ dates. Schema version is 4.
   + local token-protected server verified; core/server tests simulate devices);
   no certificate pinning. Desktop sync refresh does not clobber dirty note
   drafts; day-detail note shows read-only view and refreshes when clean.
+- **v0.18 release gaps (explicit):** Windows NSIS installer
+  `Tabular_0.18.0_x64-setup.exe` was built locally but **clean-profile install/
+  upgrade/uninstall was not executed** (unsigned; code signing out of scope);
+  Linux `.deb`/AppImage was not built locally (script + workflow configured,
+  runtime/dependency validation pending); `.github/workflows/ci.yml` +
+  `release.yml` parse as YAML but **have not run on GitHub**; `cargo audit` was
+  not run locally (npm production audit: 0 vulnerabilities); release workflow
+  uploads workflow artifacts + checksums only (no GitHub Release publish or
+  signing). Owner public-name decision pending (`docs/name-research.md`; keep
+  `com.tabular.desktop` identifier + data-migration consideration if renamed);
+  SPDX license/LICENSE still pending.
 - **Previous gaps still open:** physical phone install-to-home-screen/real-device
   touch/PWA test; HTTPS reverse-proxy deployment on a real Linux host; Linux
   desktop/server runtime; CI on GitHub; native screen-reader session;
   `npm run dev:desktop` hot-reload flow; cold/warm startup + idle desktop memory
   + server RSS budgets (M6); password-manager/autofill behavior of token input;
-  remaining M4.5 phase 2 hardware items (always-open station helper, in-app
-  NFC write flow, physical QR/NFC/phone hardware tests; one-off task transfer
-  done v0.17), M5 Linux/CI/versioning, M6 hardening/v1, and external CVE/
-  dependency audit in CI (security audit done manually; residual risks listed
-  in `docs/reviews/2026-12-20-security-audit.md`).
+  remaining M4.5 physical hardware items deferred until owner funds (always-open
+  station helper, in-app NFC write flow, physical QR/NFC/phone hardware tests;
+  one-off task transfer done v0.17), remaining M5 Linux/CI runs + installer
+  clean-profile verification + install guides, M6 hardening/v1, and auditing
+  CI dependency-scan results once workflows run (security audit done manually;
+  residual risks listed in `docs/reviews/2026-12-20-security-audit.md`).
 - **Accepted M3.5 trade-offs remain:** Large square-cell auto-fit fills card
   width only (vertical whitespace remains at 420 px content height); phones
   below fitted minimum keep 10 px cells + internal horizontal scroll so
@@ -686,18 +727,23 @@ dates. Schema version is 4.
 
 ```bash
 npm install
-npm run check
-npm run dev:desktop                 # Tauri dev window (not yet smoke-tested)
-npm run dev:ui                      # Vite dev: badged in-memory demo (?demo=1 explicit)
+npm run check                          # version check + UI + Rust checks
+npm run version:check                  # single-source version consistency
+npm run package:windows                # release/Tabular + SHA256SUMS.txt
+npm run package:windows:installer      # NSIS installer artifact (unsigned)
+npm run dev:desktop                    # Tauri dev window (not yet smoke-tested)
+npm run dev:ui                         # Vite dev: badged in-memory demo (?demo=1 explicit)
 npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
-npm run build:ui && npm run server  # http://127.0.0.1:4173 (health + UI + /api/v1)
+npm run build:ui && npm run server     # http://127.0.0.1:4173 (health + UI + /api/v1)
 # token/LAN/phone hosting: read docs/hosting.md first
+# release process/checklist: read docs/release.md + CHANGELOG.md
 ```
 
 Read in order: `deepseek.md` → `docs/roadmap.md` → `docs/ARCHITECTURE.md` →
-this file → relevant ADR/review (`0004`–`0010` and M3/M3.5/M3.6/M3.7 reviews) →
-`docs/hosting.md` if touching server/PWA. Use the `verify-tabular` skill before
-finishing code changes.
+this file → relevant ADR/review (`0004`–`0015` and M3–M4.5 reviews) →
+`docs/hosting.md` if touching server/PWA, `docs/release.md` for
+packaging/versioning/CI, `docs/name-research.md` before any public naming/domain
+work. Use the `verify-tabular` skill before finishing code changes.
 
 ## 4. Owner decisions (status)
 
@@ -728,8 +774,22 @@ finishing code changes.
    including Phone; desktop Phone access/Day tags/Sync/Year overview; browser/
    PWA Year overview only) with keyboard/outside-click/focus handling; footer
    restored to Today stat + plain legends; compact fits (Settings 85×34, brand
-   gap 17, footer 746×27). Remaining: M4.5 phase 2 hardware items, M5 Linux/CI/
-   versioning, M6 hardening/v1.
+   gap 17, footer 746×27).
+   **Owner-directed v0.18 (2026-12-20 prompt):** deferred remaining M4.5
+   physical hardware work in the roadmap until funds are available and
+   confirmed the recommended physical scanner/NFC path (NTAG213/215 NFC NDEF
+   tags + printed QR labels, phone camera/NFC into HTTPS Tailscale PWA, USB 2D
+   QR/NFC keyboard-wedge reader/always-open PC station helper, optional in-app
+   NFC write, physical hardware tests) will be implemented then. Asked to verify
+   the "Tabular" name and recommend fitting alternatives: `docs/name-research.md`
+   records public evidence that "Tabular" is used by active products/stores/
+   registries and preliminary-checked candidates **Fernwins / Plotfern /
+   Yeargrove / Tallyear** (plus Heatfern caveat), pending owner decision; no
+   rename performed. Agent continued M5 release engineering: version 0.18.0
+   single-source check, CHANGELOG, release checklist, portable SHA-256 manifest,
+   NSIS installer build, Linux bundle script, CI dependency-audit job + tag
+   release workflow config. Remaining: M5 Linux/CI runs + installer clean-profile
+   verification, M6 hardening/v1, owner name/license/remote decisions.
 2. **Owner-directed M2.5 (2026-12-18 prompt):** adaptive GitHub-like heat
    colour scaling + Tasks tab with per-task consistency heatmaps — requested
    directly ("Go"), implemented and verified (ADR 0004; roadmap v0.5 approval
@@ -800,67 +860,87 @@ finishing code changes.
    honored (`9495760` then `4b356d7`, baseline `4a4ed76`).
 10. **Git remote:** none configured; owner adds when ready to push.
 
-## 5. Next step — M4.5 phase 2 (hardware/station) + remaining M5/M6
+## 5. Next step — M4.5 hardware on hold (owner funds) + remaining M5/M6
 
-**Current state:** M4 Sync + M4.5 phase 1 + v0.16 header Settings menu + v0.17
-one-off task transfer are complete and committed on `main` (schema v4). M4:
-desktop reqwest client/settings/Sync dialog/auto-sync/offline status/live
-refresh. M4.5 phase 1: `day_tags` schema v4/sync, authenticated day-tag routes
-+ desktop tag/QR commands, `?tag=` deep links after auth, past-day completion
-toggles + heatmap/routine refresh, lazy desktop Settings → Day tags dialog/
-printable QR SVG sheet, recommended QR/NFC NTAG NDEF/phone camera +
-keyboard-wedge PC workflow. v0.16: header **Settings** dropdown holds desktop
-Phone access/Day tags/Sync/Year overview (browser/PWA only Year overview),
-keyboard/outside-click/focus handling, footer restored to Today stat + plain
-legends. v0.17: one-off task transfer — Move arrow on one-off Today/past rows
-opens lazy **Move task** dialog (date input min today, default today for past/
-tomorrow for today/today for future, inline validation/errors, busy guard),
-core `Database::transfer_task` + authenticated `POST /api/v1/tasks/{id}/transfer`
-+ desktop/HTTP/demo `transferTask`, preserves title/notes/completion/created
-and bumps `updated_at`, same-date no-op, rejects routine occurrences with
-validation (hidden in UI), refreshes Today/past lists + heatmap summaries.
-Security audit completed with fixes (sync rejects redirects, CSP
-`object-src 'none'` + COOP/CORP, Tauri CSP hardening, HSTS templates,
-private-file perms, CSPRNG token doc); residual risks in
-`docs/reviews/2026-12-20-security-audit.md`. `npm run check` exit 0: **133 UI/14
-files + 74 core + 12 desktop + 17 server + 3 doctests**; build initial **99.50
-KB gzip JS** (`index-BklRs4hZ.js`) + lazy **MoveTaskDialog 1.02 KB**
+**Current state:** v0.18 release engineering + M4 Sync + M4.5 phase 1 + v0.16
+header Settings menu + v0.17 one-off task transfer are complete and committed
+on `main` (schema v4, package version **0.18.0**). M4: desktop reqwest client/
+settings/Sync dialog/auto-sync/offline status/live refresh. M4.5 phase 1:
+`day_tags` schema v4/sync, authenticated day-tag routes + desktop tag/QR
+commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/
+routine refresh, lazy desktop Settings → Day tags dialog/printable QR SVG sheet,
+recommended QR/NFC NTAG NDEF/phone camera + keyboard-wedge PC workflow
+(hardware remainder deferred until owner funds). v0.16: header **Settings**
+dropdown holds desktop Phone access/Day tags/Sync/Year overview (browser/PWA
+only Year overview), keyboard/outside-click/focus handling, footer restored to
+Today stat + plain legends. v0.17: one-off task transfer — Move arrow on one-off
+Today/past rows opens lazy **Move task** dialog (date input min today, default
+today for past/tomorrow for today/today for future, inline validation/errors,
+busy guard), core `Database::transfer_task` + authenticated `POST
+/api/v1/tasks/{id}/transfer` + desktop/HTTP/demo `transferTask`, preserves
+title/notes/completion/created and bumps `updated_at`, same-date no-op, rejects
+routine occurrences with validation (hidden in UI), refreshes Today/past lists +
+heatmap summaries. v0.18: root package version 0.18.0 aligned across npm
+workspaces/Cargo/Tauri/package-lock + `CHANGELOG.md` and enforced by
+`scripts/check-version.mjs` (`npm run version:check`, first in `npm run check`);
+`docs/release.md` checklist; portable README version/integrity/deferred-hardware
+text + `release/Tabular/SHA256SUMS.txt` (14 files verified); NSIS installer
+script built `Tabular_0.18.0_x64-setup.exe` 4,599,566 bytes; Linux `.deb`/
+AppImage script; CI `security` job (npm prod audit 0 vulns locally + RustSec
+cargo audit) and tag release workflow uploading Windows/Linux artifacts +
+checksums (YAML parsed, not yet run on GitHub). Security audit completed with
+fixes (sync rejects redirects, CSP `object-src 'none'` + COOP/CORP, Tauri CSP
+hardening, HSTS templates, private-file perms, CSPRNG token doc); residual risks
+in `docs/reviews/2026-12-20-security-audit.md`. `npm run check` exit 0: **133
+UI/14 files + 74 core + 12 desktop + 17 server + 3 doctests**; build initial
+**99.50 KB gzip JS** (`index-BklRs4hZ.js`) + lazy **MoveTaskDialog 1.02 KB**
 (`MoveTaskDialog-BICGPmbh.js`) + **TagsDialog 3.10 KB** (`TagsDialog-xBFJYuap.js`)
 / **7.52 KB** CSS (`index-DvCVP5RG.css`) / 0.50 KB HTML; release portable
-`release/Tabular/Tabular.exe` 16,772,608 bytes + `web/`; final clean release PID
-33400 running from empty schema-v4 DB (61,440 bytes).
-**Remaining work:** M4.5 phase 2 hardware items (always-open station helper,
-in-app NFC write flow, physical QR/NFC/phone hardware tests), M5 Linux `.deb`/
-AppImage + CI artifacts/checksums/versioning, M6 hardening/v1; owner Linux DNS/
-TLS deploy (remote ops), hardware/phone playtest, visual sign-off, external CVE
-scan in CI. Initial JS headroom is only ~0.5 KB gzip (99.50/100 KB) — keep UI
-split/lean or ask owner before raising budget.
+`release/Tabular/Tabular.exe` 16,772,608 bytes + `web/` + `SHA256SUMS.txt`;
+final clean release PID **33560** running from empty schema-v4 DB (61,440
+bytes). Name check memo `docs/name-research.md` records "Tabular" in active use
+by multiple products/stores/registries and candidates **Fernwins / Plotfern /
+Yeargrove / Tallyear** pending owner decision.
+**Remaining work:** M4.5 physical hardware remainder is **deferred until owner
+funds are available** (recommended NTAG213/215 NFC + printed QR labels, phone
+camera/NFC, USB 2D QR/NFC keyboard-wedge station helper/OS deep-link, optional
+in-app NFC write, physical hardware tests); M5 remaining: Linux `.deb`/AppImage
+build + runtime + dependency listing, first GitHub CI/release workflow run
+(after owner adds remote), clean-profile Windows NSIS install/upgrade/uninstall
+verification, end-user install/build docs; M6 hardening/v1; owner decisions:
+public name + SPDX license + Linux DNS/TLS deploy (remote ops) + phone/hardware
+playtest/visual sign-off. Initial JS headroom is only ~0.5 KB gzip (99.50/100
+KB) — keep UI split/lean or ask owner before raising budget.
 
 **Next step options (owner direction):**
-1. **M4.5 phase 2 hardware remainder (recommended next after owner chooses
-   hardware):** validate recommended NTAG213/215 QR/NFC + USB 2D QR/NFC
-   keyboard-wedge reader; build always-open Windows station helper/OS deep-link/
-   focus capture without risky global hooks; optional in-app NFC write flow;
-   physical QR/NFC/phone playtest. One-off task transfer is already done
-   (v0.17); phase 1 works with phone camera QR/NFC NDEF URL and PC keyboard-wedge
-   reader typed into Tags dialog scan field.
-2. **M5 remaining:** Linux `.deb`/AppImage (CI or documented Linux env), list
-   runtime deps, verify Linux desktop/server runtime + frameless transparency/
-   resize (revert frame `4b356d7`+`b35e7b6` if needed keeping layout `9495760`);
-   single source version/changelog/release checklist; CI tag artifacts for
-   Windows/Linux + checksums + full checks; CI security/dependency scan.
+1. **M4.5 hardware remainder — on hold until owner funds are available:** the
+   recommended path is approved (NTAG213/215 NFC NDEF + printed QR labels, USB
+   2D QR/NFC keyboard-wedge reader + always-open PC station helper, optional
+   in-app NFC write, physical QR/NFC/phone playtest); resume implementation and
+   purchases then. One-off task transfer is done (v0.17); phase 1 works now with
+   phone camera QR/NFC NDEF URL and PC keyboard-wedge reader typed into Tags
+   dialog scan field.
+2. **M5 remaining (continue next):** run GitHub CI (`ci.yml` ui/rust/security +
+   `release.yml` tag artifacts) after the owner adds a remote and fix runner
+   issues; build + launch Linux `.deb`/AppImage (CI or Linux host), list runtime
+   deps, verify Linux desktop/server runtime + frameless transparency/resize
+   (revert frame `4b356d7`+`b35e7b6` if needed keeping layout `9495760`);
+   execute clean-profile Windows NSIS install/launch/create-task/upgrade/
+   uninstall verification; add end-user install guide + record release run
+   evidence; then mark M5 Done.
 3. **M6 hardening/v1:** measure/record performance budgets on reference hardware
    (cold/warm start, idle desktop memory, server RSS, bundle); backup/export/
    import portable JSON (+optional CSV) export→wipe→import verification;
    accessibility audit (keyboard+screen reader+contrast); security threat model
    follow-ups (per-IP rate limit, per-device tokens, log redaction, corrupt DB,
    backup encryption/guidance); native mobile wrapper vs PWA decision; SPDX
-   license + LICENSE (MIT recommended); refresh README/screenshots; tag v1.0.0.
+   license + LICENSE (MIT recommended); public name decision/rename before
+   public release; refresh README/screenshots; tag v1.0.0.
 4. **M4/M4.5 follow-ups (optional):** phone PWA offline write queue, cursor/
    incremental sync, tombstone purge, dev:desktop smoke, physical remote tests.
-Do not start M5/M6 or phase 2 OS-level helper without confirming owner priority/
-hardware details; owner said they will set up git remote shortly (CI still
-never run on GitHub).
+Do not purchase/implement M4.5 hardware before owner funds/hardware are
+available; keep public naming on hold until owner decides. Owner said they will
+set up git remote shortly (CI/release still never run on GitHub).
 
 ## 6. Gotchas and conventions
 
@@ -1125,4 +1205,5 @@ never run on GitHub).
 | 2026-12-20 | v0.14 owner "continue build" chunk - M4 Sync complete (ADR 0014): owner chose Rust `reqwest` desktop crate + server token reuse; schemaVersion 3 mismatch guard commit `1e239fb`; desktop reqwest client/settings/FNV-1a fingerprint/offline outcomes/Tauri commands real-server tests commit `b2ba41e`; UI footer Sync/dialog/auto-sync/live refresh/SyncControls tests commit `78f2f2e`; full `npm run check` exit 0 (128 UI/13 files + 70 core + 9 desktop + 15 server + 3 doctests; build 97.38 KB gzip JS/7.36 KB CSS/0.50 KB HTML, hashes `index-BlrXCzFo.css`/`index-BFIMXPuJ.js`); release portable rebuilt 16,448,512 bytes + `web/`, real CDP + token-protected server push/pull/note refresh/offline/restore/auto-sync/compact fit/zero console errors, refreshed Large/Compact screenshots, docs ADR 0014/second review/roadmap v0.14/M4 Done/README/ARCHITECTURE/UX/development/hosting/skill/HANDOFF, final clean release PID 23564 left running from empty DB. | **M4 Sync Done; remaining M5 Linux/CI/versioning + M6 hardening/v1** |
 | 2026-12-20 | v0.16 owner UI refinement: consolidated footer Tags/Sync/Year overview + header Phone pill into accessible header Settings dropdown (desktop Phone access/Day tags/Sync/Year overview; browser/PWA Year overview only) with keyboard Arrow/Home/End/Escape/outside-click/first-item focus; footer restored to Today stat + plain legends. Commit `e45f014` code + docs; 132 UI/14 files tests updated; build initial 99.18 KB gzip JS (`index-Bsg7N9-G.js`) + lazy 3.11 KB TagsDialog (`TagsDialog-RreKoaWS.js`) / 7.48 KB CSS (`index-MUpsmxSz.css`) / 0.50 KB HTML (~0.8 KB headroom); release portable 16,742,912 bytes + updated README Settings instructions; runtime CDP verified menu 232×153 inside viewport/items/keyboard focus/ArrowDown/Escape/Tags+Sync+Phone dialogs open+stop/compact Settings 85×34 brand gap 17 footer 746×27 0 buttons/headerFits true/zero console errors; screenshots refreshed; final clean schema-v4 release PID 34448 left running. | **v0.16 Settings menu done; plan continues M4.5 phase 2 hardware/station/NFC write/transfer + M5 Linux/CI + M6** |
 | 2026-12-20 | v0.17 M4.5 phase 2 one-off task transfer: core `Database::transfer_task` (preserves title/notes/completion/created, bumps updated_at, same-date no-op, routine occurrences rejected validation, NotFound unknown, summaries follow new date; core 74 tests); authenticated `POST /api/v1/tasks/{id}/transfer {taskDate}` + integration test (old/new lists, routine 400, bad date 400; server 17); desktop `transfer_task` + shared backend `transferTask` (Tauri/HTTP/demo); compact Move arrow on one-off Today/past rows (hidden for routine/future) + lazy `MoveTaskDialog` (date min today, defaults past→today/today→tomorrow/future→today, inline errors, busy guard, Move task/Close) + App refresh of Today/past lists/heatmap + App test past task→today (133 UI/14 files); review `docs/reviews/2026-12-20-task-transfer-review.md`; commits `9a405c0` (core/server) + `8069eee` (desktop/UI/package); docs ADR 0015/roadmap v0.17/README/ARCHITECTURE/UX/development/HANDOFF/skill. Build initial 99.50 KB gzip JS (`index-BklRs4hZ.js`) + lazy MoveTaskDialog 1.02 KB (`MoveTaskDialog-BICGPmbh.js`) + TagsDialog 3.10 KB (`TagsDialog-xBFJYuap.js`) / 7.52 KB CSS (`index-DvCVP5RG.css`) / 0.50 KB HTML (~0.5 KB headroom); release portable 16,772,608 bytes; real release CDP + seeded DB verified Dec 8 2026 past one-off task moved to Today via dialog (routine row no Move arrow), past day/today refresh, dialog title/default date/copy, zero console errors; final clean schema-v4 release PID 33400 left running from empty 61,440-byte DB. | **M4.5 phase 1 + one-off transfer done; remaining hardware station helper/in-app NFC write/physical hardware tests + M5 Linux/CI + M6** |
+| 2026-12-20 | v0.18 owner-directed deferral + name check + "Continue": documented M4.5 remaining physical hardware deferral until owner funds (recommended NTAG213/215 NFC + printed QR labels, USB 2D QR/NFC keyboard-wedge/always-open station helper, optional in-app NFC write, physical tests will be implemented then) in roadmap/ADR 0015/README/HANDOFF/portable README/skill; researched "Tabular" public availability (`docs/name-research.md` — Databricks Tabular, tabular.email, Tabular Editor, tablature app, App Store CSV scanner, npm/crates `tabular`, registered `.com`/GitHub handle) and preliminary-checked candidates Fernwins/Plotfern/Yeargrove/Tallyear + Heatfern caveat (not legal clearance; no rename). Continued M5 release engineering: version 0.18.0 single-source alignment + `scripts/check-version.mjs` (`npm run version:check` in `npm run check`), `CHANGELOG.md`, `docs/release.md`, portable README/version + `SHA256SUMS.txt` (14 files verified, exe SHA-256 `914b4ca4...de8f`), `package:windows:installer` (NSIS `Tabular_0.18.0_x64-setup.exe` 4,599,566 bytes SHA-256 `45736a06...b479`, not installed) + `package:linux` scripts, CI version check + `security` job (npm prod audit 0 vulns locally + RustSec cargo audit), tag `release.yml` Windows portable/NSIS + Linux `.deb`/AppImage workflow artifacts/checksums (YAML parsed, not run on GitHub), review `docs/reviews/2026-12-20-release-versioning-review.md`; commits `0553784` (release tooling) + `c9916da` (CI/release workflow) + docs commit; full `npm run check` exit 0 (version check + 133 UI/14 files + 74 core + 12 desktop + 17 server + 3 doctests; UI build hashes unchanged), exe FileVersion/ProductVersion 0.18.0, clean final release PID **33560** from empty 61,440-byte schema-v4 DB. | **v0.18 release engineering done; M4.5 hardware deferred pending owner funds; M5 Linux/CI runs + installer clean-profile verification + public name/license decisions + M6 pending** |
 | 2026-12-20 | v0.15 owner-directed physical wall-calendar day-tag request + "Continue/Go": added M4.5 physical day tags & scan station (ADR 0015) phase 1 — schema v4 `day_tags` + sync SyncDayTag LWW/tombstones, server authenticated day-tag routes, desktop tag/QR commands/local qrcode SVG, `?tag=` deep-link resolution after auth, past-day completion checkboxes + heatmap/routine refresh, lazy desktop footer Tags dialog/printable QR label sheet, recommended NTAG213/215 QR/NFC + keyboard-wedge workflow; security audit review with fixes (sync no-redirect rejection test, CSP object-src 'none' + COOP/CORP, Tauri CSP hardening, HSTS deploy templates, private-file creation perms, CSPRNG token doc). Commits `2babd15` (core/server), `1eb438f` (desktop/UI/security/package), docs/review/roadmap v0.15. Verified `npm run check` exit 0 (132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; initial 98.80 KB gzip JS + lazy 3.10 KB TagsDialog / 7.45 KB CSS / 0.50 KB HTML, hashes `index-CpBAqKV_.js`/`index-CkdBWi70.css`/`TagsDialog-1kPMHfYF.js`); release portable 16,742,912 bytes + `web/`, CDP+seeded DB verified Tags dialog/assign, actual QR label download 13,674 bytes, scan opens Dec 9 2026 past day + completes open Exercise task, Compact footer fit, zero console errors; screenshots refreshed; final clean schema-v4 release PID 32424 left running. | **M4 Sync Done; M4.5 phase 1 Done, phase 2 hardware/station/NFC write/transfer + M5 Linux/CI + M6 pending** |

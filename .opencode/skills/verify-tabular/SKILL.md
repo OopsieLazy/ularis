@@ -17,13 +17,16 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of v0.17 task transfer + v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+Expected (as of v0.18 release engineering/version 0.18.0 + v0.17 task transfer + v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+- `npm run version:check`: 0.18.0 matches package workspaces, Cargo workspace
+  (member crates inherit `version.workspace = true`), Tauri config,
+  package-lock, and `CHANGELOG.md`; `npm run check` runs it first
 - ESLint: 0 problems
 - `tsc -b`: clean
 - Vitest: all tests pass (133 across 14 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check initial JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (v0.17: initial 99.50 KB JS `index-BklRs4hZ.js` + lazy 1.02 KB `MoveTaskDialog-BICGPmbh.js` and 3.10 KB `TagsDialog-xBFJYuap.js` / 7.52 KB CSS `index-DvCVP5RG.css` / 0.50 KB HTML gzip; only ~0.5 KB initial JS headroom — lazy-load/trim future UI or revisit budget)
+  (v0.18 UI unchanged from v0.17: initial 99.50 KB JS `index-BklRs4hZ.js` + lazy 1.02 KB `MoveTaskDialog-BICGPmbh.js` and 3.10 KB `TagsDialog-xBFJYuap.js` / 7.52 KB CSS `index-DvCVP5RG.css` / 0.50 KB HTML gzip; only ~0.5 KB initial JS headroom — lazy-load/trim future UI or revisit budget)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
 - `cargo test --workspace`: pass (74 core + 12 desktop + 17 server + 3 doctests)
@@ -143,11 +146,15 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     annual stats/heatmap/routine cards/day log/notes, HTML-escaped user text, no
     external URLs; actual Tauri WebView2 download lands in Downloads. Spot-check
     `task`/`day`/`year` filenames.
-14. **Portable folder & unique URL (v0.11/v0.12):** `npm run package:windows`
-    creates `release/Tabular/Tabular.exe` + `web/` PWA assets + README +
-    `Create Desktop Shortcut.cmd` + `Desktop\Tabular.lnk`; launching the folder
-    exe from clean DB opens 1164×444 and creates local DB; move-folder shortcut
-    helper path works; keep `web/` beside exe. For path hosting, verify built
+14. **Portable folder & unique URL (v0.11/v0.12; v0.18 version/checksums):**
+    `npm run package:windows` creates `release/Tabular/Tabular.exe` (version
+    0.18.0) + `web/` PWA assets + README (version, hardware deferral,
+    integrity) + `SHA256SUMS.txt` (14 files: exe + web + README/shortcut,
+    excludes itself) + `Create Desktop Shortcut.cmd` + `Desktop\Tabular.lnk`;
+    verify all SHA256SUMS lines by recomputing hashes, exe FileVersion/
+    ProductVersion 0.18.0, and README version/integrity/deferred-hardware text;
+    launching the folder exe from clean DB opens 1164×444 and creates local DB;
+    move-folder shortcut helper path works; keep `web/` beside exe. For path hosting, verify built
     `index.html` uses `./assets`/relative manifest/SW and a prefix-stripping
     `/tabular/` proxy (Caddy `handle_path`/nginx trailing slash) loads
     gate/app, `/tabular/api/v1` calls, SW scope `/tabular/`, offline cached
@@ -204,7 +211,8 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     overview). Verify server sends CSP `object-src 'none'`, COOP/CORP
     same-origin, no-store API; desktop sync rejects redirects (302 outcome
     error, no follow); tags payload has no task/date/token. No physical
-    QR/NFC/phone hardware or always-open station helper yet; use
+    QR/NFC/phone hardware or always-open station helper yet (remaining hardware
+    work deferred until owner funds are available); use
     `scripts/package-windows-portable.mjs` README and `docs/hosting.md` for
     recommended NTAG213/215 QR/NFC + keyboard-wedge flow.
 18. **One-off task transfer (M4.5 phase 2, v0.17, ADR 0015):** with a seeded
@@ -223,8 +231,28 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     400 validation; old/new day lists), and App test moving a past task to
     today. Core/server accept any valid local date; UI intentionally offers
     today/future only. Routine schedule editing/moving routine occurrences
-    remains out of scope; always-open station helper/in-app NFC write/physical
-    QR/NFC/phone hardware tests remain pending.
+    remains out of scope; remaining hardware work (recommended NFC/QR tags/scanner
+    station helper, optional in-app NFC write, physical QR/NFC/phone tests) is
+    deferred until owner funds are available.
+19. **Release/versioning/installers (v0.18, M5 in progress):** run
+    `npm run version:check` (also first inside `npm run check`); bumping a
+    version requires updating root `package.json`, both npm workspace manifests,
+    `Cargo.toml`, Tauri config, package-lock/Cargo lock, and `CHANGELOG.md`.
+    `npm run package:windows:installer` builds the NSIS installer at
+    `target/release/bundle/nsis/Tabular_<version>_x64-setup.exe` (unsigned;
+    verify file exists/size/hash; clean-profile install/upgrade/uninstall is
+    still an M5 manual checklist item, not yet verified at v0.18). `npm run
+    package:linux` builds `.deb`/AppImage on Linux (not verified locally at
+    v0.18). Run `npm audit --omit=dev --audit-level=high` locally (v0.18: 0
+    vulnerabilities). `.github/workflows/ci.yml` (ui/rust/security) and
+    `.github/workflows/release.yml` (`v*` tag/manual Windows portable+NSIS and
+    Linux `.deb`/AppImage + checksums workflow artifacts) are YAML-parsed but
+    **not yet run on GitHub**—never claim CI green until actual runs are seen.
+    Full release checklist: `docs/release.md`; no build output/databases/secrets
+    committed (`release/`, `target/`, `dist/` are git-ignored). Before any public
+    release/domain/store work, check `docs/name-research.md`: "Tabular" is
+    already used by active products; owner must decide on a candidate
+    (Fernwins/Plotfern/Yeargrove/Tallyear) and formal trademark/app-store checks.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible

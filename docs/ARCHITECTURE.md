@@ -1,9 +1,13 @@
 # Architecture
 
-> **Status:** Current through **M4.5 physical day tags phase 1 (reusable
-> opaque QR/NFC tag IDs, sync schema v4, `?tag=` deep links, past-day
-> completion, lazy Tags dialog + printable QR labels, 2026-12-20, ADR 0015)**
-> on top of M4 Sync complete (merge engine + `POST /api/v1/sync` + desktop Rust
+> **Status:** Current through **v0.18 release engineering (single-source
+> version 0.18.0 + `version:check`, changelog, release checklist, SHA-256
+> portable manifest, NSIS installer script, Linux `.deb`/AppImage script, CI
+> dependency audits + tag release workflow config; hardware remaining under
+> M4.5 deferred pending owner funds), M4.5 phase 1 + one-off task transfer
+> (reusable opaque QR/NFC tag IDs, sync schema v4, `?tag=` deep links, past-day
+> completion, lazy Tags dialog + printable QR labels, lazy Move task dialog,
+> 2026-12-20, ADR 0015)** on top of M4 Sync complete (merge engine + `POST /api/v1/sync` + desktop Rust
 > reqwest client/settings/Sync UI/manual+auto sync/schema guard/live refresh,
 > ADR 0014), M3.9 built-in desktop Phone host + standalone host script (ADR
 > 0013), M3.8 click exports + printable HTML year overview, unique-path HTTPS
@@ -32,8 +36,9 @@
 > and click-to-export + printable year overview in
 > [`decisions/0010-task-day-export-and-year-overview.md`](decisions/0010-task-day-export-and-year-overview.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
-> (M4.5 phase 2 always-open station helper/NFC writing/physical hardware
-> tests, remaining M5 Linux/CI packaging/versioning, M6 hardening/v1).
+> (M4.5 remaining station helper/NFC writing/physical hardware tests are
+> deferred until owner funds are available; remaining M5 Linux/CI runs +
+> installer clean-profile verification, M6 hardening/v1).
 > M4's sync ADR is **0014** (implemented); M4.5 physical day tags ADR **0015**
 > (phase 1 + one-off task transfer implemented 2026-12-20). Security
 > audit/fixes recorded in `docs/reviews/2026-12-20-security-audit.md`.
@@ -135,7 +140,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.17 build) | 99.50 KB gzipped initial JS (`index-BklRs4hZ.js`) + lazy `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-BICGPmbh.js`) and `TagsDialog` 3.10 KB (`TagsDialog-xBFJYuap.js`), 7.52 KB gzipped CSS (`index-DvCVP5RG.css`), 0.50 KB gzipped HTML, no web fonts (~0.5 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
+| Size (v0.18 build) | 99.50 KB gzipped initial JS (`index-BklRs4hZ.js`) + lazy `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-BICGPmbh.js`) and `TagsDialog` 3.10 KB (`TagsDialog-xBFJYuap.js`), 7.52 KB gzipped CSS (`index-DvCVP5RG.css`), 0.50 KB gzipped HTML, no web fonts (~0.5 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -628,12 +633,14 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       └── vite.config.ts       Vite + Vitest config (port 1420 for Tauri)
 ├── crates/
 │   ├── core/                    Domain + SQLite
-│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask (forward-only)
-│   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine), error
-│   └── server/                  Axum API (/api/v1 tasks/notes/days/routines + auth) + static/PWA host
-├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, skills, handoff, reviews
+│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask, 0004 day_tags (forward-only)
+│   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine/day_tag/sync), error
+│   └── server/                  Axum API (/api/v1 tasks/notes/days/routines/day-tags/sync/export + auth) + static/PWA host
+├── scripts/                     Portable Windows packaging (+ SHA256SUMS), version check, standalone PWA host
+├── deploy/                      Caddy/nginx unique-URL HTTPS templates + HSTS examples
+├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, release, name research, skills, handoff, reviews
 ├── .opencode/skills/            Repo-scoped agent skills (indexed in docs/skills.md)
-├── .github/workflows/ci.yml     CI pipeline (defined; not yet run remotely)
+├── .github/workflows/           ci.yml (UI/Rust/audits) + release.yml (tag artifacts/checksums; defined, not yet run remotely)
 ├── Cargo.toml                   Rust workspace + shared dependency versions
 ├── package.json                 npm workspaces + root commands
 ├── deepseek.md                  Operating rules (read first, every turn)
@@ -912,10 +919,12 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
   scanned URL/ID, and download printable QR labels (locally rendered Rust
   `qrcode` SVG + same URLs/NFC NDEF notes). QR/NFC payload is only
   `{base}/?tag={uuid}`; no task content/date/token. Browser/PWA hides Tags.
-- Recommended hardware path: phone camera QR/NFC NTAG NDEF tap into hosted HTTPS
-  PWA; PC USB 2D QR/NFC keyboard-wedge reader emitting URL+Enter into the Tags
-  scan field; always-open station helper/OS deep link + optional NFC writer are
-  phase 2 after hardware validation. No global keyboard hook by default.
+- Recommended hardware path (deferred until owner funds are available):
+  NTAG213/215 NFC NDEF tags + printed QR labels; phone camera QR/NFC tap into
+  hosted HTTPS Tailscale PWA; PC USB 2D QR/NFC keyboard-wedge reader emitting
+  URL+Enter into the Tags scan field; always-open station helper/OS deep link +
+  optional NFC writer will be added with hardware validation. No global
+  keyboard hook by default. Phase 1 + task transfer remain usable now.
 
 ## 7. How to extend safely
 
@@ -941,17 +950,17 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.17; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 + one-off task transfer done 2026-12-20)**; M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI/versioning remaining); M6 hardening/v1 | M4.5 phase 2 (station helper/NFC write/physical hardware tests); remaining M5 Linux/CI/versioning; M6 hardening/v1 |
+| Roadmap status | Approved v0.18; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 + one-off task transfer done 2026-12-20; remaining hardware items deferred pending owner funds)**; M5 In progress (Windows portable + NSIS + versioning/release workflow config done; Linux/CI runs + installer clean-profile verification remaining); M6 hardening/v1 | M4.5 hardware deferred until funds (recommended NTAG213/215 QR/NFC + scanner/station helper/NFC write/physical tests); remaining M5 Linux/CI + release verification; M6 hardening/v1 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
 | Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009); schedule editing, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
 | Export / year overview | Implemented: click-accessible task/day Markdown downloads + self-contained printable HTML year overview (inline SVG heatmap, stats, consistency, chronological tasks/notes) from core/desktop/server/HTTP/demo `get_year_export` snapshot; escaping/safe filenames; real Tauri download verified; no drag-out plugin/PDF dependency | **Done** (M3.8, ADR 0010) |
-| Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/tabular/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Tabular/Tabular.exe` + `web/` + README + shortcut helper and creates Desktop `Tabular.lnk`; final clean release binary running from empty DB. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); Linux `.deb`/AppImage, CI artifacts, versioning remain M5 |
+| Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/tabular/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Tabular/Tabular.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Tabular.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
 | Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `tabular-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
 | Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
 | Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |
-| Physical day tags / scan station | **Implemented phase 1 + task transfer (ADR 0015, M4.5):** reusable opaque UUIDv7 QR/NFC tags linked to days (`day_tags` schema v4/sync), authenticated resolve + desktop provisioning commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/routine refresh, lazy desktop Tags dialog/printable local QR SVG labels, recommended NTAG NDEF/phone camera + keyboard-wedge PC workflow; **one-off task transfer** (Move arrow + lazy `MoveTaskDialog`, core/server/desktop/HTTP/demo `transferTask`, routine occurrences rejected/hidden, lists + heatmap refresh) | **Phase 1 + transfer done**; always-open station helper, in-app NFC write, physical QR/NFC/phone hardware tests pending; initial JS headroom ~0.5 KB |
+| Physical day tags / scan station | **Implemented phase 1 + task transfer (ADR 0015, M4.5):** reusable opaque UUIDv7 QR/NFC tags linked to days (`day_tags` schema v4/sync), authenticated resolve + desktop provisioning commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/routine refresh, lazy desktop Tags dialog/printable local QR SVG labels, recommended NTAG NDEF/phone camera + keyboard-wedge PC workflow; **one-off task transfer** (Move arrow + lazy `MoveTaskDialog`, core/server/desktop/HTTP/demo `transferTask`, routine occurrences rejected/hidden, lists + heatmap refresh) | **Phase 1 + transfer done**; recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**; initial JS headroom ~0.5 KB |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

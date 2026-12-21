@@ -1,8 +1,10 @@
 # ADR 0015 — Physical day tags (QR + NFC unique IDs, 7/31 reusable tags) and scan station
 
 - **Status:** Accepted and **In progress (phase 1 + task transfer implemented
-  2026-12-20; always-open hardware station helper/in-app NFC writer/physical
-  hardware tests pending)**. Owner approved
+  2026-12-20; remaining physical hardware work — recommended NTAG213/215 NFC
+  tags/QR labels, USB 2D QR/NFC keyboard-wedge station helper, optional in-app
+  NFC writer, physical hardware tests — deferred by owner until funds are
+  available; recommended path approved)**. Owner approved
   the feature and choices (unique IDs, linked mapping not task data on tags,
   NFC + QR, 7 weekly–31 monthly tags, security utmost priority, recommend
   hardware/station). Added to roadmap as owner-directed **M4.5**.
@@ -10,6 +12,11 @@
   **Settings** dropdown as **Settings → Day tags** alongside Phone access, Sync,
   and Year overview; footer is now plain legends only (Tags dialog/behavior
   unchanged).
+- **Hardware funding deferral (v0.18, 2026-12-20):** owner asked to record the
+  remaining M4.5 physical hardware work in the roadmap for later, when funds
+  are available, and confirmed the recommended physical scanner/NFC path will
+  be implemented then. No hardware was purchased or tested; phase 1 + task
+  transfer remain complete and usable on the phone camera/keyboard-wedge path.
 - **Deciders:** Owner (2026-12-20 feature request + follow-up answers); Agent
   (Tag-as-pointer design, DB/sync schema v4, lazy desktop provisioning dialog,
   QR generation, interactive past-day completion, recommended hardware path)
@@ -155,12 +162,14 @@ are the core; tags bring that existing data to a physical wall.
 
 **Negative / limits (honest)**
 
-- **Always-open PC auto-scan is not built yet:** phase 1's scan input lives in
-  the Tags dialog; a keyboard-wedge reader works when that field is focused,
-  but true background scan → bring up day without clicking needs the phase 2
-  station helper/OS deep-link/reader validation on the actual Windows station.
-- **NFC writing is not in-app:** use NFC Tools/Web NFC/another writer to write
-  the tag URL from the QR sheet; no hardware writing test performed.
+- **Always-open PC auto-scan is deferred until hardware funds are available:**
+  phase 1's scan input lives in the Tags dialog; a keyboard-wedge reader works
+  when that field is focused, but true background scan → bring up day without
+  clicking needs the recommended later station helper/OS deep-link/reader
+  validation on the actual Windows station.
+- **NFC writing is not in-app yet:** use NFC Tools/Web NFC/another writer to
+  write the tag URL from the QR sheet; no hardware writing test performed. An
+  optional in-app NFC write flow is part of the approved later hardware work.
 - No physical QR/NFC hardware test (tag creation, QR SVG/download, scan-field
   URL resolution, and past-task completion were verified via release CDP); no
   phone NFC tap test.

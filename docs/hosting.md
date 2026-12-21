@@ -137,7 +137,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now tabular
 sudo systemctl status tabular
 curl -s http://127.0.0.1:4173/api/v1/health
-# {"status":"ok","service":"tabular-server","version":"0.0.1","authRequired":true}
+# {"status":"ok","service":"tabular-server","version":"0.18.0","authRequired":true}
 ```
 
 Check logs with `journalctl -u tabular -f`. Request logs are not emitted by
@@ -215,12 +215,13 @@ Pick one of these. All keep the server off the public internet.
   per browser). HTTPS/Tailscale is recommended/required for reliable PWA/NFC.
   Scanning opens the linked day; past-day open tasks can be completed and the
   heatmap/routines update.
-- **Always-open PC station (phase 1):** recommended reader is a USB 2D QR
-  imager or USB NFC reader configured as **keyboard-wedge HID emitting the tag
-  URL + Enter**, scanned into the Tags dialog's **Scan/open tag** field. A
-  dedicated always-focused helper/OS deep-link/autostart is M4.5 phase 2 after
-  hardware validation (no global keyboard hook by default). Keep station PC on
-  a trusted account; token never appears in a tag URL.
+- **Always-open PC station (phase 1; dedicated helper deferred):** recommended
+  reader is a USB 2D QR imager or USB NFC reader configured as **keyboard-wedge
+  HID emitting the tag URL + Enter**, scanned into the Tags dialog's
+  **Scan/open tag** field. A dedicated always-focused helper/OS deep-link/
+  autostart is deferred until the owner has funds for the recommended hardware
+  (no global keyboard hook by default). Keep station PC on a trusted account;
+  token never appears in a tag URL.
 - **Auth/security:** desktop tags use local SQLite; phone/PWA resolves via
   authenticated `GET /api/v1/day-tags/{id}` behind the existing Bearer gate.
   Tags are links, not secrets: do not publish photos of labels alongside a

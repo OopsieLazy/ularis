@@ -43,13 +43,17 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run dev:desktop` | Runs Tauri dev: starts Vite, builds/launches the native window |
 | `npm run build:ui` | Type-checks (`tsc -b`) and builds `apps/ui/dist` |
 | `npm run preview:ui` | Serves the built UI with Vite preview |
-| `npm run build:desktop` | Full Tauri build including installers (M4 verifies installers) |
+| `npm run build:desktop` | Full Tauri build including installers |
+| `npm run package:windows` | Release portable folder `release/Tabular/` (+ `SHA256SUMS.txt`, Desktop shortcut) |
+| `npm run package:windows:installer` | NSIS installer under `target/release/bundle/nsis/` |
+| `npm run package:linux` | Linux `.deb`/AppImage bundles (Linux host/CI) |
+| `npm run version:check` | Verify single-source version across manifests/Cargo/Tauri/lockfile/CHANGELOG |
 | `npm run server` | Builds and starts Axum server on `127.0.0.1:4173` (debug) serving `apps/ui/dist` |
 | `npm run server:release` | Same server, optimized release binary |
 | `npm run lint` / `typecheck` / `test:ui` | Individual UI checks |
 | `npm run check:ui` | Lint → typecheck → tests → production build |
 | `npm run check:rust` | `cargo fmt --check` → clippy `-D warnings` → tests |
-| `npm run check` | Both suites (the full gate) |
+| `npm run check` | Version check + both suites (the full gate) |
 
 ### Fast desktop build without installers (verified in M0–M2)
 
@@ -72,7 +76,7 @@ npm run server
 ```bash
 # Another terminal
 curl http://127.0.0.1:4173/api/v1/health
-# {"status":"ok","service":"tabular-server","version":"0.0.1","authRequired":false}
+# {"status":"ok","service":"tabular-server","version":"0.18.0","authRequired":false}
 curl -I http://127.0.0.1:4173/            # 200 HTML + CSP/nosniff/referrer/frame headers
 curl -I http://127.0.0.1:4173/manifest.webmanifest
 curl -I http://127.0.0.1:4173/sw.js
@@ -133,12 +137,14 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (v0.17 M4.5 phase 2 one-off task
-transfer + physical day tags phase 1 + security audit fixes + M4 Sync, M3.9
-Phone host, M3.8 exports, unique HTTPS path support, portable Windows folder,
-2026-12-20): `npm run check` exit 0 — **133 UI tests** across 14 files,
-**74 core + 12 desktop + 17 server** unit tests, **3 doctests**. Additional
-evidence:
+and update `docs/HANDOFF.md`. Latest full run (v0.18 release engineering:
+version `0.18.0` single-source check + `CHANGELOG.md`/release checklist, NSIS
+installer build, portable SHA-256 manifest, CI audit/release workflow config;
+on top of v0.17 one-off task transfer, M4.5 phase 1, security audit fixes, M4
+Sync, M3.9 Phone host, M3.8 exports, unique HTTPS path support, portable
+Windows folder, 2026-12-20): `npm run check` exit 0 — **133 UI tests** across
+14 files, **74 core + 12 desktop + 17 server** unit tests, **3 doctests**.
+Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -296,7 +302,39 @@ evidence:
   with Move arrow; zero console errors. Final clean schema-v4 release PID 33400
   left running from empty 61,440-byte DB with no sync-settings/token/tag base.
   Always-open station helper, in-app NFC write, physical QR/NFC/phone hardware
-  tests, and phone PWA offline queue remain future.
+  tests, and phone PWA offline queue remain future (hardware items deferred
+  pending owner funds in v0.18).
+- **v0.18 release engineering + M4.5 hardware deferral/name research
+  (2026-12-20):** aligned single-source version **0.18.0** across
+  `package.json` workspaces, `package-lock.json`, `Cargo.toml` workspace,
+  `Cargo.lock`, `apps/desktop/src-tauri/tauri.conf.json`, and new
+  `CHANGELOG.md`; added `scripts/check-version.mjs` (`npm run version:check`,
+  included first in `npm run check`). Portable script now reads version, writes
+  version/deferred-hardware/integrity README text, and writes
+  `release/Tabular/SHA256SUMS.txt` (14 files: exe + web assets; all 14 verified;
+  exe SHA-256 `914b4ca430957caeca9bb634da27afb4e212412b9275c3999710cf13e819de8f`);
+  release exe is 16,772,608 bytes with Windows FileVersion/ProductVersion
+  **0.18.0** (UI hashes unchanged: initial 99.50 KB gzip JS
+  `index-BklRs4hZ.js` + lazy MoveTaskDialog 1.02 KB/TagsDialog 3.10 KB / 7.52 KB
+  CSS `index-DvCVP5RG.css` / 0.50 KB HTML). Added
+  `npm run package:windows:installer`; NSIS built
+  `target/release/bundle/nsis/Tabular_0.18.0_x64-setup.exe` **4,599,566 bytes**
+  SHA-256 `45736a06abb07e415137c2802fc75b4e496ae6a9d4846998cb2574bd3293b479`
+  (clean-profile install/upgrade/uninstall not yet executed). Added
+  `npm run package:linux` script for `.deb`/AppImage (not yet built locally).
+  `npm audit --omit=dev --audit-level=high` reports 0 vulnerabilities locally;
+  CI gained version check + `security` job (npm prod audit + RustSec
+  `cargo audit`) and new `.github/workflows/release.yml` tag workflow uploading
+  Windows portable zip/NSIS + Linux `.deb`/AppImage with checksums — both YAML
+  files parse, **CI/release workflows still not run on GitHub**. `npm run check`
+  exit 0 (version check + 133 UI/14 files + 74 core + 12 desktop + 17 server + 3
+  doctests, lint/tsc/fmt/clippy clean). Docs: `docs/release.md`,
+  `docs/name-research.md` (Tabular taken by active products; candidates Fernwins,
+  Plotfern, Yeargrove, Tallyear), roadmap v0.18 owner deferral, ADR 0015
+  addendum. Final clean release portable launched from empty schema-v4 DB
+  **PID 33560** (61,440 bytes; no sync-settings/phone token/tag base); Desktop
+  shortcut verified. Linux/CI runs and clean-profile installer verification
+  remain M5 open; M6 hardening/v1 next.
 - **M4 Sync complete (ADR 0014 phase 1+2, 2026-12-20):** core tests cover merge
   symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
   tombstone propagation into active queries, atomic rejection of invalid
@@ -320,22 +358,34 @@ evidence:
   from empty DB with no sync-settings/token files. Phone PWA remains online-only
   (no offline phone write queue).
 
-CI (`.github/workflows/ci.yml`) is defined to run the same UI and Rust checks on
-pushes/PRs to `main`. It has not yet been exercised on GitHub; the first push
-will confirm it.
+CI (`.github/workflows/ci.yml`) is defined to run version metadata, UI/Rust
+checks, and npm/Rust dependency audits on pushes/PRs to `main`.
+`.github/workflows/release.yml` builds Windows portable/NSIS + Linux
+`.deb`/AppImage artifacts and checksums on `v*` tags (or manual dispatch). Both
+workflows have not yet been exercised on GitHub; the first push will confirm
+them. Full release steps/checklist: [`docs/release.md`](release.md).
 
-### Portable Windows folder & unique HTTPS URL
+### Portable Windows folder, installers & unique HTTPS URL
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Tabular/` containing
-  `Tabular.exe`, `web/` PWA assets, `README.txt` (documents optional desktop
-  Sync + physical QR/NFC day tags/hardware), and `Create Desktop Shortcut.cmd`; it also creates
-  `Desktop\Tabular.lnk` pointing at the folder. Drag the folder into an apps
-  folder; if moved, run the included `.cmd` to refresh the shortcut. Data stays
-  in `%APPDATA%\com.tabular.desktop\tabular.db`, so moving/updating the folder
+  `Tabular.exe` (version 0.18.0), `web/` PWA assets, `README.txt` (version,
+  Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware note),
+  `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
+  `Create Desktop Shortcut.cmd`; it also creates `Desktop\Tabular.lnk` pointing
+  at the folder. Drag the folder into an apps folder; if moved, run the
+  included `.cmd` to refresh the shortcut. Data stays in
+  `%APPDATA%\com.tabular.desktop\tabular.db`, so moving/updating the folder
   keeps tasks/notes. WebView2 Runtime is required (preinstalled on Windows
   10/11). Remove the folder to uninstall the app; delete app-data separately to
-  erase data.
+  erase data. Verify with `certutil -hashfile Tabular.exe SHA256`,
+  `Get-FileHash .\Tabular.exe -Algorithm SHA256`, or Git Bash
+  `sha256sum -c SHA256SUMS.txt`.
+- **NSIS installer:** `npm run package:windows:installer` writes
+  `target/release/bundle/nsis/Tabular_<version>_x64-setup.exe` (unsigned;
+  code signing out of scope). Clean-profile install/upgrade/uninstall
+  verification is still required before M5 Done. Linux bundles:
+  `npm run package:linux` on Linux (CI workflow configured; not yet run).
 - **Unique HTTPS URL:** behind Caddy/nginx use a unique hostname
   (`https://tabular.example.com`) or a stripped unique path
   (`https://apps.example.com/tabular/`). Templates:

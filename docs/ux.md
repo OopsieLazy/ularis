@@ -1,8 +1,9 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **v0.17 M4.5 phase 2 one-off task transfer** (Move arrow on
-> one-off Today/past rows + lazy **Move task** dialog, title/notes/completion
+> Current state: **v0.18** (release engineering/version 0.18.0; no UI or
+> interaction changes) on top of **v0.17 M4.5 phase 2 one-off task transfer**
+> (Move arrow on one-off Today/past rows + lazy **Move task** dialog, title/notes/completion
 > preserved, Today/past lists + heatmap refresh, routine occurrences rejected/
 > hidden), on top of **v0.16 header Settings menu** consolidating secondary
 > actions (desktop: Phone access, Day tags, Sync, Year overview; browser/PWA:
