@@ -2939,11 +2939,14 @@ dependencies = [
 name = "tabular-desktop"
 version = "0.0.1"
 dependencies = [
+ "axum",
  "chrono",
  "serde",
  "tabular-core",
+ "tabular-server",
  "tauri",
  "tauri-build",
+ "tokio",
  "uuid",
 ]
 

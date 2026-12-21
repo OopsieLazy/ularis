@@ -74,6 +74,12 @@ import { usePastDayTasks } from './features/tasks/usePastDayTasks';
 import { useTaskData } from './features/tasks/useTaskData';
 import { useToday } from './features/time/useToday';
 import {
+  getDesktopPhoneHostStatus,
+  startDesktopPhoneHost,
+  stopDesktopPhoneHost,
+  type PhoneHostInfo,
+} from './data/desktopHost';
+import {
   DesktopResizeHandles,
   DesktopWindowControls,
 } from './features/window/DesktopFrame';
@@ -178,6 +184,37 @@ function ListIcon() {
   );
 }
 
+/** Phone glyph for the desktop-only embedded phone-server toggle. */
+function PhoneIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect
+        x="4.2"
+        y="1.7"
+        width="7.6"
+        height="12.6"
+        rx="1.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M6.7 11.9h2.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 interface AppProps {
   /** Override the runtime transport, used by tests. */
   backend?: TaskBackend;
@@ -219,6 +256,11 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   // when returning from the Tasks tab or changing heatmap size (keyboard focus
   // stays on the control that was activated).
   const [autoFocusQuickAdd, setAutoFocusQuickAdd] = useState(true);
+  // Desktop-only embedded PWA/API server for phone access (ADR 0014).
+  const [phoneHost, setPhoneHost] = useState<PhoneHostInfo | null>(null);
+  const [phoneHostOpen, setPhoneHostOpen] = useState(false);
+  const [phoneHostBusy, setPhoneHostBusy] = useState(false);
+  const [phoneTokenCopied, setPhoneTokenCopied] = useState(false);
 
   const activeDate = pickedDate ?? todayIso;
   const year = viewedYear ?? currentYear;
@@ -262,6 +304,79 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     },
     [refreshRoutineData, toggleTask],
   );
+
+  useEffect(() => {
+    if (!isDesktopShell) {
+      return;
+    }
+    let cancelled = false;
+    void getDesktopPhoneHostStatus().then((info) => {
+      if (!cancelled && info) {
+        setPhoneHost(info);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDesktopShell]);
+
+  const handlePhoneButton = useCallback(async () => {
+    if (!isDesktopShell || phoneHostBusy) {
+      return;
+    }
+    if (phoneHost) {
+      setPhoneHostOpen(true);
+      return;
+    }
+    setPhoneHostBusy(true);
+    try {
+      const info = await startDesktopPhoneHost();
+      if (info) {
+        setPhoneHost(info);
+        setPhoneTokenCopied(false);
+        setPhoneHostOpen(true);
+      }
+    } catch (hostError: unknown) {
+      reportError(
+        toUserMessage(
+          hostError,
+          'Could not start the phone server. Check that ports 4173–4182 are free and rebuild the packaged folder if needed.',
+        ),
+      );
+    } finally {
+      setPhoneHostBusy(false);
+    }
+  }, [isDesktopShell, phoneHost, phoneHostBusy, reportError]);
+
+  const handleStopPhoneHost = useCallback(async () => {
+    if (phoneHostBusy) {
+      return;
+    }
+    setPhoneHostBusy(true);
+    try {
+      await stopDesktopPhoneHost();
+      setPhoneHost(null);
+      setPhoneHostOpen(false);
+    } catch (hostError: unknown) {
+      reportError(toUserMessage(hostError, 'Could not stop the phone server.'));
+    } finally {
+      setPhoneHostBusy(false);
+    }
+  }, [phoneHostBusy, reportError]);
+
+  const handleCopyPhoneToken = useCallback(async () => {
+    if (!phoneHost) {
+      return;
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(phoneHost.token);
+        setPhoneTokenCopied(true);
+      }
+    } catch {
+      // Clipboard may be blocked; the token input can still be selected/copied.
+    }
+  }, [phoneHost]);
 
   const handleExportTask = useCallback((task: Task) => {
     downloadTextFile(
@@ -788,6 +903,26 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           ) : null}
 
           {isDesktopShell ? (
+            <button
+              type="button"
+              className="phone-toggle"
+              aria-pressed={phoneHost !== null}
+              disabled={phoneHostBusy}
+              onClick={() => {
+                void handlePhoneButton();
+              }}
+              title={
+                phoneHost
+                  ? 'Phone access is on — click to show the link and token'
+                  : 'Start a local server so Tabular works on your phone via Tailscale or Wi-Fi'
+              }
+            >
+              <PhoneIcon />
+              <span>Phone</span>
+            </button>
+          ) : null}
+
+          {isDesktopShell ? (
             <DesktopWindowControls
               maximized={windowMaximized}
               onMinimize={handleWindowMinimize}
@@ -934,6 +1069,111 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           )}
         </div>
       </main>
+
+      {phoneHost && phoneHostOpen ? (
+        <div
+          className="phone-host-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setPhoneHostOpen(false);
+            }
+          }}
+        >
+          <section
+            className="phone-host-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="phone-host-title"
+          >
+            <header className="phone-host-header">
+              <h2 id="phone-host-title">Phone access</h2>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setPhoneHostOpen(false)}
+                aria-label="Close phone access dialog"
+                title="Close"
+                autoFocus
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  width="13"
+                  height="13"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="m4 4 8 8M12 4l-8 8"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </header>
+            <p className="phone-host-copy">
+              The local phone server is running on this PC. On your phone
+              (connected through Tailscale or the same Wi-Fi), open one of these
+              addresses and enter the access token:
+            </p>
+            <ul className="phone-host-urls">
+              {phoneHost.urls.map((url) => (
+                <li key={url}>
+                  <code>{url}</code>
+                </li>
+              ))}
+            </ul>
+            <label className="phone-host-token-label" htmlFor="phone-host-token">
+              Access token
+            </label>
+            <div className="phone-host-token-row">
+              <input
+                id="phone-host-token"
+                className="phone-host-token"
+                type="text"
+                readOnly
+                value={phoneHost.token}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <button
+                type="button"
+                className="phone-host-copy"
+                onClick={() => {
+                  void handleCopyPhoneToken();
+                }}
+              >
+                {phoneTokenCopied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <p className="phone-host-hint">
+              Keep Tabular open while using your phone. The server uses this
+              PC’s local data and stops when you click Stop phone access or close
+              Tabular.
+            </p>
+            <div className="phone-host-actions">
+              <button
+                type="button"
+                className="phone-host-stop"
+                disabled={phoneHostBusy}
+                onClick={() => {
+                  void handleStopPhoneHost();
+                }}
+              >
+                Stop phone access
+              </button>
+              <button
+                type="button"
+                className="phone-host-close"
+                onClick={() => setPhoneHostOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </>
   );
 

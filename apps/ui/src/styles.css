@@ -538,6 +538,207 @@ html.desktop-shell .app.app--desktop .brand:active {
   outline-offset: 2px;
 }
 
+/* Desktop-only Phone toggle: same pill language as Today; pressed = server on. */
+.phone-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(23 36 28 / 5%);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.phone-toggle:hover:not(:disabled) {
+  background: #f3f8f4;
+  border-color: #cbd9cd;
+}
+
+.phone-toggle[aria-pressed='true'] {
+  background: #e7f2e9;
+  border-color: #bdd8c2;
+  color: var(--accent-strong);
+}
+
+.phone-toggle:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.phone-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.phone-host-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(23 36 28 / 32%);
+}
+
+.phone-host-dialog {
+  width: min(390px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 15px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 44px -18px rgb(23 36 28 / 50%);
+}
+
+.phone-host-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.phone-host-header h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.phone-host-copy,
+.phone-host-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.phone-host-urls {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #dde5dd;
+  border-radius: 9px;
+  background: #fafcfa;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+}
+
+.phone-host-urls code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.phone-host-token-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.phone-host-token-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.phone-host-token {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #cfdcd2;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.phone-host-token:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 14%);
+}
+
+.phone-host-copy,
+.phone-host-close,
+.phone-host-stop {
+  flex: none;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.phone-host-copy {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.phone-host-copy:hover {
+  background: #f3f8f4;
+}
+
+.phone-host-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.phone-host-stop {
+  border: 1px solid #efc9c4;
+  background: #fdf1ef;
+  color: var(--danger);
+}
+
+.phone-host-stop:hover:not(:disabled) {
+  background: #fbe4e1;
+}
+
+.phone-host-close {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  margin-left: auto;
+}
+
+.phone-host-close:hover {
+  background: #f3f8f4;
+}
+
+.phone-host-copy:focus-visible,
+.phone-host-close:focus-visible,
+.phone-host-stop:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .app-main {
   flex: 1;
   min-height: 0;
@@ -2605,7 +2806,8 @@ html.desktop-shell .app.app--desktop .brand:active {
     height: 36px;
   }
 
-  .panel-toggle {
+  .panel-toggle,
+  .phone-toggle {
     height: 40px;
     padding: 0 14px 0 12px;
   }

@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   rmSync,
@@ -67,6 +68,12 @@ copyFileSync(builtBinary, appBinaryPath);
 if (!isWindows) {
   chmodSync(appBinaryPath, 0o755);
 }
+// Built PWA assets power the desktop app's embedded Phone server.
+const webSource = join(root, 'apps', 'ui', 'dist');
+if (!existsSync(join(webSource, 'index.html'))) {
+  fail('built PWA assets missing at apps/ui/dist (run npm run build:ui first)');
+}
+cpSync(webSource, join(appDir, 'web'), { recursive: true });
 
 const readme = [
   'Tabular — portable build',
@@ -83,6 +90,19 @@ const readme = [
   '   folder after moving it. It creates "Tabular" on your Desktop pointing at',
   '   this folder. You can also right-click Tabular.exe -> Send to -> Desktop',
   '   (create shortcut).',
+  '',
+  'Phone access (built-in)',
+  '------------------------',
+  '- Click the header "Phone" button in the desktop app to start/stop a local',
+  '  server for your phone. The dialog shows the address(es) and access token;',
+  '  open one on your phone (same Tailscale network or Wi-Fi) and enter the token.',
+  '- Keep this folder together: the "web" subfolder contains the built PWA assets',
+  '  used by the embedded phone server. The server stops when you close Tabular.',
+  '- The token is stored in %APPDATA%\\com.tabular.desktop\\phone-host-token.txt',
+  '  (delete it while Tabular is closed to rotate the token).',
+  '- For a standalone server host on Windows or Linux instead, run',
+  '  "npm run host:pwa" from the repository (builds the PWA + server and prints',
+  '  the URLs/token).',
   '',
   'Requirements',
   '------------',

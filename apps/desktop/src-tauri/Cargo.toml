@@ -17,9 +17,12 @@ tauri-build.workspace = true
 
 [dependencies]
 # Commands parse transport strings into typed values before calling core.
+axum.workspace = true
 chrono.workspace = true
 # CommandError derives Serialize for Tauri's IPC error channel.
 serde.workspace = true
 tabular-core.workspace = true
+tabular-server.workspace = true
 tauri.workspace = true
+tokio.workspace = true
 uuid.workspace = true

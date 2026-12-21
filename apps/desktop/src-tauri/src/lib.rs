@@ -10,6 +10,8 @@
 //! `tabular_core::Database`; all rules and SQL live in the core crate.
 
 use std::fs;
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::NaiveDate;
@@ -17,7 +19,9 @@ use serde::Serialize;
 use tabular_core::{
     CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task, YearExport,
 };
+use tabular_server::{app as server_app, AppState as ServerState};
 use tauri::{Manager, State};
+use tokio::sync::oneshot;
 use uuid::Uuid;
 
 /// Outer logical window size for the compact heatmap-only layout. Since the
@@ -41,6 +45,10 @@ const WINDOW_WITH_PANEL: (f64, f64) = (1164.0, 444.0);
 /// only for the short, synchronous database call it needs.
 struct AppState {
     db: Mutex<Database>,
+    phone_host: Mutex<Option<PhoneHostHandle>>,
+    data_dir: PathBuf,
+    db_path: PathBuf,
+    web_dir: Option<PathBuf>,
 }
 
 impl AppState {
@@ -53,6 +61,112 @@ impl AppState {
             CommandError::storage()
         })
     }
+
+    fn lock_phone_host(&self) -> Result<MutexGuard<'_, Option<PhoneHostHandle>>, CommandError> {
+        self.phone_host.lock().map_err(|_| {
+            eprintln!("[tabular] phone host mutex was poisoned by an earlier panic");
+            CommandError::storage()
+        })
+    }
+}
+
+/// Active embedded PWA host started by the desktop window's Phone button.
+struct PhoneHostHandle {
+    info: PhoneHostInfo,
+    shutdown: Option<oneshot::Sender<()>>,
+}
+
+/// Details shown in the desktop app while the embedded server is running.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PhoneHostInfo {
+    running: bool,
+    port: u16,
+    urls: Vec<String>,
+    token: String,
+}
+
+/// Resolve the built PWA folder served by the embedded Phone server.
+fn resolve_web_dir() -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            let beside_exe = parent.join("web");
+            if beside_exe.join("index.html").is_file() {
+                return Some(beside_exe);
+            }
+        }
+    }
+    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/dist");
+    if dev.join("index.html").is_file() {
+        return Some(dev);
+    }
+    None
+}
+
+/// Read the persistent phone-host token from app data or generate a new one.
+fn load_or_create_host_token(data_dir: &Path) -> Result<String, CommandError> {
+    let token_path = data_dir.join("phone-host-token.txt");
+    if let Ok(existing) = fs::read_to_string(&token_path) {
+        let trimmed = existing.trim();
+        if trimmed.len() >= 16 {
+            return Ok(trimmed.to_owned());
+        }
+    }
+    // 64 hex characters from two UUIDv4 values (OS random source).
+    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    fs::write(&token_path, &token).map_err(|error| {
+        eprintln!("[tabular] failed to write phone host token: {error}");
+        CommandError::storage()
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&token_path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(token)
+}
+
+/// Best-effort local IPv4 used to reach this PC through a target route.
+fn detected_local_ip(target: &str) -> Option<Ipv4Addr> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect(target).ok()?;
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_unspecified() => Some(ip),
+        _ => None,
+    }
+}
+
+/// URLs shown to the owner: Tailscale (if routed), LAN, then loopback.
+fn phone_host_urls(port: u16) -> Vec<String> {
+    let mut ips: Vec<Ipv4Addr> = Vec::new();
+    for target in ["100.100.100.100:53", "1.1.1.1:80"] {
+        if let Some(ip) = detected_local_ip(target) {
+            if !ips.contains(&ip) {
+                ips.push(ip);
+            }
+        }
+    }
+    let mut urls: Vec<String> = ips
+        .into_iter()
+        .map(|ip| format!("http://{ip}:{port}/"))
+        .collect();
+    urls.push(format!("http://127.0.0.1:{port}/"));
+    urls
+}
+
+async fn bind_phone_listener() -> Result<tokio::net::TcpListener, CommandError> {
+    let mut last_error = None;
+    for port in 4173..=4182u16 {
+        match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
+            Ok(listener) => return Ok(listener),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    eprintln!("[tabular] phone host could not bind ports 4173-4182: {last_error:?}");
+    Err(CommandError::new(
+        "phoneHost",
+        "Could not start the phone server. Ports 4173–4182 are already in use on this PC.",
+    ))
 }
 
 /// Error shape sent to the React UI when an `invoke` call fails.
@@ -307,6 +421,88 @@ fn set_task_panel_open(window: tauri::WebviewWindow, open: bool) -> Result<(), C
         })
 }
 
+/// Return the embedded phone-host status, or `null` when stopped.
+#[tauri::command]
+fn get_phone_host_status(
+    state: State<'_, AppState>,
+) -> Result<Option<PhoneHostInfo>, CommandError> {
+    let guard = state.lock_phone_host()?;
+    Ok(guard.as_ref().map(|handle| handle.info.clone()))
+}
+
+/// Start the embedded Axum PWA/API server (token-protected, all interfaces)
+/// on the first free port in 4173-4182. The phone connects through Tailscale
+/// or LAN and enters the token shown in the desktop dialog.
+#[tauri::command]
+async fn start_phone_host(state: State<'_, AppState>) -> Result<PhoneHostInfo, CommandError> {
+    {
+        let guard = state.lock_phone_host()?;
+        if let Some(handle) = guard.as_ref() {
+            return Ok(handle.info.clone());
+        }
+    }
+
+    let web_dir = state.web_dir.clone().ok_or_else(|| {
+        CommandError::validation(
+            "Phone hosting needs the PWA web files. Use the packaged Tabular folder or rebuild the UI first.",
+        )
+    })?;
+    let token = load_or_create_host_token(&state.data_dir)?;
+    let database = Database::open(&state.db_path).map_err(CommandError::from)?;
+    let server_state =
+        ServerState::new(database, Some(token.clone())).map_err(CommandError::validation)?;
+    let listener = bind_phone_listener().await?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| {
+            eprintln!("[tabular] failed to read phone host address: {error}");
+            CommandError::new("phoneHost", "Could not start the phone server.")
+        })?
+        .port();
+    let router = server_app(server_state, web_dir);
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
+    let info = PhoneHostInfo {
+        running: true,
+        port,
+        urls: phone_host_urls(port),
+        token,
+    };
+
+    let mut guard = state.lock_phone_host()?;
+    if let Some(handle) = guard.as_ref() {
+        // Another invocation won the race; reuse its running server.
+        return Ok(handle.info.clone());
+    }
+    *guard = Some(PhoneHostHandle {
+        info: info.clone(),
+        shutdown: Some(shutdown_tx),
+    });
+    drop(guard);
+
+    tauri::async_runtime::spawn(async move {
+        let server = axum::serve(listener, router).with_graceful_shutdown(async move {
+            let _ = shutdown_rx.await;
+        });
+        if let Err(error) = server.await {
+            eprintln!("[tabular] phone host stopped with an error: {error}");
+        }
+    });
+
+    Ok(info)
+}
+
+/// Stop the embedded phone server (the UI closes the port and clears status).
+#[tauri::command]
+fn stop_phone_host(state: State<'_, AppState>) -> Result<(), CommandError> {
+    let mut guard = state.lock_phone_host()?;
+    if let Some(mut handle) = guard.take() {
+        if let Some(shutdown) = handle.shutdown.take() {
+            let _ = shutdown.send(());
+        }
+    }
+    Ok(())
+}
+
 /// Build and run the desktop application.
 ///
 /// Tauri calls this from `main.rs`. `#[cfg_attr(mobile, tauri::mobile_entry_point)]`
@@ -327,11 +523,16 @@ pub fn run() {
             // with a clear error instead of leaving a half-working window.
             let db_path = data_dir.join("tabular.db");
             let database = Database::open(&db_path)?;
+            let web_dir = resolve_web_dir();
 
             // Keep the connection alive for the whole app lifetime; commands
             // reach it through `State<'_, AppState>`.
             app.manage(AppState {
                 db: Mutex::new(database),
+                phone_host: Mutex::new(None),
+                data_dir,
+                db_path,
+                web_dir,
             });
 
             Ok(())
@@ -351,7 +552,10 @@ pub fn run() {
             rename_routine,
             archive_routine,
             get_year_export,
-            set_task_panel_open
+            set_task_panel_open,
+            get_phone_host_status,
+            start_phone_host,
+            stop_phone_host
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tabular");
@@ -402,5 +606,18 @@ mod tests {
         });
         assert_eq!(error.code, "notFound");
         assert_eq!(error.message, "That task no longer exists.");
+    }
+
+    #[test]
+    fn phone_host_token_is_persisted_and_urls_include_loopback() {
+        let dir = std::env::temp_dir().join(format!("tabular-phone-host-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        let first = load_or_create_host_token(&dir).expect("first token");
+        assert!(first.len() >= 64);
+        let second = load_or_create_host_token(&dir).expect("reloaded token");
+        assert_eq!(first, second);
+        let urls = phone_host_urls(4173);
+        assert!(urls.iter().any(|url| url == "http://127.0.0.1:4173/"));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

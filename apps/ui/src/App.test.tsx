@@ -722,6 +722,7 @@ describe('<App /> desktop shell frame', () => {
     await screen.findByText('Nothing here yet.');
     expect(document.querySelector('.desktop-stage')).toBeNull();
     expect(screen.queryByRole('group', { name: 'Window controls' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Phone' })).toBeNull();
     expect(document.querySelector('.desktop-resize-handle')).toBeNull();
     expect(
       document.querySelector('.app-header')?.getAttribute('data-tauri-drag-region'),
@@ -761,6 +762,11 @@ describe('<App /> desktop shell frame', () => {
     expect(headerQueries().getByRole('tab', { name: 'Tasks' })).toBeTruthy();
     expect(headerQueries().getByRole('button', { name: 'Large' })).toBeTruthy();
     expect(headerQueries().getByRole('button', { name: 'Today' })).toBeTruthy();
+    const phoneButton = headerQueries().getByRole('button', { name: 'Phone' });
+    expect(phoneButton.getAttribute('aria-pressed')).toBe('false');
+    // Outside the real Tauri runtime the host wrapper is a safe no-op.
+    fireEvent.click(phoneButton);
+    expect(screen.queryByRole('dialog')).toBeNull();
     desktopView.unmount();
     expect(document.documentElement.classList.contains('desktop-shell')).toBe(false);
   });
