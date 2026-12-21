@@ -265,8 +265,9 @@
 > UI checks, Rust checks, and Dependency audits (`npm audit --omit=dev` + RustSec
 > `cargo audit`). Note: v0.20.0 code-only commit `0e27bd1` CI failed
 > `Verify version metadata` because its CHANGELOG heading landed in the
-> following docs commit; corrected docs commit includes `CHANGELOG.md` (CI run
-> recorded in HANDOFF). Review
+> following docs commit; corrected v0.20 release docs commit `d0a7ffc` includes
+> `CHANGELOG.md` and its CI run `50739888344` completed **success** (UI checks,
+> Rust checks, Dependency audits; recorded in HANDOFF). Review
 > `docs/reviews/2026-12-21-nsis-license-release-review.md`. Remaining M5:
 > Linux `.deb`/AppImage + `release.yml` tag run, optional clean OS VM/interactive
 > installer check; M6 hardening/v1; M4.5 hardware deferred until funds.

@@ -152,7 +152,9 @@ issues. The release workflow uploads artifacts to the workflow run only — it
 does not publish a GitHub Release or sign binaries. Note: a v0.20.0 code-only
 commit (`0e27bd1`) briefly failed `Verify version metadata` because its
 `CHANGELOG.md` 0.20.0 heading was in the following docs commit; the corrected
-docs commit includes the changelog and passes version check.
+docs commit (`d0a7ffc`) includes the changelog and its CI run
+`https://github.com/OopsieLazy/ularis/actions/runs/50739888344` completed
+**success** (UI checks, Rust checks, Dependency audits).
 
 ## Release checklist (execute once per release)
 
