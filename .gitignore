@@ -33,3 +33,17 @@ Thumbs.db
 # --- Logs ------------------------------------------------------------------
 *.log
 npm-debug.log*
+
+# --- Local-only agent/AI tooling & GitHub workflows ------------------------
+# Kept on the owner's machine for local workflows, not published in the repo.
+.github/workflows/
+.opencode/
+.claude/
+.cursor/
+.codex/
+.windsurf/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+deepseek.md
+docs/skills.md

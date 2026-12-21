@@ -34,7 +34,7 @@
   fix; full local `npm run check` re-run exit 0) + `65679b9`/`d4ef367` (CI
   records) + `40e7459` (day-tag sync merge test strictly-newer timestamp fix;
   local `npm run check:rust` exit 0; CI run `50742027430` **success**).
-- Full `npm run check` exit 0 in `C:\Users\znott\Desktop\Ularis`: version check
+- Full `npm run check` exit 0 in `C:\path\to\Ularis`: version check
   0.20.0 (workspaces/Cargo/Tauri/package-lock names+versions/CHANGELOG + MIT
   license metadata + LICENSE file) + **136 UI tests/14 files** + **74 core + 13
   desktop + 17 server lib + 1 server main + 3 doctests**; lint/typecheck/fmt/

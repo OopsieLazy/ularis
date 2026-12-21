@@ -24,7 +24,7 @@
 | 1 | Tauri identifier + local data folder | **Safe migration (c):** identifier `com.ularis.desktop`; desktop `migrate_legacy_app_data` copies legacy `%APPDATA%\com.tabular.desktop` / `~/.local/share/com.tabular.desktop` `tabular.db`, `sync-settings.json`, and `phone-host-token.txt` once when new `ularis.db` is absent, never overwrites an existing new DB, leaves legacy folder untouched; desktop unit test added. |
 | 2 | Server env vars + default DB filename | **Rename + fallback (b):** `ULARIS_BIND`/`ULARIS_DB_PATH`/`ULARIS_WEB_DIR`/`ULARIS_AUTH_TOKEN` and `ularis.db` preferred; legacy `TABULAR_*` vars read when new vars unset (deprecation note), existing working-directory `tabular.db` used if `ularis.db` absent, explicit env path wins; unit test added; `npm run host:pwa` accepts legacy env vars and copies legacy desktop DB/token/settings once. Deploy/docs updated to new names. |
 | 3 | localStorage keys | **Rename + one-time fallback:** `ularis.authToken`, `ularis.layout`, `ularis.tagBaseUrl`; each reads/migrates the former `tabular.*` key when new absent (helpers/tests added). |
-| 4 | Repository root folder | **Done 2026-12-21:** stopped old release app PID 33560, moved repo contents to `C:\Users\znott\Desktop\Ularis`, removed old `Tabular` folder, moved session (`opencode.session.move`), rebuilt `release/Ularis` + NSIS `Ularis_0.19.0_x64-setup.exe`, verified `Ularis.lnk` and removed old `Tabular.lnk`, verified legacy data copy/checksums/clean launch, recorded evidence in HANDOFF/review. |
+| 4 | Repository root folder | **Done 2026-12-21:** stopped old release app PID 33560, moved repo contents to `C:\path\to\Ularis`, removed old `Tabular` folder, moved session (`opencode.session.move`), rebuilt `release/Ularis` + NSIS `Ularis_0.19.0_x64-setup.exe`, verified `Ularis.lnk` and removed old `Tabular.lnk`, verified legacy data copy/checksums/clean launch, recorded evidence in HANDOFF/review. |
 | 5 | Historical docs/ADRs/reviews | **Current-state docs/commands/links renamed to Ularis; historical docs/reviews/roadmap log wording also mechanically rebranded except `docs/name-research.md`/`docs/rename-plan.md` which preserve Tabular/Tabularis research facts; git history preserves original commits/messages. `CHANGELOG.md` notes "formerly developed under working name Tabular".** |
 
 ## Inventory (from planning grep, 2026-12-21)
@@ -155,8 +155,8 @@ local/git-ignored paths.
    review completes; update HANDOFF next steps/PID/hashes.
 
 5. **Final local directory/artifact refactor (after owner confirms) —**
-   stop running app PID 33560; rename `C:\Users\znott\Desktop\Tabular` ->
-   `C:\Users\znott\Desktop\Ularis` from the parent directory (or owner renames
+   stop running app PID 33560; rename `C:\path\to\Tabular` ->
+   `C:\path\to\Ularis` from the parent directory (or owner renames
    while closed); move OpenCode session (`opencode.session.move`/reopen) to the
    new directory; rebuild `npm run package:windows` (new
    `release/Ularis/Ularis.exe` + `SHA256SUMS.txt` + `Create Desktop Shortcut.cmd`),
@@ -191,7 +191,7 @@ local/git-ignored paths.
   hosted 1140x459, phone 360x780). Legacy migration runtime: new
   `com.ularis.desktop/ularis.db` 61,440 bytes copied from legacy empty
   `com.tabular.desktop/tabular.db`; legacy folder untouched. Final clean
-  release launched from `C:\Users\znott\Desktop\Ularis` as **PID 23000**, title
+  release launched from `C:\path\to\Ularis` as **PID 23000**, title
   Ularis, responding True, empty schema-v4 DB 61,440 bytes (no sync settings/
   phone token/tag base). Repo folder `Desktop\Tabular` removed; session/repo at
   `Desktop\Ularis`; git history preserved (original commit messages keep old

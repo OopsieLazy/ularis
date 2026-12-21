@@ -119,7 +119,7 @@ directory refactor) would follow. The owner then chose **safe migration**
 (legacy data/config fallbacks) and **root-folder rename after content commits**;
 v0.19.0 completed the rename (packages/crates/binaries/UI/PWA/data
 compatibility/CI/deploy/docs), repository folder move to
-`C:\Users\znott\Desktop\Ularis`, rebuilt release/checksums/NSIS, refreshed
+`C:\path\to\Ularis`, rebuilt release/checksums/NSIS, refreshed
 screenshots, and runtime legacy-migration verification. `docs/rename-plan.md`
 and `docs/HANDOFF.md` record the plan, compatibility implementation, and final
 directory/release evidence.

@@ -153,8 +153,9 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 ## 5. Verification expectations
 
-Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (v0.20.0 MIT license + completed
+Before claiming a code task is done, run `npm run check` (version check + UI
+lint/typecheck/tests/build + Rust fmt/clippy/tests) and update
+`docs/HANDOFF.md`. Latest full run (v0.20.0 MIT license + completed
 NSIS config + GitHub CI green + v0.19.0 Ularis rename: version `0.20.0`
 single-source metadata incl. MIT/LICENSE checks + safe legacy migrations; on
 top of v0.18 release engineering, v0.17 one-off task transfer, M4.5 phase 1,
@@ -259,8 +260,8 @@ evidence:
 - UI production bundle sizes: initial **99.60 KB gzip JS** (raw 327.70 KB,
   `index-DPxIVI1W.js`) + lazy **MoveTaskDialog 1.02 KB gzip** (`MoveTaskDialog-5Gcog_el.js`)
   and **TagsDialog 3.16 KB gzip** (`TagsDialog-DDNJeKqT.js`) / **7.52 KB gzip
-  CSS** (`index-DvCVP5RG.css`) / **0.50 KB gzip HTML**; budgets in `deepseek.md`
-  §5: 100 KB initial JS / 20 KB CSS met; only ~0.40 KB initial JS headroom
+  CSS** (`index-DvCVP5RG.css`) / **0.50 KB gzip HTML**; budgets: 100 KB initial
+  JS / 20 KB CSS met; only ~0.40 KB initial JS headroom
   remains — lazy-load/trim future UI or revisit budget with owner before adding
   UI.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
@@ -381,7 +382,7 @@ evidence:
   (`TagsDialog-DDNJeKqT.js`) / 7.52 KB CSS (`index-DvCVP5RG.css`) / 0.50 KB
   HTML. Commits `9a679bb` (content rename) + `6b6e292` (docs/skill rename) +
   `6e30050` (name/plan) + final evidence docs commit. Repo folder moved
-  `C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` (old
+  `C:\path\to\Tabular` -> `C:\path\to\Ularis` (old
   folder removed; session moved; old release/Tabular + old NSIS artifact
   removed). Rebuilt portable `release/Ularis/Ularis.exe` **16,789,504 bytes**
   (FileVersion/ProductVersion 0.19.0, SHA-256
@@ -467,12 +468,13 @@ evidence:
   from empty DB with no sync-settings/token files. Phone PWA remains online-only
   (no offline phone write queue).
 
-CI (`.github/workflows/ci.yml`) is defined to run version metadata, UI/Rust
-checks, and npm/Rust dependency audits on pushes/PRs to `main`.
-`.github/workflows/release.yml` builds Windows portable/NSIS + Linux
-`.deb`/AppImage artifacts and checksums on `v*` tags (or manual dispatch). Both
-workflows have not yet been exercised on GitHub; the first push will confirm
-them. Full release steps/checklist: [`docs/release.md`](release.md).
+The repository keeps GitHub Actions workflow files **local-only and git-ignored**
+(`.github/workflows/` is untracked on purpose to keep the public repo pure). If
+you wire them locally, the intended CI runs version metadata, UI/Rust checks,
+and npm/Rust dependency audits on pushes/PRs to `main`, and the release workflow
+builds Windows portable/NSIS + Linux `.deb`/AppImage artifacts and checksums on
+`v*` tags (or manual dispatch). Run `npm run check` locally before committing;
+full release steps/checklist: [`docs/release.md`](release.md).
 
 ### Portable Windows folder, installers & unique HTTPS URL
 
@@ -864,7 +866,7 @@ not planned yet). Remember XML comments cannot contain `--`.
 
 ## 8. Working agreements
 
-- Read `deepseek.md` first, then `docs/HANDOFF.md` and `docs/roadmap.md`.
+- Read `docs/HANDOFF.md` and `docs/roadmap.md` before making changes.
 - Only build what the owner-approved roadmap allows; ask before adding
   dependencies, platforms, or scope.
 - Document decisions in ADRs; update handoff and roadmap status.

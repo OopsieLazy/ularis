@@ -7,7 +7,7 @@
   820 × 304 unchanged).
 - **Deciders:** Owner (prompt: "2. list view panel on right, and toggle to
   hide/open"), Agent
-- **Related:** `docs/roadmap.md` M1, `docs/ux.md`, `deepseek.md` §5, ADR 0001
+- **Related:** `docs/roadmap.md` M1, `docs/ux.md`, ADR 0001
 
 ## Context
 

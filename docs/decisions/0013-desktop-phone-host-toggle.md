@@ -55,7 +55,7 @@ release portable folder did not contain the built PWA assets next to the exe.
   `100.100.100.100:53` (Tailscale MagicDNS → local 100.x address) then
   `1.1.1.1:80` (LAN address), dedupes non-loopback IPv4s, appends the LAN/IP
   URLs then `http://127.0.0.1:{port}/`. On this PC Tailscale was detected first
-  (`http://100.117.108.127:4173/`), then LAN `http://192.168.2.56:4173/`, then
+  (`http://100.64.0.10:4173/`), then LAN `http://192.168.1.10:4173/`, then
   localhost.
 - **UI (desktop shell only):** a new `Phone` pill button in the header action
   row (matching Today/panel-toggle styling, `aria-pressed` = server running,
@@ -162,7 +162,7 @@ release portable folder did not contain the built PWA assets next to the exe.
     fits, brand gap 347); Compact 844×328 header fits with Phone button (actions
     x155..814 width 659, brand gap 27, `docWidth=844`).
   - Click Phone → dialog opened title "Phone access", URLs
-    `http://100.117.108.127:4173/`, `http://192.168.2.56:4173/`,
+    `http://100.64.0.10:4173/`, `http://192.168.1.10:4173/`,
     `http://127.0.0.1:4173/`, token 64 chars, pressed true, zero console
     errors. HTTP checks: health `authRequired=true`, unauth tasks 401, token
     tasks 200, index 200 with relative assets, manifest 200, **Tailscale IP

@@ -645,12 +645,9 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │   └── server/                  Axum API (/api/v1 tasks/notes/days/routines/day-tags/sync/export + auth) + static/PWA host
 ├── scripts/                     Portable Windows packaging (+ SHA256SUMS), version check, standalone PWA host
 ├── deploy/                      Caddy/nginx unique-URL HTTPS templates + HSTS examples
-├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, release, name research, skills, handoff, reviews
-├── .opencode/skills/            Repo-scoped agent skills (indexed in docs/skills.md)
-├── .github/workflows/           ci.yml (UI/Rust/audits) + release.yml (tag artifacts/checksums; defined, not yet run remotely)
+├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, release, name research, handoff, reviews
 ├── Cargo.toml                   Rust workspace + shared dependency versions
 ├── package.json                 npm workspaces + root commands
-├── deepseek.md                  Operating rules (read first, every turn)
 └── README.md
 ```
 

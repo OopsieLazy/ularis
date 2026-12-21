@@ -28,9 +28,9 @@ people with ADHD.
 > remaining physical hardware items are deferred until the owner has funds);
 > **v0.18 release engineering started M5 packaging cleanup:** single-source
 > version `0.19.0` + `npm run version:check`, changelog, release checklist,
-> Windows portable folder with `SHA256SUMS.txt`, NSIS installer script, Linux
-> `.deb`/AppImage script, and CI tag-release workflow config (Linux/CI runs and
-> clean-profile installer verification still pending). **v0.19 renames the app
+> Windows portable folder with `SHA256SUMS.txt`, NSIS installer script, and
+> Linux `.deb`/AppImage script (Linux bundle runs and clean-profile installer
+> verification still pending). **v0.19 renames the app
 > and repository from working name Tabular to Ularis** (derived from Tabularis):
 > UI/PWA, packages (`@ularis/*`), crates (`ularis-*`), binary/folder
 > (`Ularis.exe`/`release/Ularis`), Tauri identifier `com.ularis.desktop`,
@@ -59,15 +59,15 @@ people with ADHD.
 > QR labels, phone camera/NFC into HTTPS Tailscale PWA, USB 2D QR/NFC
 > keyboard-wedge reader/always-open PC station helper, optional in-app NFC
 > write, physical hardware tests) is deferred until the owner has funds for
-> hardware and will be implemented then. Meanwhile: M5 remaining Linux/CI
-> artifact runs + clean-profile installer verification, then M6 hardening/v1**
+> hardware and will be implemented then. Meanwhile: M5 remaining Linux bundle
+> runs + clean-profile installer verification, then M6 hardening/v1**
 > (M4 Sync Done; one-off task transfer Done; v0.18 release engineering and
 > v0.19 Ularis rename done).
 > Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 done; M4 Sync done
 > (desktop↔server, limits documented); M4.5 In progress (phase 1 + task
 > transfer done; hardware deferred pending owner funds); M5 in progress
-> (Windows portable/NSIS + versioning/release workflow done; Linux/CI runs
-> pending); M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
+> (Windows portable/NSIS + versioning done; Linux bundle runs pending); M6
+> approved. See [`docs/roadmap.md`](docs/roadmap.md).
 >
 > **Name, license & source:** Ularis (v0.19.0, 2026-12-21) was formerly developed
 > under the working name "Tabular" — public checks found "Tabular" and
@@ -420,10 +420,9 @@ npm run package:linux
 npm run host:pwa
 ```
 
-Current version: **0.20.0**. Release process, artifact checksums, CI
-workflows, and the pre-release screening checklist live in
-[`docs/release.md`](docs/release.md); user-facing history is in
-[`CHANGELOG.md`](CHANGELOG.md).
+Current version: **0.20.0**. Release process, artifact checksums, and the
+pre-release screening checklist live in [`docs/release.md`](docs/release.md);
+user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 Run every check before committing:
 
@@ -462,22 +461,18 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 
 | Path | What lives there |
 | --- | --- |
-| `deepseek.md` | Operating rules every contributor and agent reads first |
 | `apps/ui/` | Shared React UI: adaptive keyboard heatmap, `TaskBackend` adapters (Tauri/HTTP/demo), token gate, Day panel, Tasks consistency board, note editor, rollover, PWA assets, tests |
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync (`sync.rs` reqwest client)/physical tag + local QR (`tags.rs` qrcode) commands, window config, CSP, icons |
 | `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0004 + task/note/routine/day_tag repos + M4 sync snapshot schema v4/merge engine |
 | `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
 | `scripts/`, `deploy/` | Portable Windows packaging script with SHA-256 manifest (`npm run package:windows`), version check (`npm run version:check`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
-| `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, skills, ADRs, handoff, reviews |
-| `.opencode/skills/` | Repo-scoped agent skills (indexed in `docs/skills.md`) |
-| `.github/workflows/` | CI definition (UI + Rust checks + dependency audits; running on GitHub — first run success 2026-12-21) and tag release workflow for Windows/Linux artifacts + checksums (not yet run on a tag) |
+| `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, ADRs, handoff, reviews |
 
 ## Documentation
 
-- [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + versioning/release workflow done, Linux/CI runs + installer clean-profile verification remaining); M6 hardening/v1 remaining
-- [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums, and CI release workflow
+- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + versioning done, Linux bundle runs + installer clean-profile verification remaining); M6 hardening/v1 remaining
+- [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums
 - [`CHANGELOG.md`](CHANGELOG.md) - milestone history and v0.19.0 Ularis rename release notes
 - [`docs/name-research.md`](docs/name-research.md) - public availability checks: "Tabular"/"Tabularis" already in use, owner-selected **Ularis** (from Tabularis) check, and additional Ularis-derived candidates (Tularion, Ularisio, Ularion, Ularity)
 - [`docs/rename-plan.md`](docs/rename-plan.md) - recorded staged rename plan from Tabular to Ularis (safe legacy migrations, package/crate/UI/data/CI/docs inventory, directory refactor, verification, rollback)
@@ -496,7 +491,6 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0015-physical-day-tags-and-scan-station.md`](docs/decisions/0015-physical-day-tags-and-scan-station.md) - M4.5 physical day tags (phase 1) + one-off task transfer: opaque unique-ID QR/NFC day mappings, sync schema v4, `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable QR labels, Move dialog/row arrows, recommended hardware workflow
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
-- [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current state, verification, next step
 - [`docs/reviews/2026-12-18-m3-hosted-pwa-review.md`](docs/reviews/2026-12-18-m3-hosted-pwa-review.md) — senior review of M2.5 + M3
 - [`docs/reviews/2026-12-19-heatmap-sizing-review.md`](docs/reviews/2026-12-19-heatmap-sizing-review.md) — senior review of M3.5 sizing/toggle follow-up

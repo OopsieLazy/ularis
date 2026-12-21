@@ -121,7 +121,12 @@ marking M5 done.
 - Release's portable README documents the legacy upgrade copy. Full staged plan
   and compatibility choices: [`docs/rename-plan.md`](rename-plan.md).
 
-## CI workflows
+## CI workflows (local-only; git-ignored)
+
+> **Repo policy (2026-12-21):** `.github/workflows/` is kept on the owner's
+> machine and **git-ignored** so the public repository stays pure code/docs.
+> The pipeline below is what those local workflow files do if wired to a
+> remote; day-to-day verification is `npm run check` locally.
 
 - `.github/workflows/ci.yml`:
   - `ui`: `npm run version:check`, then `npm run check:ui` (lint, typecheck,
@@ -189,8 +194,9 @@ completed **success** (UI checks, Rust checks, Dependency audits).
 - [ ] No databases, secrets, `release/`, `dist/`, or build output committed;
       `git status` clean; `release/` ignored.
 - [ ] Commit the release changes (`docs: release vX.Y.Z ...` or the documented
-      release commit), create annotated tag `vX.Y.Z` on the verified commit, and
-      push the tag so `.github/workflows/release.yml` builds artifacts.
+      release commit); if using the local-only ignored release workflow, create
+      annotated tag `vX.Y.Z` on the verified commit and push it where that
+      workflow is wired, otherwise build Linux/Windows artifacts on a host.
 - [ ] Download the workflow artifacts, verify SHA-256 files, run final smoke
       checks for Windows and Linux, and attach checksums/release notes to the
       GitHub Release once the remote/release process is approved.

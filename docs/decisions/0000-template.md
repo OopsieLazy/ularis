@@ -7,9 +7,9 @@
 
 ## Context
 
-What problem or force requires a decision? Include constraints from
-`deepseek.md` (performance, local-first, cross-platform, beginner
-maintainability) and anything that makes the choice costly to reverse.
+What problem or force requires a decision? Include constraints from the
+project's architecture principles (performance, local-first, cross-platform,
+beginner maintainability) and anything that makes the choice costly to reverse.
 
 ## Decision
 

@@ -25,7 +25,7 @@
 | Server env/DB compatibility | Existing units/scripts using `TABULAR_*` env or working-directory `tabular.db` could silently bind wrong DB or fail auth. | New `ULARIS_BIND`/`ULARIS_DB_PATH`/`ULARIS_WEB_DIR`/`ULARIS_AUTH_TOKEN` and `ularis.db` preferred; `pick_env` falls back to legacy `TABULAR_*` when new var unset/blank and logs a deprecation note; default DB uses existing working-directory `tabular.db` when `ularis.db` absent; explicit env path always wins. Unit test covers new>legacy>default precedence; release server runtime health returned `{"status":"ok","service":"ularis-server","version":"0.19.0","authRequired":true}`. `npm run host:pwa` accepts legacy env vars and copies legacy desktop DB/token/settings once. |
 | UI localStorage compatibility | Renaming keys could log out PWA users, reset layout, or lose saved tag URL base. | `httpBackend.ts` (`ularis.authToken`; legacy `tabular.authToken` read/written then removed), `layoutPreference.ts` (`ularis.layout`; legacy read/migrated), and `tagSheet.ts` (`ularis.tagBaseUrl`; legacy read/migrated) all keep old keys working once; UI tests added for all three (136 total, +3). |
 | Version/package identity | Renaming workspace/crate/package names or bumping version can drift manifests/locks or break release tags. | Single-source 0.19.0 aligned across npm workspaces/lock, Cargo workspace/lock, Tauri config, CHANGELOG; `scripts/check-version.mjs` also verifies package-lock root name matches package.json; `npm run version:check` and full `npm run check` exit 0. |
-| Release artifacts/directory refactor | Rebuilding under old folder would leave wrong names or stale exe/shortcut; old `release/`/Desktop shortcut could confuse. | Stopped legacy app PID 33560; repo folder content moved/renamed to `C:\Users\znott\Desktop\Ularis` (old folder removed; session moved); deleted old `release/Tabular` and old NSIS `Tabular_0.18.0_x64-setup.exe`; rebuilt `release/Ularis/Ularis.exe` (16,789,504 bytes, FileVersion/ProductVersion 0.19.0, SHA-256 `b91f6e39...2582`), `SHA256SUMS.txt` 14/14 verified, `Ularis.lnk` verified and old `Tabular.lnk` removed; built `Ularis_0.19.0_x64-setup.exe` (4,604,548 bytes, SHA-256 `ec5b1e8c...84a5`, unsigned; install/upgrade/uninstall not executed). |
+| Release artifacts/directory refactor | Rebuilding under old folder would leave wrong names or stale exe/shortcut; old `release/`/Desktop shortcut could confuse. | Stopped legacy app PID 33560; repo folder content moved/renamed to `C:\path\to\Ularis` (old folder removed; session moved); deleted old `release/Tabular` and old NSIS `Tabular_0.18.0_x64-setup.exe`; rebuilt `release/Ularis/Ularis.exe` (16,789,504 bytes, FileVersion/ProductVersion 0.19.0, SHA-256 `b91f6e39...2582`), `SHA256SUMS.txt` 14/14 verified, `Ularis.lnk` verified and old `Tabular.lnk` removed; built `Ularis_0.19.0_x64-setup.exe` (4,604,548 bytes, SHA-256 `ec5b1e8c...84a5`, unsigned; install/upgrade/uninstall not executed). |
 | Screenshots/docs | Old screenshots showed "Tabular"; stage rename needs current-state docs/agent handoff. | Recaptured all 7 docs assets from rebuilt Ularis app/hosted UI: `today-panel.png` 1164x444, `compact-heatmap.png` 844x328 (real Tauri seeded DB, `PrintWindow` + rounded 22px neutral composite), hosted `token-gate.png`/`server-overview.png`/`tasks-consistency.png` 1140x459, phone `phone-view.png`/`tasks-phone.png` 360x780 via headless Edge CDP with service-worker/offline/back-online checks; updated README/ARCHITECTURE/UX/development/hosting/release/roadmap/name-research/rename-plan/HANDOFF/skill/review. |
 | Performance/budget | Rename/migration helpers could grow initial JS budget or slow tests. | Initial JS 99.60 KB gzip (`index-DPxIVI1W.js`, ~0.40 KB under 100 KB budget); lazy MoveTaskDialog 1.02 KB (`MoveTaskDialog-5Gcog_el.js`) + TagsDialog 3.16 KB (`TagsDialog-DDNJeKqT.js`; +0.06 KB for legacy lookup); CSS 7.52 KB (`index-DvCVP5RG.css`), HTML 0.50 KB; all budgets met. |
 | Security/privacy | Legacy data copy must keep tokens/settings private; no secrets in release/docs; token auth unchanged. | Copied desktop secret files reassert Unix 0600; `host:pwa` chmod 0600 on copied token/settings; release/CI permissions unchanged; no secrets/build outputs committed (`release/`, `target/`, `dist/`, DBs gitignored); new tests use fake tokens/paths only. Name research remains preliminary, not legal clearance. |
@@ -53,7 +53,7 @@
   SHA-256 `b91f6e39b4fe6cdaf14228b219f23493993d914ac6723b2015bc6841998b2582`;
   `SHA256SUMS.txt` 14 files verified 14/14; README documents version,
   integrity, deferred hardware, and legacy-Tabular upgrade copy; Desktop
-  `Ularis.lnk` -> `C:\Users\znott\Desktop\Ularis\release\Ularis\Ularis.exe`;
+  `Ularis.lnk` -> `C:\path\to\Ularis\release\Ularis\Ularis.exe`;
   legacy `Tabular.lnk` removed; only `release/Ularis` remains.
 - NSIS installer: `target/release/bundle/nsis/Ularis_0.19.0_x64-setup.exe`
   **4,604,548 bytes**, SHA-256
@@ -69,11 +69,11 @@
   migration verified by launching with empty legacy
   `%APPDATA%\com.tabular.desktop\tabular.db` and new folder absent -> new
   `%APPDATA%\com.ularis.desktop\ularis.db` 61,440 bytes, legacy untouched.
-  Final clean release launched from `C:\Users\znott\Desktop\Ularis` as **PID
+  Final clean release launched from `C:\path\to\Ularis` as **PID
   23000**, window title `Ularis`, responding True, clean empty schema-v4 DB
   61,440 bytes (no sync settings/phone token/tag base).
-- Repo folder: `C:\Users\znott\Desktop\Tabular` removed; active repo/session at
-  `C:\Users\znott\Desktop\Ularis`; git status clean after final docs commit.
+- Repo folder: `C:\path\to\Tabular` removed; active repo/session at
+  `C:\path\to\Ularis`; git status clean after final docs commit.
 
 ## Limits / remaining pre-release work
 

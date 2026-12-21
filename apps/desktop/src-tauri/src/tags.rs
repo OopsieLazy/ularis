@@ -66,8 +66,8 @@ mod tests {
             format!("https://apps.example.com/ularis/?tag={id}")
         );
         assert_eq!(
-            build_tag_url("http://100.117.108.127:4173/", &id).expect("tailscale base"),
-            format!("http://100.117.108.127:4173/?tag={id}")
+            build_tag_url("http://100.64.0.10:4173/", &id).expect("tailscale base"),
+            format!("http://100.64.0.10:4173/?tag={id}")
         );
         assert!(build_tag_url("ftp://host", &id).is_err());
         assert!(build_tag_url("https://user:pass@host/", &id).is_err());
