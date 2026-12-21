@@ -93,6 +93,16 @@ export interface YearExport {
   notes: DayNote[];
 }
 
+/** A physical day tag: opaque unique ID linked to an optional calendar day (M4.5). */
+export interface DayTag {
+  id: string;
+  label: string;
+  assignedDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
 /** Arguments for creating a recurring routine (the UI passes today as startDate). */
 export interface CreateRoutineInput {
   title: string;
@@ -165,6 +175,8 @@ export interface TaskBackend {
   archiveRoutine(input: { id: string; onDate: string }): Promise<Routine>;
   /** Active tasks + daily notes for a calendar year, for export (M3.8). */
   getYearExport(year: number): Promise<YearExport>;
+  /** Resolve a scanned physical day tag ID to its linked tag/day (M4.5). */
+  resolveDayTag(id: string): Promise<DayTag | null>;
   /**
    * Tell the desktop shell to widen/narrow its window for the day panel.
    * A no-op in the browser demo and harmless in the HTTP adapter.

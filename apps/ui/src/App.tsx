@@ -18,6 +18,8 @@
  *   explicit year.
  */
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -103,6 +105,7 @@ const LATEST_YEAR = 2100;
  * never switches mid-session.
  */
 const defaultBackend = createBackend();
+const TagsDialog = lazy(() => import('./features/tags/TagsDialog'));
 
 /**
  * Brand mark: a tiny 3×3 contribution grid using the same green palette as
@@ -293,6 +296,15 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const [syncToken, setSyncToken] = useState('');
   const [syncDeviceName, setSyncDeviceName] = useState('');
   const syncInFlight = useRef(false);
+  // Desktop-only physical day tag provisioning + scan/tag deep-link state.
+  const [tagsOpen, setTagsOpen] = useState(false);
+  const [pendingTagId, setPendingTagId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    return new URLSearchParams(window.location.search).get('tag')?.trim() || null;
+  });
+
 
   const activeDate = pickedDate ?? todayIso;
   const year = viewedYear ?? currentYear;
@@ -317,7 +329,11 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   } = useTaskData(backend, todayIso, year);
 
   const pastDay = usePastDayTasks(backend, activeDate, todayIso, reportError);
-  const { refresh: refreshPastDay } = pastDay;
+  const {
+    refresh: refreshPastDay,
+    pendingIds: pastPendingIds,
+    toggleTask: togglePastTask,
+  } = pastDay;
   const note = useDayNote(backend, activeDate);
   const { flush: flushNote, isDirty: noteDirty, retryLoad: reloadNote } = note;
 
@@ -642,6 +658,19 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     }
   }, [backend, reportError, todayIso, year]);
 
+  const handleTogglePastTask = useCallback(
+    async (task: Task) => {
+      const ok = await togglePastTask(task);
+      if (ok) {
+        refreshSummaries();
+        if (task.routineId !== null) {
+          await refreshRoutineData();
+        }
+      }
+    },
+    [refreshRoutineData, refreshSummaries, togglePastTask],
+  );
+
   // Routine changes can add/rename/remove occurrences in Today's task list.
   const handleAddRoutine = useCallback(
     async (title: string, weekdays: readonly number[]): Promise<boolean> => {
@@ -877,6 +906,61 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     },
     [backend, flushNote, heatmapSize, panelOpen],
   );
+
+  useEffect(() => {
+    if (!pendingTagId) {
+      return;
+    }
+    let cancelled = false;
+    void backend
+      .resolveDayTag(pendingTagId)
+      .then((tag) => {
+        if (cancelled) {
+          return;
+        }
+        if (!tag || !tag.assignedDate) {
+          reportError('This day tag is not linked to a day yet.');
+          return;
+        }
+        const nextPicked = tag.assignedDate === todayIso ? null : tag.assignedDate;
+        if (nextPicked !== pickedDate) {
+          void flushNote();
+          setPickedDate(nextPicked);
+        }
+        if (activeTab !== 'overview') {
+          setAutoFocusQuickAdd(false);
+          setActiveTab('overview');
+        }
+        if (!panelVisible) {
+          openPanel();
+        } else if (activeTab !== 'overview') {
+          void backend.setTaskPanelOpen(true).catch(() => undefined);
+        }
+      })
+      .catch((tagError: unknown) => {
+        if (!cancelled) {
+          reportError(toUserMessage(tagError, 'Could not open that day tag.'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setPendingTagId(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeTab,
+    backend,
+    flushNote,
+    openPanel,
+    panelVisible,
+    pickedDate,
+    pendingTagId,
+    reportError,
+    todayIso,
+  ]);
 
   /** Open the day panel for a clicked/activated heatmap day. */
   const handleSelectDay = useCallback(
@@ -1233,6 +1317,17 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                 {isDesktopShell ? (
                   <button
                     type="button"
+                    className="export-year-button"
+                    onClick={() => setTagsOpen(true)}
+                    aria-label="Day tags"
+                    title="Link physical QR/NFC tags to days and print labels"
+                  >
+                    Tags
+                  </button>
+                ) : null}
+                {isDesktopShell ? (
+                  <button
+                    type="button"
                     className="export-year-button sync-toggle"
                     data-status={syncStatus}
                     onClick={openSyncDialog}
@@ -1283,6 +1378,10 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               }}
               pastTasks={pastDay.tasks}
               pastTasksLoaded={pastDay.loaded}
+              pastPendingIds={pastPendingIds}
+              onTogglePastTask={(task) => {
+                void handleTogglePastTask(task);
+              }}
               note={note}
               autoFocusQuickAdd={autoFocusQuickAdd}
               onBackToToday={handleBackToToday}
@@ -1405,6 +1504,18 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             </div>
           </section>
         </div>
+      ) : null}
+
+      {isDesktopShell && tagsOpen ? (
+        <Suspense fallback={null}>
+          <TagsDialog
+            onClose={() => setTagsOpen(false)}
+            onOpenTag={(tagId) => {
+              setTagsOpen(false);
+              setPendingTagId(tagId);
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {isDesktopShell && syncDialogOpen ? (

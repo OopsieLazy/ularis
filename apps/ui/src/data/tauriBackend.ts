@@ -11,6 +11,7 @@ import type {
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
+  DayTag,
   RenameRoutineInput,
   Routine,
   RoutineHeatmap,
@@ -98,6 +99,9 @@ export function createTauriBackend(): TaskBackend {
 
     getYearExport: (year: number): Promise<YearExport> =>
       call('get_year_export', { year }),
+
+    resolveDayTag: (id: string): Promise<DayTag | null> =>
+      call('get_day_tag', { id }),
 
     setTaskPanelOpen: (open: boolean): Promise<void> =>
       call('set_task_panel_open', { open }),

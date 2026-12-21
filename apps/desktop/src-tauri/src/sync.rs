@@ -115,15 +115,10 @@ fn save_settings(data_dir: &Path, settings: &StoredSyncSettings) -> Result<(), C
         CommandError::storage()
     })?;
     let path = data_dir.join(SETTINGS_FILE);
-    fs::write(&path, bytes).map_err(|error| {
+    crate::write_private_file(&path, &bytes).map_err(|error| {
         eprintln!("[tabular] could not write sync settings: {error}");
         CommandError::storage()
     })?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
-    }
     Ok(())
 }
 
@@ -330,7 +325,13 @@ pub async fn run_sync(
         routines,
     };
 
-    let client = match Client::builder().timeout(Duration::from_secs(20)).build() {
+    // Never follow redirects: the bearer token must only go to the exact
+    // configured server URL (prevents redirect-based token forwarding/SSRF).
+    let client = match Client::builder()
+        .timeout(Duration::from_secs(20))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+    {
         Ok(client) => client,
         Err(client_error) => {
             eprintln!("[tabular] could not build sync HTTP client: {client_error}");
@@ -569,5 +570,42 @@ mod tests {
         assert!(offline.pending);
 
         server_handle.abort();
+    }
+
+    #[tokio::test]
+    async fn sync_rejects_redirects_without_following_them() {
+        let dir = temp_dir("redirect");
+        let db = Database::open(dir.join("desktop.db")).expect("desktop db");
+        let state = AppState {
+            db: std::sync::Mutex::new(db),
+            phone_host: std::sync::Mutex::new(None),
+            data_dir: dir.clone(),
+            db_path: dir.join("desktop.db"),
+            web_dir: None,
+        };
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind redirect server");
+        let port = listener.local_addr().expect("addr").port();
+        let server = std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                use std::io::{Read, Write};
+                let mut buffer = [0u8; 2048];
+                let _ = stream.read(&mut buffer);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+            }
+        });
+        save_sync_settings(
+            &state,
+            &format!("http://127.0.0.1:{port}/"),
+            "0123456789abcdef",
+            "Test PC",
+        )
+        .expect("save settings");
+        let outcome = run_sync(&state, false).await.expect("redirect outcome");
+        assert_eq!(outcome.status, "error");
+        assert!(outcome.message.contains("HTTP 302"));
+        assert!(outcome.pending);
+        server.join().expect("redirect server thread");
     }
 }

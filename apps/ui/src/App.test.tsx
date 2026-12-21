@@ -870,7 +870,7 @@ function heatmapDayButton(container: HTMLElement, date: string): HTMLButtonEleme
 }
 
 describe('<App /> day detail', () => {
-  it('opens a read-only past-day view and returns to Today', async () => {
+  it('opens a past-day view with completion toggles and returns to Today', async () => {
     const todayIso = toLocalIsoDate(new Date());
     const pastDate = pickOtherDateInCurrentYear();
     const base = createDemoBackend();
@@ -901,6 +901,9 @@ describe('<App /> day detail', () => {
     expect(screen.getByText('Past open')).toBeTruthy();
     expect(panelQueries().queryByRole('button', { name: 'Edit "Past win"' })).toBeNull();
     expect(panelQueries().queryByRole('button', { name: 'Delete "Past win"' })).toBeNull();
+    expect(
+      panelQueries().getByRole('checkbox', { name: 'Mark "Past open" as done' }),
+    ).toBeTruthy();
     expect(screen.getByText(/1 of 2 done/i)).toBeTruthy();
 
     fireEvent.click(panelQueries().getByRole('button', { name: 'Back to today' }));
@@ -911,6 +914,81 @@ describe('<App /> day detail', () => {
     expect(pastButton.classList.contains('is-selected')).toBe(false);
     // Back on Today, no cell carries the extra selected halo.
     expect(container.querySelector('.heatmap-cell.is-selected')).toBeNull();
+  });
+
+  it('opens a scanned day tag on mount, lets an incomplete past task complete, and refreshes the heatmap', async () => {
+    const pastDate = pickOtherDateInCurrentYear();
+    const tagId = '0193a5b0-0000-7000-8000-000000000777';
+    const base = createDemoBackend();
+    await base.createTask({ title: 'Tagged open task', taskDate: pastDate });
+    const backend = wrapBackend(
+      {
+        resolveDayTag: async (id: string) =>
+          id === tagId
+            ? {
+                id,
+                label: 'Week tag',
+                assignedDate: pastDate,
+                createdAt: '2026-12-20T00:00:00.000Z',
+                updatedAt: '2026-12-20T00:00:00.000Z',
+                deletedAt: null,
+              }
+            : null,
+      },
+      base,
+    );
+    window.history.replaceState({}, '', `/?tag=${tagId}`);
+    try {
+      const { container } = render(<App backend={backend} />);
+      expect(
+        await screen.findByRole('heading', {
+          level: 2,
+          name: formatReadableDate(pastDate),
+        }),
+      ).toBeTruthy();
+      const checkbox = await panelQueries().findByRole('checkbox', {
+        name: 'Mark "Tagged open task" as done',
+      });
+      fireEvent.click(checkbox);
+      await waitFor(() =>
+        expect(
+          panelQueries().getByRole('checkbox', {
+            name: 'Mark "Tagged open task" as not done',
+          }),
+        ).toBeTruthy(),
+      );
+      await waitFor(() =>
+        expect(heatmapDayButton(container, pastDate).dataset.level).toBe('1'),
+      );
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
+  it('shows a calm error when a scanned tag is unknown or unassigned', async () => {
+    const tagId = '0193a5b0-0000-7000-8000-000000000778';
+    window.history.replaceState({}, '', `/?tag=${tagId}`);
+    try {
+      render(
+        <App
+          backend={wrapBackend({
+            resolveDayTag: async () => ({
+              id: tagId,
+              label: 'Blank',
+              assignedDate: null,
+              createdAt: '2026-12-20T00:00:00.000Z',
+              updatedAt: '2026-12-20T00:00:00.000Z',
+              deletedAt: null,
+            }),
+          })}
+        />,
+      );
+      expect(
+        await screen.findByText('This day tag is not linked to a day yet.'),
+      ).toBeTruthy();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
   });
 
   it('opens the panel when a day is selected while the panel is hidden', async () => {

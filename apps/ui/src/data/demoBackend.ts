@@ -608,6 +608,10 @@ export function createDemoBackend(): TaskBackend {
       return { year, tasks: yearTasks, notes: yearNotes };
     },
 
+    async resolveDayTag(): Promise<null> {
+      return null;
+    },
+
     // A browser tab cannot resize itself; the panel simply opens in place.
     async setTaskPanelOpen(): Promise<void> {},
   };

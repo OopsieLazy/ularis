@@ -19,6 +19,9 @@ tauri-build.workspace = true
 # Commands parse transport strings into typed values before calling core.
 axum.workspace = true
 chrono.workspace = true
+# Local QR label rendering for physical day tags (ADR 0015) keeps QR code
+# logic out of the JS bundle.
+qrcode.workspace = true
 # Desktop sync talks to the configured Tabular server from Rust (ADR 0014).
 reqwest.workspace = true
 # CommandError derives Serialize for Tauri's IPC error channel and sync

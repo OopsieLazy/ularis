@@ -17,7 +17,7 @@ use std::sync::{Mutex, MutexGuard};
 use chrono::NaiveDate;
 use serde::Serialize;
 use tabular_core::{
-    CoreError, Database, DayNote, DaySummary, Routine, RoutineHeatmap, Task, YearExport,
+    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, Task, YearExport,
 };
 use tabular_server::{app as server_app, AppState as ServerState};
 use tauri::{Manager, State};
@@ -25,6 +25,7 @@ use tokio::sync::oneshot;
 use uuid::Uuid;
 
 mod sync;
+mod tags;
 use sync::{SyncInfo, SyncOutcome};
 
 /// Outer logical window size for the compact heatmap-only layout. Since the
@@ -117,16 +118,45 @@ fn load_or_create_host_token(data_dir: &Path) -> Result<String, CommandError> {
     }
     // 64 hex characters from two UUIDv4 values (OS random source).
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
-    fs::write(&token_path, &token).map_err(|error| {
+    write_private_file(&token_path, token.as_bytes()).map_err(|error| {
         eprintln!("[tabular] failed to write phone host token: {error}");
         CommandError::storage()
     })?;
+    Ok(token)
+}
+
+/// Write a local secret/settings file with 0600 permissions on Unix from
+/// creation (avoiding a brief world-readable window) and 0600 reasserted.
+fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(path)?
+        }
+        #[cfg(not(unix))]
+        {
+            fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(path)?
+        }
+    };
+    use std::io::Write;
+    file.write_all(bytes)?;
+    file.flush()?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&token_path, fs::Permissions::from_mode(0o600));
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     }
-    Ok(token)
+    Ok(())
 }
 
 /// Best-effort local IPv4 used to reach this PC through a target route.
@@ -213,6 +243,8 @@ impl From<CoreError> for CommandError {
             CoreError::NotFound { entity, .. } => {
                 let message = if entity == "routine" {
                     "That routine no longer exists."
+                } else if entity == "day tag" {
+                    "That day tag no longer exists."
                 } else {
                     "That task no longer exists."
                 };
@@ -240,6 +272,11 @@ fn parse_date(value: &str) -> Result<NaiveDate, CommandError> {
 /// Parse a task identifier from the UI into a UUID.
 fn parse_task_id(value: &str) -> Result<Uuid, CommandError> {
     Uuid::parse_str(value).map_err(|_| CommandError::validation("That task id is not valid."))
+}
+
+/// Parse a physical day tag identifier into its opaque UUID.
+fn parse_tag_id(value: &str) -> Result<Uuid, CommandError> {
+    Uuid::parse_str(value).map_err(|_| CommandError::validation("That day tag id is not valid."))
 }
 
 // ---------------------------------------------------------------------------
@@ -536,6 +573,67 @@ async fn auto_sync(state: State<'_, AppState>) -> Result<SyncOutcome, CommandErr
     sync::run_sync(state.inner(), true).await
 }
 
+/// List active physical day tags (ADR 0015).
+#[tauri::command]
+fn list_day_tags(state: State<'_, AppState>) -> Result<Vec<DayTag>, CommandError> {
+    let db = state.lock()?;
+    Ok(db.list_day_tags()?)
+}
+
+/// Resolve one physical tag ID to its current label/assigned day, or null.
+#[tauri::command]
+fn get_day_tag(state: State<'_, AppState>, id: String) -> Result<Option<DayTag>, CommandError> {
+    let id = parse_tag_id(&id)?;
+    let db = state.lock()?;
+    Ok(db.get_day_tag(id)?)
+}
+
+#[tauri::command]
+fn create_day_tag(
+    state: State<'_, AppState>,
+    label: String,
+    assigned_date: Option<String>,
+) -> Result<DayTag, CommandError> {
+    let assigned_date = assigned_date.as_deref().map(parse_date).transpose()?;
+    let mut db = state.lock()?;
+    Ok(db.create_day_tag(&label, assigned_date)?)
+}
+
+#[tauri::command]
+fn rename_day_tag(
+    state: State<'_, AppState>,
+    id: String,
+    label: String,
+) -> Result<DayTag, CommandError> {
+    let id = parse_tag_id(&id)?;
+    let mut db = state.lock()?;
+    Ok(db.update_day_tag(id, Some(&label), None)?)
+}
+
+#[tauri::command]
+fn assign_day_tag(
+    state: State<'_, AppState>,
+    id: String,
+    assigned_date: Option<String>,
+) -> Result<DayTag, CommandError> {
+    let id = parse_tag_id(&id)?;
+    let date = assigned_date.as_deref().map(parse_date).transpose()?;
+    let mut db = state.lock()?;
+    Ok(db.update_day_tag(id, None, Some(date))?)
+}
+
+#[tauri::command]
+fn delete_day_tag(state: State<'_, AppState>, id: String) -> Result<(), CommandError> {
+    let id = parse_tag_id(&id)?;
+    let mut db = state.lock()?;
+    Ok(db.delete_day_tag(id)?)
+}
+
+#[tauri::command]
+fn render_day_tag_qr(tag_id: String, base_url: String) -> Result<String, CommandError> {
+    tags::render_qr_svg(&tag_id, &base_url)
+}
+
 /// Build and run the desktop application.
 ///
 /// Tauri calls this from `main.rs`. `#[cfg_attr(mobile, tauri::mobile_entry_point)]`
@@ -592,7 +690,14 @@ pub fn run() {
             get_sync_info,
             save_sync_settings,
             sync_now,
-            auto_sync
+            auto_sync,
+            list_day_tags,
+            get_day_tag,
+            create_day_tag,
+            rename_day_tag,
+            assign_day_tag,
+            delete_day_tag,
+            render_day_tag_qr
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tabular");

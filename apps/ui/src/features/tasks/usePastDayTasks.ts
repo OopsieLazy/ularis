@@ -24,7 +24,9 @@ const NO_TASKS: Task[] = [];
 export interface PastDayTasks {
   tasks: Task[];
   loaded: boolean;
+  pendingIds: ReadonlySet<string>;
   refresh: () => void;
+  toggleTask: (task: Task) => Promise<boolean>;
 }
 
 /**
@@ -41,6 +43,7 @@ export function usePastDayTasks(
   reportError: (message: string) => void,
 ): PastDayTasks {
   const [state, setState] = useState<PastTasksState | null>(null);
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [reloadToken, setReloadToken] = useState(0);
   const isPastView = selectedDate !== todayIso;
   const refresh = useCallback(() => setReloadToken((token) => token + 1), []);
@@ -77,6 +80,45 @@ export function usePastDayTasks(
     };
   }, [backend, selectedDate, isPastView, reportError, reloadToken]);
 
+  const toggleTask = useCallback(
+    async (task: Task): Promise<boolean> => {
+      if (pendingIds.has(task.id)) {
+        return false;
+      }
+      setPendingIds((previous) => new Set(previous).add(task.id));
+      try {
+        const updated = await backend.toggleTask(task.id);
+        setState((previous) =>
+          !previous ||
+          previous.backend !== backend ||
+          previous.date !== selectedDate
+            ? previous
+            : {
+                ...previous,
+                tasks: sortTasks(
+                  previous.tasks.map((item) =>
+                    item.id === updated.id ? updated : item,
+                  ),
+                ),
+              },
+        );
+        return true;
+      } catch (toggleError: unknown) {
+        reportError(
+          toUserMessage(toggleError, 'Could not update that task.'),
+        );
+        return false;
+      } finally {
+        setPendingIds((previous) => {
+          const next = new Set(previous);
+          next.delete(task.id);
+          return next;
+        });
+      }
+    },
+    [backend, pendingIds, reportError, selectedDate],
+  );
+
   const matches =
     isPastView && state && state.backend === backend && state.date === selectedDate
       ? state
@@ -85,6 +127,8 @@ export function usePastDayTasks(
   return {
     tasks: matches ? matches.tasks : NO_TASKS,
     loaded: matches ? matches.loaded : false,
+    pendingIds,
     refresh,
+    toggleTask,
   };
 }

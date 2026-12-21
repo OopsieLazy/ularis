@@ -19,6 +19,7 @@ import type {
   CreateTaskInput,
   DayNote,
   DaySummary,
+  DayTag,
   RenameRoutineInput,
   Routine,
   RoutineHeatmap,
@@ -270,6 +271,9 @@ export function createHttpBackend(): TaskBackend {
 
     getYearExport: (year: number): Promise<YearExport> =>
       request(`/export?year=${encodeURIComponent(String(year))}`),
+
+    resolveDayTag: (id: string): Promise<DayTag | null> =>
+      request(`/day-tags/${encodeURIComponent(id)}`),
 
     async setTaskPanelOpen(): Promise<void> {
       // Window sizing is a desktop-shell concern; the browser layout is fluid.

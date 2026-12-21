@@ -39,9 +39,11 @@ interface DayPanelProps {
   onExportTask: (task: Task) => void;
   /** Download the active day's tasks + daily note as Markdown (M3.8). */
   onExportDay: () => void;
-  /** Selected past day's tasks (read-only view). */
+  /** Selected day's tasks (past days allow completion toggles; future stays read-only). */
   pastTasks: Task[];
   pastTasksLoaded: boolean;
+  pastPendingIds: ReadonlySet<string>;
+  onTogglePastTask: (task: Task) => void;
   /** Daily note controller bound to `activeDate`. */
   note: DayNoteController;
   /**
@@ -269,17 +271,42 @@ function TaskRow({
 function PastTaskRow({
   task,
   onExport,
+  interactive,
+  pending,
+  onToggle,
 }: {
   task: Task;
   onExport: (task: Task) => void;
+  interactive: boolean;
+  pending: boolean;
+  onToggle: (task: Task) => void;
 }) {
   const isComplete = task.completedAt !== null;
   return (
-    <li className={`task-row task-row--readonly${isComplete ? ' is-complete' : ''}`}>
-      <span className="task-state" aria-hidden="true">
-        {isComplete ? <CheckIcon /> : null}
-      </span>
-      <span className="sr-only">{isComplete ? 'Completed: ' : 'Open: '}</span>
+    <li
+      className={`task-row${interactive ? '' : ' task-row--readonly'}${isComplete ? ' is-complete' : ''}`}
+    >
+      {interactive ? (
+        <input
+          type="checkbox"
+          className="task-checkbox"
+          checked={isComplete}
+          disabled={pending}
+          onChange={() => onToggle(task)}
+          aria-label={
+            isComplete
+              ? `Mark "${task.title}" as not done`
+              : `Mark "${task.title}" as done`
+          }
+        />
+      ) : (
+        <>
+          <span className="task-state" aria-hidden="true">
+            {isComplete ? <CheckIcon /> : null}
+          </span>
+          <span className="sr-only">{isComplete ? 'Completed: ' : 'Open: '}</span>
+        </>
+      )}
       <span className="task-title task-title--static">
         {task.title}
         {task.routineId !== null ? (
@@ -315,12 +342,15 @@ export function DayPanel({
   onExportDay,
   pastTasks,
   pastTasksLoaded,
+  pastPendingIds,
+  onTogglePastTask,
   note,
   autoFocusQuickAdd,
   onBackToToday,
   onHide,
 }: DayPanelProps) {
   const isToday = activeDate === todayIso;
+  const pastInteractive = activeDate < todayIso;
   const [draft, setDraft] = useState('');
   const [scheduleDate, setScheduleDate] = useState<string | null>(null);
   const [scheduleNotice, setScheduleNotice] = useState<string | null>(null);
@@ -575,6 +605,9 @@ export function DayPanel({
                   key={task.id}
                   task={task}
                   onExport={onExportTask}
+                  interactive={pastInteractive}
+                  pending={pastPendingIds.has(task.id)}
+                  onToggle={onTogglePastTask}
                 />
               ))}
             </ul>
