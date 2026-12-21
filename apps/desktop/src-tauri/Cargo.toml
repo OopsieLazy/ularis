@@ -19,8 +19,12 @@ tauri-build.workspace = true
 # Commands parse transport strings into typed values before calling core.
 axum.workspace = true
 chrono.workspace = true
-# CommandError derives Serialize for Tauri's IPC error channel.
+# Desktop sync talks to the configured Tabular server from Rust (ADR 0014).
+reqwest.workspace = true
+# CommandError derives Serialize for Tauri's IPC error channel and sync
+# settings/full snapshots use JSON locally and over HTTP.
 serde.workspace = true
+serde_json.workspace = true
 tabular-core.workspace = true
 tabular-server.workspace = true
 tauri.workspace = true

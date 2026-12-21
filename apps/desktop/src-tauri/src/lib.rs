@@ -24,6 +24,9 @@ use tauri::{Manager, State};
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
+mod sync;
+use sync::{SyncInfo, SyncOutcome};
+
 /// Outer logical window size for the compact heatmap-only layout. Since the
 /// frameless transparent widget card (ADR 0008, amended 2026-12-19) adds a
 /// 12 px transparent shadow margin on every side (no separate title rail; the
@@ -503,6 +506,36 @@ fn stop_phone_host(state: State<'_, AppState>) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// Read local desktop sync settings and pending state (ADR 0014 phase 2).
+#[tauri::command]
+fn get_sync_info(state: State<'_, AppState>) -> Result<SyncInfo, CommandError> {
+    sync::get_sync_info(state.inner())
+}
+
+/// Validate and save server URL, access token, and device name locally.
+#[tauri::command]
+fn save_sync_settings(
+    state: State<'_, AppState>,
+    server_url: String,
+    token: String,
+    device_name: String,
+) -> Result<SyncInfo, CommandError> {
+    sync::save_sync_settings(state.inner(), &server_url, &token, &device_name)
+}
+
+/// Manual full-snapshot sync with the configured server.
+#[tauri::command]
+async fn sync_now(state: State<'_, AppState>) -> Result<SyncOutcome, CommandError> {
+    sync::run_sync(state.inner(), false).await
+}
+
+/// Automatic sync attempt: returns immediately when local data already matches
+/// the last synced snapshot fingerprint.
+#[tauri::command]
+async fn auto_sync(state: State<'_, AppState>) -> Result<SyncOutcome, CommandError> {
+    sync::run_sync(state.inner(), true).await
+}
+
 /// Build and run the desktop application.
 ///
 /// Tauri calls this from `main.rs`. `#[cfg_attr(mobile, tauri::mobile_entry_point)]`
@@ -555,7 +588,11 @@ pub fn run() {
             set_task_panel_open,
             get_phone_host_status,
             start_phone_host,
-            stop_phone_host
+            stop_phone_host,
+            get_sync_info,
+            save_sync_settings,
+            sync_now,
+            auto_sync
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tabular");
