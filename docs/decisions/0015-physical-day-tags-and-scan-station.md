@@ -1,7 +1,8 @@
 # ADR 0015 — Physical day tags (QR + NFC unique IDs, 7/31 reusable tags) and scan station
 
-- **Status:** Accepted and **In progress (phase 1 implemented 2026-12-20;
-  hardware station helper/NFC writer/transfer action pending)**. Owner approved
+- **Status:** Accepted and **In progress (phase 1 + task transfer implemented
+  2026-12-20; always-open hardware station helper/in-app NFC writer/physical
+  hardware tests pending)**. Owner approved
   the feature and choices (unique IDs, linked mapping not task data on tags,
   NFC + QR, 7 weekly–31 monthly tags, security utmost priority, recommend
   hardware/station). Added to roadmap as owner-directed **M4.5**.
@@ -74,9 +75,16 @@ are the core; tags bring that existing data to a physical wall.
    scanning an old day tag lets an incomplete task be completed; toggling
    updates that day's heatmap summaries and routine consistency. Retroactive
    completion updates that date's history (with current UTC completion time).
-   A separate "transfer/reschedule task to another day" action is deferred to
-   phase 2 because routine-occurrence unique constraints and UX need explicit
-   rules.
+   **Task transfer (phase 2, implemented 2026-12-20):** one-off task rows in
+   Today and past day detail have a Move arrow opening a lazy `MoveTaskDialog`
+   (new day date min today, default today for past/tomorrow for today/today for
+   future; preserves title/notes/completion/created; refreshes lists/heatmap).
+   Core `Database::transfer_task` + authenticated `POST
+   /api/v1/tasks/{id}/transfer` reject routine occurrences with a validation
+   error (their date is owned by the routine schedule and could collide with a
+   destination occurrence), treat same-date as no-op, preserve completion/notes,
+   and bump `updated_at` for sync. UI hides Move on routine/future read-only
+   rows; reviewed in `docs/reviews/2026-12-20-task-transfer-review.md`.
 5. **Desktop-only tag manager + QR labels (lazy-loaded):** **Settings → Day tags**
    header menu item (desktop only; hidden in browser/PWA; originally footer
    **Tags** button) opens a lazy-loaded dialog
@@ -159,12 +167,14 @@ are the core; tags bring that existing data to a physical wall.
 - Multiple tags can map to the same day; no uniqueness constraint. Deleting a
   tag is soft; printed/NDEF tags become unresolved ("not linked/unknown" calm
   error). QR sheet shows label/day at print time.
-- "Transfer/reschedule task to another day" is deferred (phase 2) pending UX and
-  routine-occurrence rules; only completion toggle is implemented.
+- Task transfer/reschedule is implemented for one-off tasks (current/future
+  destination via Move dialog; core/server accept any valid local date);
+  routine schedule editing/moving routine occurrences remains out of scope.
 - Phone PWA remains online-only for writes; offline phone tag scan cannot
   complete tasks until server reachable. Sync still LWW/4 MiB/token-reuse limits.
-- Initial JS headroom is only ~1.2 KB gzip; further UI features need
-  lazy-loading/code-splitting or owner budget review.
+- Initial JS headroom fell to ~0.5 KB gzip after v0.17 transfer wiring (v0.16
+  Settings menu was ~0.8 KB); further UI features need lazy-loading/
+  code-splitting or owner budget review.
 
 ## Verification (phase 1, 2026-12-20)
 
@@ -201,3 +211,35 @@ are the core; tags bring that existing data to a physical wall.
   (checkbox flipped to not done, heatmap refreshed); zero console errors.
   Refreshed Large/Compact desktop screenshots with Tags button; test download/
   seeded DB removed. Final clean schema-v4 release PID 32424 left running from empty 61,440-byte DB with sync-settings/token/tag base cleared, no sync or phone token files.
+
+### Verification addendum — one-off task transfer (v0.17, 2026-12-20)
+
+- `npm run check` exit 0: **133 UI tests across 14 files** (+1 App test moving
+  a past one-off task to Today via Move dialog; includes v0.16 Settings menu/
+  footer assertions, tag dialog/deep-link/scanned completion/heatmap tests),
+  **74 core + 12 desktop + 17 server** unit tests + **3 doctests**; lint/
+  typecheck/fmt/clippy clean.
+  - Core `transfer_task_moves_one_off_dates_and_rejects_routine_occurrences`:
+    completed task moved with notes/completion preserved, old date empty, new
+    date one, same-date no-op, heatmap summary follows new date, routine
+    occurrence rejected `Validation`, unknown UUID `NotFound`.
+  - Server `task_transfer_route_moves_one_off_and_rejects_routine_occurrence`:
+    authenticated `POST /api/v1/tasks/{id}/transfer {taskDate}` moves one-off
+    and shows on new day list/not old; routine occurrence 400 `validation`;
+    malformed date 400 `validation`.
+  - UI: Move arrow `Move "…" to another day` only on one-off Today/past rows;
+    lazy `MoveTaskDialog` defaults/date min/labels/errors/busy; App refresh of
+    Today/past lists + heatmap summaries after move.
+- Build: initial JS 327.26 KB raw / **99.50 KB gzip** (`index-BklRs4hZ.js`) +
+  lazy **MoveTaskDialog 1.02 KB gzip** (`MoveTaskDialog-BICGPmbh.js`) and
+  **TagsDialog 3.10 KB gzip** (`TagsDialog-xBFJYuap.js`) / CSS 39.64 KB raw /
+  **7.52 KB gzip** (`index-DvCVP5RG.css`) / HTML **0.50 KB gzip**; 100 KB/20 KB
+  budgets met (~0.5 KB initial JS headroom).
+- Real release portable (`release/Tabular/Tabular.exe` 16,772,608 bytes + `web/`)
+  CDP + seeded DB: opened Dec 8 2026 past day; only one-off "Transfer check" row
+  showed Move arrow (routine Exercise row none); Move dialog title `Move task`,
+  default date 2026-12-20, copy names title/source day; moved to Today, dialog
+  closed, past list refreshed without the task, Today showed open task row with
+  Move arrow; zero console errors. Final clean schema-v4 release PID 33400 left
+  running from empty 61,440-byte DB with sync-settings/phone token/tag base
+  absent.

@@ -32,11 +32,11 @@
 > and click-to-export + printable year overview in
 > [`decisions/0010-task-day-export-and-year-overview.md`](decisions/0010-task-day-export-and-year-overview.md).
 > Parts marked **Planned** are not implemented yet; their milestone is noted
-> (M4.5 phase 2 always-open station helper/NFC writing/transfer/physical
-> hardware tests, remaining M5 Linux/CI packaging/versioning, M6 hardening/v1).
+> (M4.5 phase 2 always-open station helper/NFC writing/physical hardware
+> tests, remaining M5 Linux/CI packaging/versioning, M6 hardening/v1).
 > M4's sync ADR is **0014** (implemented); M4.5 physical day tags ADR **0015**
-> (phase 1 implemented 2026-12-20). Security audit/fixes recorded in
-> `docs/reviews/2026-12-20-security-audit.md`.
+> (phase 1 + one-off task transfer implemented 2026-12-20). Security
+> audit/fixes recorded in `docs/reviews/2026-12-20-security-audit.md`.
 
 ## 1. What we are building
 
@@ -135,7 +135,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.16 build) | 99.18 KB gzipped initial JS (`index-Bsg7N9-G.js`) + 3.11 KB lazy `TagsDialog` chunk, 7.48 KB gzipped CSS, 0.50 KB gzipped HTML, no web fonts (~0.8 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
+| Size (v0.17 build) | 99.50 KB gzipped initial JS (`index-BklRs4hZ.js`) + lazy `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-BICGPmbh.js`) and `TagsDialog` 3.10 KB (`TagsDialog-xBFJYuap.js`), 7.52 KB gzipped CSS (`index-DvCVP5RG.css`), 0.50 KB gzipped HTML, no web fonts (~0.5 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -260,21 +260,22 @@ Key files:
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
 | `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames) and Blob/anchor download helper (ADR 0010) |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
-| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, edit, delete + Undo, routine `Routine` badge without per-copy edit/delete) and read-only day detail; `autoFocusQuickAdd` control |
+| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, edit, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
+| `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
 | `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
 | `src/features/tasks/usePastDayTasks.ts` | Keyed read-only task fetch for a selected non-today day |
 | `src/features/tasks/useDayNote.ts` | Note load/autosave (500 ms debounce), serialized saves, flush/retry/clear |
 | `src/features/notes/DayNoteEditor.tsx` | Collapsible "Daily note" row, textarea, status/retry, collapsed preview |
 | `src/features/time/dayRollover.ts`, `useToday.ts` | DST-safe midnight helpers and focus/visibility-aware day tracking |
-| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `YearExport`, `TaskBackend` (incl. `getYearExport`), `DAY_NOTE_MAX_CHARS` |
-| `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks, summaries, notes, routines, panel toggle) + runtime detection |
+| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `YearExport`, `TaskBackend` (incl. `getYearExport`, `transferTask`, day-tag resolution), `DAY_NOTE_MAX_CHARS` |
+| `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks incl. `transferTask`, summaries, notes, routines, panel toggle) + runtime detection |
 | `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/tabular/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
 | `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries |
 | `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 132 tests across 14 files (helpers incl. fit metrics/layout preference/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/scanned tag deep link & past-day completion, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR tests, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 133 tests across 14 files (helpers incl. fit metrics/layout preference/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR tests, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -316,6 +317,7 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `create_task({ title, notes, taskDate })` | `create_task` | Returns the new task with UUIDv7 + timestamps |
 | `update_task({ id, title, notes })` | `update_task` | `notes: null` preserves existing notes |
 | `toggle_task({ id })` | `toggle_task` | Returns task with new `completedAt` |
+| `transfer_task({ id, taskDate })` | `transfer_task(NaiveDate)` | Moves a one-off task to another local day (M4.5 phase 2); same-date no-op; routine occurrences rejected validation; preserves notes/completion/created and bumps `updated_at` |
 | `delete_task({ id })` | `delete_task` | Soft delete (tombstone kept) |
 | `restore_task({ id })` | `restore_task` | Undo a soft delete |
 | `list_day_summaries({ year })` | `list_day_summaries(i32)` | Grouped completed counts + adaptive heat levels |
@@ -385,9 +387,9 @@ Everything that must behave identically on desktop and server lives here.
 | `heatmap` | Adaptive scoring `heat_scale(year_peak) = max(peak, 8)` and `heat_level_for(completed, year_peak)` → 0..4 |
 | `validation` | `validate_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
-| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 `routines.weekdays_mask` default 127) |
+| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 `routines.weekdays_mask` default 127, 0004 `day_tags`) |
 | `storage::codec` | Shared SQLite date (`YYYY-MM-DD`) and UTC timestamp (ms RFC 3339) encoding |
-| `storage::task_repo` | Task CRUD, soft delete/restore, toggle, yearly adaptive summaries |
+| `storage::task_repo` | Task CRUD, soft delete/restore, toggle, one-off transfer between dates (routine occurrences rejected), yearly adaptive summaries |
 | `storage::day_note_repo` | `get_day_note`, `save_day_note` upsert + soft-delete clear/revive |
 | `storage::routine_repo` | Routine create/rename/archive/list, weekday-aware idempotent materialization, `list_day_tasks`, per-routine heatmaps/stats (scheduled-occurrence streaks) |
 | `storage::sync_repo` | M4 sync snapshot export (`export_sync_snapshot`) + deterministic symmetric LWW merge (`merge_sync_snapshot`, pure `merge_snapshots`), schema-version mismatch rejection, validation/normalization, atomic table replacement, cross-device routine-occurrence collapse, day-tag mappings/tombstones |
@@ -443,10 +445,10 @@ Design rules:
 | --- | --- |
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
 | Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `TABULAR_AUTH_TOKEN` is set) |
-| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 4 full-snapshot merge incl. tasks/notes/routines/dayTags); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
+| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 4 full-snapshot merge incl. tasks/notes/routines/dayTags); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `TABULAR_AUTH_TOKEN`, `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
-| Tests | 16 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules, year export snapshot, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch |
+| Tests | 17 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules and one-off transfer (routine-occurrence rejection), year export snapshot, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch |
 
 Request handling order and middleware:
 
@@ -884,14 +886,27 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
   0014/review. Sync client disables redirects (Bearer token only sent to the
   configured server URL — security audit).
 
-### Milestone 4.5 — physical day tags & scan station (phase 1 implemented 2026-12-20, ADR 0014/0015)
+### Milestone 4.5 — physical day tags & scan station (phase 1 + one-off task transfer implemented 2026-12-20, ADR 0015)
 
 - `day_tags` maps opaque UUIDv7 tag IDs to optional label/assigned date;
   included in sync schemaVersion 4 with tombstones. Authenticated server routes
   and desktop commands provision/resolve tags; App resolves `?tag=` URLs after
   normal auth and opens Overview/Large + Day panel (unassigned/unknown shows a
   calm error). Past-day detail rows allow completion toggles (future stays
-  read-only) and refresh heatmap/routine stats; transfer/reschedule deferred.
+  read-only) and refresh heatmap/routine stats.
+- One-off task transfer (phase 2): Today and past day detail rows show a
+  compact arrow button (`Move "<title>" to another day`) for tasks with
+  `routineId === null`; clicking opens a lazy `MoveTaskDialog` chunk (`New day`
+  date input min today, defaults past→today / today→tomorrow / future→today,
+  inline validation/errors, busy guard, `Move task`/`Close`). App calls backend
+  `transferTask` (Tauri `transfer_task`, HTTP `POST /api/v1/tasks/{id}/transfer`,
+  demo parity), then refreshes Today tasks, past day detail, and heatmap
+  summaries. Core `Database::transfer_task` preserves title/notes/completion/
+  created, bumps `updated_at` for sync, treats same-date as no-op, and rejects
+  routine occurrences with a validation error (their date is owned by the
+  routine schedule and could collide with another materialized occurrence);
+  server route validates UUID/date and returns 400 validation. Moving a
+  completed task keeps its completion timestamp while changing the heatmap day.
 - Desktop header **Settings → Day tags** opens a lazy-loaded dialog (`TagsDialog` chunk) to
   create/rename/assign/delete tags, save tag URL base locally, test/open a
   scanned URL/ID, and download printable QR labels (locally rendered Rust
@@ -926,7 +941,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.15; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 done 2026-12-20)**; M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI/versioning remaining); M6 hardening/v1 | M4.5 phase 2 (station helper/NFC write/transfer/physical hardware tests); remaining M5 Linux/CI/versioning; M6 hardening/v1 |
+| Roadmap status | Approved v0.17; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 + one-off task transfer done 2026-12-20)**; M5 In progress (Windows portable folder + embedded `web/` done, Linux/CI/versioning remaining); M6 hardening/v1 | M4.5 phase 2 (station helper/NFC write/physical hardware tests); remaining M5 Linux/CI/versioning; M6 hardening/v1 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
@@ -938,5 +953,5 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
 | Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |
-| Physical day tags / scan station | **Implemented phase 1 (ADR 0015, M4.5):** reusable opaque UUIDv7 QR/NFC tags linked to days (`day_tags` schema v4/sync), authenticated resolve + desktop provisioning commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/routine refresh, lazy desktop Tags dialog/printable local QR SVG labels, recommended NTAG NDEF/phone camera + keyboard-wedge PC workflow | **Phase 1 done**; always-open station helper, in-app NFC write, transfer/reschedule action, physical QR/NFC/phone hardware tests pending; initial JS headroom ~1.2 KB |
+| Physical day tags / scan station | **Implemented phase 1 + task transfer (ADR 0015, M4.5):** reusable opaque UUIDv7 QR/NFC tags linked to days (`day_tags` schema v4/sync), authenticated resolve + desktop provisioning commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/routine refresh, lazy desktop Tags dialog/printable local QR SVG labels, recommended NTAG NDEF/phone camera + keyboard-wedge PC workflow; **one-off task transfer** (Move arrow + lazy `MoveTaskDialog`, core/server/desktop/HTTP/demo `transferTask`, routine occurrences rejected/hidden, lists + heatmap refresh) | **Phase 1 + transfer done**; always-open station helper, in-app NFC write, physical QR/NFC/phone hardware tests pending; initial JS headroom ~0.5 KB |
 | Project license | Owner confirmed open source on 2026-12-18; specific SPDX license (MIT recommended) and LICENSE file still pending | Before public release |

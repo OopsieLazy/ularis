@@ -21,11 +21,12 @@ people with ADHD.
 > manual+auto sync/offline status/live refresh; ADR 0014); v0.16 **header
 > Settings menu** consolidates Phone access, Day tags, Sync, and Year overview
 > while the heatmap footer returns to plain legends; **M4.5
-> Physical day tags phase 1 in v0.15** (reusable unique-ID QR/NFC day tags
-> linked to days, sync schema v4, scan `?tag=` deep links, past-day completion,
-> lazy desktop Tags dialog + printable QR labels, security audit fixes; ADR
-> 0015 — always-open station helper/NFC write flow/physical hardware tests
-> remain); M5 Windows portable folder `release/Tabular` + embedded `web/` PWA
+> Physical day tags phase 1 in v0.15 + one-off task transfer in v0.17**
+> (reusable unique-ID QR/NFC day tags linked to days, sync schema v4, scan
+> `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable
+> QR labels, Move dialog for one-off tasks, security audit fixes; ADR 0015 —
+> always-open station helper/NFC write flow/physical hardware tests remain);
+> M5 Windows portable folder `release/Tabular` + embedded `web/` PWA
 > assets + Desktop shortcut helper built (`npm run package:windows`), with
 > Linux/CI packaging still in progress.**
 > The desktop app stores tasks, daily notes, and recurring tasks in local
@@ -46,12 +47,12 @@ people with ADHD.
 > self-contained printable HTML year overview, and host the hosted UI under a
 > unique HTTPS URL path/subdomain on a multi-app Linux server (relative assets,
 > API, PWA manifest/service worker; deploy templates in `deploy/`). **Next:
-> M4.5 phase 2 (always-open station helper, in-app NFC write, transfer/
-> reschedule action, physical QR/NFC hardware tests), M5 remaining Linux/CI
-> packaging + versioning, then M6 hardening/v1** (M4 Sync Done).
+> M4.5 phase 2 (always-open station helper, in-app NFC write, physical QR/NFC
+> hardware tests), M5 remaining Linux/CI packaging + versioning, then M6
+> hardening/v1** (M4 Sync Done; one-off task transfer Done).
 > Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 done; M4 Sync done
-> (desktop↔server, limits documented); M4.5 In progress (phase 1 done);
-> M5 in progress (Windows portable folder done); M6 approved.
+> (desktop↔server, limits documented); M4.5 In progress (phase 1 + task
+> transfer done); M5 in progress (Windows portable folder done); M6 approved.
 > See [`docs/roadmap.md`](docs/roadmap.md).
 
 ![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
@@ -239,6 +240,12 @@ in [`docs/assets/`](docs/assets/)._
   heatmap/routine refresh. Recommended reliable setup: phone camera QR/NFC tap
   into hosted HTTPS PWA; PC USB 2D QR/NFC keyboard-wedge reader emitting URL+
   Enter into the Tags scan field (always-open station helper is phase 2).
+- **Move one-off tasks (M4.5 phase 2, v0.17):** task rows in Today and past day
+  detail get a compact arrow button (**Move "…" to another day**) opening a
+  lazy **Move task** dialog with a new-day date input (today or future; title,
+  notes, and completion state stay with the task). Recurring routine
+  occurrences stay on their scheduled days and hide the Move action; after a
+  move, today/past lists and heatmap summaries refresh automatically.
 - **Local-first storage:** bundled SQLite, numbered forward-only migrations
   (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 weekday mask, 0004
   physical day tags; schema v4), UUIDv7 IDs, UTC timestamps, soft-delete
@@ -379,15 +386,16 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = UI lint + typecheck + Vitest (132 tests across 14 files; includes 4 axe-core scans) + production build
+# = UI lint + typecheck + Vitest (133 tests across 14 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (73 core + 12 desktop + 16 server unit tests, 3 doctests)
+#   (74 core + 12 desktop + 17 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.18 KB gzip initial JS** (`index-Bsg7N9-G.js`)
-+ lazy **3.11 KB gzip** `TagsDialog-RreKoaWS.js`, **7.48 KB gzip CSS**
-(`index-MUpsmxSz.css`), **0.50 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS;
-~0.8 KB initial JS headroom remains — lazy-load/trim future UI or revisit budget). The header brand is just the
+Current production UI build: **99.50 KB gzip initial JS** (`index-BklRs4hZ.js`)
++ lazy **1.02 KB gzip** `MoveTaskDialog-BICGPmbh.js` and **3.10 KB gzip**
+`TagsDialog-xBFJYuap.js`, **7.52 KB gzip CSS** (`index-DvCVP5RG.css`), **0.50 KB
+gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~0.5 KB initial JS headroom
+remains — lazy-load/trim future UI or revisit budget). The header brand is just the
 tiled logo mark + single-line "Tabular" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
 `~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at
@@ -412,7 +420,7 @@ databases are never committed.
 
 - [`deepseek.md`](deepseek.md) — non-negotiable working rules (read every turn)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 done); M5 in progress (Windows portable folder done, Linux/CI remaining); M6 hardening/v1 remaining
+- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done); M5 in progress (Windows portable folder done, Linux/CI remaining); M6 hardening/v1 remaining
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
@@ -425,7 +433,7 @@ databases are never committed.
 - [`docs/decisions/0012-portable-windows-folder-and-shortcut.md`](docs/decisions/0012-portable-windows-folder-and-shortcut.md) — drag-and-drop Windows portable folder `release/Tabular` + Desktop shortcut helper via `npm run package:windows`
 - [`docs/decisions/0013-desktop-phone-host-toggle.md`](docs/decisions/0013-desktop-phone-host-toggle.md) — embedded desktop Phone server toggle (Tailscale/LAN URLs + token dialog) and standalone `npm run host:pwa` script
 - [`docs/decisions/0014-sync-snapshot-merge-engine.md`](docs/decisions/0014-sync-snapshot-merge-engine.md) — M4 Sync (implemented): full-snapshot schema-versioned LWW merge engine, authenticated `/api/v1/sync`, desktop Rust reqwest client/settings/manual+auto sync, offline/error status, live refresh
-- [`docs/decisions/0015-physical-day-tags-and-scan-station.md`](docs/decisions/0015-physical-day-tags-and-scan-station.md) — M4.5 physical day tags (phase 1): opaque unique-ID QR/NFC day mappings, sync schema v4, `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable QR labels, recommended hardware workflow
+- [`docs/decisions/0015-physical-day-tags-and-scan-station.md`](docs/decisions/0015-physical-day-tags-and-scan-station.md) - M4.5 physical day tags (phase 1) + one-off task transfer: opaque unique-ID QR/NFC day mappings, sync schema v4, `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable QR labels, Move dialog/row arrows, recommended hardware workflow
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/skills.md`](docs/skills.md) — repo-scoped agent skills registry
@@ -439,7 +447,8 @@ databases are never committed.
 - [`docs/reviews/2026-12-20-phone-host-review.md`](docs/reviews/2026-12-20-phone-host-review.md) — senior review of M3.9 embedded desktop Phone host + standalone host script
 - [`docs/reviews/2026-12-20-sync-engine-review.md`](docs/reviews/2026-12-20-sync-engine-review.md) — senior review of M4 Sync phase 1 merge engine + `/api/v1/sync`
 - [`docs/reviews/2026-12-20-desktop-sync-client-review.md`](docs/reviews/2026-12-20-desktop-sync-client-review.md) — senior review of M4 Sync phase 2 desktop reqwest client, Sync UI, schema guard, and live refresh
-- [`docs/reviews/2026-12-20-physical-day-tags-review.md`](docs/reviews/2026-12-20-physical-day-tags-review.md) — senior review of M4.5 physical day tags phase 1 (unique QR/NFC IDs, sync v4, past-day completion, Tags dialog/QR labels, hardware recommendations/limits)
+- [`docs/reviews/2026-12-20-physical-day-tags-review.md`](docs/reviews/2026-12-20-physical-day-tags-review.md) - senior review of M4.5 physical day tags phase 1 (unique QR/NFC IDs, sync v4, past-day completion, Tags dialog/QR labels, hardware recommendations/limits)
+- [`docs/reviews/2026-12-20-task-transfer-review.md`](docs/reviews/2026-12-20-task-transfer-review.md) - senior review of M4.5 phase 2 one-off task transfer (core/server/desktop/UI Move dialog, routine-occurrence rejection, refresh/e2e evidence, limits)
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

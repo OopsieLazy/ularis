@@ -133,11 +133,12 @@ Server environment variables:
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (M4.5 physical day tags phase 1 +
-security audit fixes + M4 Sync, M3.9 Phone host, M3.8 exports, unique HTTPS
-path support, portable Windows folder, 2026-12-20): `npm run check` exit 0 —
-**132 UI tests** across 14 files, **73 core + 12 desktop + 16 server** unit
-tests, **3 doctests**. Additional evidence:
+and update `docs/HANDOFF.md`. Latest full run (v0.17 M4.5 phase 2 one-off task
+transfer + physical day tags phase 1 + security audit fixes + M4 Sync, M3.9
+Phone host, M3.8 exports, unique HTTPS path support, portable Windows folder,
+2026-12-20): `npm run check` exit 0 — **133 UI tests** across 14 files,
+**74 core + 12 desktop + 17 server** unit tests, **3 doctests**. Additional
+evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -155,19 +156,22 @@ tests, **3 doctests**. Additional evidence:
   schedule-marker tooltip/aria test, App weekday-picker/live-marker test and
   future-date quick-add test, Tasks tab add/toggle/rename/archive + keyboard-tab
   tests, export builder/download/escaping tests, App task/day/year export click
-  tests (incl. daily-note flush), demo/HTTP year-export and API base-path tests,
+  tests (incl. daily-note flush) and one-off past-task Move dialog test, demo/
+  HTTP year-export and API base-path tests,
   SyncControls tests (Settings menu Sync status/dialog/manual sync, inline
   validation + browser hidden, auto-sync trigger), TagsDialog/tagSheet tests
   (QR sheet escaping, scan parser, list/create/assign/QR download/scan/close),
   App scanned-tag deep-link past-day completion/heatmap + unassigned-tag error
   tests, header Settings menu items/keyboard Arrow/Escape/focus/browser-only
-  Year overview, and a keyboard-only App flow (updated tab stops without
-  footer action buttons). The axe scan prints a harmless jsdom
+  Year overview, a keyboard-only App flow (updated tab stops without footer
+  action buttons), and v0.17 one-off past-task Move dialog -> Today refresh.
+  The axe scan prints a harmless jsdom
   "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
   fail the run.
 - Tauri `build --debug --no-bundle` / release portable build succeeds with the
-  embedded final UI (hashes `index-MUpsmxSz.css`, `index-Bsg7N9-G.js` +
-  lazy `TagsDialog-RreKoaWS.js`) and real SQLite storage. The debug
+  embedded final UI (hashes `index-DvCVP5RG.css`, `index-BklRs4hZ.js` + lazy
+  `MoveTaskDialog-BICGPmbh.js` and `TagsDialog-xBFJYuap.js`) and real SQLite
+  storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
   shrinks/compacts to **844 × 328** (12 px margin + 820 × 304 card; main
@@ -227,12 +231,13 @@ tests, **3 doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: initial **99.18 KB gzip JS** (raw 325.97 KB,
-  `index-Bsg7N9-G.js`) + lazy **3.11 KB gzip** `TagsDialog` chunk (raw 7.84 KB,
-  `TagsDialog-RreKoaWS.js`) / **7.48 KB gzip CSS** (raw 39.51 KB,
-  `index-MUpsmxSz.css`) / **0.50 KB gzip HTML**; budgets in `deepseek.md` §5:
-  100 KB initial JS / 20 KB CSS met; only ~0.8 KB initial JS headroom remains —
-  lazy-load/trim future UI or revisit budget with owner before adding UI.
+- UI production bundle sizes: initial **99.50 KB gzip JS** (raw 327.26 KB,
+  `index-BklRs4hZ.js`) + lazy **MoveTaskDialog 1.02 KB gzip** (`MoveTaskDialog-BICGPmbh.js`)
+  and **TagsDialog 3.10 KB gzip** (`TagsDialog-xBFJYuap.js`) / **7.52 KB gzip
+  CSS** (`index-DvCVP5RG.css`) / **0.50 KB gzip HTML**; budgets in `deepseek.md`
+  §5: 100 KB initial JS / 20 KB CSS met; only ~0.5 KB initial JS headroom
+  remains — lazy-load/trim future UI or revisit budget with owner before adding
+  UI.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link
@@ -251,9 +256,9 @@ tests, **3 doctests**. Additional evidence:
   "December 9, 2026" past day and completed an open Exercise task; zero console
   errors; screenshots refreshed. Final clean release PID 34448 left running
   from empty schema-v4 DB (61,440 bytes) with no sync-settings/token/tag base.
-  Always-open station helper, in-app NFC write, transfer/reschedule action,
-  physical QR/NFC/phone hardware tests, and phone PWA offline queue remain
-  future.
+  Always-open station helper, in-app NFC write, physical QR/NFC/phone hardware
+  tests, and phone PWA offline queue remain future (one-off task transfer was
+  delivered in v0.17).
 - **v0.16 header Settings menu refinement (2026-12-20):** footer Tags/Sync/Year
   pills + header Phone pill consolidated into one Settings pill/dropdown
   (desktop Phone access/Day tags/Sync/Year overview; browser/PWA Year overview
@@ -269,6 +274,29 @@ tests, **3 doctests**. Additional evidence:
   Settings 85×34, headerFits true, brand gap 17, footer 746×27 0 buttons,
   headerOverflow false/docWidth 844; zero console errors; screenshots refreshed;
   final clean release PID 34448 from empty 61,440-byte schema-v4 DB.
+- **v0.17 one-off task transfer (M4.5 phase 2, 2026-12-20):** core
+  `Database::transfer_task` moves an active one-off task to another local date,
+  preserving title/notes/completion/created, same-date no-op, rejecting routine
+  occurrences validation, NotFound for unknown/soft-deleted IDs, and heatmap
+  summaries follow the new date (core 74 tests); authenticated server
+  `POST /api/v1/tasks/{id}/transfer {taskDate}` integration test covers old/new
+  day lists, routine-occurrence 400 validation, bad-date 400 validation
+  (server 17); desktop Tauri command + HTTP/demo backend parity; UI lazy
+  `MoveTaskDialog` (1.02 KB gzip) + compact Move arrow only on one-off Today/
+  past rows, App refresh of today/past lists + heatmap, and App test moving a
+  past task to today (133 UI/14 files). Build initial 99.50 KB gzip JS
+  (`index-BklRs4hZ.js`) + lazy MoveTaskDialog 1.02 KB (`MoveTaskDialog-BICGPmbh.js`)
+  + TagsDialog 3.10 KB (`TagsDialog-xBFJYuap.js`) / 7.52 KB CSS
+  (`index-DvCVP5RG.css`) / 0.50 KB HTML (~0.5 KB initial JS headroom). Real
+  release portable (`release/Tabular/Tabular.exe` 16,772,608 bytes + `web/`)
+  CDP + seeded DB: opened Dec 8 2026 past day, only one-off "Transfer check" had
+  a Move arrow (routine Exercise row had none), dialog title `Move task` with
+  default date 2026-12-20 and explanatory copy, clicking `Move task` closed the
+  dialog, past day refreshed without the task, Today showed the open task row
+  with Move arrow; zero console errors. Final clean schema-v4 release PID 33400
+  left running from empty 61,440-byte DB with no sync-settings/token/tag base.
+  Always-open station helper, in-app NFC write, physical QR/NFC/phone hardware
+  tests, and phone PWA offline queue remain future.
 - **M4 Sync complete (ADR 0014 phase 1+2, 2026-12-20):** core tests cover merge
   symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
   tombstone propagation into active queries, atomic rejection of invalid

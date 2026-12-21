@@ -1,9 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **v0.16 header Settings menu** consolidates secondary actions
-> (desktop: Phone access, Day tags, Sync, Year overview; browser/PWA: Year
-> overview only) and restores the heatmap footer to plain legends, on top of
+> Current state: **v0.17 M4.5 phase 2 one-off task transfer** (Move arrow on
+> one-off Today/past rows + lazy **Move task** dialog, title/notes/completion
+> preserved, Today/past lists + heatmap refresh, routine occurrences rejected/
+> hidden), on top of **v0.16 header Settings menu** consolidating secondary
+> actions (desktop: Phone access, Day tags, Sync, Year overview; browser/PWA:
+> Year overview only) and restoring the heatmap footer to plain legends,
 > **M4.5 phase 1** (physical day tags: reusable QR/NFC unique-ID
 > mappings, `?tag=` scan deep links, past-day completion, lazy desktop Tags
 > dialog/printable QR labels, 2026-12-20) and M4 Sync (desktop reqwest
@@ -237,6 +240,29 @@ Header controls, left to right at the right edge:
   or at PC with USB 2D QR/NFC keyboard-wedge reader into the Tags scan field
   (always-open station helper is phase 2).
 
+### Move task dialog (all modes — M4.5 phase 2, v0.17)
+
+- Lazy-loaded modal (`MoveTaskDialog` chunk; `role=dialog aria-modal`, labelled
+  title **Move task**, backdrop/Close) opened from a one-off task's Move arrow
+  in Today or past day detail. Copy identifies the task/title/current day and
+  notes title, notes, and completion state stay with the task. Native `New day`
+  date input is labelled, auto-focused, and `min=today`; default destination is
+  today for a past task, tomorrow for today's task, and today for a future
+  task. Recurring task occurrences have no Move arrow and stay on their
+  scheduled days; the backend also rejects moving routine occurrences.
+- Inline `role=alert` validation covers empty/past destination (`Choose today or
+  a future day.`), unchanged day (`Choose a different day.`), and backend
+  errors (`Could not move that task.` fallback). **Move task** button shows
+  `Moving…` and both buttons/close disable while busy; success closes the
+  dialog and refreshes Today's list, the opened past-day detail, and heatmap
+  summaries. **Close**/backdrop dismiss. Core/server accept any valid local
+  date; the UI intentionally offers current/future days for rescheduling.
+- Accessibility/fit: standard compact modal sizing (`width: min(360px, 100%)`),
+  existing dialog tokens/focus ring, inline error text, keyboard-operable
+  native date input + buttons. Moving preserves `completed_at` (so a completed
+  task keeps its completion timestamp while the heatmap day follows the new
+  `task_date`) and `created_at`, and bumps `updated_at` for sync LWW.
+
 ### Day panel (300 px, right)
 
 The panel has one DOM container and two views:
@@ -248,7 +274,7 @@ The panel has one DOM container and two views:
 | Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; export-day icon button (`Export day`, disabled until loaded; downloads tasks + daily note Markdown and flushes pending note draft) and close icon button (`Hide task panel`) |
 | Quick-add | Text input (max 200) + square "+" button, plus a compact `Day` date row below (native date input defaulting to Today and following midnight while untouched, `min=today`; past dates are rejected in the panel). Enter/click adds for the chosen day; input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. Today's list shows only tasks whose date is today; a future date creates a task for that day (status "Task added for December 25, 2026.", date resets to Today) that stays off Today and appears read-only in that day's detail until its date arrives. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
 | Empty state | Dashed card: "Nothing here yet. / Add one small thing to start the day." after loading completes. |
-| Task row | Checkbox (16 px, accent green) · title button · export button (24 px, `Export task "…"`, downloads Markdown with title/date/status/type/task notes; day-detail read-only rows also keep it) · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
+| Task row | Checkbox (16 px, accent green) · title button · Move arrow button (24 px, `Move "…" to another day`, opens the **Move task** dialog; one-off tasks only — hidden for recurring ROUTINE occurrences) · export button (24 px, `Export task "…"`, downloads Markdown with title/date/status/type/task notes; day-detail read-only rows also keep it) · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
 | Completed row | Checked box, muted + strike-through title (continuous line); stays in place |
 | Inline edit | Clicking the title opens a focused, selected input + green check button. Enter/check saves; Escape cancels; blank titles error and keep the input open. Notes are preserved. |
 | Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task. |
@@ -259,9 +285,9 @@ The panel has one DOM container and two views:
 | Area | Behaviour |
 | --- | --- |
 | Header | Back pill `‹ Today` (`aria-label="Back to today"`), the full date heading (e.g., "January 1, 2026"), subtitle `Thursday · no tasks` / `Thursday · 1 of 2 done`, and close button |
-| Tasks | **Past dates:** completion checkbox + title (+ ROUTINE badge for routine occurrences) + export icon; toggling calls backend, updates that day's completion count, refreshes heatmap summaries/routine stats (retroactive completion updates that date's history), disables while pending; no inline edit/delete. **Future dates:** read-only list with visual state box + accessible "Completed: "/"Open: " prefix, no checkbox/edit/delete. Titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
+| Tasks | **Past dates:** completion checkbox + title (+ ROUTINE badge for routine occurrences) + Move arrow (one-off tasks only) + export icon; toggling calls backend, updates that day's completion count, refreshes heatmap summaries/routine stats (retroactive completion updates that date's history), disables while pending; no inline edit/delete. **Future dates:** read-only list with visual state box + accessible "Completed: "/"Open: " prefix, no checkbox/edit/delete/move. Titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
 | Returning | Back pill returns to Today; hiding the panel also resets to Today; selecting today's square returns to Today. Selecting a day while the panel is hidden opens the panel. Opening a `?tag=` deep link selects its linked day and opens Overview/Large + panel. |
-| Scope | Tasks scheduled for a future date become normal interactive Today tasks when that date arrives; past tasks can be completed/uncompleted here (M4.5) but inline edit/delete and transfer/reschedule remain out of scope for this view. Future tasks stay read-only until their date.
+| Scope | Tasks scheduled for a future date become normal interactive Today tasks when that date arrives; past tasks can be completed/uncompleted here (M4.5) and one-off tasks can be moved to a current/future day via the Move arrow/Move task dialog (M4.5 phase 2); inline edit/delete remain out of scope for this view. Routine occurrences stay on their scheduled days. Future tasks stay read-only until their date.
 
 #### Daily note (both views, bottom of panel)
 
@@ -626,9 +652,10 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   the other header controls in tab order at the right end of the same line;
   maximize↔restore updates the middle button's accessible label.
 - **Remaining limits:** native screen-reader session and real-device phone pass
-  are still recommended (M5/M6); past-day tasks are completion-toggled only
-(no edit/delete/transfer); note
-  autosave debounce means a hard process kill within 500 ms of the last keystroke
+  are still recommended (M5/M6); past-day tasks are completion-toggled and
+  one-off tasks can be moved via the Move task dialog (no inline edit/delete;
+  routine schedule editing/moving routine occurrences remains out of scope);
+  note autosave debounce means a hard process kill within 500 ms of the last keystroke
   before blur/flush can lose those keystrokes.
 
 ## 7. Copy tone

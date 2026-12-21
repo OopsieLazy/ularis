@@ -17,16 +17,16 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+Expected (as of v0.17 task transfer + v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (132 across 14 files; 4 axe-core scans print a harmless
+- Vitest: all tests pass (133 across 14 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check initial JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (v0.16: initial 99.18 KB JS `index-Bsg7N9-G.js` + lazy 3.11 KB `TagsDialog-RreKoaWS.js` / 7.48 KB CSS `index-MUpsmxSz.css` / 0.50 KB HTML gzip; only ~0.8 KB initial JS headroom — lazy-load/trim future UI or revisit budget)
+  (v0.17: initial 99.50 KB JS `index-BklRs4hZ.js` + lazy 1.02 KB `MoveTaskDialog-BICGPmbh.js` and 3.10 KB `TagsDialog-xBFJYuap.js` / 7.52 KB CSS `index-DvCVP5RG.css` / 0.50 KB HTML gzip; only ~0.5 KB initial JS headroom — lazy-load/trim future UI or revisit budget)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (73 core + 12 desktop + 16 server + 3 doctests)
+- `cargo test --workspace`: pass (74 core + 12 desktop + 17 server + 3 doctests)
 
 If anything fails, fix it before going further. Never write "passes" for a
 command you did not run. PowerShell pipelines can surface axe's stderr notice
@@ -207,6 +207,24 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     QR/NFC/phone hardware or always-open station helper yet; use
     `scripts/package-windows-portable.mjs` README and `docs/hosting.md` for
     recommended NTAG213/215 QR/NFC + keyboard-wedge flow.
+18. **One-off task transfer (M4.5 phase 2, v0.17, ADR 0015):** with a seeded
+    schema-v4 DB containing a past one-off task (e.g. 2026-12-08) and routine
+    occurrences, launch the release app with CDP + seeded DB; click the past
+    heatmap day, confirm only the one-off row has the arrow (`Move "<title>" to
+    another day`, `.task-move`) while routine rows have none; click it → lazy
+    **Move task** dialog (`role=dialog`, title `Move task`, `#move-task-date`
+    min today/default today for past task, copy names title/source day;
+    today/future task defaults tomorrow/today), choose today or keep default and
+    click **Move task** → dialog closes, past day refreshes without the task,
+    Today shows the task row with Move arrow (completion state preserved), and
+    heatmap summaries refresh; zero console errors. Check core test
+    `transfer_task_moves_one_off_dates_and_rejects_routine_occurrences`, server
+    route test `POST /api/v1/tasks/{id}/transfer` (routine occurrence/bad date
+    400 validation; old/new day lists), and App test moving a past task to
+    today. Core/server accept any valid local date; UI intentionally offers
+    today/future only. Routine schedule editing/moving routine occurrences
+    remains out of scope; always-open station helper/in-app NFC write/physical
+    QR/NFC/phone hardware tests remain pending.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible
