@@ -531,6 +531,12 @@ struct UpdateTaskBody {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TransferTaskBody {
+    task_date: String,
+}
+
+#[derive(Debug, Deserialize)]
 struct SaveNoteBody {
     body: String,
 }
@@ -638,6 +644,17 @@ async fn update_task(
         db.update_task(id, &body.title, body.notes.as_deref())
     })
     .await?;
+    Ok(Json(task))
+}
+
+async fn transfer_task(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<TransferTaskBody>,
+) -> Result<Json<Task>, ApiError> {
+    let id = parse_id(&id)?;
+    let task_date = parse_date(&body.task_date)?;
+    let task = with_db(&state, move |db| db.transfer_task(id, task_date)).await?;
     Ok(Json(task))
 }
 
@@ -842,6 +859,7 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
         .route("/v1/auth/check", get(auth_check))
         .route("/v1/tasks", get(list_tasks).post(create_task))
         .route("/v1/tasks/{id}", patch(update_task).delete(delete_task))
+        .route("/v1/tasks/{id}/transfer", post(transfer_task))
         .route("/v1/tasks/{id}/toggle", post(toggle_task))
         .route("/v1/tasks/{id}/restore", post(restore_task))
         .route("/v1/days", get(list_day_summaries))
@@ -1671,6 +1689,95 @@ mod tests {
             send(&router, Method::GET, "/api/v1/export?year=0", None, None).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error["code"], "validation");
+    }
+
+    #[tokio::test]
+    async fn task_transfer_route_moves_one_off_and_rejects_routine_occurrence() {
+        let router = test_app();
+        let (_, _, created) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({ "title": "Move me", "taskDate": DATE })),
+            None,
+        )
+        .await;
+        let id = created["id"].as_str().expect("task id");
+        let (status, _, moved) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{id}/transfer"),
+            Some(json!({ "taskDate": "2026-12-20" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(moved["taskDate"], "2026-12-20");
+        let (_, _, old_tasks) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={DATE}"),
+            None,
+            None,
+        )
+        .await;
+        assert!(old_tasks.as_array().expect("old").is_empty());
+        let (_, _, new_tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-20",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(new_tasks.as_array().expect("new").len(), 1);
+
+        // Routine occurrences cannot be moved through transfer.
+        let (status, _, _) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({ "title": "Daily", "startDate": "2026-12-20" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let (_, _, day_tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-20",
+            None,
+            None,
+        )
+        .await;
+        let occurrence_id = day_tasks
+            .as_array()
+            .expect("tasks")
+            .iter()
+            .find(|task| !task["routineId"].is_null())
+            .and_then(|task| task["id"].as_str())
+            .expect("routine occurrence id");
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{occurrence_id}/transfer"),
+            Some(json!({ "taskDate": "2026-12-21" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&error, "validation");
+
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{id}/transfer"),
+            Some(json!({ "taskDate": "not-a-date" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&error, "validation");
     }
 
     #[tokio::test]

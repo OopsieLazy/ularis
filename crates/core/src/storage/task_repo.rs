@@ -263,6 +263,38 @@ impl Database {
         Ok(updated)
     }
 
+    /// Move a one-off task to another calendar day (M4.5 phase 2 transfer).
+    ///
+    /// Title, notes, completion state, and creation time are preserved; only
+    /// `task_date` and `updated_at` change. Recurring routine occurrences are
+    /// rejected because their date is owned by the routine schedule and moving
+    /// them could collide with another materialized occurrence.
+    pub fn transfer_task(&mut self, id: Uuid, new_date: NaiveDate) -> Result<Task, CoreError> {
+        let tx = self.conn.transaction()?;
+        let task = find_active_task(&tx, id)?.ok_or_else(|| task_not_found(id))?;
+        if task.routine_id.is_some() {
+            return Err(CoreError::Validation(
+                "Recurring task occurrences can't be moved to another day. Complete it here or manage the routine in the Tasks tab.".to_owned(),
+            ));
+        }
+        if task.task_date == new_date {
+            return Ok(task);
+        }
+        let now = now_utc();
+        tx.execute(
+            "UPDATE tasks
+             SET task_date = ?1, updated_at = ?2
+             WHERE id = ?3 AND deleted_at IS NULL",
+            params![format_date(new_date), format_timestamp(now), id.to_string(),],
+        )?;
+        tx.commit()?;
+        Ok(Task {
+            task_date: new_date,
+            updated_at: now,
+            ..task
+        })
+    }
+
     /// Soft-delete a task by setting `deleted_at`. The row remains in SQLite
     /// as a tombstone for future sync but disappears from lists and heatmap
     /// counts. Use [`Database::restore_task`] to undo.
@@ -740,6 +772,63 @@ mod tests {
             .list_day_summaries(2026)
             .expect_err("corrupt row must be reported");
         assert!(matches!(error, CoreError::CorruptData(_)));
+    }
+
+    #[test]
+    fn transfer_task_moves_one_off_dates_and_rejects_routine_occurrences() {
+        let mut database = in_memory_database();
+        let task = database
+            .create_task("Overdue task", "keep note", day(2026, 12, 18))
+            .expect("create task");
+        database.toggle_task(task.id).expect("complete task");
+
+        let moved = database
+            .transfer_task(task.id, day(2026, 12, 20))
+            .expect("move task");
+        assert_eq!(moved.task_date, day(2026, 12, 20));
+        assert_eq!(moved.notes, "keep note");
+        assert!(moved.completed_at.is_some());
+        assert!(moved.updated_at >= task.updated_at);
+        assert!(database
+            .list_tasks(day(2026, 12, 18))
+            .expect("old date")
+            .is_empty());
+        assert_eq!(
+            database
+                .list_tasks(day(2026, 12, 20))
+                .expect("new date")
+                .len(),
+            1
+        );
+        // Same-date transfer is a harmless no-op.
+        let same = database
+            .transfer_task(task.id, day(2026, 12, 20))
+            .expect("same date");
+        assert_eq!(same.task_date, day(2026, 12, 20));
+        // Heatmap completion follows the task's new date.
+        let summaries = database.list_day_summaries(2026).expect("summaries");
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].completed, 1);
+
+        // Routine occurrences remain owned by their schedule.
+        database
+            .create_routine("Daily", day(2026, 12, 20))
+            .expect("routine");
+        let occurrence = database
+            .list_day_tasks(day(2026, 12, 20))
+            .expect("tasks")
+            .into_iter()
+            .find(|item| item.routine_id.is_some())
+            .expect("routine occurrence");
+        let error = database
+            .transfer_task(occurrence.id, day(2026, 12, 21))
+            .expect_err("routine move must fail");
+        assert!(matches!(error, CoreError::Validation(_)));
+
+        assert!(matches!(
+            database.transfer_task(Uuid::now_v7(), day(2026, 12, 20)),
+            Err(CoreError::NotFound { .. })
+        ));
     }
 
     #[test]
