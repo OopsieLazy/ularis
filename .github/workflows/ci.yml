@@ -1,12 +1,15 @@
 # CI pipeline for Tabular.
 #
-# Two independent jobs mirror the local checks from `deepseek.md` §7:
-#   - ui:   ESLint, TypeScript, Vitest, and the production Vite build.
-#   - rust: formatting, Clippy with warnings denied, and all workspace tests
-#           (core, server, and the Tauri desktop crate on Linux).
+# Jobs mirror the local checks from `deepseek.md` §7 plus release hygiene:
+#   - ui:       version metadata, ESLint, TypeScript, Vitest, and Vite build.
+#   - rust:     formatting, Clippy with warnings denied, and all workspace tests
+#               (core, server, and the Tauri desktop crate on Linux).
+#   - security: npm production dependency audit and RustSec cargo audit.
+# Tag releases use .github/workflows/release.yml.
 #
-# STATUS: defined in Milestone 0 but not yet observed running on GitHub.
-# The first push to `main` should confirm the Linux WebKitGTK package list.
+# STATUS: defined since Milestone 0 but not yet observed running on GitHub
+# (no remote configured yet). The first push to `main` should confirm the Linux
+# WebKitGTK package list and dependency audit steps.
 
 name: CI
 
@@ -35,6 +38,9 @@ jobs:
 
       - name: Install workspace dependencies
         run: npm ci
+
+      - name: Verify version metadata
+        run: npm run version:check
 
       - name: Lint, type-check, test, and build UI
         run: npm run check:ui
@@ -77,3 +83,35 @@ jobs:
 
       - name: Run Rust tests
         run: cargo test --workspace
+
+  security:
+    name: Dependency audits
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Audit production npm dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Audit Rust dependencies
+        run: cargo audit
