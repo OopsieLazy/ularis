@@ -16,7 +16,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.18.0"
 edition = "2021"
 rust-version = "1.92"
 # License is intentionally omitted until the owner chooses one (see docs/HANDOFF.md).

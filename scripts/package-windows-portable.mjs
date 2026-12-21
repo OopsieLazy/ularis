@@ -15,13 +15,17 @@
  * git-ignored and can be dragged anywhere (for example an apps folder).
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
+  readFileSync,
+  readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -31,6 +35,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const isWindows = process.platform === 'win32';
 const releaseDir = join(root, 'release');
 const appDir = join(releaseDir, 'Tabular');
+const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const appVersion = rootPackage.version;
+if (typeof appVersion !== 'string' || appVersion.length === 0) {
+  console.error('package-windows-portable: root package.json has no version');
+  process.exit(1);
+}
 const builtBinary = join(
   root,
   'target',
@@ -45,7 +55,7 @@ function fail(message) {
   process.exit(1);
 }
 
-console.log('[package] Building release Tauri app (no installers)...');
+console.log(`[package] Building Tabular ${appVersion} release app (no installers)...`);
 const npm = isWindows ? 'npm.cmd' : 'npm';
 const build = spawnSync(
   npm,
@@ -78,6 +88,8 @@ cpSync(webSource, join(appDir, 'web'), { recursive: true });
 const readme = [
   'Tabular — portable build',
   '=========================',
+  '',
+  `Version ${appVersion}`,
   '',
   'Small wins, one square at a time.',
   '',
@@ -125,16 +137,26 @@ const readme = [
   '- Write the same tag URL to an NFC NTAG213/215 card as an NDEF URI (for example',
   '  NFC Tools app) and/or print its QR label. Scanning a tag opens its linked',
   '  day; incomplete past tasks can be completed there.',
-  '- Recommended reliable setup: phone camera QR or NFC tap into the HTTPS PWA',
-  '  (token saved once), and at the PC a USB 2D QR scanner or USB NFC reader that',
-  '  emits the URL as keyboard text + Enter into the Tags dialog scan field. A',
-  '  dedicated always-focused station helper is the next M4.5 phase.',
+  '- Recommended hardware path (deferred until the hardware budget is available):',
+  '  phone camera QR or NFC tap into the HTTPS PWA (token saved once), and at the',
+  '  PC a USB 2D QR scanner or USB NFC reader that emits the URL as keyboard text',
+  '  + Enter into the Tags dialog scan field. An always-open station helper and',
+  '  optional in-app NFC writing will be added with that hardware work.',
   '',
   'Moving tasks',
   '------------',
   '- On a task row, click the arrow button (Move "..." to another day) to move a',
   '  one-off task to another day. Title, notes, and completion state stay with',
   '  the task; recurring routine occurrences stay on their scheduled days.',
+  '',
+  'Integrity (optional)',
+  '--------------------',
+  '- SHA256SUMS.txt lists SHA-256 hashes for Tabular.exe and the web/ assets.',
+  '  On Windows verify Tabular.exe with:',
+  '    certutil -hashfile Tabular.exe SHA256',
+  '  or in PowerShell:',
+  '    Get-FileHash .\\Tabular.exe -Algorithm SHA256',
+  '  In Git Bash/WSL from this folder: sha256sum -c SHA256SUMS.txt',
   '',
   'Requirements',
   '------------',
@@ -194,6 +216,44 @@ if (isWindows) {
     console.log('[package] Desktop shortcut: Tabular.lnk -> ' + appBinaryPath);
   }
 }
+
+// Write a portable-folder manifest so users can verify the executable and PWA
+// assets after copying/downloading. Exclude the manifest itself; sort paths for
+// stable output across runs and machines.
+function listPortableFiles(directory, prefix = '') {
+  const entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  const files = [];
+  for (const entry of entries) {
+    const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const fullPath = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...listPortableFiles(fullPath, relativePath));
+    } else if (entry.isFile() && relativePath !== 'SHA256SUMS.txt') {
+      if (!statSync(fullPath).isFile()) {
+        continue;
+      }
+      files.push(relativePath);
+    }
+  }
+  return files;
+}
+
+const portableFiles = listPortableFiles(appDir);
+const checksumLines = portableFiles.map((relativePath) => {
+  const hash = createHash('sha256')
+    .update(readFileSync(join(appDir, ...relativePath.split('/'))))
+    .digest('hex');
+  return `${hash}  ${relativePath}`;
+});
+writeFileSync(join(appDir, 'SHA256SUMS.txt'), `${checksumLines.join('\n')}\n`, 'utf8');
+const executableChecksum = checksumLines
+  .find((line) => line.endsWith(`  ${appBinaryName}`))
+  ?.slice(0, 64);
+console.log(
+  `[package] SHA256SUMS.txt: ${checksumLines.length} files (${appBinaryName} ${executableChecksum ?? 'hash missing'})`,
+);
 
 console.log(`[package] Portable folder ready: ${appDir}`);
 console.log('[package] Drag this folder into your apps folder, then run the shortcut.');

@@ -3303,7 +3303,7 @@ dependencies = [
 
 [[package]]
 name = "tabular-core"
-version = "0.0.1"
+version = "0.18.0"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -3315,7 +3315,7 @@ dependencies = [
 
 [[package]]
 name = "tabular-desktop"
-version = "0.0.1"
+version = "0.18.0"
 dependencies = [
  "axum",
  "chrono",
@@ -3333,7 +3333,7 @@ dependencies = [
 
 [[package]]
 name = "tabular-server"
-version = "0.0.1"
+version = "0.18.0"
 dependencies = [
  "axum",
  "chrono",
