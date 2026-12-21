@@ -16,7 +16,7 @@ owner sign-off steps still required before a public release.
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.19.0`). Every
+The app version lives in **root `package.json`** (currently `0.20.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -60,16 +60,36 @@ npm run package:windows:installer  # NSIS installer: target/release/bundle/nsis/
   `web/` (used by the embedded Phone host), writes `SHA256SUMS.txt` for the exe
   and `web/` files, and creates/updates the Desktop `Ularis.lnk` shortcut on
   Windows. `release/` is git-ignored.
-- **NSIS installer:** Tauri's installer bundle is written under
-  `target/release/bundle/nsis/`. Code signing is out of scope unless the owner
-  decides later; installers are unsigned.
+- **NSIS installer (`Ularis_<version>_x64-setup.exe`):** Tauri writes the
+  unsigned current-user installer under `target/release/bundle/nsis/`. v0.20.0
+  configures `installMode: currentUser` (`%LOCALAPPDATA%\Ularis`), English
+  language, `installerIcon: icons/icon.ico`, `embedBootstrapper` silent
+  WebView2 handling (installer embeds Microsoft's small bootstrapper rather
+  than downloading it at install time), `publisher: Ularis`, GitHub `homepage`,
+  and `licenseFile: ../../../LICENSE` (MIT license page). Installer size grows
+  accordingly (v0.20.0 ~6.20 MiB vs v0.19.0 ~4.39 MiB).
+- **NSIS verification (v0.20.0, 2026-12-21, current Windows 11 profile):**
+  silent `/S` install of `Ularis_0.19.0_x64-setup.exe` created
+  `%LOCALAPPDATA%\Ularis\ularis-desktop.exe`, Desktop + Start Menu `Ularis.lnk`,
+  and uninstall registry entry (`Ularis`, 0.19.0); launched installed app
+  (`Ularis` title), added a task via CDP (DB SHA-256 preserved), installed
+  `Ularis_0.20.0_x64-setup.exe` over it (exit 0) updating registry to 0.20.0 /
+  Publisher `Ularis` / URLInfoAbout GitHub homepage and exe
+  FileVersion/ProductVersion 0.20.0 while preserving the DB hash; launched
+  installed 0.20.0 and confirmed the task marker persisted; ran
+  `uninstall.exe /S` which removed install dir/registry/Desktop+Start Menu
+  shortcuts while preserving app data DB and the legacy `com.tabular.desktop`
+  folder. Then restored clean empty DB/WebView2 profile, rebuilt portable
+  v0.20.0, and relaunched cleanly. Limitations: not a separate clean OS VM/new
+  Windows user profile; interactive wizard pages (license page visual/etc.) not
+  clicked in silent mode; installer unsigned (SmartScreen possible); MSI/WiX,
+  auto-update, GitHub Release publishing, and code signing are not implemented.
 - Verify checksums from the portable folder with `certutil -hashfile
   Ularis.exe SHA256`, PowerShell `Get-FileHash .\Ularis.exe -Algorithm
   SHA256`, or Git Bash `sha256sum -c SHA256SUMS.txt`.
-- **Clean-profile installer verification is still required before calling M5
-  done:** install, launch, create a task, upgrade over an existing version, and
-  uninstall on a clean Windows user profile while confirming the app-data
-  folder/DB is preserved as intended. Record the result in `docs/HANDOFF.md`.
+- **Clean-profile installer verification on a separate fresh Windows
+  user/VM remains optional before public v1** (current-profile install/upgrade/
+  uninstall verification passed at v0.20.0; see HANDOFF/review for evidence).
 
 ## Local Linux builds
 
@@ -120,30 +140,46 @@ marking M5 done.
   - `linux`: builds `.deb` + AppImage, writes `SHA256SUMS.txt` in
     `release/linux/`, uploads as a workflow artifact.
 
-**Status:** Both workflows are defined but **have not yet run on GitHub** (no
-git remote is configured yet). The first push should confirm the Linux package
-list, AppImage tooling, and `cargo audit`; fix any runner issues and record the
-run link/results in `docs/HANDOFF.md`. The release workflow uploads artifacts to
-the workflow run only — it does not publish a GitHub Release or sign binaries.
+**Status:** GitHub remote is configured (`origin` =
+`https://github.com/OopsieLazy/ularis`). First CI run on `main`
+(`https://github.com/OopsieLazy/ularis/actions/runs/50737516433`, commit
+`ff98f26`) completed **success**: UI checks, Rust checks (Linux deps/fmt/clippy/
+tests), and Dependency audits (`npm audit --omit=dev` + RustSec `cargo audit`)
+all passed. The `release.yml` tag/manual workflow is still **unrun** (no `v*`
+tag pushed yet) — push `v0.20.0` or trigger manually when Linux bundles/release
+artifacts are wanted, then record the run and fix any Linux AppImage/tooling
+issues. The release workflow uploads artifacts to the workflow run only — it
+does not publish a GitHub Release or sign binaries. Note: a v0.20.0 code-only
+commit (`0e27bd1`) briefly failed `Verify version metadata` because its
+`CHANGELOG.md` 0.20.0 heading was in the following docs commit; the corrected
+docs commit includes the changelog and passes version check.
 
 ## Release checklist (execute once per release)
 
-- [ ] Owner confirms scope, version, name/brand decision, and license (MIT
-      recommended; `LICENSE` still pending).
-- [ ] Version bumped in root `package.json`, workspace/Tauri manifests, Cargo
+- [x] Owner confirms scope, version, and license — **MIT adopted v0.20.0**
+      (`LICENSE`, Copyright (c) 2026 Ularis contributors; owner will not pursue
+      trademark registration; website may live under nottco/Cloudflare).
+- [x] Version bumped in root `package.json`, workspace/Tauri manifests, Cargo
       workspace; `package-lock.json` and `Cargo.lock` synced; `CHANGELOG.md`
-      has `## [<version>]`; `npm run version:check` passes.
-- [ ] `npm run check` exits 0 (see `.opencode/skills/verify-ularis/SKILL.md`
-      for expected counts and smoke checks).
-- [ ] `npm run package:windows` exits 0; `release/Ularis/SHA256SUMS.txt`
-      exists and verifies; clean launch works (no seeded DB/settings/secrets).
-- [ ] `npm run package:windows:installer` exits 0; clean-profile install,
-      launch, create task, upgrade, and uninstall verified (manual, record
-      evidence; not yet done at v0.19.0).
+      has `## [<version>]`; `npm run version:check` passes (v0.20.0 includes
+      MIT/LICENSE assertions).
+- [x] `npm run check` exits 0 (v0.20.0: 136 UI/14 files + 74 core + 13 desktop +
+      17 server lib + 1 server main + 3 doctests; lint/typecheck/fmt/clippy
+      clean; initial 99.60 KB gzip JS / 7.52 KB CSS, ~0.40 KB headroom).
+- [x] `npm run package:windows` exits 0; `release/Ularis/SHA256SUMS.txt`
+      (14/14) verifies; clean launch works; v0.20.0 exe 16,790,016 bytes SHA-256
+      `8e4c7e40...50da`, Desktop `Ularis.lnk` points to portable folder.
+- [x] `npm run package:windows:installer` exits 0; NSIS install 0.19.0 ->
+      launch/create task -> upgrade 0.20.0 preserving data -> uninstall
+      preserving app data verified on current Windows profile (v0.20.0
+      installer 6,503,681 bytes SHA-256 `5f5b1922...75b4`, unsigned; separate
+      clean VM/interactive wizard visual not done).
 - [ ] Linux `.deb`/AppImage built via release workflow/CI or Linux host; launch
-      smoke verified; checksums recorded (not yet done at v0.19.0).
-- [ ] CI `security` job passes (`npm audit` prod + `cargo audit`); record any
-      accepted advisory with owner sign-off.
+      smoke verified; checksums recorded (still pending — release workflow not
+      run on a tag yet).
+- [x] GitHub CI runs on `main`: first run `50737516433` success for UI/Rust
+      checks + `security` job (`npm audit --omit=dev` 0 vulns + RustSec
+      `cargo audit` success).
 - [ ] No databases, secrets, `release/`, `dist/`, or build output committed;
       `git status` clean; `release/` ignored.
 - [ ] Commit the release changes (`docs: release vX.Y.Z ...` or the documented

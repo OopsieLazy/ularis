@@ -6,6 +6,50 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.20.0] - 2026-12-21
+
+### Added
+
+- **MIT license adopted:** root `LICENSE` (`Copyright (c) 2026 Ularis
+  contributors`); `license: MIT`, `repository`/`homepage` metadata in root and
+  workspace `package.json` files, Cargo workspace/member manifests (`license`/
+  `repository`), and Tauri bundle metadata (`publisher: Ularis`, GitHub
+  `homepage`, `licenseFile` for installer license page). `version:check` now
+  also verifies the MIT metadata and root `LICENSE` file.
+- **GitHub remote:** source published at
+  `https://github.com/OopsieLazy/ularis` (`main` pushed; repo public). First CI
+  run on GitHub (`50737516433`, v0.19.0 rename commit) completed **success** for
+  UI checks, Rust checks, and Dependency audits (npm production audit + RustSec
+  `cargo audit`); workflow status/run links recorded in HANDOFF/review.
+- Owner decision: no trademark registration planned; project pages may be hosted
+  under **nottco** (Cloudflare website) and the MIT license lets anyone use,
+  modify, and redistribute Ularis with the copyright/license notice.
+
+### Changed
+
+- **NSIS installer configuration completed:** explicit current-user install mode
+  (`%LOCALAPPDATA%`), English language, embedded WebView2 bootstrapper
+  (`embedBootstrapper`, silent) so the installer itself does not fetch the
+  bootstrapper when the runtime is missing, installer icon `icons/icon.ico`,
+  publisher/homepage/license-page metadata. Rebuilt unsigned
+  `Ularis_0.20.0_x64-setup.exe` and portable `release/Ularis/Ularis.exe`.
+- NSIS verification performed on the current Windows profile: install 0.19.0 ->
+  launch/create task -> upgrade to 0.20.0 (registry version 0.20.0, Publisher
+  `Ularis`, URLInfoAbout GitHub homepage, FileVersion 0.20.0) -> verify DB hash
+  and task preserved -> silent uninstall removed app dir/registry/shortcuts
+  while preserving app-data DB + legacy folder -> restored clean DB/WebView2
+  profile and relaunched final portable release (see HANDOFF/review for exact
+  evidence/limits: unsigned, no MSI/auto-update, interactive wizard not clicked,
+  not a separate clean OS VM).
+- Rebuilt artifacts: portable `release/Ularis/Ularis.exe` **16,790,016 bytes**
+  (FileVersion/ProductVersion 0.20.0, SHA-256
+  `8e4c7e40c5a8ead4d33f7d0b9a2402e835b68495b86948783b787775396950da`,
+  `SHA256SUMS.txt` 14/14 verified); NSIS `Ularis_0.20.0_x64-setup.exe`
+  **6,503,681 bytes** SHA-256
+  `5f5b19226e079353e1bf650ad7767f11638682ffb4c4fb9404cc6ac12deb75b4`;
+  old 0.19 installer removed; final clean portable release running as PID 22976
+  in Large 1164x444 layout from clean empty schema-v4 DB 61,440 bytes.
+
 ## [0.19.0] - 2026-12-21
 
 ### Changed

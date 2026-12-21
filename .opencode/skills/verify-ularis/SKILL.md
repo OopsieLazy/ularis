@@ -17,10 +17,11 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of v0.19.0 Ularis rename + v0.18 release engineering + v0.17 task transfer + v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
-- `npm run version:check`: 0.19.0 matches package workspaces, Cargo workspace
+Expected (as of v0.20.0 MIT license + NSIS completion + GitHub CI green + v0.19.0 Ularis rename + v0.18 release engineering + v0.17 task transfer + v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+- `npm run version:check`: 0.20.0 matches package workspaces, Cargo workspace
   (member crates inherit `version.workspace = true`), Tauri config,
-  package-lock names/versions, and `CHANGELOG.md`; `npm run check` runs it first
+  package-lock names/versions, and `CHANGELOG.md`; also verifies `license: MIT`
+  and root `LICENSE`; `npm run check` runs it first
 - ESLint: 0 problems
 - `tsc -b`: clean
 - Vitest: all tests pass (136 across 14 files; 4 axe-core scans print a harmless
@@ -150,8 +151,8 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     external URLs; actual Tauri WebView2 download lands in Downloads. Spot-check
     `task`/`day`/`year` filenames.
 14. **Portable folder & unique URL (v0.11/v0.12; v0.18 version/checksums;
-    v0.19 Ularis rename):** `npm run package:windows` creates
-    `release/Ularis/Ularis.exe` (version 0.19.0) + `web/` PWA assets + README
+    v0.19 Ularis rename; v0.20 NSIS/license):** `npm run package:windows` creates
+    `release/Ularis/Ularis.exe` (version 0.20.0) + `web/` PWA assets + README
     (version, hardware deferral, integrity, legacy-upgrade notes) +
     `SHA256SUMS.txt` (14 files: exe + web + README/shortcut, excludes itself) +
     `Create Desktop Shortcut.cmd` + `Desktop\Ularis.lnk`; verify all
@@ -242,28 +243,32 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     remains out of scope; remaining hardware work (recommended NFC/QR tags/scanner
     station helper, optional in-app NFC write, physical QR/NFC/phone tests) is
     deferred until owner funds are available.
-19. **Release/versioning/installers (v0.19.0 / v0.18, M5 in progress):** run
+19. **Release/versioning/installers (v0.20.0 / M5 in progress):** run
     `npm run version:check` (also first inside `npm run check`); bumping a
     version requires updating root `package.json`, both npm workspace manifests,
-    `Cargo.toml`, Tauri config, package-lock/Cargo lock, and `CHANGELOG.md`.
-    `npm run package:windows:installer` builds the NSIS installer at
-    `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned;
-    verify file exists/size/hash; clean-profile install/upgrade/uninstall is
-    still an M5 manual checklist item, not yet verified at v0.19.0). `npm run
-    package:linux` builds `.deb`/AppImage on Linux (not verified locally at
-    v0.19.0). Run `npm audit --omit=dev --audit-level=high` locally (v0.19.0: 0
-    vulnerabilities). `.github/workflows/ci.yml` (ui/rust/security) and
-    `.github/workflows/release.yml` (`v*` tag/manual Windows portable+NSIS and
-    Linux `.deb`/AppImage + checksums workflow artifacts) are YAML-parsed but
-    **not yet run on GitHub**—never claim CI green until actual runs are seen.
-    Full release checklist: `docs/release.md`; no build output/databases/secrets
-    committed (`release/`, `target/`, `dist/` are git-ignored). Before any public
-    release/domain/store work, check `docs/name-research.md`: owner selected
-    **Ularis** (derived from Tabularis; executed in v0.19.0) after "Tabular"/
-    "Tabularis" were found taken; formal trademark/domain/store checks remain
-    (ularis.com/GitHub handle taken; preliminary ularis.app/ularis.io or
-    getularis.com/ularisapp.com). Additional derived candidates Tularion,
-    Ularisio, Ularion, Ularity recorded there and in `docs/rename-plan.md`.
+    `Cargo.toml`, Tauri config, package-lock/Cargo lock, and `CHANGELOG.md`
+    (and keep `license: MIT` + root `LICENSE`). `npm run
+    package:windows:installer` builds the unsigned NSIS installer at
+    `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe`; v0.20.0 config
+    is explicit currentUser (`%LOCALAPPDATA%\Ularis`), English, installer icon,
+    embedded WebView2 bootstrapper (silent), publisher `Ularis`, GitHub
+    homepage, `licenseFile` MIT page. v0.20.0 install/launch/create-task/
+    upgrade-from-0.19.0/uninstall preservation verified silently on current
+    Windows profile (v0.20.0 installer 6,503,681 bytes SHA-256 `5f5b1922...75b4`,
+    portable exe 16,790,016 bytes SHA-256 `8e4c7e40...50da`); separate clean OS
+    VM/interactive wizard visual/code signing/MSI/auto-update are not done.
+    `npm run package:linux` builds `.deb`/AppImage on Linux (not verified
+    locally; release workflow not run on a tag yet). `.github/workflows/ci.yml`
+    runs on GitHub (first run `50737516433` success: UI checks, Rust checks,
+    Dependency audits `npm audit --omit=dev` + RustSec `cargo audit`);
+    `.github/workflows/release.yml` tag/manual workflow still unrun—never claim
+    release artifacts/CI green without actual run evidence. Full release
+    checklist: `docs/release.md`; no build output/databases/secrets committed
+    (`release/`, `target/`, `dist/` are git-ignored). License: MIT adopted
+    v0.20.0; owner will not pursue trademark registration and may host project
+    pages under nottco/Cloudflare; source `https://github.com/OopsieLazy/ularis`.
+    Name context/Ularis-derived candidates (Tularion/Ularisio/Ularion/Ularity)
+    remain in `docs/name-research.md` + `docs/rename-plan.md`.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible

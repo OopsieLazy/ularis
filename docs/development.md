@@ -76,7 +76,7 @@ npm run server
 ```bash
 # Another terminal
 curl http://127.0.0.1:4173/api/v1/health
-# {"status":"ok","service":"ularis-server","version":"0.19.0","authRequired":false}
+# {"status":"ok","service":"ularis-server","version":"0.20.0","authRequired":false}
 curl -I http://127.0.0.1:4173/            # 200 HTML + CSP/nosniff/referrer/frame headers
 curl -I http://127.0.0.1:4173/manifest.webmanifest
 curl -I http://127.0.0.1:4173/sw.js
@@ -154,14 +154,15 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (v0.19.0 Ularis rename: version
-`0.19.0` single-source metadata + safe legacy migrations for desktop data,
-server env/DB, and localStorage; on top of v0.18 release engineering, v0.17
-one-off task transfer, M4.5 phase 1, security audit fixes, M4 Sync, M3.9 Phone
-host, M3.8 exports, unique HTTPS path support, portable Windows folder,
-2026-12-21): `npm run check` exit 0 — **136 UI tests** across 14 files,
-**74 core + 13 desktop + 18 server** unit tests (17 server integration + 1
-server config test), **3 doctests**. Additional evidence:
+and update `docs/HANDOFF.md`. Latest full run (v0.20.0 MIT license + completed
+NSIS config + GitHub CI green + v0.19.0 Ularis rename: version `0.20.0`
+single-source metadata incl. MIT/LICENSE checks + safe legacy migrations; on
+top of v0.18 release engineering, v0.17 one-off task transfer, M4.5 phase 1,
+security audit fixes, M4 Sync, M3.9 Phone host, M3.8 exports, unique HTTPS path
+support, portable Windows folder, 2026-12-21): `npm run check` exit 0 — **136
+UI tests** across 14 files, **74 core + 13 desktop + 18 server** unit tests
+(17 server integration + 1 server config test), **3 doctests**. Additional
+evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -400,6 +401,49 @@ server config test), **3 doctests**. Additional evidence:
   61,440 bytes. Review `docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`;
   Linux/CI runs, clean-profile NSIS install/upgrade/uninstall, cargo audit, and
   formal Ularis trademark/domain/store clearance remain open.
+- **v0.20.0 MIT license + completed NSIS installer + GitHub remote/CI
+  (2026-12-21):** added root `LICENSE` (MIT, Copyright (c) 2026 Ularis
+  contributors), license/repository/homepage/bugs metadata in package
+  manifests, Cargo workspace/member crates, and Tauri bundle (publisher
+  `Ularis`, GitHub homepage `https://github.com/OopsieLazy/ularis`,
+  `licenseFile` license page); `version:check` now also verifies `license: MIT`
+  and root `LICENSE`. Completed NSIS config in `tauri.conf.json` (`installMode:
+  currentUser` -> `%LOCALAPPDATA%\Ularis`, English language/no selector,
+  installer icon `icons/icon.ico`, silent `embedBootstrapper` WebView2, license
+  page). Verified NSIS silently end-to-end on current Windows 11 profile:
+  installed 0.19.0 (`Ularis_0.19.0_x64-setup.exe /S`) -> Desktop + Start Menu
+  `Ularis.lnk` + uninstall registry `Ularis` 0.19.0 created -> launched
+  installed app title `Ularis` -> CDP added task `NSIS upgrade check
+  2026-12-21` (DB hash `4d5c9920...6263`) -> installed `Ularis_0.20.0_x64-setup.exe
+  /S` over it (exit 0: registry DisplayVersion 0.20.0, Publisher `Ularis`,
+  URLInfoAbout GitHub homepage, CompanyName `Ularis`, exe FileVersion/
+  ProductVersion 0.20.0; DB hash unchanged) -> launched installed 0.20.0 and
+  confirmed task marker persisted -> `uninstall.exe /S` removed install dir,
+  registry, Desktop + Start Menu shortcuts while preserving app-data DB hash and
+  legacy `com.tabular.desktop` folder; restored clean 61,440-byte DB backup and
+  removed seeded WebView2 profile, then rebuilt/relaunched portable release.
+  Remaining limits: unsigned installer (SmartScreen possible), interactive
+  wizard pages not visually clicked, separate clean OS VM/user profile not used,
+  MSI/WiX/auto-update/GitHub Release publishing/code signing out of scope;
+  Linux `.deb`/AppImage + `release.yml` tag workflow still to run.
+  `npm run check` exit 0: version check 0.20.0 + **136 UI/14 files + 74 core +
+  13 desktop + 17 server lib + 1 server main + 3 doctests**; build initial
+  99.60 KB gzip JS (`index-DPxIVI1W.js`, ~0.40 KB headroom) + MoveTaskDialog
+  1.02 KB + TagsDialog 3.16 KB / 7.52 KB CSS / 0.50 KB HTML (UI hashes
+  unchanged). Rebuilt portable `release/Ularis/Ularis.exe` **16,790,016 bytes**
+  (FileVersion/ProductVersion 0.20.0, SHA-256
+  `8e4c7e40c5a8ead4d33f7d0b9a2402e835b68495b86948783b787775396950da`),
+  `SHA256SUMS.txt` 14/14 verified, Desktop `Ularis.lnk` -> portable exe; NSIS
+  `Ularis_0.20.0_x64-setup.exe` **6,503,681 bytes** (6.20 MiB) SHA-256
+  `5f5b19226e079353e1bf650ad7767f11638682ffb4c4fb9404cc6ac12deb75b4`
+  (unsigned; old 0.19 installer removed); final clean portable release running
+  **PID 22976**, window rect 1164x444 Large/panel open, title `Ularis`, empty
+  schema-v4 DB 61,440 bytes; legacy folder untouched; install dir/Start Menu
+  shortcut absent, old `Tabular.lnk` absent. GitHub `origin` =
+  `https://github.com/OopsieLazy/ularis.git`; `main` pushed; first CI run
+  `50737516433` on `ff98f26` success (UI checks, Rust checks, Dependency audits
+  `npm audit --omit=dev` + RustSec `cargo audit`). Review
+  `docs/reviews/2026-12-21-nsis-license-release-review.md`.
 - **M4 Sync complete (ADR 0014 phase 1+2, 2026-12-20):** core tests cover merge
   symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
   tombstone propagation into active queries, atomic rejection of invalid
@@ -434,7 +478,7 @@ them. Full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.19.0), `web/` PWA assets, `README.txt` (version,
+  `Ularis.exe` (version 0.20.0), `web/` PWA assets, `README.txt` (version,
   Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
   legacy-Tabular-upgrade notes), `SHA256SUMS.txt` (SHA-256 for exe + web
   assets), and

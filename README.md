@@ -69,17 +69,22 @@ people with ADHD.
 > (Windows portable/NSIS + versioning/release workflow done; Linux/CI runs
 > pending); M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
 >
-> **Name note:** Ularis (v0.19.0, 2026-12-21) was formerly developed under the
-> working name "Tabular" — public checks found "Tabular" and "Tabularis" already
-> used by active products, so the owner selected **Ularis** (derived from
-> Tabularis). The rename covers UI/PWA text, packages, crates, binaries,
-> identifier (`com.ularis.desktop`), release/CI/deploy names, docs, and the
-> repository folder, with safe legacy migrations (Tauri data folder copy,
+> **Name, license & source:** Ularis (v0.19.0, 2026-12-21) was formerly developed
+> under the working name "Tabular" — public checks found "Tabular" and
+> "Tabularis" already used by active products, so the owner selected **Ularis**
+> (derived from Tabularis). The rename covers UI/PWA text, packages, crates,
+> binaries, identifier (`com.ularis.desktop`), release/CI/deploy names, docs, and
+> the repository folder, with safe legacy migrations (Tauri data folder copy,
 > `ULARIS_*` env vars / `ularis.db` fallbacks, and `ularis.*` localStorage keys
 > reading old `tabular.*` values). See [`docs/name-research.md`](docs/name-research.md)
 > for naming evidence/Ularis-derived candidates (Tularion, Ularisio, Ularion,
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
+> **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
+> **License:** [MIT](LICENSE) (v0.20.0; owner will not pursue trademark
+> registration and may host project pages under nottco/Cloudflare). Current
+> release v0.20.0 includes completed NSIS installer configuration and verified
+> install/upgrade/uninstall behavior (unsigned; details in `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -415,7 +420,7 @@ npm run package:linux
 npm run host:pwa
 ```
 
-Current version: **0.19.0**. Release process, artifact checksums, CI
+Current version: **0.20.0**. Release process, artifact checksums, CI
 workflows, and the pre-release screening checklist live in
 [`docs/release.md`](docs/release.md); user-facing history is in
 [`CHANGELOG.md`](CHANGELOG.md).
@@ -465,7 +470,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 | `scripts/`, `deploy/` | Portable Windows packaging script with SHA-256 manifest (`npm run package:windows`), version check (`npm run version:check`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, skills, ADRs, handoff, reviews |
 | `.opencode/skills/` | Repo-scoped agent skills (indexed in `docs/skills.md`) |
-| `.github/workflows/` | CI definition (UI + Rust checks + dependency audits) and tag release workflow for Windows/Linux artifacts + checksums (not yet run on GitHub) |
+| `.github/workflows/` | CI definition (UI + Rust checks + dependency audits; running on GitHub — first run success 2026-12-21) and tag release workflow for Windows/Linux artifacts + checksums (not yet run on a tag) |
 
 ## Documentation
 
@@ -506,10 +511,20 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-20-task-transfer-review.md`](docs/reviews/2026-12-20-task-transfer-review.md) - senior review of M4.5 phase 2 one-off task transfer (core/server/desktop/UI Move dialog, routine-occurrence rejection, refresh/e2e evidence, limits)
 - [`docs/reviews/2026-12-20-release-versioning-review.md`](docs/reviews/2026-12-20-release-versioning-review.md) - senior review of v0.18 release engineering (version 0.18.0 single-source check, portable checksums, NSIS/Linux scripts, CI audits/release workflow, M4.5 hardware deferral, name research, limits)
 - [`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`](docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md) - senior review of v0.19.0 Tabular -> Ularis rename, safe legacy data/env/DB/localStorage migrations, repository folder refactor, rebuilt release/checksums/NSIS, refreshed screenshots, and remaining M5/pre-release limits
+- [`docs/reviews/2026-12-21-nsis-license-release-review.md`](docs/reviews/2026-12-21-nsis-license-release-review.md) - senior review of v0.20.0 MIT license, completed NSIS installer config + install/upgrade/uninstall verification, GitHub remote/CI first run, rebuilt artifacts, and remaining limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License
 
-The owner confirmed Ularis will be **open source** on 2026-12-18. The specific
-SPDX license (MIT recommended) and `LICENSE` file are still to be chosen; license
-fields are intentionally omitted from manifests until then.
+Ularis is open source under the **MIT License** — see [`LICENSE`](LICENSE)
+(`Copyright (c) 2026 Ularis contributors`). Anyone may use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the software with the
+copyright and permission notice included; the software is provided “as is”
+without warranty. License metadata is aligned in `package.json`, Cargo
+workspace/member crates, and Tauri bundle metadata, and verified by
+`npm run version:check`.
+
+The owner confirmed open source on 2026-12-18 and adopted MIT in v0.20.0
+(2026-12-21), is not pursuing trademark registration, and may host project pages
+under **nottco** (Cloudflare website). Source code:
+[github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis).

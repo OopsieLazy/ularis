@@ -1,6 +1,8 @@
 # Architecture
 
-> **Status:** Current through **v0.19.0 Ularis rename (2026-12-21): app,
+> **Status:** Current through **v0.20.0 MIT license + completed NSIS installer
+> config/verification + GitHub remote/CI first green run (2026-12-21)** and
+> **v0.19.0 Ularis rename (2026-12-21): app,
 > packages, crates, binary, UI/PWA, identifier `com.ularis.desktop`, release/
 > CI/deploy names, and docs renamed from working name Tabular, with safe legacy
 > data-folder copy, `ULARIS_*`/`ularis.db` env/DB fallbacks, and
@@ -955,7 +957,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Topic | Current position | Next |
 | --- | --- | --- |
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
-| Roadmap status | Approved v0.18; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 + one-off task transfer done 2026-12-20; remaining hardware items deferred pending owner funds)**; M5 In progress (Windows portable + NSIS + versioning/release workflow config done; Linux/CI runs + installer clean-profile verification remaining); M6 hardening/v1 | M4.5 hardware deferred until funds (recommended NTAG213/215 QR/NFC + scanner/station helper/NFC write/physical tests); remaining M5 Linux/CI + release verification; M6 hardening/v1 |
+| Roadmap status | Approved v0.20; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 + one-off task transfer done 2026-12-20; remaining hardware items deferred pending owner funds)**; M5 In progress (Windows portable + NSIS config/install-upgrade-uninstall verified v0.20.0 + versioning + GitHub remote/CI green 2026-12-21; Linux `.deb`/AppImage + release-workflow tag run remaining); M6 hardening/v1 (MIT license adopted v0.20.0) | M4.5 hardware deferred until funds (recommended NTAG213/215 QR/NFC + scanner/station helper/NFC write/physical tests); remaining M5 Linux/release-workflow tag run; M6 hardening/v1 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `ularis.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |

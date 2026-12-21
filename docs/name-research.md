@@ -6,9 +6,12 @@
 - **Status:** Owner selected **Ularis** on 2026-12-21 and the rename was
   executed in **v0.19.0**, including packages/crates/binary/UI/PWA/docs, legacy
   compatibility migrations, the repository folder refactor, and a rebuilt
-  release (see `docs/rename-plan.md` and HANDOFF). Formal trademark/domain/store
-  clearance has **not** been performed; see the Ularis availability caveats
-  below before buying domains or publishing.
+  release (see `docs/rename-plan.md` and HANDOFF). In v0.20.0 (2026-12-21) the
+  owner adopted the **MIT License**, decided **not to pursue trademark
+  registration**, published source at `https://github.com/OopsieLazy/ularis`,
+  and may host project pages under **nottco**/Cloudflare. Formal trademark/
+  domain/store clearance was not performed (not needed for the open-source
+  project per owner); third-party rights should still be respected.
 - **Scope:** Preliminary public availability check before choosing a name for a
   public release. **This is not legal advice or trademark clearance.**
 
@@ -163,6 +166,17 @@ for `.com`/`.app`/`.io`:
 | **Ularion** | Ularis + `-ion`; compact variant of Ularis | npm/crates 404 free; GitHub handle free; `.app`/`.io` no DNS; however `.com` is registered/active and there is an active **Ularion** digital-services agency (Midland-Odessa, TX) in web/social search | Only if accepting `.io`/`.app` and existing agency noise; lower choice |
 | **Ularity** | Ularis + clarity/regularity/quality suffix | npm/crates 404 free; `.app`/`.io` no DNS; however `.com` is registered/active and GitHub handle is taken; public hits include "Ularity Publishing Group" | Less clean namespace; only a fallback |
 | **Ularisly** / **Ularisian** | Ularis + adverbial/adjectival suffix | npm/crates/GitHub/domains free at check time | Namespace clean, but read like adverbs/demonyms rather than a product brand; not recommended |
+
+### Owner follow-up (v0.20.0, 2026-12-21): license, trademark, website
+
+Owner confirmed **no trademark registration planned**; project/website pages
+may be hosted under **nottco** (Cloudflare website) rather than buying a
+separate Ularis domain. Ularis is released under the **MIT License** (root
+`LICENSE`, `Copyright (c) 2026 Ularis contributors`), so anyone can use, modify,
+and redistribute it with the copyright/license notice and no warranty.
+Repository: `https://github.com/OopsieLazy/ularis`. These are owner decisions,
+not legal advice; formal trademark clearance remains unnecessary for the
+project's open-source use, though third-party rights should still be respected.
 
 ### Other notes for the rename (see `docs/rename-plan.md`)
 
