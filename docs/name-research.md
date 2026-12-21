@@ -3,11 +3,12 @@
 - **Date checked:** 2026-12-20 (original candidates); **owner update
   2026-12-21** (see bottom section: owner selected **Ularis**, derived from
   Tabularis, and asked for more Ularis/Tabularis-based recommendations).
-- **Status:** Owner selected **Ularis** on 2026-12-21 and the content rename
-  was executed in **v0.19.0** (see `docs/rename-plan.md` for the staged plan,
-  legacy compatibility migrations, and directory refactor record). Formal
-  trademark/domain/store clearance has **not** been performed; see the Ularis
-  availability caveats below before buying domains or publishing.
+- **Status:** Owner selected **Ularis** on 2026-12-21 and the rename was
+  executed in **v0.19.0**, including packages/crates/binary/UI/PWA/docs, legacy
+  compatibility migrations, the repository folder refactor, and a rebuilt
+  release (see `docs/rename-plan.md` and HANDOFF). Formal trademark/domain/store
+  clearance has **not** been performed; see the Ularis availability caveats
+  below before buying domains or publishing.
 - **Scope:** Preliminary public availability check before choosing a name for a
   public release. **This is not legal advice or trademark clearance.**
 
@@ -113,9 +114,12 @@ software product in public web searches.
 asked for a few more names based on this and noted that a rename (including
 directory refactor) would follow. The owner then chose **safe migration**
 (legacy data/config fallbacks) and **root-folder rename after content commits**;
-v0.19.0 executed the content rename (packages/crates/binaries/UI/PWA/data
-compatibility/CI/deploy/docs) and `docs/rename-plan.md` records the plan,
-compatibility implementation, and final directory/release step.
+v0.19.0 completed the rename (packages/crates/binaries/UI/PWA/data
+compatibility/CI/deploy/docs), repository folder move to
+`C:\Users\znott\Desktop\Ularis`, rebuilt release/checksums/NSIS, refreshed
+screenshots, and runtime legacy-migration verification. `docs/rename-plan.md`
+and `docs/HANDOFF.md` record the plan, compatibility implementation, and final
+directory/release evidence.
 
 ### Source name "Tabularis" — already taken
 

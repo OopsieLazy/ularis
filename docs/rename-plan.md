@@ -1,12 +1,13 @@
 # Rename plan: Tabular (working name) -> Ularis
 
 - **Date:** 2026-12-21
-- **Status:** **Content rename executed (v0.19.0, 2026-12-21)** with owner
-  choices **safe migration** and **root-folder rename after content commits**.
-  Code/packages/crates/binary/UI/PWA/data compatibility/CI/deploy/current docs
-  are renamed to Ularis; the final repository-folder rename, release rebuild,
-  screenshots, and runtime evidence are recorded in the final checklist below
-  and `docs/HANDOFF.md`. Original plan text is retained for audit/reference.
+- **Status:** **Executed (v0.19.0, 2026-12-21)** with owner choices **safe
+  migration** and **root-folder rename after content commits**. All content,
+  docs/skill, repository directory, release artifacts, checksums, screenshots,
+  and runtime/legacy-migration verification are complete; see the execution
+  record and checked verification checklist below and
+  `docs/HANDOFF.md`/`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`.
+  Original plan text is retained for audit/reference.
   Owner selected **Ularis** (derived from "Tabularis"); see
   `docs/name-research.md` for name evidence and additional Ularis-derived
   suggestions (Tularion, Ularisio, Ularion, Ularity).
@@ -23,7 +24,7 @@
 | 1 | Tauri identifier + local data folder | **Safe migration (c):** identifier `com.ularis.desktop`; desktop `migrate_legacy_app_data` copies legacy `%APPDATA%\com.tabular.desktop` / `~/.local/share/com.tabular.desktop` `tabular.db`, `sync-settings.json`, and `phone-host-token.txt` once when new `ularis.db` is absent, never overwrites an existing new DB, leaves legacy folder untouched; desktop unit test added. |
 | 2 | Server env vars + default DB filename | **Rename + fallback (b):** `ULARIS_BIND`/`ULARIS_DB_PATH`/`ULARIS_WEB_DIR`/`ULARIS_AUTH_TOKEN` and `ularis.db` preferred; legacy `TABULAR_*` vars read when new vars unset (deprecation note), existing working-directory `tabular.db` used if `ularis.db` absent, explicit env path wins; unit test added; `npm run host:pwa` accepts legacy env vars and copies legacy desktop DB/token/settings once. Deploy/docs updated to new names. |
 | 3 | localStorage keys | **Rename + one-time fallback:** `ularis.authToken`, `ularis.layout`, `ularis.tagBaseUrl`; each reads/migrates the former `tabular.*` key when new absent (helpers/tests added). |
-| 4 | Repository root folder | **Rename last after content commits:** stop old release app, rename `C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` from parent, move session/reopen, rebuild `release/Ularis` + NSIS `Ularis_0.19.0_x64-setup.exe`, update Desktop shortcut (remove old `Tabular.lnk`, create `Ularis.lnk`), verify legacy data copy, record evidence in HANDOFF. |
+| 4 | Repository root folder | **Done 2026-12-21:** stopped old release app PID 33560, moved repo contents to `C:\Users\znott\Desktop\Ularis`, removed old `Tabular` folder, moved session (`opencode.session.move`), rebuilt `release/Ularis` + NSIS `Ularis_0.19.0_x64-setup.exe`, verified `Ularis.lnk` and removed old `Tabular.lnk`, verified legacy data copy/checksums/clean launch, recorded evidence in HANDOFF/review. |
 | 5 | Historical docs/ADRs/reviews | **Current-state docs/commands/links renamed to Ularis; historical docs/reviews/roadmap log wording also mechanically rebranded except `docs/name-research.md`/`docs/rename-plan.md` which preserve Tabular/Tabularis research facts; git history preserves original commits/messages. `CHANGELOG.md` notes "formerly developed under working name Tabular".** |
 
 ## Inventory (from planning grep, 2026-12-21)
@@ -167,27 +168,60 @@ local/git-ignored paths.
    HANDOFF. `release/`, `target/`, `dist/`, databases, and secrets remain
    git-ignored/uncommitted.
 
+### Execution record (2026-12-21)
+
+- Commits: `6e30050` (owner name decision/derived candidates/plan docs),
+  `9a679bb` (content rename + safe migrations + version 0.19.0), `6b6e292`
+  (docs/skill content rename), final evidence docs commit.
+- Review: `docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`.
+- Final release: `release/Ularis/Ularis.exe` 16,789,504 bytes,
+  FileVersion/ProductVersion 0.19.0, SHA-256
+  `b91f6e39b4fe6cdaf14228b219f23493993d914ac6723b2015bc6841998b2582`;
+  `SHA256SUMS.txt` 14/14 verified; README includes legacy-upgrade copy notes;
+  `Ularis.lnk` verified / old `Tabular.lnk` removed; only `release/Ularis`
+  remains. NSIS `Ularis_0.19.0_x64-setup.exe` 4,604,548 bytes, SHA-256
+  `ec5b1e8c4de855e458e43fedc8354b1e4cc40b0431f944d058015b86969f84a5`
+  (unsigned; install/upgrade/uninstall not executed).
+- Runtime: release server health `service:"ularis-server", version:"0.19.0",
+  authRequired:true`; seeded Tauri CDP Large 1164x444 panel open + Compact
+  844x328 panel hidden, title `Ularis — daily consistency tracker`, brand
+  Ularis; hosted m3-visual service worker active/controls/offline unreachable/
+  back online + adaptive levels/cards/mobile docWidth=360; all 7 docs assets
+  recaptured with Ularis brand (today-panel 1164x444, compact-heatmap 844x328,
+  hosted 1140x459, phone 360x780). Legacy migration runtime: new
+  `com.ularis.desktop/ularis.db` 61,440 bytes copied from legacy empty
+  `com.tabular.desktop/tabular.db`; legacy folder untouched. Final clean
+  release launched from `C:\Users\znott\Desktop\Ularis` as **PID 23000**, title
+  Ularis, responding True, empty schema-v4 DB 61,440 bytes (no sync settings/
+  phone token/tag base). Repo folder `Desktop\Tabular` removed; session/repo at
+  `Desktop\Ularis`; git history preserved (original commit messages keep old
+  working name).
+
 ### Verification checklist for the rename
 
-- [ ] `npm run version:check` passes for 0.19.0 (package names/versions, Cargo
+- [x] `npm run version:check` passes for 0.19.0 (package names/versions, Cargo
       names, Tauri config, lockfiles, CHANGELOG).
-- [ ] `npm run check` exits 0 (same test counts or documented updates; lint/
-      typecheck/fmt/clippy clean; JS gzip budgets met).
-- [ ] `git grep -in tabular` shows only intentional historical docs/log entries
-      and compatibility code/legacy path references.
-- [ ] No build output, DB, secrets, or `release/` committed; `git status` clean.
-- [ ] Portable folder `release/Ularis/` contains `Ularis.exe`, `web/`, README
-      version/integrity/hardware notes, `Create Desktop Shortcut.cmd`,
-      `SHA256SUMS.txt` (all lines verified); Desktop `Ularis.lnk` points at it.
-- [ ] NSIS `Ularis_0.19.0_x64-setup.exe` builds (unsigned; clean-profile
-      install/upgrade/uninstall still explicitly pending if not performed).
-- [ ] Real clean-DB launch from new app-data path works; desktop data migration
-      (if chosen) copies legacy DB/settings/token and leaves legacy folder
-      untouched; localStorage fallback keeps token/layout/tag URL if chosen;
-      server env/DB legacy fallback (if chosen) tested; Phone host/embedded PWA
-      assets load; `npm run host:pwa` works under new binary name.
-- [ ] Linux `.deb`/AppImage + GitHub workflows still unverified locally unless
-      actually run on GitHub; record honestly.
+- [x] `npm run check` exits 0 (136 UI/14 files + 74 core + 13 desktop + 17
+      server lib + 1 server main + 3 doctests; lint/typecheck/fmt/clippy clean;
+      initial JS 99.60 KB gzip / CSS 7.52 KB gzip, ~0.40 KB headroom).
+- [x] `git grep -in tabular` shows only intentional legacy compatibility
+      paths/keys/env names, old-name research/history docs, and git history.
+- [x] No build output, DB, secrets, or `release/` committed; `git status` clean
+      after final docs commit.
+- [x] Portable folder `release/Ularis/` contains `Ularis.exe`, `web/`, README
+      version/integrity/hardware/legacy notes, `Create Desktop Shortcut.cmd`,
+      `SHA256SUMS.txt` (all 14 lines verified); Desktop `Ularis.lnk` points at it.
+- [x] NSIS `Ularis_0.19.0_x64-setup.exe` builds (unsigned; clean-profile
+      install/upgrade/uninstall still explicitly pending — NOT performed).
+- [x] Real clean-DB launch from new app-data path works; desktop migration
+      copies legacy DB/settings/token and leaves legacy folder untouched;
+      localStorage fallback keeps token/layout/tag URL (unit tests); server
+      env/DB legacy fallback tested (unit + runtime health); Phone host/embedded
+      PWA assets verified loading previously; `host:pwa` script updated with
+      legacy env/data copy (not separately rerun after rename).
+- [ ] Linux `.deb`/AppImage + GitHub workflows + `cargo audit` still unverified
+      locally (not run on GitHub yet); formal Ularis trademark/domain/store
+      clearance + license pending — recorded honestly in HANDOFF/review.
 
 ## Rollback
 

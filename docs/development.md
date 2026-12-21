@@ -378,8 +378,28 @@ server config test), **3 doctests**. Additional evidence:
   (`index-DPxIVI1W.js`, ~0.40 KB headroom) + MoveTaskDialog 1.02 KB
   (`MoveTaskDialog-5Gcog_el.js`) + TagsDialog 3.16 KB
   (`TagsDialog-DDNJeKqT.js`) / 7.52 KB CSS (`index-DvCVP5RG.css`) / 0.50 KB
-  HTML. Commit `9a679bb` (content rename) + docs commit; root folder refactor
-  + final release rebuild/runtime/migration verification recorded in HANDOFF.
+  HTML. Commits `9a679bb` (content rename) + `6b6e292` (docs/skill rename) +
+  `6e30050` (name/plan) + final evidence docs commit. Repo folder moved
+  `C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` (old
+  folder removed; session moved; old release/Tabular + old NSIS artifact
+  removed). Rebuilt portable `release/Ularis/Ularis.exe` **16,789,504 bytes**
+  (FileVersion/ProductVersion 0.19.0, SHA-256
+  `b91f6e39b4fe6cdaf14228b219f23493993d914ac6723b2015bc6841998b2582`),
+  SHA256SUMS 14/14 verified, `Ularis.lnk` verified/old `Tabular.lnk` removed;
+  rebuilt NSIS `Ularis_0.19.0_x64-setup.exe` **4,604,548 bytes** SHA-256
+  `ec5b1e8c4de855e458e43fedc8354b1e4cc40b0431f944d058015b86969f84a5`
+  (unsigned, not installed). Release server health returned
+  `service:"ularis-server", version:"0.19.0", authRequired:true`; seeded Tauri
+  CDP title `Ularis — daily consistency tracker`/brand Ularis Large 1164x444
+  panel open + Compact 844x328 panel hidden; hosted m3-visual refreshed all 7
+  docs screenshots with Ularis branding and passed adaptive/cards/mobile/
+  service-worker/offline/back-online checks. Legacy migration runtime verified
+  (new 61,440-byte `com.ularis.desktop/ularis.db` copied from empty legacy
+  `com.tabular.desktop/tabular.db`, legacy untouched); final clean release
+  launched from renamed folder **PID 23000**, title Ularis, empty schema-v4 DB
+  61,440 bytes. Review `docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`;
+  Linux/CI runs, clean-profile NSIS install/upgrade/uninstall, cargo audit, and
+  formal Ularis trademark/domain/store clearance remain open.
 - **M4 Sync complete (ADR 0014 phase 1+2, 2026-12-20):** core tests cover merge
   symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
   tombstone propagation into active queries, atomic rejection of invalid

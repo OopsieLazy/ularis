@@ -48,6 +48,12 @@ local development dates (UTC offsets may differ on release).
   `docs/name-research.md`; staged rename/directory-refactor plan in
   `docs/rename-plan.md` (Ularis derived from Tabularis; additional checked names
   Tularion, Ularisio, Ularion, Ularity).
+- Repository directory renamed from `Tabular` to `Ularis`; rebuilt Windows
+  portable release `release/Ularis/Ularis.exe` (0.19.0, 16,789,504 bytes,
+  SHA-256 manifest 14/14 verified, `Ularis.lnk` shortcut) and unsigned NSIS
+  installer `Ularis_0.19.0_x64-setup.exe` (4,604,548 bytes); all docs
+  screenshots recaptured with Ularis branding; legacy empty-desktop-DB copy
+  migration verified at runtime.
 
 ## [0.18.0] - 2026-12-20
 

@@ -505,6 +505,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-20-physical-day-tags-review.md`](docs/reviews/2026-12-20-physical-day-tags-review.md) - senior review of M4.5 physical day tags phase 1 (unique QR/NFC IDs, sync v4, past-day completion, Tags dialog/QR labels, hardware recommendations/limits)
 - [`docs/reviews/2026-12-20-task-transfer-review.md`](docs/reviews/2026-12-20-task-transfer-review.md) - senior review of M4.5 phase 2 one-off task transfer (core/server/desktop/UI Move dialog, routine-occurrence rejection, refresh/e2e evidence, limits)
 - [`docs/reviews/2026-12-20-release-versioning-review.md`](docs/reviews/2026-12-20-release-versioning-review.md) - senior review of v0.18 release engineering (version 0.18.0 single-source check, portable checksums, NSIS/Linux scripts, CI audits/release workflow, M4.5 hardware deferral, name research, limits)
+- [`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`](docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md) - senior review of v0.19.0 Tabular -> Ularis rename, safe legacy data/env/DB/localStorage migrations, repository folder refactor, rebuilt release/checksums/NSIS, refreshed screenshots, and remaining M5/pre-release limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

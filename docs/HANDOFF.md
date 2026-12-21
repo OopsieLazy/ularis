@@ -4,18 +4,21 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-21 (**v0.19.0 Ularis rename — content renamed and
-committed `9a679bb`:** from working name Tabular to **Ularis** (derived from
-Tabularis) across packages/crates/binaries/UI/PWA/Tauri identifier
-`com.ularis.desktop`/docs/CI/deploy/release scripts with safe legacy data,
-env/DB, and localStorage migrations; version 0.19.0. Owner selected **safe
-migration** + **root-folder rename after content commits**; the repository
-folder refactor, release rebuild/checksums, screenshots, and final runtime
-evidence are recorded in the final checklist/commit below and
-`docs/rename-plan.md`. Name research + Ularis-derived candidates
-(Tularion/Ularisio/Ularion/Ularity) in `docs/name-research.md`. On top of
-v0.18 release engineering 2026-12-20 and M4.5 hardware deferral pending owner
-funds.)
+**Last updated:** 2026-12-21 (**v0.19.0 Ularis rename + repository folder
+refactor + rebuilt release complete:** from working name Tabular to **Ularis**
+(derived from Tabularis) across packages/crates/binaries/UI/PWA/Tauri
+identifier `com.ularis.desktop`/docs/CI/deploy/release scripts with safe legacy
+data, env/DB, and localStorage migrations; version 0.19.0; repo moved to
+`C:\Users\znott\Desktop\Ularis`; rebuilt portable `release/Ularis/Ularis.exe`
+16,789,504 bytes + `SHA256SUMS.txt` 14/14 verified + NSIS
+`Ularis_0.19.0_x64-setup.exe` 4,604,548 bytes; all 7 docs screenshots
+recaptured with Ularis branding; legacy empty DB copy verified at runtime; final
+clean release **PID 23000** left running. Commits `6e30050` name/plan docs,
+`9a679bb` content rename+migrations, `6b6e292` docs/skill rename, plus final
+evidence docs commit; review
+`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`;
+`docs/name-research.md` + `docs/rename-plan.md` updated. On top of v0.18
+release engineering 2026-12-20 and M4.5 hardware deferral pending owner funds.)
 **Branch:** `main`
 **Current milestone:** **M4.5 Physical day tags & scan station — In progress
 (phase 1 + one-off task transfer done/verified 2026-12-20, owner-directed, ADR
@@ -47,39 +50,39 @@ backup/import, a11y/security audits, native mobile decision, license, public
 name decision, tag). Security audit done with fixes; CI dependency-audit job
 configured (npm production audit passes locally; cargo audit/GitHub runs not
 yet exercised).
-**Running app / artifact state:** **During content rename commits**, the old
-v0.18 release app is still running from the legacy working-name folder
-(`release/Tabular/Tabular.exe`, **PID 33560**) with clean empty schema-v4
-legacy data in `%APPDATA%\com.tabular.desktop\tabular.db` (61,440 bytes; no
-sync settings/phone token/tag base). It must be stopped before the root folder
-rename; it will be replaced by a freshly rebuilt **v0.19.0 Ularis** portable
-release at `release/Ularis/Ularis.exe` (version **0.19.0**, FileVersion/
-ProductVersion 0.19.0, embedded UI hashes `index-DvCVP5RG.css` /
-`index-DPxIVI1W.js` + lazy `MoveTaskDialog-5Gcog_el.js` and
-`TagsDialog-DDNJeKqT.js`, `SHA256SUMS.txt`, Desktop `Ularis.lnk`) and NSIS
-`Ularis_0.19.0_x64-setup.exe`. The final rebuilt app will be launched from the
-renamed folder `C:\Users\znott\Desktop\Ularis` and verified for the safe legacy
-data migration (`%APPDATA%\com.tabular.desktop\tabular.db` copied once to
-`%APPDATA%\com.ularis.desktop\ularis.db` when new DB absent, legacy folder
-left untouched), clean DB, version metadata, and window title `Ularis`; final
-PID/size/checksums are recorded in the verification table/log after the
-rebuild (don't kill old/new PIDs blindly in a later session). Desktop shortcut
-is updated to `%USERPROFILE%\Desktop\Ularis.lnk` pointing at
-`release/Ularis/` (legacy `Tabular.lnk` removed once new shortcut verified);
-another copy is `Create Desktop Shortcut.cmd` inside `release/Ularis/` for
-after moving the folder. Local DB path is now
+**Running app / artifact state:** Final clean **v0.19.0 Ularis** release app is
+running from the renamed repository at `C:\Users\znott\Desktop\Ularis` as
+`release/Ularis/Ularis.exe` — **PID 23000**, window title `Ularis`, responding;
+launched after removing `%APPDATA%\com.ularis.desktop` while the empty legacy
+`%APPDATA%\com.tabular.desktop\tabular.db` (61,440 bytes) was present, verifying
+the one-time safe migration created `%APPDATA%\com.ularis.desktop\ularis.db`
+(61,440 bytes) and left the legacy folder untouched (no sync settings/phone
+token/tag base). Portable folder contains `Ularis.exe` **16,789,504 bytes**
+(FileVersion/ProductVersion **0.19.0**, ProductName/FileDescription Ularis,
+SHA-256 `b91f6e39b4fe6cdaf14228b219f23493993d914ac6723b2015bc6841998b2582`),
+`web/` PWA assets, `README.txt` (Version 0.19.0; Settings/Phone/Sync/day tags,
+Move tasks, Integrity, deferred hardware, legacy-upgrade notes),
+`SHA256SUMS.txt` (**14 files, all 14 verified**; excludes itself), and
+`Create Desktop Shortcut.cmd`; only `release/Ularis` remains (old
+`release/Tabular` removed). Desktop shortcut is
+`%USERPROFILE%\Desktop\Ularis.lnk` -> `C:\Users\znott\Desktop\Ularis\release\Ularis\Ularis.exe`;
+legacy `Tabular.lnk` removed. NSIS installer built at
+`target/release/bundle/nsis/Ularis_0.19.0_x64-setup.exe`
+(**4,604,548 bytes**, SHA-256
+`ec5b1e8c4de855e458e43fedc8354b1e4cc40b0431f944d058015b86969f84a5`, unsigned;
+install/upgrade/uninstall not executed). Embedded UI hashes:
+`index-DvCVP5RG.css` / `index-DPxIVI1W.js` + lazy `MoveTaskDialog-5Gcog_el.js`
+and `TagsDialog-DDNJeKqT.js`. Local DB path is
 `%APPDATA%\com.ularis.desktop\ularis.db` (schema v4; legacy
-`%APPDATA%\com.tabular.desktop\tabular.db` is copied once if new DB absent);
-layout preference lives in WebView2 localStorage (`ularis.layout`, legacy
+`%APPDATA%\com.tabular.desktop\tabular.db` copied once if new DB absent);
+layout preference in WebView2 localStorage `ularis.layout` (legacy
 `tabular.layout` read/migrated), tag URL base in `ularis.tagBaseUrl` (legacy
 `tabular.tagBaseUrl` migrated), auth token in `ularis.authToken` (legacy
 `tabular.authToken` migrated); optional desktop sync settings/token live in
 `%APPDATA%\com.ularis.desktop\sync-settings.json` (legacy folder copy includes
 it; Unix mode 600; not synced); Phone host token is `phone-host-token.txt` in
 the new folder (legacy copy includes it); day tags live in DB `day_tags`
-(schema v4) and sync. `release/` is git-ignored. NSIS installer is expected at
-`target/release/bundle/nsis/Ularis_0.19.0_x64-setup.exe` (unsigned;
-install/upgrade/uninstall still not verified).
+(schema v4) and sync. `release/` is git-ignored.
 **Blocking questions for owner:** (1) **Rename decisions resolved 2026-12-21:**
 owner selected **Ularis** (derived from Tabularis), chose **safe migration**
 (legacy data/env/DB/localStorage fallbacks) and **root-folder rename after
@@ -602,24 +605,24 @@ plain HTTP option; external CI dependency scans now configured but not yet run).
   rule. Indexed in `docs/skills.md` (row description unchanged).
 - CI workflow still defined only; **not run on GitHub**.
 
-## 2. Verification results (v0.18 release engineering + v0.17 task transfer + M4.5 phase 1 + security audit + v0.16 Settings menu, 2026-12-20)
+## 2. Verification results (v0.19.0 Ularis rename + v0.18 release engineering + v0.17 task transfer + M4.5 phase 1 + security audit + v0.16 Settings menu, 2026-12-21)
 
 Environment: Windows 11, Node 20.20.2, npm 10.8.2, Rust 1.100.1, MSVC Build Tools
-2022, WebView2 present, headless Edge via CDP. Local system date is 2026-12-19;
+2022, WebView2 present, headless Edge via CDP. Local system date is 2026-12-21;
 UI tests derive today dynamically, and seeded screenshots use dynamic local
-dates. Schema version is 4.
+dates. Schema version is 4; package version is 0.19.0.
 
 | Command / check | Result |
 | --- | --- |
 | `npm run lint` | Pass (0 problems) |
 | `npm run typecheck` | Pass (`tsc -b`) |
-| `npm run test:ui` | **133 passed** / 14 files (heatmap 21, backend 13, httpBackend 10, ContributionHeatmap 13, layoutPreference 3, useDayNote 8, rollover 6, DesktopFrame 3, App 37, Root 5, axe 4, export builders 5, SyncControls 3, TagsDialog 2); 4 axe scans zero violations with `color-contrast` disabled; harmless jsdom canvas notice printed |
-| `npm run build:ui` | Pass; CSS 39.64 KB raw / **7.52 KB gzip** (`index-DvCVP5RG.css`); initial JS 327.26 KB raw / **99.50 KB gzip** (`index-BklRs4hZ.js`) + lazy `MoveTaskDialog` 2.15 KB raw / **1.02 KB gzip** (`MoveTaskDialog-BICGPmbh.js`) and `TagsDialog` 7.85 KB raw / **3.10 KB gzip** (`TagsDialog-xBFJYuap.js`); HTML 0.99 KB raw / **0.50 KB gzip**; initial 100 KB/20 KB budgets met, only ~0.5 KB initial JS headroom remains — lazy-load/trim future UI or revisit budget with owner |
+| `npm run test:ui` | **136 passed** / 14 files (heatmap 21, backend 13, httpBackend 11, ContributionHeatmap 13, layoutPreference 4, useDayNote 8, rollover 6, DesktopFrame 3, App 37, Root 5, axe 4, export builders 5, SyncControls 3, TagsDialog 3); includes v0.19 legacy `tabular.*` localStorage migration tests for token/layout/tag-base; 4 axe scans zero violations with `color-contrast` disabled; harmless jsdom canvas notice printed |
+| `npm run build:ui` | Pass; CSS 39.64 KB raw / **7.52 KB gzip** (`index-DvCVP5RG.css`); initial JS 327.70 KB raw / **99.60 KB gzip** (`index-DPxIVI1W.js`) + lazy `MoveTaskDialog` 2.15 KB raw / **1.02 KB gzip** (`MoveTaskDialog-5Gcog_el.js`) and `TagsDialog` 8.07 KB raw / **3.16 KB gzip** (`TagsDialog-DDNJeKqT.js`); HTML 0.99 KB raw / **0.50 KB gzip**; initial 100 KB/20 KB budgets met, only ~0.40 KB initial JS headroom remains — lazy-load/trim future UI or revisit budget with owner |
 | `cargo fmt --all --check` | Pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
-| `cargo test --workspace` | Pass: **74 core + 12 desktop + 17 server** unit tests, **3 core doctests** (v0.17 core task transfer test; desktop tag/QR + redirect rejection + sync tests = 12; server task-transfer route + day-tag route flow = 17; includes schema v4/CSP assertions) |
-| `npm run check` | Passed end-to-end after v0.18 release engineering (starts with `npm run version:check`, then UI → Rust: **133 UI tests/14 files**, **74 core + 12 desktop + 17 server + 3 doctests**, lint/typecheck/fmt/clippy clean; captured exit 0 via `cmd /c "npm run check"`). PowerShell pipelines can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check > log 2>&1"` if in doubt |
-| Tauri release portable build | `npm run package:windows` exit 0; embedded hashes `index-DvCVP5RG.css`, `index-BklRs4hZ.js` + lazy `MoveTaskDialog-BICGPmbh.js` and `TagsDialog-xBFJYuap.js`; `release/Ularis/Ularis.exe` **16,772,608 bytes**, Windows FileVersion/ProductVersion **0.18.0**, SHA-256 `914b4ca430957caeca9bb634da27afb4e212412b9275c3999710cf13e819de8f` + `web/` PWA assets + README.txt (Version 0.18.0; Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware) + `SHA256SUMS.txt` (14 files, all 14 recomputed/verified; excludes itself) + Create Desktop Shortcut.cmd; Desktop `Ularis.lnk` target verified; frameless config + five capability permissions validated, no new JS/network plugin permissions (Rust reqwest + local qrcode only) |
+| `cargo test --workspace` | Pass: **74 core + 13 desktop + 17 server lib + 1 server main** unit tests, **3 core doctests** (v0.19 desktop `legacy_working_name_data_is_copied_once_without_touching_source` + server main `env_prefers_new_name_then_legacy_name_then_default`; prior tag/QR/redirect/sync/task-transfer/day-tag tests retained; includes schema v4/CSP assertions) |
+| `npm run check` | Passed end-to-end after v0.19.0 rename in renamed root (starts with `npm run version:check` reporting 0.19.0 matches workspaces/Cargo/Tauri/package-lock names+versions/CHANGELOG, then UI → Rust: **136 UI tests/14 files**, **74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests**, lint/typecheck/fmt/clippy clean; captured exit 0 via `cmd /c "npm run check"`). PowerShell pipelines can surface axe's stderr notice as non-zero pipeline status — verify with `cmd /c "npm run check > log 2>&1"` if in doubt |
+| Tauri release portable build | `npm run package:windows` exit 0; embedded hashes `index-DvCVP5RG.css`, `index-DPxIVI1W.js` + lazy `MoveTaskDialog-5Gcog_el.js` and `TagsDialog-DDNJeKqT.js`; `release/Ularis/Ularis.exe` **16,789,504 bytes**, Windows FileVersion/ProductVersion **0.19.0**, ProductName/FileDescription `Ularis`, SHA-256 `b91f6e39b4fe6cdaf14228b219f23493993d914ac6723b2015bc6841998b2582` + `web/` PWA assets + README.txt (Version 0.19.0; Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware, legacy-Tabular upgrade notes) + `SHA256SUMS.txt` (14 files, all 14 recomputed/verified; excludes itself) + Create Desktop Shortcut.cmd; Desktop `Ularis.lnk` target verified and old `Tabular.lnk` removed; only `release/Ularis` remains; frameless config + five capability permissions validated, no new JS/network plugin permissions (Rust reqwest + local qrcode only) |
 | v0.18 release tooling check | `npm run version:check` reports 0.18.0 matches workspace manifests/Cargo/Tauri/package-lock/CHANGELOG and member Cargo inherits `version.workspace = true`; `node --check` passes for check-version + package scripts; portable checksum verifier recomputed all 14 SHA256SUMS lines ok; `npm run package:windows:installer` exit 0 producing `target/release/bundle/nsis/Ularis_0.18.0_x64-setup.exe` **4,599,566 bytes** SHA-256 `45736a06abb07e415137c2802fc75b4e496ae6a9d4846998cb2574bd3293b479` (unsigned; install/upgrade/uninstall NOT performed); `npm audit --omit=dev --audit-level=high` reports 0 vulnerabilities; `.github/workflows/ci.yml` + `release.yml` parse with Python `yaml.safe_load`; **CI/release workflows not run on GitHub, Linux `.deb`/AppImage not built, `cargo audit` not run locally**. Portable README describes deferred hardware path + integrity commands. Clean launch from empty schema-v4 DB PID 33560 (61,440 bytes, no sync-settings/phone token/tag base). |
 | M3.8 export/declarative check | Core `YearExport`/`get_year_export` tests + HTTP `/api/v1/export?year=2026` test (tasks+notes, no-store, invalid year 400); 125 UI tests incl. builders escaping/filenames/download, App task/day/year export clicks incl. note flush; real release Tauri CDP verified export buttons/footer fit Large 1164×444 (footer 754×34, year button x705..803, day export 26×26, 2 task exports, panel fits) and Compact 844×328, Tasks tab intact, zero console errors; actual Tauri task export download produced correct Markdown `ularis-task-2026-12-19-Exercise.md` (test file removed). |
 | Unique HTTPS path support | Vite production output relative `./assets` + relative manifest/favicon/icons, manifest `start_url/scope` `./`, scope-relative SW `ularis-shell-v2`, `apiBaseForBaseUri` tested; real prefix-stripping proxy at `http://127.0.0.1:4180/ularis/` + headless Edge: gate/app loaded, API worked, SW scope/controller `/ularis/`, offline cached shell shown, zero console errors; root hosted m3-visual green; `deploy/` Caddy/nginx templates + hosting docs. |
@@ -634,7 +637,8 @@ dates. Schema version is 4.
 | Security audit check | Server header test asserts CSP `object-src 'none'`, COOP/CORP same-origin; desktop `sync_rejects_redirects_without_following_them` passes; private-file creation perms used for Phone token + sync settings; HSTS in deploy templates; CSPRNG doc sample; audit review `docs/reviews/2026-12-20-security-audit.md` records fixed + residual findings (global rate limit, shared token, plain HTTP option, no external CVE scan yet). |
 | v0.16 Settings menu check | `npm run check` exit 0 after UI refactor: 132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; lint/tsc/fmt/clippy clean. Real release portable (`16,742,912 bytes`, hashes `index-MUpsmxSz.css`/`index-Bsg7N9-G.js`/lazy `TagsDialog-RreKoaWS.js`): header Settings 85×34, Large headerFits true (brand gap 337), footer 754×27 with 0 buttons and text `Today… Less More Scheduled`; menu role=menu/label Settings, 232×153 rect inside viewport (x804..1036, y69..222), items Phone access (Off, focused first), Day tags QR/NFC, Sync settings: Sync status Sync, Download year overview HTML · print to PDF; keyboard ArrowDown focuses Day tags, Escape closes and focuses Settings; opened Tags dialog, Sync dialog, and Phone access dialog (start/stop) from menu; Compact 844×328 Settings 85×34, headerFits true, brand gap 17, footer 746×27 0 buttons, headerOverflow false, docWidth 844; zero console errors. Large/Compact screenshots refreshed (Settings header, clean footer); final clean release PID 34448 left running from empty schema-v4 DB (61,440 bytes, no sync-settings/phone token). |
 | v0.17 task transfer check | `npm run check` exit 0 after transfer code: **133 UI/14 files + 74 core + 12 desktop + 17 server + 3 doctests**, lint/tsc/fmt/clippy clean. Core test moves a completed one-off task preserving notes/completion, same-date no-op, old date empty/new date one, heatmap summary follows new date, routine occurrence rejected validation, unknown UUID NotFound. Server integration test moves one-off via `POST /api/v1/tasks/{id}/transfer {taskDate}`, old/new day lists, routine occurrence 400 validation, bad date 400 validation. UI App test opens a past day, clicks `Move "Move me" to another day`, sees `Move task` dialog default date today, submits, dialog closes, backend lists show task on today and not past, panel removes it. Real release portable (`16,772,608 bytes`, hashes `index-DvCVP5RG.css`/`index-BklRs4hZ.js`/lazy `MoveTaskDialog-BICGPmbh.js`/`TagsDialog-xBFJYuap.js`) CDP + seeded DB: opened Dec 8 2026 past day, only one-off "Transfer check" row had Move arrow (routine Exercise row none), dialog title `Move task`/default date 2026-12-20/copy, moved to Today, past list refreshed without task, Today showed open task row with Move arrow; zero console errors. Final clean schema-v4 release PID 33400 left running from empty 61,440-byte DB with no sync-settings/phone token/tag base. |
-| Owner playtest launch | Seeded screenshot DB deleted; final **v0.18** release portable `release/Ularis/Ularis.exe` launched from clean empty schema-v4 local DB at 1164 × 444 Large/panel-open (**PID 33560**; 61,440-byte empty schema v4 DB, sync-settings/phone token absent, localStorage layout/tag base cleared) and **left running** (no demo badge; window title Ularis); Desktop `Ularis.lnk` points to it. |
+| v0.19.0 rename/directory/migration/release final check | Content rename `9a679bb` + docs renames `6b6e292`; repo directory moved `C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` (old folder removed, session moved; old release/Tabular + old `Tabular_0.18.0_x64-setup.exe` removed); full `npm run check` exit 0 in new root (136 UI/14 files, 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests; build 99.60 KB gzip JS / 7.52 KB CSS / 0.50 KB HTML, ~0.40 KB headroom). Rebuilt portable `Ularis.exe` 16,789,504 bytes FileVersion/ProductVersion 0.19.0, SHA256SUMS 14/14 verified, README version/integrity/legacy notes; rebuilt NSIS `Ularis_0.19.0_x64-setup.exe` **4,604,548 bytes** SHA-256 `ec5b1e8c4de855e458e43fedc8354b1e4cc40b0431f944d058015b86969f84a5` (unsigned, not installed). Release server runtime health `{"status":"ok","service":"ularis-server","version":"0.19.0","authRequired":true}`; desktop CDP seeded run title `Ularis — daily consistency tracker`, brand `Ularis`, Large 1164x444 panel open, Compact 844x328 panel hidden, seeded Exercise 83% 40/48 + Read 10 pages 69% 20/29 cards, adaptive levels 4/3/2/1/1, mobile docWidth=360. Hosted headless Edge m3-visual rerun captured all 7 screenshots with Ularis brand (today-panel 1164x444, compact-heatmap 844x328, token-gate/server-overview/tasks-consistency 1140x459, phone-view/tasks-phone 360x780; adaptive levels/cards/mobile metrics/service worker active+controls/offline unreachable screen/back online all green). Legacy migration runtime: removing `com.ularis.desktop` while legacy `com.tabular.desktop/tabular.db` (61,440 empty bytes) existed, launching rebuilt `Ularis.exe` created new `com.ularis.desktop/ularis.db` 61,440 bytes and left legacy untouched. Final clean release launched from `C:\Users\znott\Desktop\Ularis` as **PID 23000** (window title `Ularis`, responding True, clean empty schema-v4 DB 61,440 bytes, no sync settings/phone token/tag base); Desktop `Ularis.lnk` points to new exe; old `Tabular.lnk` removed. Review `docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`. Remaining: Linux/CI runs, NSIS clean-profile install/upgrade/uninstall, cargo audit, formal Ularis trademark/domain/store clearance (none run locally). |
+| Owner playtest launch | Seeded screenshot DB deleted; final **v0.19.0 Ularis** release portable `C:\Users\znott\Desktop\Ularis\release\Ularis\Ularis.exe` launched from clean empty schema-v4 local DB at 1164 × 444 Large/panel-open (**PID 23000**; 61,440-byte empty schema v4 DB copied once from legacy empty `com.tabular.desktop/tabular.db`, legacy folder left untouched, sync-settings/phone token absent) and **left running** (no demo badge; window title `Ularis`); Desktop `Ularis.lnk` points to it (old `Tabular.lnk` removed). |
 | CI on GitHub | **Not run** (ci.yml has ui/rust/security; release.yml for `v*` tags/manual; both YAML parsed locally only) |
 
 **Not verified / known gaps**
@@ -676,13 +680,13 @@ dates. Schema version is 4.
   publishing and code signing remain M5 open; actual owner Linux DNS/TLS deploy
   is remote ops (templates + path-proxy verification only). Task-note editing UI
   not added (existing task notes data exported if present).
-- **Bundle headroom:** initial JS is now **99.50 KB gzip** (+0.32 KB from v0.17
-  transfer wiring; only ~0.5 KB left under 100 KB — split/lazy-load or revisit
-  budget with owner before any more UI); lazy `MoveTaskDialog` **1.02 KB gzip**
-  and `TagsDialog` **3.10 KB gzip**; CSS **7.52 KB** gzip (≤ 20 KB); HTML
-  0.50 KB. M3.7 was 90.40/6.77. Any new dependency needs owner approval per
-  ADR 0010 (desktop reqwest ADR 0014 and qrcode svg-only ADR 0015 were
-  owner-approved feature dependencies).
+- **Bundle headroom:** initial JS is now **99.60 KB gzip** (+0.10 KB from
+  v0.19 Ularis/legacy localStorage helpers; only ~0.40 KB left under 100 KB —
+  split/lazy-load or revisit budget with owner before any more UI); lazy
+  `MoveTaskDialog` **1.02 KB gzip** and `TagsDialog` **3.16 KB gzip**; CSS
+  **7.52 KB** gzip (≤ 20 KB); HTML 0.50 KB. M3.7 was 90.40/6.77. Any new
+  dependency needs owner approval per ADR 0010 (desktop reqwest ADR 0014 and
+  qrcode svg-only ADR 0015 were owner-approved feature dependencies).
 - **M4.5 physical day tags phase 1 limits/follow-ups:** tags are opaque
   `?tag=<uuid>` pointers in `day_tags` (schema v4/sync), never task/date/token;
   7 weekly–31 monthly tags reusable; QR labels/NFC NDEF use same URL; NFC
@@ -716,17 +720,24 @@ dates. Schema version is 4.
   + local token-protected server verified; core/server tests simulate devices);
   no certificate pinning. Desktop sync refresh does not clobber dirty note
   drafts; day-detail note shows read-only view and refreshes when clean.
-- **v0.18 release gaps (explicit):** Windows NSIS installer
-  `Ularis_0.18.0_x64-setup.exe` was built locally but **clean-profile install/
-  upgrade/uninstall was not executed** (unsigned; code signing out of scope);
-  Linux `.deb`/AppImage was not built locally (script + workflow configured,
-  runtime/dependency validation pending); `.github/workflows/ci.yml` +
-  `release.yml` parse as YAML but **have not run on GitHub**; `cargo audit` was
-  not run locally (npm production audit: 0 vulnerabilities); release workflow
-  uploads workflow artifacts + checksums only (no GitHub Release publish or
-  signing). Owner public-name decision pending (`docs/name-research.md`; keep
-  `com.ularis.desktop` identifier + data-migration consideration if renamed);
-  SPDX license/LICENSE still pending.
+- **v0.19.0 release gaps (explicit):** NSIS
+  `Ularis_0.19.0_x64-setup.exe` (4,604,548 bytes, SHA-256 `ec5b1e8c...84a5`)
+  was built locally but **clean-profile install/upgrade/uninstall was not
+  executed** (unsigned; code signing out of scope); Linux `.deb`/AppImage was
+  not built locally (script + workflow configured; runtime/dependency
+  validation pending); `.github/workflows/ci.yml` + `release.yml` parse as YAML
+  but **have not run on GitHub**; `cargo audit` was not run locally (npm
+  production audit: 0 vulnerabilities); release workflow uploads workflow
+  artifacts + checksums only (no GitHub Release publish or signing). Formal
+  trademark/domain/store/social clearance for **Ularis** not performed
+  (`ularis.com` and GitHub handle are taken; preliminary `ularis.app`/
+  `ularis.io` or `getularis.com`/`ularisapp.com`; derived alternatives
+  Tularion/Ularisio/Ularion/Ularity documented); SPDX license/LICENSE still
+  pending. Legacy desktop migration copies DB/settings/token rather than
+  moving (old `%APPDATA%\com.tabular.desktop` folder remains available for
+  manual cleanup); server `TABULAR_*`/existing `tabular.db` fallbacks are
+  transitional and should be removed in a later release once deployments are
+  updated.
 - **Previous gaps still open:** physical phone install-to-home-screen/real-device
   touch/PWA test; HTTPS reverse-proxy deployment on a real Linux host; Linux
   desktop/server runtime; CI on GitHub; native screen-reader session;
@@ -898,69 +909,72 @@ work. Use the `verify-ularis` skill before finishing code changes.
 
 ## 5. Next step — M4.5 hardware on hold (owner funds) + remaining M5/M6
 
-**Current state:** **v0.19.0 Ularis rename content is complete and committed
-on `main` (`9a679bb`)** on top of v0.18 release engineering, M4 Sync, M4.5 phase
-1 + one-off task transfer, v0.16 Settings menu; schema v4, package version
-**0.19.0**. UI/PWA titles/strings, npm workspaces (`@ularis/*`), Cargo crates
+**Current state:** **v0.19.0 Ularis rename is complete** on `main` (content
+`9a679bb`, docs/skill `6b6e292`, name/plan docs `6e30050`, final evidence docs
+commit) on top of v0.18 release engineering, M4 Sync, M4.5 phase 1 + one-off
+task transfer, v0.16 Settings menu; schema v4, package version **0.19.0**.
+UI/PWA titles/strings, npm workspaces (`@ularis/*`), Cargo crates
 (`ularis-core`/`ularis-server`/`ularis-desktop`/`ularis_desktop_lib`), binary
 (`ularis-desktop`/`Ularis.exe`), Tauri identifier `com.ularis.desktop`,
-release folder/artifacts (`release/Ularis`), CI/release workflow artifact
-names, deploy template `nginx-ularis.conf.example` + `/ularis/` examples,
-export/QR filenames (`ularis-*`), docs/skill `verify-ularis`, and version
-0.19.0 are renamed. Safe legacy migrations (tested): desktop copies legacy
-`%APPDATA%\com.tabular.desktop\tabular.db`
-plus `sync-settings.json`/`phone-host-token.txt` once into
-`com.ularis.desktop` when new `ularis.db` is absent (legacy folder untouched,
-existing new DB never overwritten; desktop unit test); server prefers
+release folder/artifacts (`release/Ularis`), CI/release artifact names, deploy
+template `nginx-ularis.conf.example` + `/ularis/` examples, export/QR
+filenames (`ularis-*`), docs/skill `verify-ularis`, and version 0.19.0 are
+renamed. Safe legacy migrations (tested): desktop copies legacy
+`%APPDATA%\com.tabular.desktop\tabular.db` plus
+`sync-settings.json`/`phone-host-token.txt` once into `com.ularis.desktop` when
+new `ularis.db` is absent (legacy folder untouched, existing new DB never
+overwritten; desktop unit test + real runtime launch verified); server prefers
 `ULARIS_*` env / `ularis.db` with `TABULAR_*` env + existing working-dir
-`tabular.db` fallbacks (env precedence unit test); `host:pwa` accepts legacy
-env vars and copies legacy desktop DB/token/settings once; UI
+`tabular.db` fallbacks (env precedence unit test; release server health
+`service:"ularis-server", version:"0.19.0", authRequired:true`); `host:pwa`
+accepts legacy env vars and copies legacy desktop DB/token/settings once; UI
 `ularis.authToken`/`ularis.layout`/`ularis.tagBaseUrl` migrate old `tabular.*`
-keys (3 new UI tests); CSS `tabular-nums` restored after bulk rename caught the
-keyword. v0.18 release engineering remains: version/CHANGELOG/checklist, NSIS
-installer script, Linux `.deb`/AppImage script, CI `security` job + tag release
-workflow YAML (parsed, not run on GitHub); M4.5 hardware remainder deferred
-until owner funds; name research `docs/name-research.md` records Tabular/
-Tabularis taken + owner-selected Ularis caveats + derived candidates
-**Tularion/Ularisio/Ularion/Ularity**. `npm run check` exit 0 after content
-rename: **136 UI/14 files + 74 core + 13 desktop + 17 server lib + 1 server main
-+ 3 doctests**; build initial **99.60 KB gzip JS** (`index-DPxIVI1W.js`) +
-lazy **MoveTaskDialog 1.02 KB** (`MoveTaskDialog-5Gcog_el.js`) + **TagsDialog
-3.16 KB** (`TagsDialog-DDNJeKqT.js`) / **7.52 KB** CSS (`index-DvCVP5RG.css`)
-/ 0.50 KB HTML (~0.40 KB initial JS headroom). Root-folder refactor + rebuilt
-v0.19 release/runtime evidence/final PID are recorded below after content
-commits (old v0.18 release app PID 33560 still ran during content commits).
-**Remaining work:** finish root-folder rename + rebuilt v0.19 release
-verification (Ularis.exe/SHA256SUMS/NSIS installer/legacy migration/clean
-launch/screenshots); M5 remaining: Linux `.deb`/AppImage build + runtime +
+keys (3 new UI tests); CSS `tabular-nums` restored. Repository folder moved
+`C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` (old
+folder removed, session moved, old release/Tabular + old NSIS artifact
+removed); rebuilt portable `release/Ularis/Ularis.exe` **16,789,504 bytes**
+(FileVersion/ProductVersion 0.19.0, SHA-256
+`b91f6e39b4fe6cdaf14228b219f23493993d914ac6723b2015bc6841998b2582`),
+`SHA256SUMS.txt` 14/14 verified, README version/integrity/deferred-hardware/
+legacy notes, `Ularis.lnk` verified (old `Tabular.lnk` removed); NSIS
+`Ularis_0.19.0_x64-setup.exe` **4,604,548 bytes** SHA-256
+`ec5b1e8c4de855e458e43fedc8354b1e4cc40b0431f944d058015b86969f84a5`
+(unsigned; install/upgrade/uninstall not executed). All 7 docs screenshots
+recaptured with Ularis brand (`today-panel` 1164x444, `compact-heatmap`
+844x328, hosted 1140x459, phone 360x780; seeded desktop CDP Large/Compact +
+hosted m3-visual adaptive levels/cards/mobile/service-worker/offline green).
+`npm run check` exit 0 in renamed root: **136 UI/14 files + 74 core + 13
+desktop + 17 server lib + 1 server main + 3 doctests**; build initial **99.60
+KB gzip JS** (`index-DPxIVI1W.js`) + lazy **MoveTaskDialog 1.02 KB**
+(`MoveTaskDialog-5Gcog_el.js`) + **TagsDialog 3.16 KB**
+(`TagsDialog-DDNJeKqT.js`) / **7.52 KB** CSS (`index-DvCVP5RG.css`) / 0.50 KB
+HTML (~0.40 KB initial JS headroom). Final clean release launched from renamed
+folder as **PID 23000** with empty copied legacy DB 61,440 bytes (legacy folder
+untouched) and left running. Review
+`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`. M4.5 hardware
+remainder deferred until owner funds; name research `docs/name-research.md`
+records Tabular/Tabularis taken + owner-selected Ularis caveats + derived
+candidates **Tularion/Ularisio/Ularion/Ularity**.
+**Remaining work:** M5 remaining: Linux `.deb`/AppImage build + runtime +
 dependency listing, first GitHub CI/release workflow run (after owner adds
 remote), clean-profile Windows NSIS install/upgrade/uninstall verification,
 end-user install/build docs; M6 hardening/v1; M4.5 physical hardware remainder
 deferred until owner funds (recommended NTAG213/215 NFC + printed QR labels,
 phone camera/NFC, USB 2D QR/NFC keyboard-wedge station helper/OS deep-link,
 optional in-app NFC write, physical hardware tests); owner decisions: formal
-name clearance/domain/store (preliminary `ularis.app`/`ularis.io` or
+Ularis name clearance/domain/store (preliminary `ularis.app`/`ularis.io` or
 `getularis.com`/`ularisapp.com`), SPDX license, Linux DNS/TLS deploy (remote
 ops), phone/hardware playtest/visual sign-off. Initial JS headroom is only
 ~0.40 KB gzip (99.60/100 KB) — keep UI split/lean or ask owner before raising
 budget.
 
 **Next step options (owner direction):**
-0. **Rename Tabular -> Ularis — content rename executed v0.19.0 (`9a679bb`);
-   root-folder refactor/final release rebuild next:** owner chose safe
-   migrations + root-folder rename after content commits. Content rename
-   updates Rust crates/binary/messages, npm workspaces, UI/PWA texts/exports,
-   Tauri identifier `com.ularis.desktop`, server env/DB, localStorage keys,
-   packaging/CI/deploy/docs, version 0.19.0 + legacy fallback tests; next is
-   stopping legacy PID 33560, renaming
-   `C:\Users\znott\Desktop\Tabular` -> `Ularis` from the Desktop parent, moving
-   this session to the new path, rebuilding `npm run check`,
-   `npm run package:windows` (`release/Ularis/Ularis.exe` + SHA256SUMS +
-   `Ularis.lnk`), `npm run package:windows:installer`
-   (`Ularis_0.19.0_x64-setup.exe`), recapturing screenshots, verifying legacy
-   data copy/checksums/clean launch, and committing final evidence docs. No
-   further compatibility confirmation needed; keep legacy `com.tabular.desktop`
-   copy unless owner asks otherwise.
+0. **Rename Tabular -> Ularis — DONE (v0.19.0, 2026-12-21):** content, docs,
+skill, repo directory, release artifacts, screenshots, and runtime/legacy
+migration verification complete; review in
+`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`, plan/decisions in
+`docs/rename-plan.md`. Keep legacy `com.tabular.desktop` copy and transitional
+`TABULAR_*`/`tabular.db` fallbacks until an owner-approved future cleanup.
 1. **M4.5 hardware remainder — on hold until owner funds are available:** the
    recommended path is approved (NTAG213/215 NFC NDEF + printed QR labels, USB
    2D QR/NFC keyboard-wedge reader + always-open PC station helper, optional
@@ -1167,14 +1181,14 @@ set up git remote shortly (CI/release still never run on GitHub).
   `a11y.test.tsx` has 4 scans including desktop frame; integrated window controls
   sit in the existing header landmark as a labelled group (no titlebar region
   needed). Test suite
-  is **133 UI tests across 14 files** (heatmap 21, backend 13, httpBackend 10,
-  heatmap component 13, layoutPreference 3, note hook 8, rollover 6,
+  is **136 UI tests across 14 files** (heatmap 21, backend 13, httpBackend 11,
+  heatmap component 13, layoutPreference 4, note hook 8, rollover 6,
   DesktopFrame 3, App 37, Root 5, axe 4, export builders 5, SyncControls 3,
-  TagsDialog 2); Rust tests **74 core + 12 desktop + 17 server + 3 doctests**;
-  build initial **99.50 KB gzip JS** (`index-BklRs4hZ.js`) + lazy **1.02 KB**
-  `MoveTaskDialog-BICGPmbh.js` + **3.10 KB** `TagsDialog-xBFJYuap.js` / **7.52 KB**
-  CSS (`index-DvCVP5RG.css`) / **0.50 KB** HTML; schema version 4 (`day_tags`);
-  desktop sync settings file in app data
+  TagsDialog 3); Rust tests **74 core + 13 desktop + 17 server lib + 1 server
+  main + 3 doctests**; build initial **99.60 KB gzip JS** (`index-DPxIVI1W.js`)
+  + lazy **1.02 KB** `MoveTaskDialog-5Gcog_el.js` + **3.16 KB**
+  `TagsDialog-DDNJeKqT.js` / **7.52 KB** CSS (`index-DvCVP5RG.css`) / **0.50 KB**
+  HTML; schema version 4 (`day_tags`); desktop sync settings file in app data
   `sync-settings.json` (local only, mode 600 Unix, created private);
   `SYNC_SCHEMA_VERSION=4`; tag URL base in localStorage `ularis.tagBaseUrl`.
 - **CSS/contrast:** `--faint` ≥ `#687a6e`; quick-add/note/gate inputs white for
@@ -1254,5 +1268,6 @@ set up git remote shortly (CI/release still never run on GitHub).
 | 2026-12-20 | v0.16 owner UI refinement: consolidated footer Tags/Sync/Year overview + header Phone pill into accessible header Settings dropdown (desktop Phone access/Day tags/Sync/Year overview; browser/PWA Year overview only) with keyboard Arrow/Home/End/Escape/outside-click/first-item focus; footer restored to Today stat + plain legends. Commit `e45f014` code + docs; 132 UI/14 files tests updated; build initial 99.18 KB gzip JS (`index-Bsg7N9-G.js`) + lazy 3.11 KB TagsDialog (`TagsDialog-RreKoaWS.js`) / 7.48 KB CSS (`index-MUpsmxSz.css`) / 0.50 KB HTML (~0.8 KB headroom); release portable 16,742,912 bytes + updated README Settings instructions; runtime CDP verified menu 232×153 inside viewport/items/keyboard focus/ArrowDown/Escape/Tags+Sync+Phone dialogs open+stop/compact Settings 85×34 brand gap 17 footer 746×27 0 buttons/headerFits true/zero console errors; screenshots refreshed; final clean schema-v4 release PID 34448 left running. | **v0.16 Settings menu done; plan continues M4.5 phase 2 hardware/station/NFC write/transfer + M5 Linux/CI + M6** |
 | 2026-12-20 | v0.17 M4.5 phase 2 one-off task transfer: core `Database::transfer_task` (preserves title/notes/completion/created, bumps updated_at, same-date no-op, routine occurrences rejected validation, NotFound unknown, summaries follow new date; core 74 tests); authenticated `POST /api/v1/tasks/{id}/transfer {taskDate}` + integration test (old/new lists, routine 400, bad date 400; server 17); desktop `transfer_task` + shared backend `transferTask` (Tauri/HTTP/demo); compact Move arrow on one-off Today/past rows (hidden for routine/future) + lazy `MoveTaskDialog` (date min today, defaults past→today/today→tomorrow/future→today, inline errors, busy guard, Move task/Close) + App refresh of Today/past lists/heatmap + App test past task→today (133 UI/14 files); review `docs/reviews/2026-12-20-task-transfer-review.md`; commits `9a405c0` (core/server) + `8069eee` (desktop/UI/package); docs ADR 0015/roadmap v0.17/README/ARCHITECTURE/UX/development/HANDOFF/skill. Build initial 99.50 KB gzip JS (`index-BklRs4hZ.js`) + lazy MoveTaskDialog 1.02 KB (`MoveTaskDialog-BICGPmbh.js`) + TagsDialog 3.10 KB (`TagsDialog-xBFJYuap.js`) / 7.52 KB CSS (`index-DvCVP5RG.css`) / 0.50 KB HTML (~0.5 KB headroom); release portable 16,772,608 bytes; real release CDP + seeded DB verified Dec 8 2026 past one-off task moved to Today via dialog (routine row no Move arrow), past day/today refresh, dialog title/default date/copy, zero console errors; final clean schema-v4 release PID 33400 left running from empty 61,440-byte DB. | **M4.5 phase 1 + one-off transfer done; remaining hardware station helper/in-app NFC write/physical hardware tests + M5 Linux/CI + M6** |
 | 2026-12-20 | v0.18 owner-directed deferral + name check + "Continue": documented M4.5 remaining physical hardware deferral until owner funds (recommended NTAG213/215 NFC + printed QR labels, USB 2D QR/NFC keyboard-wedge/always-open station helper, optional in-app NFC write, physical tests will be implemented then) in roadmap/ADR 0015/README/HANDOFF/portable README/skill; researched "Tabular" (working name) public availability (`docs/name-research.md` — Databricks Tabular, tabular.email, Tabular Editor, tablature app, App Store CSV scanner, npm/crates `tabular`, registered `.com`/GitHub handle) and preliminary-checked candidates Fernwins/Plotfern/Yeargrove/Tallyear + Heatfern caveat (not legal clearance; no rename). Continued M5 release engineering: version 0.18.0 single-source alignment + `scripts/check-version.mjs` (`npm run version:check` in `npm run check`), `CHANGELOG.md`, `docs/release.md`, portable README/version + `SHA256SUMS.txt` (14 files verified, exe SHA-256 `914b4ca4...de8f`), `package:windows:installer` (NSIS `Ularis_0.18.0_x64-setup.exe` 4,599,566 bytes SHA-256 `45736a06...b479`, not installed) + `package:linux` scripts, CI version check + `security` job (npm prod audit 0 vulns locally + RustSec cargo audit), tag `release.yml` Windows portable/NSIS + Linux `.deb`/AppImage workflow artifacts/checksums (YAML parsed, not run on GitHub), review `docs/reviews/2026-12-20-release-versioning-review.md`; commits `0553784` (release tooling) + `c9916da` (CI/release workflow) + docs commit; full `npm run check` exit 0 (version check + 133 UI/14 files + 74 core + 12 desktop + 17 server + 3 doctests; UI build hashes unchanged), exe FileVersion/ProductVersion 0.18.0, clean final release PID **33560** from empty 61,440-byte schema-v4 DB. | **v0.18 release engineering done; M4.5 hardware deferred pending owner funds; M5 Linux/CI runs + installer clean-profile verification + public name/license decisions + M6 pending** |
-| 2026-12-21 | Owner selected new name **Ularis** (derived from Tabularis), asked for additional Ularis/Tabularis-based names, and noted rename including directory refactor next. Public checks recorded in `docs/name-research.md`: Tabularis itself taken by active Tauri+React desktop SQL client `tabularis.dev`; Ularis npm/crates free, `.app`/`.io` free at check, `.com` registered/active (Ualaris LLC email-domain mention), GitHub handle taken, music track/dev alias "Ularis Badler" mentions, no active task-tracker product found. Derived candidates: **Tularion** (cleanest — npm/crates/GitHub/domains free, only WoW character noise), **Ularisio** (all checked free/no exact web hits), **Ularion** (active agency + `.com` registered), **Ularity** (Ularity Publishing + `.com`/handle taken), Ularisly/Ularisian caveat. Wrote `docs/rename-plan.md` (compatibility decisions, inventory, staged commits, verification, rollback) + README/release/CHANGELOG Unreleased/roadmap/HANDOFF updates (commit `6e30050`). Owner then chose **safe migration** + **root-folder rename after content commits**; content rename committed `9a679bb` (v0.19.0). | **v0.19.0 Ularis content rename done; root-folder refactor + release rebuild/runtime evidence next; hardware deferred; M5/M6 pending** |
+| 2026-12-21 | Owner selected new name **Ularis** (derived from Tabularis), asked for additional Ularis/Tabularis-based names, and noted rename including directory refactor next. Public checks recorded in `docs/name-research.md`: Tabularis itself taken by active Tauri+React desktop SQL client `tabularis.dev`; Ularis npm/crates free, `.app`/`.io` free at check, `.com` registered/active (Ualaris LLC email-domain mention), GitHub handle taken, music track/dev alias "Ularis Badler" mentions, no active task-tracker product found. Derived candidates: **Tularion** (cleanest — npm/crates/GitHub/domains free, only WoW character noise), **Ularisio** (all checked free/no exact web hits), **Ularion** (active agency + `.com` registered), **Ularity** (Ularity Publishing + `.com`/handle taken), Ularisly/Ularisian caveat. Wrote `docs/rename-plan.md` (compatibility decisions, inventory, staged commits, verification, rollback) + README/release/CHANGELOG Unreleased/roadmap/HANDOFF updates (commit `6e30050`). Owner then chose **safe migration** + **root-folder rename after content commits**; content rename committed `9a679bb` (v0.19.0). | **v0.19.0 Ularis content rename done; root-folder refactor + release rebuild/runtime evidence recorded in the final v0.19 row below; hardware deferred; M5/M6 pending** |
+| 2026-12-21 | **v0.19.0 Ularis rename + directory refactor + final release complete:** moved repo directory `C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` (old folder removed; session moved; old release/Tabular + old NSIS artifact removed); docs/skill rename commit `6b6e292` + review `docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`; final full `npm run check` exit 0 in renamed root (version 0.19.0; 136 UI/14 files; 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests; build initial 99.60 KB gzip JS `index-DPxIVI1W.js` + lazy MoveTaskDialog 1.02 KB `MoveTaskDialog-5Gcog_el.js` + TagsDialog 3.16 KB `TagsDialog-DDNJeKqT.js` / 7.52 KB CSS `index-DvCVP5RG.css` / 0.50 KB HTML, ~0.40 KB headroom). Rebuilt portable `release/Ularis/Ularis.exe` 16,789,504 bytes FileVersion/ProductVersion 0.19.0 SHA-256 `b91f6e39...2582`, SHA256SUMS 14/14 verified, README legacy-upgrade notes; desktop Ularis.lnk verified / old Tabular.lnk removed; NSIS `Ularis_0.19.0_x64-setup.exe` 4,604,548 bytes SHA-256 `ec5b1e8c...84a5` (unsigned, not installed). Release server health runtime `ularis-server` version 0.19.0 authRequired true; seeded Tauri CDP Large 1164x444 panel open + Compact 844x328 panel hidden, title `Ularis — daily consistency tracker`, brand Ularis; hosted m3-visual captured all 7 Ularis-branded screenshots (adaptive levels/cards/mobile/service worker active+controls/offline unreachable/back online green) and refreshed docs/assets. Legacy migration runtime verified (new 61,440-byte `ularis.db` copied from legacy empty `com.tabular.desktop/tabular.db`, legacy untouched). Final clean release launched from renamed folder PID **23000** title Ularis responding True with clean empty schema-v4 DB 61,440 bytes. | **v0.19.0 Ularis rename + folder refactor complete; M4.5 hardware deferred pending owner funds; M5 Linux/CI runs + clean-profile installer verification + formal Ularis name clearance/license + M6 pending** |
 | 2026-12-20 | v0.15 owner-directed physical wall-calendar day-tag request + "Continue/Go": added M4.5 physical day tags & scan station (ADR 0015) phase 1 — schema v4 `day_tags` + sync SyncDayTag LWW/tombstones, server authenticated day-tag routes, desktop tag/QR commands/local qrcode SVG, `?tag=` deep-link resolution after auth, past-day completion checkboxes + heatmap/routine refresh, lazy desktop footer Tags dialog/printable QR label sheet, recommended NTAG213/215 QR/NFC + keyboard-wedge workflow; security audit review with fixes (sync no-redirect rejection test, CSP object-src 'none' + COOP/CORP, Tauri CSP hardening, HSTS deploy templates, private-file creation perms, CSPRNG token doc). Commits `2babd15` (core/server), `1eb438f` (desktop/UI/security/package), docs/review/roadmap v0.15. Verified `npm run check` exit 0 (132 UI/14 files + 73 core + 12 desktop + 16 server + 3 doctests; initial 98.80 KB gzip JS + lazy 3.10 KB TagsDialog / 7.45 KB CSS / 0.50 KB HTML, hashes `index-CpBAqKV_.js`/`index-CkdBWi70.css`/`TagsDialog-1kPMHfYF.js`); release portable 16,742,912 bytes + `web/`, CDP+seeded DB verified Tags dialog/assign, actual QR label download 13,674 bytes, scan opens Dec 9 2026 past day + completes open Exercise task, Compact footer fit, zero console errors; screenshots refreshed; final clean schema-v4 release PID 32424 left running. | **M4 Sync Done; M4.5 phase 1 Done, phase 2 hardware/station/NFC write/transfer + M5 Linux/CI + M6 pending** |
