@@ -15,6 +15,7 @@ pub mod db;
 mod export_repo;
 pub mod migrations;
 mod routine_repo;
+mod sync_repo;
 mod task_repo;
 
 pub use db::Database;

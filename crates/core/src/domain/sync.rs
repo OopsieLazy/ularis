@@ -1,0 +1,68 @@
+//! Sync wire types (ADR 0014): full-row snapshots including tombstones.
+//!
+//! Derived `Ord` places `updated_at` first, then the remaining fields, giving a
+//! deterministic last-write-wins merge order across desktop and server. The
+//! merge engine lives in `storage/sync_repo.rs` and is shared by both shells.
+
+use chrono::{DateTime, NaiveDate, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// One task row including soft-delete metadata used by sync.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncTask {
+    pub updated_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub task_date: NaiveDate,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub id: Uuid,
+    pub routine_id: Option<Uuid>,
+    pub title: String,
+    pub notes: String,
+}
+
+/// One daily-note row including its tombstone.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncNote {
+    pub updated_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub date: NaiveDate,
+    pub body: String,
+}
+
+/// One recurring-routine row including weekday schedule and tombstone.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncRoutine {
+    pub updated_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub id: Uuid,
+    pub title: String,
+    pub start_date: NaiveDate,
+    pub archived_on: Option<NaiveDate>,
+    pub weekdays: Vec<u8>,
+}
+
+/// Complete sync snapshot of all rows (active + tombstones) on a device/server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncSnapshot {
+    pub tasks: Vec<SyncTask>,
+    pub notes: Vec<SyncNote>,
+    pub routines: Vec<SyncRoutine>,
+}
+
+impl SyncSnapshot {
+    /// Canonical ordering so converged snapshots compare equal across sides.
+    pub fn sorted(mut self) -> Self {
+        self.tasks.sort_by_key(|row| row.id);
+        self.notes.sort_by_key(|row| row.date);
+        self.routines.sort_by_key(|row| row.id);
+        self
+    }
+}

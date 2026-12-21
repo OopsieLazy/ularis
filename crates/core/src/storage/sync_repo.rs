@@ -1,0 +1,505 @@
+//! Sync snapshot export + deterministic merge engine (ADR 0014).
+//!
+//! Both the desktop app and the hosted server call these methods, so conflict
+//! resolution can never drift between shells:
+//! - Export returns every row including soft-deleted tombstones.
+//! - Merge takes the union of existing + incoming rows and picks the
+//!   greater row under the derived ordering (`updated_at` first, then a
+//!   deterministic tiebreak on the remaining fields). That ordering is total
+//!   and symmetric, so `merge(A, B) == merge(B, A)`.
+//! - Routine-linked tasks avoid duplicate materialized occurrences across
+//!   devices: active occurrences with the same `(routine_id, task_date)` but
+//!   different ids collapse to the greater row; the winner id propagates.
+//! - Notes conflict by date; tasks/routines conflict by id (with the routine
+//!   occurrence rule above). The merged union is written atomically.
+
+use std::collections::HashMap;
+
+use chrono::NaiveDate;
+use rusqlite::{params, Connection, Row};
+use uuid::Uuid;
+
+use crate::domain::sync::{SyncNote, SyncRoutine, SyncSnapshot, SyncTask};
+use crate::domain::{weekdays_from_mask, weekdays_to_mask};
+use crate::error::CoreError;
+use crate::validation::{validate_day_note_body, validate_notes, validate_title};
+
+use super::codec::{format_date, format_timestamp, parse_stored_date, parse_stored_timestamp};
+use super::Database;
+
+fn parse_uuid(value: &str, label: &str) -> Result<Uuid, CoreError> {
+    Uuid::parse_str(value).map_err(|_| CoreError::CorruptData(format!("invalid {label} '{value}'")))
+}
+
+fn parse_routine_id(value: Option<String>) -> Result<Option<Uuid>, CoreError> {
+    value
+        .as_deref()
+        .map(|raw| parse_uuid(raw, "routine id"))
+        .transpose()
+}
+
+fn load_tasks(conn: &Connection) -> Result<Vec<SyncTask>, CoreError> {
+    let mut statement = conn.prepare(
+        "SELECT id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
+                routine_id
+         FROM tasks ORDER BY id ASC",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(sync_task_from_row(row)?);
+    }
+    Ok(out)
+}
+
+fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
+    let id = parse_uuid(&row.get::<_, String>(0)?, "task id")?;
+    let title: String = row.get(1)?;
+    let notes: String = row.get(2)?;
+    let task_date = parse_stored_date(&row.get::<_, String>(3)?)?;
+    let completed_at = row
+        .get::<_, Option<String>>(4)?
+        .as_deref()
+        .map(|value| parse_stored_timestamp(value, "completed_at"))
+        .transpose()?;
+    let created_at = parse_stored_timestamp(&row.get::<_, String>(5)?, "created_at")?;
+    let updated_at = parse_stored_timestamp(&row.get::<_, String>(6)?, "updated_at")?;
+    let deleted_at = row
+        .get::<_, Option<String>>(7)?
+        .as_deref()
+        .map(|value| parse_stored_timestamp(value, "deleted_at"))
+        .transpose()?;
+    let routine_id = parse_routine_id(row.get::<_, Option<String>>(8)?)?;
+    Ok(SyncTask {
+        updated_at,
+        created_at,
+        deleted_at,
+        task_date,
+        completed_at,
+        id,
+        routine_id,
+        title,
+        notes,
+    })
+}
+
+fn load_notes(conn: &Connection) -> Result<Vec<SyncNote>, CoreError> {
+    let mut statement = conn.prepare(
+        "SELECT date, body, created_at, updated_at, deleted_at FROM day_notes ORDER BY date ASC",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(SyncNote {
+            updated_at: parse_stored_timestamp(&row.get::<_, String>(3)?, "updated_at")?,
+            created_at: parse_stored_timestamp(&row.get::<_, String>(2)?, "created_at")?,
+            deleted_at: row
+                .get::<_, Option<String>>(4)?
+                .as_deref()
+                .map(|value| parse_stored_timestamp(value, "deleted_at"))
+                .transpose()?,
+            date: parse_stored_date(&row.get::<_, String>(0)?)?,
+            body: row.get(1)?,
+        });
+    }
+    Ok(out)
+}
+
+fn load_routines(conn: &Connection) -> Result<Vec<SyncRoutine>, CoreError> {
+    let mut statement = conn.prepare(
+        "SELECT id, title, start_date, archived_on, weekdays_mask, created_at, updated_at,
+                deleted_at
+         FROM routines ORDER BY id ASC",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        let mask = row.get::<_, i64>(4)?;
+        let mask = u8::try_from(mask)
+            .map_err(|_| CoreError::CorruptData(format!("invalid routine weekdays mask {mask}")))?;
+        out.push(SyncRoutine {
+            updated_at: parse_stored_timestamp(&row.get::<_, String>(6)?, "updated_at")?,
+            created_at: parse_stored_timestamp(&row.get::<_, String>(5)?, "created_at")?,
+            deleted_at: row
+                .get::<_, Option<String>>(7)?
+                .as_deref()
+                .map(|value| parse_stored_timestamp(value, "deleted_at"))
+                .transpose()?,
+            id: parse_uuid(&row.get::<_, String>(0)?, "routine id")?,
+            title: row.get(1)?,
+            start_date: parse_stored_date(&row.get::<_, String>(2)?)?,
+            archived_on: row
+                .get::<_, Option<String>>(3)?
+                .as_deref()
+                .map(parse_stored_date)
+                .transpose()?,
+            weekdays: weekdays_from_mask(mask)?,
+        });
+    }
+    Ok(out)
+}
+
+fn load_snapshot(conn: &Connection) -> Result<SyncSnapshot, CoreError> {
+    Ok(SyncSnapshot {
+        tasks: load_tasks(conn)?,
+        notes: load_notes(conn)?,
+        routines: load_routines(conn)?,
+    })
+}
+
+/// Validate and normalize untrusted incoming rows before merging.
+fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError> {
+    let mut tasks = Vec::with_capacity(snapshot.tasks.len());
+    for row in &snapshot.tasks {
+        tasks.push(SyncTask {
+            title: validate_title(&row.title)?,
+            notes: validate_notes(&row.notes)?,
+            ..row.clone()
+        });
+    }
+    let mut notes = Vec::with_capacity(snapshot.notes.len());
+    for row in &snapshot.notes {
+        let body = validate_day_note_body(&row.body)?;
+        if row.deleted_at.is_none() && body.trim().is_empty() {
+            return Err(CoreError::Validation(
+                "An active daily note cannot be empty; clear it with an empty body.".to_owned(),
+            ));
+        }
+        notes.push(SyncNote {
+            body: if row.deleted_at.is_some() {
+                String::new()
+            } else {
+                body
+            },
+            ..row.clone()
+        });
+    }
+    let mut routines = Vec::with_capacity(snapshot.routines.len());
+    for row in &snapshot.routines {
+        let title = validate_title(&row.title)?;
+        let mask = weekdays_to_mask(&row.weekdays)?;
+        routines.push(SyncRoutine {
+            title,
+            weekdays: weekdays_from_mask(mask)?,
+            ..row.clone()
+        });
+    }
+    Ok(SyncSnapshot {
+        tasks,
+        notes,
+        routines,
+    })
+}
+
+/// Pure symmetric merge of two snapshots (existing + incoming).
+pub fn merge_snapshots(existing: &SyncSnapshot, incoming: &SyncSnapshot) -> SyncSnapshot {
+    let mut routines: HashMap<Uuid, SyncRoutine> = HashMap::new();
+    for row in existing.routines.iter().chain(incoming.routines.iter()) {
+        routines
+            .entry(row.id)
+            .and_modify(|current| {
+                if row > current {
+                    *current = row.clone();
+                }
+            })
+            .or_insert_with(|| row.clone());
+    }
+
+    let mut notes: HashMap<NaiveDate, SyncNote> = HashMap::new();
+    for row in existing.notes.iter().chain(incoming.notes.iter()) {
+        notes
+            .entry(row.date)
+            .and_modify(|current| {
+                if row > current {
+                    *current = row.clone();
+                }
+            })
+            .or_insert_with(|| row.clone());
+    }
+
+    // First merge by id; this also lets a same-id tombstone beat an older
+    // active row.
+    let mut tasks_by_id: HashMap<Uuid, SyncTask> = HashMap::new();
+    for row in existing.tasks.iter().chain(incoming.tasks.iter()) {
+        tasks_by_id
+            .entry(row.id)
+            .and_modify(|current| {
+                if row > current {
+                    *current = row.clone();
+                }
+            })
+            .or_insert_with(|| row.clone());
+    }
+
+    // Then collapse active routine occurrences that different devices
+    // materialized with different ids for the same routine/day.
+    let mut occurrence_winners: HashMap<(Uuid, NaiveDate), SyncTask> = HashMap::new();
+    let mut final_tasks: HashMap<Uuid, SyncTask> = HashMap::new();
+    for task in tasks_by_id.into_values() {
+        if let (Some(routine_id), None) = (task.routine_id, task.deleted_at) {
+            let key = (routine_id, task.task_date);
+            match occurrence_winners.get(&key) {
+                Some(current) if *current >= task => {}
+                Some(_) => {
+                    occurrence_winners.insert(key, task);
+                }
+                None => {
+                    occurrence_winners.insert(key, task);
+                }
+            }
+        } else {
+            final_tasks.insert(task.id, task);
+        }
+    }
+    for (_, task) in occurrence_winners {
+        final_tasks.insert(task.id, task);
+    }
+
+    SyncSnapshot {
+        tasks: final_tasks.into_values().collect(),
+        notes: notes.into_values().collect(),
+        routines: routines.into_values().collect(),
+    }
+    .sorted()
+}
+
+fn format_opt_timestamp(value: Option<chrono::DateTime<chrono::Utc>>) -> Option<String> {
+    value.map(format_timestamp)
+}
+
+fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<(), CoreError> {
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM tasks", [])?;
+    tx.execute("DELETE FROM day_notes", [])?;
+    tx.execute("DELETE FROM routines", [])?;
+    for routine in &snapshot.routines {
+        let mask = weekdays_to_mask(&routine.weekdays)?;
+        tx.execute(
+            "INSERT INTO routines
+                (id, title, start_date, archived_on, weekdays_mask, created_at, updated_at,
+                 deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                routine.id.to_string(),
+                routine.title,
+                format_date(routine.start_date),
+                routine.archived_on.map(format_date),
+                i64::from(mask),
+                format_timestamp(routine.created_at),
+                format_timestamp(routine.updated_at),
+                format_opt_timestamp(routine.deleted_at),
+            ],
+        )?;
+    }
+    for note in &snapshot.notes {
+        tx.execute(
+            "INSERT INTO day_notes (date, body, created_at, updated_at, deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                format_date(note.date),
+                note.body,
+                format_timestamp(note.created_at),
+                format_timestamp(note.updated_at),
+                format_opt_timestamp(note.deleted_at),
+            ],
+        )?;
+    }
+    for task in &snapshot.tasks {
+        tx.execute(
+            "INSERT INTO tasks
+                (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
+                 routine_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                task.id.to_string(),
+                task.title,
+                task.notes,
+                format_date(task.task_date),
+                format_opt_timestamp(task.completed_at),
+                format_timestamp(task.created_at),
+                format_timestamp(task.updated_at),
+                format_opt_timestamp(task.deleted_at),
+                task.routine_id.map(|id| id.to_string()),
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+impl Database {
+    /// Export every task/note/routine row (including tombstones) for sync.
+    pub fn export_sync_snapshot(&self) -> Result<SyncSnapshot, CoreError> {
+        Ok(load_snapshot(&self.conn)?.sorted())
+    }
+
+    /// Merge an incoming snapshot with the local database using deterministic
+    /// last-write-wins rules and return the resulting canonical snapshot.
+    pub fn merge_sync_snapshot(
+        &mut self,
+        incoming: &SyncSnapshot,
+    ) -> Result<SyncSnapshot, CoreError> {
+        let incoming = sanitize_incoming(incoming)?;
+        let existing = load_snapshot(&self.conn)?;
+        let merged = merge_snapshots(&existing, &incoming);
+        replace_snapshot(&mut self.conn, &merged)?;
+        Ok(merged)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{SyncNote, SyncRoutine, SyncTask};
+    use chrono::{DateTime, TimeZone, Utc};
+
+    fn ts(ms: i64) -> DateTime<Utc> {
+        Utc.timestamp_millis_opt(ms)
+            .single()
+            .expect("valid timestamp")
+    }
+
+    fn day(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).expect("valid date")
+    }
+
+    fn snapshot_with_task(id: Uuid, title: &str, updated_ms: i64) -> SyncSnapshot {
+        SyncSnapshot {
+            tasks: vec![SyncTask {
+                updated_at: ts(updated_ms),
+                created_at: ts(1000),
+                deleted_at: None,
+                task_date: day(2026, 12, 20),
+                completed_at: None,
+                id,
+                routine_id: None,
+                title: title.to_owned(),
+                notes: String::new(),
+            }],
+            notes: vec![],
+            routines: vec![],
+        }
+    }
+
+    fn empty_db() -> Database {
+        Database::open_in_memory().expect("memory db")
+    }
+
+    #[test]
+    fn merge_is_symmetric_idempotent_and_lww_by_updated_at() {
+        let id = Uuid::now_v7();
+        let older = snapshot_with_task(id, "Old title", 2000);
+        let newer = snapshot_with_task(id, "New title", 3000);
+        let ab = merge_snapshots(&older, &newer);
+        let ba = merge_snapshots(&newer, &older);
+        assert_eq!(ab, ba, "merge must be symmetric");
+        assert_eq!(ab.tasks[0].title, "New title");
+        assert_eq!(merge_snapshots(&ab, &ab), ab, "idempotent");
+
+        // Equal timestamps use deterministic field tiebreak.
+        let tie_low = snapshot_with_task(id, "Alpha", 3000);
+        let tie_high = snapshot_with_task(id, "Zeta", 3000);
+        assert_eq!(merge_snapshots(&tie_low, &tie_high).tasks[0].title, "Zeta");
+        assert_eq!(merge_snapshots(&tie_high, &tie_low).tasks[0].title, "Zeta");
+    }
+
+    #[test]
+    fn merge_collapses_routine_occurrences_materialized_with_different_ids() {
+        let routine_id = Uuid::now_v7();
+        let first = snapshot_with_task(Uuid::now_v7(), "Gym", 1000);
+        let mut first = first;
+        let mut a = first.tasks.remove(0);
+        a.routine_id = Some(routine_id);
+        a.completed_at = None;
+        a.updated_at = ts(4000);
+        let mut b = a.clone();
+        b.id = Uuid::now_v7();
+        b.completed_at = Some(ts(4500));
+        b.updated_at = ts(5000);
+
+        let snap_a = SyncSnapshot {
+            tasks: vec![a],
+            notes: vec![],
+            routines: vec![SyncRoutine {
+                updated_at: ts(1000),
+                created_at: ts(1000),
+                deleted_at: None,
+                id: routine_id,
+                title: "Gym".into(),
+                start_date: day(2026, 12, 1),
+                archived_on: None,
+                weekdays: vec![1, 3, 5],
+            }],
+        };
+        let snap_b = SyncSnapshot {
+            tasks: vec![b.clone()],
+            notes: vec![],
+            routines: vec![],
+        };
+        let merged = merge_snapshots(&snap_a, &snap_b);
+        assert_eq!(merged.tasks.len(), 1);
+        assert_eq!(merged.tasks[0].id, b.id);
+        assert!(merged.tasks[0].completed_at.is_some());
+        assert_eq!(merged.routines[0].weekdays, vec![1, 3, 5]);
+    }
+
+    #[test]
+    fn merge_propagates_tombstones_and_rejects_invalid_rows_atomically() {
+        let mut db = empty_db();
+        let task = db
+            .create_task("Keep me", "notes", day(2026, 12, 20))
+            .expect("task");
+        db.save_day_note(day(2026, 12, 20), "Day note")
+            .expect("note");
+
+        let mut exported = db.export_sync_snapshot().expect("export");
+        exported.tasks.clear();
+        exported.notes.clear();
+        exported.routines.clear();
+        // Send older snapshot: local newer state should survive.
+        let merged = db.merge_sync_snapshot(&exported).expect("merge");
+        assert_eq!(merged.tasks.len(), 1);
+        assert_eq!(merged.tasks[0].title, "Keep me");
+
+        // Newer tombstone from another device wins and is persisted.
+        let mut incoming = db.export_sync_snapshot().expect("export");
+        incoming.tasks[0].deleted_at = Some(ts(9_999_999_999_999));
+        incoming.tasks[0].updated_at = ts(9_999_999_999_999);
+        incoming.notes[0].deleted_at = Some(ts(9_999_999_999_999));
+        incoming.notes[0].updated_at = ts(9_999_999_999_999);
+        incoming.notes[0].body = String::new();
+        let merged = db.merge_sync_snapshot(&incoming).expect("merge tombstone");
+        assert!(merged.tasks[0].deleted_at.is_some());
+        assert!(merged.notes[0].deleted_at.is_some());
+        // Active task/note queries see them gone.
+        assert!(db.list_tasks(day(2026, 12, 20)).expect("tasks").is_empty());
+        assert!(db.get_day_note(day(2026, 12, 20)).expect("note").is_none());
+        assert_eq!(task.id, merged.tasks[0].id);
+
+        // Invalid title is rejected without touching stored data.
+        let before = db.export_sync_snapshot().expect("before");
+        let mut invalid = before.clone();
+        invalid.tasks[0].title = "   ".into();
+        assert!(matches!(
+            db.merge_sync_snapshot(&invalid),
+            Err(CoreError::Validation(_))
+        ));
+        assert_eq!(db.export_sync_snapshot().expect("after"), before);
+
+        // Active empty note is rejected too.
+        let mut invalid_note = SyncSnapshot {
+            tasks: vec![],
+            notes: vec![SyncNote {
+                updated_at: ts(1000),
+                created_at: ts(1000),
+                deleted_at: None,
+                date: day(2026, 12, 21),
+                body: "  ".into(),
+            }],
+            routines: vec![],
+        };
+        assert!(db.merge_sync_snapshot(&invalid_note).is_err());
+        invalid_note.notes[0].deleted_at = Some(ts(2000));
+        assert!(db.merge_sync_snapshot(&invalid_note).is_ok());
+    }
+}

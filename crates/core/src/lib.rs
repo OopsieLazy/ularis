@@ -24,8 +24,8 @@ pub mod storage;
 pub mod validation;
 
 pub use domain::{
-    DayNote, DaySummary, Routine, RoutineDay, RoutineHeatmap, RoutineStats, Task, YearExport,
-    ALL_WEEKDAYS,
+    DayNote, DaySummary, Routine, RoutineDay, RoutineHeatmap, RoutineStats, SyncNote, SyncRoutine,
+    SyncSnapshot, SyncTask, Task, YearExport, ALL_WEEKDAYS,
 };
 pub use error::CoreError;
 pub use storage::Database;
