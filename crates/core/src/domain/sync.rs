@@ -48,16 +48,37 @@ pub struct SyncRoutine {
     pub weekdays: Vec<u8>,
 }
 
+/// Wire schema version for `SyncSnapshot` (matches SQLite schema v3:
+/// `routines.weekdays_mask` plus the current task/note/routine fields).
+pub const SYNC_SCHEMA_VERSION: u32 = 3;
+
+fn default_sync_schema_version() -> u32 {
+    SYNC_SCHEMA_VERSION
+}
+
 /// Complete sync snapshot of all rows (active + tombstones) on a device/server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncSnapshot {
+    /// Non-zero mismatch is rejected by merge so old/new clients fail clearly.
+    #[serde(default = "default_sync_schema_version")]
+    pub schema_version: u32,
     pub tasks: Vec<SyncTask>,
     pub notes: Vec<SyncNote>,
     pub routines: Vec<SyncRoutine>,
 }
 
 impl SyncSnapshot {
+    /// Build a snapshot for the current wire/schema version.
+    pub fn current(tasks: Vec<SyncTask>, notes: Vec<SyncNote>, routines: Vec<SyncRoutine>) -> Self {
+        Self {
+            schema_version: SYNC_SCHEMA_VERSION,
+            tasks,
+            notes,
+            routines,
+        }
+    }
+
     /// Canonical ordering so converged snapshots compare equal across sides.
     pub fn sorted(mut self) -> Self {
         self.tasks.sort_by_key(|row| row.id);

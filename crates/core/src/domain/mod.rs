@@ -16,6 +16,6 @@ pub use routine::{
     mask_contains_date, weekdays_from_mask, weekdays_to_mask, Routine, RoutineDay, RoutineHeatmap,
     RoutineStats, ALL_WEEKDAYS,
 };
-pub use sync::{SyncNote, SyncRoutine, SyncSnapshot, SyncTask};
+pub use sync::{SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION};
 pub use task::Task;
 pub use year_export::YearExport;

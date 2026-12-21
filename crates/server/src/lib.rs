@@ -1599,7 +1599,10 @@ mod tests {
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(merged, json!({ "tasks": [], "notes": [], "routines": [] }));
+        assert_eq!(
+            merged,
+            json!({ "schemaVersion": 3, "tasks": [], "notes": [], "routines": [] })
+        );
 
         let task_id = Uuid::now_v7();
         let task = json!({
@@ -1734,5 +1737,26 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error["code"], "validation");
+
+        // Schema version mismatch is rejected clearly instead of mis-merging.
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            "/api/v1/sync",
+            Some(json!({
+                "schemaVersion": 999,
+                "tasks": [],
+                "notes": [],
+                "routines": []
+            })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+        assert!(error["message"]
+            .as_str()
+            .expect("message")
+            .contains("schema version"));
     }
 }

@@ -19,7 +19,7 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection, Row};
 use uuid::Uuid;
 
-use crate::domain::sync::{SyncNote, SyncRoutine, SyncSnapshot, SyncTask};
+use crate::domain::sync::{SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION};
 use crate::domain::{weekdays_from_mask, weekdays_to_mask};
 use crate::error::CoreError;
 use crate::validation::{validate_day_note_body, validate_notes, validate_title};
@@ -140,11 +140,11 @@ fn load_routines(conn: &Connection) -> Result<Vec<SyncRoutine>, CoreError> {
 }
 
 fn load_snapshot(conn: &Connection) -> Result<SyncSnapshot, CoreError> {
-    Ok(SyncSnapshot {
-        tasks: load_tasks(conn)?,
-        notes: load_notes(conn)?,
-        routines: load_routines(conn)?,
-    })
+    Ok(SyncSnapshot::current(
+        load_tasks(conn)?,
+        load_notes(conn)?,
+        load_routines(conn)?,
+    ))
 }
 
 /// Validate and normalize untrusted incoming rows before merging.
@@ -184,11 +184,7 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
             ..row.clone()
         });
     }
-    Ok(SyncSnapshot {
-        tasks,
-        notes,
-        routines,
-    })
+    Ok(SyncSnapshot::current(tasks, notes, routines))
 }
 
 /// Pure symmetric merge of two snapshots (existing + incoming).
@@ -255,11 +251,11 @@ pub fn merge_snapshots(existing: &SyncSnapshot, incoming: &SyncSnapshot) -> Sync
         final_tasks.insert(task.id, task);
     }
 
-    SyncSnapshot {
-        tasks: final_tasks.into_values().collect(),
-        notes: notes.into_values().collect(),
-        routines: routines.into_values().collect(),
-    }
+    SyncSnapshot::current(
+        final_tasks.into_values().collect(),
+        notes.into_values().collect(),
+        routines.into_values().collect(),
+    )
     .sorted()
 }
 
@@ -339,6 +335,12 @@ impl Database {
         &mut self,
         incoming: &SyncSnapshot,
     ) -> Result<SyncSnapshot, CoreError> {
+        if incoming.schema_version != SYNC_SCHEMA_VERSION {
+            return Err(CoreError::Validation(format!(
+                "Unsupported sync schema version {} (this app supports {}). Update Tabular on both devices.",
+                incoming.schema_version, SYNC_SCHEMA_VERSION
+            )));
+        }
         let incoming = sanitize_incoming(incoming)?;
         let existing = load_snapshot(&self.conn)?;
         let merged = merge_snapshots(&existing, &incoming);
@@ -364,8 +366,8 @@ mod tests {
     }
 
     fn snapshot_with_task(id: Uuid, title: &str, updated_ms: i64) -> SyncSnapshot {
-        SyncSnapshot {
-            tasks: vec![SyncTask {
+        SyncSnapshot::current(
+            vec![SyncTask {
                 updated_at: ts(updated_ms),
                 created_at: ts(1000),
                 deleted_at: None,
@@ -376,9 +378,9 @@ mod tests {
                 title: title.to_owned(),
                 notes: String::new(),
             }],
-            notes: vec![],
-            routines: vec![],
-        }
+            vec![],
+            vec![],
+        )
     }
 
     fn empty_db() -> Database {
@@ -417,10 +419,10 @@ mod tests {
         b.completed_at = Some(ts(4500));
         b.updated_at = ts(5000);
 
-        let snap_a = SyncSnapshot {
-            tasks: vec![a],
-            notes: vec![],
-            routines: vec![SyncRoutine {
+        let snap_a = SyncSnapshot::current(
+            vec![a],
+            vec![],
+            vec![SyncRoutine {
                 updated_at: ts(1000),
                 created_at: ts(1000),
                 deleted_at: None,
@@ -430,12 +432,8 @@ mod tests {
                 archived_on: None,
                 weekdays: vec![1, 3, 5],
             }],
-        };
-        let snap_b = SyncSnapshot {
-            tasks: vec![b.clone()],
-            notes: vec![],
-            routines: vec![],
-        };
+        );
+        let snap_b = SyncSnapshot::current(vec![b.clone()], vec![], vec![]);
         let merged = merge_snapshots(&snap_a, &snap_b);
         assert_eq!(merged.tasks.len(), 1);
         assert_eq!(merged.tasks[0].id, b.id);
@@ -487,19 +485,32 @@ mod tests {
         assert_eq!(db.export_sync_snapshot().expect("after"), before);
 
         // Active empty note is rejected too.
-        let mut invalid_note = SyncSnapshot {
-            tasks: vec![],
-            notes: vec![SyncNote {
+        let mut invalid_note = SyncSnapshot::current(
+            vec![],
+            vec![SyncNote {
                 updated_at: ts(1000),
                 created_at: ts(1000),
                 deleted_at: None,
                 date: day(2026, 12, 21),
                 body: "  ".into(),
             }],
-            routines: vec![],
-        };
+            vec![],
+        );
         assert!(db.merge_sync_snapshot(&invalid_note).is_err());
         invalid_note.notes[0].deleted_at = Some(ts(2000));
         assert!(db.merge_sync_snapshot(&invalid_note).is_ok());
+
+        // A mismatched schema version is rejected without touching stored data.
+        let mut wrong_version = db.export_sync_snapshot().expect("current snapshot");
+        wrong_version.schema_version = SYNC_SCHEMA_VERSION + 1;
+        let before_mismatch = db.export_sync_snapshot().expect("before mismatch");
+        let mismatch = db
+            .merge_sync_snapshot(&wrong_version)
+            .expect_err("schema mismatch must fail");
+        assert!(matches!(mismatch, CoreError::Validation(_)));
+        assert_eq!(
+            db.export_sync_snapshot().expect("after mismatch"),
+            before_mismatch
+        );
     }
 }
