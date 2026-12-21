@@ -7,7 +7,7 @@
  * `{ backend, date }` so a slow response for a previously selected day can
  * never appear under the newly selected date.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toUserMessage } from '../../data/backend';
 import type { Task, TaskBackend } from '../../data/types';
 import { sortTasks } from './sortTasks';
@@ -24,6 +24,7 @@ const NO_TASKS: Task[] = [];
 export interface PastDayTasks {
   tasks: Task[];
   loaded: boolean;
+  refresh: () => void;
 }
 
 /**
@@ -40,7 +41,9 @@ export function usePastDayTasks(
   reportError: (message: string) => void,
 ): PastDayTasks {
   const [state, setState] = useState<PastTasksState | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const isPastView = selectedDate !== todayIso;
+  const refresh = useCallback(() => setReloadToken((token) => token + 1), []);
 
   useEffect(() => {
     if (!isPastView) {
@@ -72,7 +75,7 @@ export function usePastDayTasks(
     return () => {
       cancelled = true;
     };
-  }, [backend, selectedDate, isPastView, reportError]);
+  }, [backend, selectedDate, isPastView, reportError, reloadToken]);
 
   const matches =
     isPastView && state && state.backend === backend && state.date === selectedDate
@@ -82,5 +85,6 @@ export function usePastDayTasks(
   return {
     tasks: matches ? matches.tasks : NO_TASKS,
     loaded: matches ? matches.loaded : false,
+    refresh,
   };
 }

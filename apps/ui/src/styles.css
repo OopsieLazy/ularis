@@ -739,6 +739,78 @@ html.desktop-shell .app.app--desktop .brand:active {
   outline-offset: 2px;
 }
 
+.sync-input {
+  width: 100%;
+  height: 30px;
+  margin-bottom: 8px;
+  padding: 0 8px;
+  border: 1px solid #cfdcd2;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.sync-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 14%);
+}
+
+.sync-status {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.sync-status strong {
+  color: var(--ink);
+}
+
+.sync-error {
+  margin: 0 0 8px;
+  color: var(--danger);
+  font-size: 11.5px;
+}
+
+.sync-primary {
+  border-color: #bdd8c2;
+  background: #e7f2e9;
+  color: var(--accent-strong);
+}
+
+.sync-primary:hover:not(:disabled) {
+  background: #dfeee2;
+}
+
+.sync-toggle .sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.sync-toggle[data-status='synced'] .sync-dot {
+  background: var(--accent);
+}
+
+.sync-toggle[data-status='pending'] .sync-dot,
+.sync-toggle[data-status='syncing'] .sync-dot {
+  background: #b8860b;
+}
+
+.sync-toggle[data-status='offline'],
+.sync-toggle[data-status='error'] {
+  color: var(--danger);
+}
+
+.sync-toggle[data-status='offline'] .sync-dot,
+.sync-toggle[data-status='error'] .sync-dot {
+  background: var(--danger);
+}
+
 .app-main {
   flex: 1;
   min-height: 0;

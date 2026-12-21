@@ -54,6 +54,8 @@ export interface TaskData {
    * create/rename/archive so Today immediately shows the new/changed occurrences.
    */
   refreshTasks: () => Promise<void>;
+  /** Re-fetch the viewed year's heatmap summaries (for example after sync). */
+  refreshSummaries: () => void;
 }
 
 /** Shared empty list so "not loaded" renders do not allocate a new array. */
@@ -91,6 +93,7 @@ export function useTaskData(
 ): TaskData {
   const [tasksState, setTasksState] = useState<TasksState | null>(null);
   const [summariesState, setSummariesState] = useState<SummariesState | null>(null);
+  const [summariesRefreshToken, setSummariesRefreshToken] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [undoTarget, setUndoTarget] = useState<Task | null>(null);
@@ -169,7 +172,7 @@ export function useTaskData(
     return () => {
       cancelled = true;
     };
-  }, [backend, year, todayIso]);
+  }, [backend, year, todayIso, summariesRefreshToken]);
 
   // Load today's tasks once per backend/day.
   useEffect(() => {
@@ -403,6 +406,10 @@ export function useTaskData(
   const dismissError = useCallback(() => setError(null), []);
   const reportError = useCallback((message: string) => setError(message), []);
 
+  const refreshSummaries = useCallback(() => {
+    setSummariesRefreshToken((token) => token + 1);
+  }, []);
+
   const refreshTasks = useCallback(async (): Promise<void> => {
     try {
       const loaded = await backend.listTasks(todayIso);
@@ -435,5 +442,6 @@ export function useTaskData(
     deleteTask,
     undoDelete,
     refreshTasks,
+    refreshSummaries,
   };
 }

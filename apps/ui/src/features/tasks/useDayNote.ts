@@ -62,7 +62,7 @@ export interface DayNoteController {
   flush: () => Promise<void>;
   /** Retry after a failed save (keeps the draft). */
   retrySave: () => Promise<void>;
-  /** Retry after a failed load. */
+  /** Retry/reload the persisted note (failed load or after desktop sync). */
   retryLoad: () => void;
 }
 
@@ -218,9 +218,10 @@ export function useDayNote(
     [],
   );
 
-  // Load the note whenever the backend, date, or retry token changes.
+  // Load the note whenever the backend, date, or reload token changes.
   useEffect(() => {
     let cancelled = false;
+    const isExplicitReload = reloadToken > 0;
 
     backend
       .getDayNote(date)
@@ -229,12 +230,14 @@ export function useDayNote(
           return;
         }
         setState((previous) => {
-          // Never clobber an already-loaded draft for this exact key.
+          // Keep an already-loaded draft for this key unless a caller
+          // explicitly asked to reload the persisted note (after sync/retry).
           if (
             previous &&
             previous.backend === backend &&
             previous.date === date &&
-            previous.loaded
+            previous.loaded &&
+            !isExplicitReload
           ) {
             return previous;
           }

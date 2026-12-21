@@ -21,7 +21,9 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import {
@@ -79,6 +81,14 @@ import {
   stopDesktopPhoneHost,
   type PhoneHostInfo,
 } from './data/desktopHost';
+import {
+  autoSyncDesktop,
+  getDesktopSyncInfo,
+  saveDesktopSyncSettings,
+  syncNowDesktop,
+  type DesktopSyncInfo,
+  type DesktopSyncOutcome,
+} from './data/desktopSync';
 import {
   DesktopResizeHandles,
   DesktopWindowControls,
@@ -215,6 +225,17 @@ function PhoneIcon() {
   );
 }
 
+type SyncUiStatus = 'unconfigured' | 'pending' | 'syncing' | 'synced' | 'offline' | 'error';
+
+const SYNC_LABELS: Record<SyncUiStatus, string> = {
+  unconfigured: 'Sync',
+  pending: 'Pending',
+  syncing: 'Syncing…',
+  synced: 'Synced',
+  offline: 'Offline',
+  error: 'Error',
+};
+
 interface AppProps {
   /** Override the runtime transport, used by tests. */
   backend?: TaskBackend;
@@ -256,11 +277,22 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   // when returning from the Tasks tab or changing heatmap size (keyboard focus
   // stays on the control that was activated).
   const [autoFocusQuickAdd, setAutoFocusQuickAdd] = useState(true);
-  // Desktop-only embedded PWA/API server for phone access (ADR 0014).
+  // Desktop-only embedded PWA/API server for phone access (ADR 0013).
   const [phoneHost, setPhoneHost] = useState<PhoneHostInfo | null>(null);
   const [phoneHostOpen, setPhoneHostOpen] = useState(false);
   const [phoneHostBusy, setPhoneHostBusy] = useState(false);
   const [phoneTokenCopied, setPhoneTokenCopied] = useState(false);
+  // Desktop-only sync settings/status (ADR 0014 phase 2).
+  const [syncInfo, setSyncInfo] = useState<DesktopSyncInfo | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncUiStatus>('unconfigured');
+  const [syncMessage, setSyncMessage] = useState('');
+  const [syncDialogOpen, setSyncDialogOpen] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncFormError, setSyncFormError] = useState('');
+  const [syncServerUrl, setSyncServerUrl] = useState('');
+  const [syncToken, setSyncToken] = useState('');
+  const [syncDeviceName, setSyncDeviceName] = useState('');
+  const syncInFlight = useRef(false);
 
   const activeDate = pickedDate ?? todayIso;
   const year = viewedYear ?? currentYear;
@@ -281,11 +313,13 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     deleteTask,
     undoDelete,
     refreshTasks,
+    refreshSummaries,
   } = useTaskData(backend, todayIso, year);
 
   const pastDay = usePastDayTasks(backend, activeDate, todayIso, reportError);
+  const { refresh: refreshPastDay } = pastDay;
   const note = useDayNote(backend, activeDate);
-  const { flush: flushNote } = note;
+  const { flush: flushNote, isDirty: noteDirty, retryLoad: reloadNote } = note;
 
   // Loaded for both tabs now: Overview uses the per-day scheduled/completed
   // routine flags for the secondary schedule marker in the main heatmap.
@@ -314,6 +348,23 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       if (!cancelled && info) {
         setPhoneHost(info);
       }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDesktopShell]);
+
+  useEffect(() => {
+    if (!isDesktopShell) {
+      return;
+    }
+    let cancelled = false;
+    void getDesktopSyncInfo().then((info) => {
+      if (cancelled || !info) {
+        return;
+      }
+      setSyncInfo(info);
+      setSyncStatus(!info.configured ? 'unconfigured' : info.pending ? 'pending' : 'synced');
     });
     return () => {
       cancelled = true;
@@ -377,6 +428,174 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       // Clipboard may be blocked; the token input can still be selected/copied.
     }
   }, [phoneHost]);
+
+  const applySyncOutcome = useCallback((outcome: DesktopSyncOutcome) => {
+    setSyncStatus(outcome.status);
+    setSyncMessage(outcome.message);
+    setSyncInfo((previous) =>
+      previous
+        ? { ...previous, lastSyncedAt: outcome.lastSyncedAt, pending: outcome.pending }
+        : previous,
+    );
+    if (outcome.status === 'synced') {
+      // Pull merged server rows into the live UI without restarting.
+      void refreshTasks();
+      refreshSummaries();
+      void refreshRoutineData();
+      refreshPastDay();
+      if (!noteDirty) {
+        reloadNote();
+      }
+    }
+  }, [
+    noteDirty,
+    refreshPastDay,
+    refreshRoutineData,
+    refreshSummaries,
+    refreshTasks,
+    reloadNote,
+  ]);
+
+  const runAutoSync = useCallback(async () => {
+    if (!isDesktopShell || syncInFlight.current) {
+      return;
+    }
+    syncInFlight.current = true;
+    try {
+      const outcome = await autoSyncDesktop();
+      if (outcome?.message) {
+        applySyncOutcome(outcome);
+      }
+    } catch (syncError: unknown) {
+      setSyncStatus('error');
+      setSyncMessage(toUserMessage(syncError, 'Could not sync with the server.'));
+    } finally {
+      syncInFlight.current = false;
+    }
+  }, [applySyncOutcome, isDesktopShell]);
+
+  const syncConfigured = syncInfo?.configured === true;
+  const noteUiStatus = note.uiStatus;
+  useEffect(() => {
+    if (!isDesktopShell || !syncConfigured) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void runAutoSync();
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [isDesktopShell, syncConfigured, runAutoSync, tasks, noteUiStatus, routineData.items]);
+
+  useEffect(() => {
+    if (!isDesktopShell || !syncConfigured) {
+      return;
+    }
+    const retry = () => {
+      void runAutoSync();
+    };
+    const interval = window.setInterval(retry, 30000);
+    window.addEventListener('online', retry);
+    window.addEventListener('focus', retry);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('online', retry);
+      window.removeEventListener('focus', retry);
+    };
+  }, [isDesktopShell, syncConfigured, runAutoSync]);
+
+  const openSyncDialog = useCallback(() => {
+    setSyncServerUrl(syncInfo?.serverUrl ?? '');
+    setSyncToken(syncInfo?.token ?? '');
+    setSyncDeviceName(syncInfo?.deviceName ?? '');
+    setSyncFormError('');
+    setSyncDialogOpen(true);
+  }, [syncInfo]);
+
+  const handleSaveSyncSettings = useCallback(async () => {
+    if (syncBusy) {
+      return;
+    }
+    if (syncInFlight.current) {
+      setSyncFormError('A sync is already running. Try again in a moment.');
+      return;
+    }
+    setSyncFormError('');
+    syncInFlight.current = true;
+    setSyncBusy(true);
+    try {
+      const saved = await saveDesktopSyncSettings({
+        serverUrl: syncServerUrl,
+        token: syncToken,
+        deviceName: syncDeviceName,
+      });
+      if (saved) {
+        setSyncInfo(saved);
+        setSyncServerUrl(saved.serverUrl);
+        setSyncToken(saved.token);
+        setSyncDeviceName(saved.deviceName);
+        setSyncStatus('pending');
+        setSyncMessage('Settings saved. Click Sync now to sync.');
+      }
+    } catch (saveError: unknown) {
+      setSyncFormError(toUserMessage(saveError, 'Could not save sync settings.'));
+    } finally {
+      syncInFlight.current = false;
+      setSyncBusy(false);
+    }
+  }, [syncBusy, syncDeviceName, syncServerUrl, syncToken]);
+
+  const handleSyncNow = useCallback(
+    async (event?: FormEvent<HTMLFormElement>) => {
+      event?.preventDefault();
+      if (syncBusy) {
+        return;
+      }
+      if (syncInFlight.current) {
+        setSyncFormError('A sync is already running. Try again in a moment.');
+        return;
+      }
+      setSyncFormError('');
+      const previousStatus = syncStatus;
+      syncInFlight.current = true;
+      setSyncBusy(true);
+      setSyncStatus('syncing');
+      try {
+        const saved = await saveDesktopSyncSettings({
+          serverUrl: syncServerUrl,
+          token: syncToken,
+          deviceName: syncDeviceName,
+        });
+        if (!saved) {
+          setSyncStatus(previousStatus);
+          return;
+        }
+        setSyncInfo(saved);
+        setSyncServerUrl(saved.serverUrl);
+        setSyncToken(saved.token);
+        setSyncDeviceName(saved.deviceName);
+        const outcome = await syncNowDesktop();
+        if (outcome) {
+          applySyncOutcome(outcome);
+        } else {
+          setSyncStatus(previousStatus);
+        }
+      } catch (syncError: unknown) {
+        setSyncStatus(previousStatus);
+        setSyncFormError(toUserMessage(syncError, 'Could not sync with the server.'));
+      } finally {
+        syncInFlight.current = false;
+        setSyncBusy(false);
+      }
+    },
+    [
+      applySyncOutcome,
+      syncBusy,
+      syncDeviceName,
+      syncServerUrl,
+      syncStatus,
+      syncToken,
+    ],
+  );
 
   const handleExportTask = useCallback((task: Task) => {
     downloadTextFile(
@@ -1011,6 +1230,19 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                     Scheduled
                   </span>
                 </div>
+                {isDesktopShell ? (
+                  <button
+                    type="button"
+                    className="export-year-button sync-toggle"
+                    data-status={syncStatus}
+                    onClick={openSyncDialog}
+                    aria-label={`Sync settings: ${SYNC_LABELS[syncStatus]}`}
+                    title={syncMessage || 'Sync settings'}
+                  >
+                    <span className="sync-dot" aria-hidden="true" />
+                    {SYNC_LABELS[syncStatus]}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="export-year-button"
@@ -1171,6 +1403,142 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                 Close
               </button>
             </div>
+          </section>
+        </div>
+      ) : null}
+
+      {isDesktopShell && syncDialogOpen ? (
+        <div
+          className="phone-host-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setSyncDialogOpen(false);
+            }
+          }}
+        >
+          <section
+            className="phone-host-dialog sync-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sync-title"
+          >
+            <header className="phone-host-header">
+              <h2 id="sync-title">Sync</h2>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setSyncDialogOpen(false)}
+                aria-label="Close sync dialog"
+                title="Close"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  width="13"
+                  height="13"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="m4 4 8 8M12 4l-8 8"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </header>
+            <p className="phone-host-copy">
+              Sync this desktop with your Tabular server. Local changes are saved
+              first; the server merges changes last-write-wins.
+            </p>
+            <p className="sync-status" role="status" aria-live="polite">
+              <strong>{SYNC_LABELS[syncStatus]}</strong>
+              {syncInfo?.lastSyncedAt
+                ? ` · Last synced ${new Date(syncInfo.lastSyncedAt).toLocaleString()}`
+                : ''}
+              {syncMessage
+                ? ` — ${syncMessage}`
+                : syncStatus === 'unconfigured'
+                  ? ' — Not set up yet.'
+                  : ''}
+            </p>
+            {syncFormError ? (
+              <p className="sync-error" role="alert">
+                {syncFormError}
+              </p>
+            ) : null}
+            <form
+              onSubmit={(event) => {
+                void handleSyncNow(event);
+              }}
+            >
+              <label className="phone-host-token-label" htmlFor="sync-server-url">
+                Server URL
+              </label>
+              <input
+                id="sync-server-url"
+                className="sync-input"
+                type="url"
+                value={syncServerUrl}
+                onChange={(event) => setSyncServerUrl(event.target.value)}
+                placeholder="https://apps.example.com/tabular/"
+                autoComplete="off"
+                spellCheck={false}
+                autoFocus
+              />
+              <label className="phone-host-token-label" htmlFor="sync-token">
+                Access token
+              </label>
+              <input
+                id="sync-token"
+                className="sync-input"
+                type="password"
+                value={syncToken}
+                onChange={(event) => setSyncToken(event.target.value)}
+                placeholder="Server access token (16+ characters)"
+                autoComplete="off"
+              />
+              <label className="phone-host-token-label" htmlFor="sync-device-name">
+                Device name
+              </label>
+              <input
+                id="sync-device-name"
+                className="sync-input"
+                type="text"
+                value={syncDeviceName}
+                onChange={(event) => setSyncDeviceName(event.target.value)}
+                placeholder="This PC"
+                maxLength={80}
+              />
+              <div className="phone-host-actions">
+                <button
+                  type="submit"
+                  className="phone-host-copy sync-primary"
+                  disabled={syncBusy}
+                >
+                  {syncBusy ? 'Syncing…' : 'Sync now'}
+                </button>
+                <button
+                  type="button"
+                  className="phone-host-copy"
+                  disabled={syncBusy}
+                  onClick={() => {
+                    void handleSaveSyncSettings();
+                  }}
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  className="phone-host-close"
+                  onClick={() => setSyncDialogOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </form>
           </section>
         </div>
       ) : null}
