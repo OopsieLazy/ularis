@@ -1,7 +1,12 @@
 # Architecture
 
-> **Status:** Current through **v0.18 release engineering (single-source
-> version 0.18.0 + `version:check`, changelog, release checklist, SHA-256
+> **Status:** Current through **v0.19.0 Ularis rename (2026-12-21): app,
+> packages, crates, binary, UI/PWA, identifier `com.ularis.desktop`, release/
+> CI/deploy names, and docs renamed from working name Tabular, with safe legacy
+> data-folder copy, `ULARIS_*`/`ularis.db` env/DB fallbacks, and
+> `ularis.*` localStorage migration; repository folder refactor recorded in
+> `docs/rename-plan.md`)** on top of v0.18 release engineering (single-source
+> version 0.19.0 + `version:check`, changelog, release checklist, SHA-256
 > portable manifest, NSIS installer script, Linux `.deb`/AppImage script, CI
 > dependency audits + tag release workflow config; hardware remaining under
 > M4.5 deferred pending owner funds), M4.5 phase 1 + one-off task transfer
@@ -45,7 +50,7 @@
 
 ## 1. What we are building
 
-Tabular is a local-first daily task tracker wrapped around a GitHub-style
+Ularis is a local-first daily task tracker wrapped around a GitHub-style
 contribution heatmap. Each completed task makes that day's square greener. It is
 designed to be left open all day, stay out of the way, and make consistency feel
 rewarding — especially for people with ADHD.
@@ -96,7 +101,7 @@ rewarding — especially for people with ADHD.
                  └──────────── HTTPS/JSON, opt-in ─────────────┘
 ```
 
-Two ways to use Tabular, sharing one UI and one rulebook:
+Two ways to use Ularis, sharing one UI and one rulebook:
 
 1. **Desktop (primary):** a standalone Tauri window with a frameless,
    transparent rounded widget frame (ADR 0008, amended): a 12 px transparent
@@ -140,11 +145,11 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.18 build) | 99.50 KB gzipped initial JS (`index-BklRs4hZ.js`) + lazy `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-BICGPmbh.js`) and `TagsDialog` 3.10 KB (`TagsDialog-xBFJYuap.js`), 7.52 KB gzipped CSS (`index-DvCVP5RG.css`), 0.50 KB gzipped HTML, no web fonts (~0.5 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
+| Size (v0.19 build) | 99.60 KB gzipped initial JS (`index-DPxIVI1W.js`) + lazy `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-5Gcog_el.js`) and `TagsDialog` 3.16 KB (`TagsDialog-DDNJeKqT.js`), 7.52 KB gzipped CSS (`index-DvCVP5RG.css`), 0.50 KB gzipped HTML, no web fonts (~0.40 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
-- Render the compact shell: header (brand mark + single-line Tabular title centered beside it, ARIA Overview/Tasks tablist, optional
+- Render the compact shell: header (brand mark + single-line Ularis title centered beside it, ARIA Overview/Tasks tablist, optional
   demo badge, year switcher, **Large/Compact** heatmap-size toggle and
   Today-panel toggle on Overview only), heatmap card with footer, and the
   hideable right-hand **Day panel** (Today view or selected-day detail) with its
@@ -167,7 +172,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   requests the compact window in Compact, restores remembered panel/window in
   Large; Today and selecting a day exit Compact when the panel needs to show.
 - **Layout persistence (ADR 0007):** `layoutPreference.ts` reads/writes one
-  validated localStorage entry (`tabular.layout` = `{heatmapSize, panelOpen}`)
+  validated localStorage entry (`ularis.layout` = `{heatmapSize, panelOpen}`)
   with defaults Large + panel open and safe fallbacks when storage is blocked or
   data corrupt. `App` initializes from it, saves on change, and requests the
   compact desktop window once on launch when the stored layout is Compact or
@@ -198,7 +203,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   overview prints/Saves as PDF.
 - **Built-in desktop Phone host (ADR 0013, Tauri only):** desktop header has a
   desktop-only **Phone** pill (disabled while busy, `aria-pressed`) that starts
-  an embedded token-protected Axum PWA/API server (`tabular-server` router) on
+  an embedded token-protected Axum PWA/API server (`ularis-server` router) on
   the first free port 4173–4182 bound to `0.0.0.0` using a separate SQLite
   connection to the same DB and `web/` PWA assets beside the executable (dev
   fallback `apps/ui/dist`). A persistent 64-hex random token lives in app data
@@ -210,10 +215,10 @@ Tags/Sync dialogs (its Settings menu only offers Year overview); standalone
   `npm run host:pwa` builds UI + release server and hosts on Windows/Linux with
   the same paths.
 - **Relative-base hosting (ADR 0011):** Vite `base:'./'`, relative
-  index/manifest links/icons, scope-relative service worker (`tabular-shell-v2`,
+  index/manifest links/icons, scope-relative service worker (`ularis-shell-v2`,
   scoped API exclusion), relative SW registration, and
   `apiBaseForBaseUri(document.baseURI)` let one production build run at `/`,
-  `/tabular/` behind a stripping proxy, or in Tauri; deploy templates in
+  `/ularis/` behind a stripping proxy, or in Tauri; deploy templates in
   `deploy/`.
 - **Tasks tab:** per-routine consistency cards (schedule label
   `Daily/Weekdays/Weekends/Mon, Wed, Fri`, all-time %, Last 30 days,
@@ -251,7 +256,7 @@ Key files:
 | `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / persisted `heatmapSize`+`panelOpen` state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard; desktop frame/header drag region/window-controls/resize-handle integration; asks shell for open/compact sizes |
 | `src/Root.tsx` | Runtime entry: HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry) then `<App />` |
 | `src/main.tsx` | React mount, synchronous Tauri `desktop-shell` class + production browser-only service-worker registration |
-| `src/features/layout/layoutPreference.ts` | Validated localStorage `tabular.layout` load/save/parse helpers (Large+panel default/fallback) |
+| `src/features/layout/layoutPreference.ts` | Validated localStorage `ularis.layout` load/save/parse helpers (Large+panel default/fallback) |
 | `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription); safe no-ops outside Tauri |
 | `src/data/desktopHost.ts` | Tauri-only embedded Phone host command wrappers (`get_phone_host_status`, `start_phone_host`, `stop_phone_host`); no-ops outside Tauri (ADR 0013) |
 | `src/data/desktopSync.ts` | Tauri-only desktop sync command wrappers (`get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`); no-ops outside Tauri; Sync settings item lives in desktop header Settings menu (browser/PWA hidden) (ADR 0014) |
@@ -274,13 +279,13 @@ Key files:
 | `src/features/time/dayRollover.ts`, `useToday.ts` | DST-safe midnight helpers and focus/visibility-aware day tracking |
 | `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `YearExport`, `TaskBackend` (incl. `getYearExport`, `transferTask`, day-tag resolution), `DAY_NOTE_MAX_CHARS` |
 | `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks incl. `transferTask`, summaries, notes, routines, panel toggle) + runtime detection |
-| `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/tabular/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
+| `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/ularis/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
 | `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries |
 | `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 133 tests across 14 files (helpers incl. fit metrics/layout preference/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR tests, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 136 tests across 14 files (helpers incl. fit metrics/layout preference + legacy-key migration/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -296,7 +301,7 @@ were removed in M1; no placeholder data ships in the app.
 | --- | --- |
 | Stack | Tauri 2.13 (Rust), WebView2 on Windows, WebKitGTK on Linux |
 | Window | Frameless transparent rounded widget window (`decorations:false`, `transparent:true`, `shadow:false`): **1164 × 444** logical default with Day panel open; **844 × 328** when panel hidden or heatmap Compact; min **384 × 324**, resizable. Card is 1140×420 / 820×304 with a 12 px transparent margin only (header is the drag row with integrated window controls; no title rail/notches). |
-| Local data | `tabular.db` in the OS app-data folder for `com.tabular.desktop`; layout preference in WebView2 localStorage (`tabular.layout`) |
+| Local data | `ularis.db` in the OS app-data folder for `com.ularis.desktop`; layout preference in WebView2 localStorage (`ularis.layout`) |
 | UI permissions | `core:default` plus exactly five window actions for the custom frame: `allow-start-dragging`, `allow-start-resize-dragging`, `allow-minimize`, `allow-toggle-maximize`, `allow-close`. No fs/shell/network/plugin permissions. |
 
 Current startup flow (M3.6):
@@ -305,16 +310,16 @@ Current startup flow (M3.6):
    default, `decorations:false`, `transparent:true`, `shadow:false`) and loads
    the embedded `apps/ui/dist`.
 2. `setup` resolves the app-data directory, creates it, and opens
-   `tabular.db` through `tabular_core::Database::open`, which runs migrations.
+   `ularis.db` through `ularis_core::Database::open`, which runs migrations.
 3. The connection is stored in Tauri managed state as `AppState { db:
    Mutex<Database> }` and lives for the whole app session. If opening or
    migrating fails, startup stops before a broken window is shown.
 4. `main.tsx` adds `html.desktop-shell` before React paints; `App` reads
-   `tabular.layout`; if stored layout is Compact or panel-hidden it asks
+   `ularis.layout`; if stored layout is Compact or panel-hidden it asks
    `set_task_panel_open(false)` once to restore the 844 × 328 window; Large +
    panel-open uses the launch default directly.
 
-Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
+Commands exposed to the UI (all thin wrappers over `ularis_core::Database`):
 
 | Command (JS arg names) | Core call | Notes |
 | --- | --- | --- |
@@ -331,9 +336,9 @@ Commands exposed to the UI (all thin wrappers over `tabular_core::Database`):
 | `list_routine_heatmaps({ year, today })` | `list_routine_heatmaps` | Per-routine year grids + consistency stats |
 | `create_routine({ title, startDate, weekdays? })` | `create_routine_with_weekdays` / `create_routine` | Creates recurring routine on optional ISO weekdays (omit = daily) + materializes start day if scheduled |
 | `get_year_export({ year })` | `get_year_export` | Read-only active tasks + daily notes for the year, chronological (M3.8; no new permission) |
-| `get_phone_host_status()` / `start_phone_host()` / `stop_phone_host()` | embedded `tabular-server` router | Phone host status/start (free port 4173–4182, token auth, Tailscale/LAN/localhost URLs) / graceful stop (M3.9 ADR 0013; no new JS capability permission) |
-| `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `tabular_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout/no redirects, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
-| `list_day_tags()` / `get_day_tag({ id })` / `create_day_tag({ label, assignedDate })` / `rename_day_tag` / `assign_day_tag` / `delete_day_tag` / `render_day_tag_qr({ tagId, baseUrl })` | `tabular_core` day tag repo + `tags.rs` local `qrcode` SVG | Desktop physical day tag provisioning/resolve (`?tag=` deep link uses backend `resolveDayTag`; local QR SVG from validated URL; no task/token/date in tag payload); desktop-only management, resolution works via local backend/HTTP route after auth (M4.5 ADR 0015) |
+| `get_phone_host_status()` / `start_phone_host()` / `stop_phone_host()` | embedded `ularis-server` router | Phone host status/start (free port 4173–4182, token auth, Tailscale/LAN/localhost URLs) / graceful stop (M3.9 ADR 0013; no new JS capability permission) |
+| `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `ularis_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout/no redirects, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
+| `list_day_tags()` / `get_day_tag({ id })` / `create_day_tag({ label, assignedDate })` / `rename_day_tag` / `assign_day_tag` / `delete_day_tag` / `render_day_tag_qr({ tagId, baseUrl })` | `ularis_core` day tag repo + `tags.rs` local `qrcode` SVG | Desktop physical day tag provisioning/resolve (`?tag=` deep link uses backend `resolveDayTag`; local QR SVG from validated URL; no task/token/date in tag payload); desktop-only management, resolution works via local backend/HTTP route after auth (M4.5 ADR 0015) |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
 | `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
 | `set_task_panel_open({ open })` | window API | Resizes to 1164 × 444 (open) or 844 × 328 (closed) outer logical widget window |
@@ -449,9 +454,9 @@ Design rules:
 | Item | Value |
 | --- | --- |
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
-| Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `TABULAR_AUTH_TOKEN` is set) |
+| Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `ULARIS_AUTH_TOKEN` is set) |
 | Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 4 full-snapshot merge incl. tasks/notes/routines/dayTags); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
-| Environment | `TABULAR_BIND`, `TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, `TABULAR_AUTH_TOKEN`, `RUST_LOG` |
+| Environment | `ULARIS_BIND`, `ULARIS_DB_PATH`, `ULARIS_WEB_DIR`, `ULARIS_AUTH_TOKEN`, `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
 | Tests | 17 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules and one-off transfer (routine-occurrence rejection), year export snapshot, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch |
 
@@ -466,7 +471,7 @@ Request handling order and middleware:
    rate-limits to 429 after 10 failures per 60 s window, reset on success).
    Unknown API paths return JSON 404 `{code:"notFound",message:...}` so clients
    never parse HTML.
-2. Everything else is served from `TABULAR_WEB_DIR` by `ServeDir`.
+2. Everything else is served from `ULARIS_WEB_DIR` by `ServeDir`.
 3. Missing files fall back to `index.html` with HTTP 200 so SPA routes survive
    refresh. `index.html`, `manifest.webmanifest`, `sw.js`, `offline.html`, and
    icons are served as static files.
@@ -790,7 +795,7 @@ App state
 
 ```
 Layout preference (shared UI, browser/PWA + Tauri WebView2 profile)
-  localStorage['tabular.layout'] = {"heatmapSize":"large"|"compact","panelOpen":bool}
+  localStorage['ularis.layout'] = {"heatmapSize":"large"|"compact","panelOpen":bool}
   App lazy init ──▶ parse/validate per field; missing/corrupt/blocked → {large, true}
   state change  ──▶ saveLayoutPreference
   launch        ──▶ if stored compact || !panelOpen → backend.setTaskPanelOpen(false) once
@@ -817,13 +822,13 @@ Desktop frame (only backend.mode === 'local'; browser/PWA untouched)
 
 ```
 Build: npm run build:ui → apps/ui/dist (index.html, hashed JS/CSS, manifest, sw.js, offline.html, icons)
-Server: TABULAR_BIND / TABULAR_DB_PATH / TABULAR_WEB_DIR / TABULAR_AUTH_TOKEN
+Server: ULARIS_BIND / ULARIS_DB_PATH / ULARIS_WEB_DIR / ULARIS_AUTH_TOKEN
   startup: open+migrate DB; refuse non-loopback bind without token; validate token length
   request: security_headers → static ServeDir/SPA fallback  OR  /api nested router
              ├─ DefaultBodyLimit 128 KiB
              ├─ reject_cross_origin (Origin host must match Host; else 403 forbidden)
              ├─ require_auth (public health; Bearer token on all other routes; 10 failures/60 s → 429)
-             └─ handler → with_db (spawn_blocking + Mutex<Database>) → tabular-core → SQLite
+             └─ handler → with_db (spawn_blocking + Mutex<Database>) → ularis-core → SQLite
   errors: JSON {code, message}; storage errors logged + sanitized internal 500
 ```
 
@@ -952,13 +957,13 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Phone delivery | Installable PWA from self-hosted server — **confirmed + implemented** (ADR 0005); no native wrapper planned for v1 | Physical phone install pass in M6 |
 | Roadmap status | Approved v0.18; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 + one-off task transfer done 2026-12-20; remaining hardware items deferred pending owner funds)**; M5 In progress (Windows portable + NSIS + versioning/release workflow config done; Linux/CI runs + installer clean-profile verification remaining); M6 hardening/v1 | M4.5 hardware deferred until funds (recommended NTAG213/215 QR/NFC + scanner/station helper/NFC write/physical tests); remaining M5 Linux/CI + release verification; M6 hardening/v1 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
-| Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `tabular.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
+| Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `ularis.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
 | Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009); schedule editing, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
 | Export / year overview | Implemented: click-accessible task/day Markdown downloads + self-contained printable HTML year overview (inline SVG heatmap, stats, consistency, chronological tasks/notes) from core/desktop/server/HTTP/demo `get_year_export` snapshot; escaping/safe filenames; real Tauri download verified; no drag-out plugin/PDF dependency | **Done** (M3.8, ADR 0010) |
-| Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/tabular/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Tabular/Tabular.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Tabular.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
-| Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `tabular-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
-| Server auth model | Shared `TABULAR_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
+| Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/ularis/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Ularis/Ularis.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Ularis.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
+| Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `ularis-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
+| Server auth model | Shared `ULARIS_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
 | Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |

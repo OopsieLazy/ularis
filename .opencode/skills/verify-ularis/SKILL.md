@@ -1,9 +1,9 @@
 ---
-name: verify-tabular
-description: Use after any code or config change in Tabular (before committing or ending a work chunk) to run the full UI + Rust checks, build the embedded desktop binary, smoke-test the hosted server/PWA and real persistence, and record honest evidence in the handoff/review.
+name: verify-ularis
+description: Use after any code or config change in Ularis (before committing or ending a work chunk) to run the full UI + Rust checks, build the embedded desktop binary, smoke-test the hosted server/PWA and real persistence, and record honest evidence in the handoff/review.
 ---
 
-# Verify Tabular
+# Verify Ularis
 
 This skill captures the verification routine proven across Milestones 0–3
 (including owner-directed M2.5). It does not replace `deepseek.md`; if anything
@@ -17,19 +17,19 @@ From the repository root:
 npm run check
 ```
 
-Expected (as of v0.18 release engineering/version 0.18.0 + v0.17 task transfer + v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
-- `npm run version:check`: 0.18.0 matches package workspaces, Cargo workspace
+Expected (as of v0.19.0 Ularis rename + v0.18 release engineering + v0.17 task transfer + v0.16 Settings menu + M4.5 phase 1 + M4 Sync + M3.9 + M3.8 + M3.7 + M3.6 + M3.5 + M3 + M2.5):
+- `npm run version:check`: 0.19.0 matches package workspaces, Cargo workspace
   (member crates inherit `version.workspace = true`), Tauri config,
-  package-lock, and `CHANGELOG.md`; `npm run check` runs it first
+  package-lock names/versions, and `CHANGELOG.md`; `npm run check` runs it first
 - ESLint: 0 problems
 - `tsc -b`: clean
-- Vitest: all tests pass (133 across 14 files; 4 axe-core scans print a harmless
+- Vitest: all tests pass (136 across 14 files; 4 axe-core scans print a harmless
   jsdom "HTMLCanvasElement getContext not implemented" notice — not a failure)
 - Vite production build: check initial JS gzip ≤ 100 KB and CSS gzip ≤ 20 KB
-  (v0.18 UI unchanged from v0.17: initial 99.50 KB JS `index-BklRs4hZ.js` + lazy 1.02 KB `MoveTaskDialog-BICGPmbh.js` and 3.10 KB `TagsDialog-xBFJYuap.js` / 7.52 KB CSS `index-DvCVP5RG.css` / 0.50 KB HTML gzip; only ~0.5 KB initial JS headroom — lazy-load/trim future UI or revisit budget)
+  (v0.19: initial 99.60 KB JS `index-DPxIVI1W.js` + lazy 1.02 KB `MoveTaskDialog-5Gcog_el.js` and 3.16 KB `TagsDialog-DDNJeKqT.js` / 7.52 KB CSS `index-DvCVP5RG.css` / 0.50 KB HTML gzip; only ~0.40 KB initial JS headroom — lazy-load/trim future UI or revisit budget)
 - `cargo fmt --all --check`: pass
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass
-- `cargo test --workspace`: pass (74 core + 12 desktop + 17 server + 3 doctests)
+- `cargo test --workspace`: pass (74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests)
 
 If anything fails, fix it before going further. Never write "passes" for a
 command you did not run. PowerShell pipelines can surface axe's stderr notice
@@ -39,11 +39,11 @@ if in doubt.
 ## 2. Build the real desktop binary (no installers)
 
 ```bash
-npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
+npm run tauri --workspace @ularis/desktop -- build --debug --no-bundle
 ```
 
-Expected tail: `Built application at: .../target/debug/tabular-desktop.exe`
-(Windows) or `target/debug/tabular-desktop` (Linux).
+Expected tail: `Built application at: .../target/debug/ularis-desktop.exe`
+(Windows) or `target/debug/ularis-desktop` (Linux).
 
 This verifies the production UI build, embedded assets, CSP, icons, and Tauri
 config.
@@ -54,16 +54,19 @@ Only needed when task/note/routine UI, Tauri commands, storage, adaptive heat,
 or window sizing changed. Use the checklist in `docs/development.md` → "Manual
 desktop smoke checklist". Minimum for a task/note/routine-flow change:
 
-1. Back up or remove `%APPDATA%\com.tabular.desktop\tabular.db` if you need a clean
+1. Back up or remove `%APPDATA%\com.ularis.desktop\ularis.db` if you need a clean
    test (it is local-only and git-ignored). Never delete a real user's data unknowingly.
-2. Launch `target/debug/tabular-desktop.exe`.
+   To verify legacy migration, clear the new `com.ularis.desktop` folder while
+   leaving `%APPDATA%\com.tabular.desktop\tabular.db` present, then launch: it
+   should be copied once to `ularis.db` (legacy left untouched).
+2. Launch `target/debug/ularis-desktop.exe`.
 3. Confirm there is **no** "Demo · not saved" badge (real backend is active) and
    the header shows **Overview / Tasks** tabs plus **Large / Compact** and
    **Today** controls on Overview. Inside the Tauri window the app should be
    wrapped in the custom frameless rounded card widget: 12 px transparent margin,
    22 px paper card with soft CSS shadow, inset ring/hairline, **no** separate
    title rail or notch cutouts. The existing header is the top row — logo +
-   single-line **Tabular** title only (no tagline under the title; the title is
+   single-line **Ularis** title only (no tagline under the title; the title is
    vertically centered beside the logo) on the left, tabs/year/Large-Compact/
    Today, then a matching pill of circular **Minimize /
    Maximize / Close** buttons at the far right (same vertical center, no overlap
@@ -113,7 +116,7 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
      close/relaunch; the app should reopen in that layout and restore the
      compact 844 × 328 footprint (header controls/card frame intact). Large/Today
      restores 1164 × 444 + panel. Layout lives in WebView2 localStorage key
-     `tabular.layout` (e.g. `{"heatmapSize":"compact","panelOpen":true}`);
+     `ularis.layout` (e.g. `{"heatmapSize":"compact","panelOpen":true}`);
      deleting site data/app-data resets to Large + panel open. Selected
      year/day, note expansion, and tab reset by design.
 9. Switch to **Tasks** ("Recurring tasks" heading): the toolbar has the input,
@@ -146,18 +149,21 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     annual stats/heatmap/routine cards/day log/notes, HTML-escaped user text, no
     external URLs; actual Tauri WebView2 download lands in Downloads. Spot-check
     `task`/`day`/`year` filenames.
-14. **Portable folder & unique URL (v0.11/v0.12; v0.18 version/checksums):**
-    `npm run package:windows` creates `release/Tabular/Tabular.exe` (version
-    0.18.0) + `web/` PWA assets + README (version, hardware deferral,
-    integrity) + `SHA256SUMS.txt` (14 files: exe + web + README/shortcut,
-    excludes itself) + `Create Desktop Shortcut.cmd` + `Desktop\Tabular.lnk`;
-    verify all SHA256SUMS lines by recomputing hashes, exe FileVersion/
-    ProductVersion 0.18.0, and README version/integrity/deferred-hardware text;
-    launching the folder exe from clean DB opens 1164×444 and creates local DB;
+14. **Portable folder & unique URL (v0.11/v0.12; v0.18 version/checksums;
+    v0.19 Ularis rename):** `npm run package:windows` creates
+    `release/Ularis/Ularis.exe` (version 0.19.0) + `web/` PWA assets + README
+    (version, hardware deferral, integrity, legacy-upgrade notes) +
+    `SHA256SUMS.txt` (14 files: exe + web + README/shortcut, excludes itself) +
+    `Create Desktop Shortcut.cmd` + `Desktop\Ularis.lnk`; verify all
+    SHA256SUMS lines by recomputing hashes, exe FileVersion/ProductVersion
+    0.19.0, README version/integrity/deferred-hardware/legacy text, and that
+    launching from clean/legacy data copies legacy
+    `com.tabular.desktop/tabular.db` once into `com.ularis.desktop/ularis.db`
+    without modifying legacy files; launching the folder exe from clean DB opens 1164×444 and creates local DB;
     move-folder shortcut helper path works; keep `web/` beside exe. For path hosting, verify built
     `index.html` uses `./assets`/relative manifest/SW and a prefix-stripping
-    `/tabular/` proxy (Caddy `handle_path`/nginx trailing slash) loads
-    gate/app, `/tabular/api/v1` calls, SW scope `/tabular/`, offline cached
+    `/ularis/` proxy (Caddy `handle_path`/nginx trailing slash) loads
+    gate/app, `/ularis/api/v1` calls, SW scope `/ularis/`, offline cached
     shell with no console errors; templates in `deploy/`.
 15. **Desktop Phone host (M3.9, moved into Settings menu v0.16):** in packaged
     desktop app click header **Settings** (role=menu, first item focused) →
@@ -172,8 +178,10 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     Settings menu has only Year overview (no Phone access/Day tags/Sync items).
     For standalone host run `npm run host:pwa` (or `-- --no-build`), verify
     printed Tailscale/LAN/localhost URLs + token, health/auth tasks, then stop
-    with clean port close. Built-in HTTP needs token/Tailscale; HTTPS PWA
-    install still uses `deploy/`.
+    with clean port close. Server env vars are `ULARIS_*` with legacy
+    `TABULAR_*` fallback; `host:pwa` copies legacy desktop DB/token/settings
+    once into `com.ularis.desktop`. Built-in HTTP needs token/Tailscale; HTTPS
+    PWA install still uses `deploy/`.
 16. **Desktop Sync + merge endpoint (M4 Done, ADR 0014):** with a
     token-protected server verify `POST /api/v1/sync` returns 401 without
     Bearer, 200 with `{"schemaVersion":4,"tasks":[],"notes":[],"routines":[],"dayTags":[]}`,
@@ -202,7 +210,7 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
 17. **Physical day tags + security audit (M4.5 phase 1, ADR 0015; v0.16
     Settings menu):** desktop **Settings → Day tags** opens lazy **Day tags**
     dialog; create tag, assign a date, set tag URL base, **Download QR labels** →
-    verify actual `Downloads/tabular-day-tags.html` contains `<svg`, tag ID,
+    verify actual `Downloads/ularis-day-tags.html` contains `<svg`, tag ID,
     escaped label, NFC NDEF note; enter `https://…/?tag=<id>` into
     **Scan/open tag** → dialog closes, Overview/Large panel opens linked past day
     date; an open past task has checkbox (`Mark "<title>" as done`) and toggling
@@ -234,31 +242,34 @@ desktop smoke checklist". Minimum for a task/note/routine-flow change:
     remains out of scope; remaining hardware work (recommended NFC/QR tags/scanner
     station helper, optional in-app NFC write, physical QR/NFC/phone tests) is
     deferred until owner funds are available.
-19. **Release/versioning/installers (v0.18, M5 in progress):** run
+19. **Release/versioning/installers (v0.19.0 / v0.18, M5 in progress):** run
     `npm run version:check` (also first inside `npm run check`); bumping a
     version requires updating root `package.json`, both npm workspace manifests,
     `Cargo.toml`, Tauri config, package-lock/Cargo lock, and `CHANGELOG.md`.
     `npm run package:windows:installer` builds the NSIS installer at
-    `target/release/bundle/nsis/Tabular_<version>_x64-setup.exe` (unsigned;
+    `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned;
     verify file exists/size/hash; clean-profile install/upgrade/uninstall is
-    still an M5 manual checklist item, not yet verified at v0.18). `npm run
+    still an M5 manual checklist item, not yet verified at v0.19.0). `npm run
     package:linux` builds `.deb`/AppImage on Linux (not verified locally at
-    v0.18). Run `npm audit --omit=dev --audit-level=high` locally (v0.18: 0
+    v0.19.0). Run `npm audit --omit=dev --audit-level=high` locally (v0.19.0: 0
     vulnerabilities). `.github/workflows/ci.yml` (ui/rust/security) and
     `.github/workflows/release.yml` (`v*` tag/manual Windows portable+NSIS and
     Linux `.deb`/AppImage + checksums workflow artifacts) are YAML-parsed but
     **not yet run on GitHub**—never claim CI green until actual runs are seen.
     Full release checklist: `docs/release.md`; no build output/databases/secrets
     committed (`release/`, `target/`, `dist/` are git-ignored). Before any public
-    release/domain/store work, check `docs/name-research.md`: "Tabular" is
-    already used by active products; owner must decide on a candidate
-    (Fernwins/Plotfern/Yeargrove/Tallyear) and formal trademark/app-store checks.
+    release/domain/store work, check `docs/name-research.md`: owner selected
+    **Ularis** (derived from Tabularis; executed in v0.19.0) after "Tabular"/
+    "Tabularis" were found taken; formal trademark/domain/store checks remain
+    (ularis.com/GitHub handle taken; preliminary ularis.app/ularis.io or
+    getularis.com/ularisapp.com). Additional derived candidates Tularion,
+    Ularisio, Ularion, Ularity recorded there and in `docs/rename-plan.md`.
 
 On Windows use `PrintWindow(hwnd, hdc, 2)` for clean screenshots of windows that
 are not foreground. **Capture gotchas:** the debug exe also owns a visible
 `ConsoleWindowClass` window, and `Process.MainWindowHandle` may point at it
 (capturing a black console). Enumerate visible windows for the process and pick
-the one with class **`Tauri Window`** / title `Tabular` (expected rect
+the one with class **`Tauri Window`** / title `Ularis` (expected rect
 **1164 × 444** Large/panel-open or **844 × 328** compact/panel-hidden). The
 custom frameless frame is transparent around its rounded card, and GDI
 `PrintWindow` renders that alpha as opaque black, so docs screenshots should be
@@ -266,7 +277,7 @@ composited over a neutral gradient with a rounded-rect clip matching the card
 (x=12,y=12,w=1140/820,h=420/304, radius 22, no notch cutouts) plus an
 approximate CSS-like shadow; the actual
 running window relies on Tauri `transparent:true` + transparent CSS for real
-desktop show-through. Only send synthetic keys when you know Tabular is the
+desktop show-through. Only send synthetic keys when you know Ularis is the
 foreground window — never while another app has focus. For visual/interaction
 checks, headless Edge with CDP against the built UI + server (or `?demo=1` in a
 dev build) is a safe alternative; for the real Tauri frame use
@@ -276,26 +287,26 @@ checks; no foreground focus required).
 
 ## 4. Hosted server + PWA smoke (M3)
 
-Build UI (`npm run build:ui`) and server (`cargo build -p tabular-server`), then
+Build UI (`npm run build:ui`) and server (`cargo build -p ularis-server`), then
 use a **throwaway DB outside the repo** and a non-production port in a temp
 folder. Never run the smoke against real user data.
 
 Automated server tests already cover API/auth/security; live smoke on Windows
 should confirm the wiring and real process behavior:
 
-1. **Loopback no token:** `TABULAR_DB_PATH=<temp>.db`,
-   `TABULAR_WEB_DIR=<repo>/apps/ui/dist`, `TABULAR_BIND=127.0.0.1:4174`, no
-   `TABULAR_AUTH_TOKEN`. `GET /api/v1/health` → `authRequired:false`; `/` → 200
+1. **Loopback no token:** `ULARIS_DB_PATH=<temp>.db`,
+   `ULARIS_WEB_DIR=<repo>/apps/ui/dist`, `ULARIS_BIND=127.0.0.1:4174`, no
+   `ULARIS_AUTH_TOKEN`. `GET /api/v1/health` → `authRequired:false`; `/` → 200
    HTML with CSP/nosniff/no-referrer/frame headers; manifest → 200
    `application/manifest+json`; `sw.js` → 200 `text/javascript`; icon 192 → 200
    `image/png`; unknown `/api/v1/nope` → 404 JSON `{code:"notFound",message:…}`;
    create task/toggle/note/routine via HTTP works and `GET /tasks?date=` includes
    routine occurrences; `GET /routines?year=&today=` returns stats + 365 days;
    API `Cache-Control: no-store`.
-2. **Non-loopback guard:** run with `TABULAR_BIND=0.0.0.0:4175` and no token →
+2. **Non-loopback guard:** run with `ULARIS_BIND=0.0.0.0:4175` and no token →
    process exits quickly (code 2) with `refusing to listen on non-loopback
-   address … without TABULAR_AUTH_TOKEN`; it must not stay listening.
-3. **Token mode:** restart with a ≥16-char `TABULAR_AUTH_TOKEN`; health reports
+   address … without ULARIS_AUTH_TOKEN`; it must not stay listening.
+3. **Token mode:** restart with a ≥16-char `ULARIS_AUTH_TOKEN`; health reports
    `authRequired:true`; `curl` without token → 401 JSON `unauthorized`; with
    `Authorization: Bearer <token>` → 200; wrong token repeated shows rate limit
    429 after 10 failures. Cross-origin check: API request with
@@ -340,7 +351,7 @@ should confirm the wiring and real process behavior:
 
 ## 5. Clean up smoke-test artifacts
 
-- Remove test `tabular.db` from `%APPDATA%\com.tabular.desktop` if you created it
+- Remove test `ularis.db` from `%APPDATA%\com.ularis.desktop` if you created it
   only for verification, unless the owner wants to keep the sample data.
 - Do not leave temporary screenshots, CDP scripts, or logs in the repository;
   docs images go in `docs/assets/` (only intentional refreshed screenshots).

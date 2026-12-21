@@ -15,7 +15,7 @@
 
 | Area | Finding/risk | Resolution |
 | --- | --- | --- |
-| Separate app vs Tabular | Duplicating calendar/tag app would fork DB/auth/sync/tasks/heatmap. | Kept as thin physical input layer in Tabular; optional station helper later stays a small companion module in repo. ADR 0015 explains recommendation. |
+| Separate app vs Ularis | Duplicating calendar/tag app would fork DB/auth/sync/tasks/heatmap. | Kept as thin physical input layer in Ularis; optional station helper later stays a small companion module in repo. ADR 0015 explains recommendation. |
 | Tag payload/security | Writing dates/tasks/tokens on tags leaks data and breaks reuse. | App-generated opaque UUIDv7 IDs in `day_tags`; QR/NFC encode only `{base}/?tag={uuid}`; no task/date/token in payload; resolve behind normal bearer auth/backend; desktop-only management; local QR generation; validated base URL; labels escaped. |
 | Reusable 7/31 tags | Fixed-date payloads would require rewriting tags when remapping. | ID→date mapping lives in DB; renaming/assigning/clearing/deleting tag updates date without rewriting QR/NFC; multiple tags per date allowed; soft-deleted tags stop resolving with calm error. |
 | Sync/schema | Desktop-created mappings must resolve on phone/server and propagate deletes. | `SyncDayTag` included in `SyncSnapshot`; schemaVersion bumped 3→4 with clear old-client rejection; label validation + LWW/tombstones merged atomically/replaced transactionally; core/server tests cover assignment/tombstone/mismatch. |
@@ -32,7 +32,7 @@
 
 - `npm run check` (after final formatting) and clippy pass: counts above; see
   HANDOFF for exact command output.
-- Release portable rebuilt `release/Tabular/Tabular.exe` 16,742,912 bytes +
+- Release portable rebuilt `release/Ularis/Ularis.exe` 16,742,912 bytes +
   `web/`; runtime evidence documented in ADR 0015/HANDOFF; Large/Compact
   screenshots refreshed with Tags+Sync footer controls.
 

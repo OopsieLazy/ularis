@@ -2,7 +2,7 @@
 
 Per `deepseek.md` §6 ("Agent skills"), the agent may create, update, or remove
 skills in `.opencode/skills/<kebab-case-name>/SKILL.md` whenever a repeatable
-procedure would improve the workflow or help build Tabular. Skills are guidance
+procedure would improve the workflow or help build Ularis. Skills are guidance
 only; they never override `deepseek.md`, the approved roadmap, ADRs, or
 security/privacy rules.
 
@@ -10,7 +10,7 @@ security/privacy rules.
 
 | Skill | Location | Purpose | Added | Status |
 | --- | --- | --- | --- | --- |
-| `verify-tabular` | `.opencode/skills/verify-tabular/SKILL.md` | Full automated gate, embedded desktop build, real-SQLite smoke test, evidence/handoff recording | 2026-12-18 (M1) | Active |
+| `verify-ularis` | `.opencode/skills/verify-ularis/SKILL.md` | Full automated gate, embedded desktop build, real-SQLite smoke test, evidence/handoff recording | 2026-12-18 (M1) | Active |
 
 ## Candidate skills (add when the workflow proves repeatable)
 

@@ -61,7 +61,7 @@
   notice; weekday picker pills; Routine badge; coarse-pointer sizing.
 - **Docs/roadmap:** ADR 0009 (implemented), ADR 0010 (export plan owned/approved,
   M3.8 pending, sync ADR 0011), review, roadmap M3.7/M3.8, README,
-  ARCHITECTURE, UX, development, HANDOFF, verify-tabular skill, refreshed
+  ARCHITECTURE, UX, development, HANDOFF, verify-ularis skill, refreshed
   screenshots.
 
 ## 2. Findings and resolutions
@@ -145,7 +145,7 @@
   schedule types, export click/no-drag + recommended formats/overview, task+
   day note scope); M3.7 Done; M3.8 Approved next; M4 Sync next ADR 0011. README
   status/features/tests/build, ARCHITECTURE, UX, development, HANDOFF,
-  verify-tabular skill, ADR 0009/0010, review, and refreshed screenshots reflect
+  verify-ularis skill, ADR 0009/0010, review, and refreshed screenshots reflect
   this state. Historical M3.6 review/ADR numbers kept as history.
 
 ## 4. Verification summary (final M3.7 code, 2026-12-19)

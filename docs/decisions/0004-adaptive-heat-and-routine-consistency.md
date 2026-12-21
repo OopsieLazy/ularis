@@ -30,7 +30,7 @@ contribution-graph behaviour: colour bands relative to the year's busiest day
 so earlier smaller days lighten as the yearly peak grows.
 
 Separately, "individual tasks" could have meant many things (arbitrary tasks,
-projects, tags, weekly schedules, or daily habits). Their examples and Tabular's
+projects, tags, weekly schedules, or daily habits). Their examples and Ularis's
 "consistency is the game" positioning point at **daily recurring tasks** ("did
 I actually do Exercise every day?"). This ADR records the simplest faithful
 version: one consistency grid per daily task, with binary done/missed cells.

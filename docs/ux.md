@@ -1,9 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **v0.18** (release engineering/version 0.18.0; no UI or
-> interaction changes) on top of **v0.17 M4.5 phase 2 one-off task transfer**
-> (Move arrow on one-off Today/past rows + lazy **Move task** dialog, title/notes/completion
+> Current state: **v0.19.0 Ularis rename** (brand/UI text, PWA manifest, export
+> and QR label filenames, and localStorage keys renamed from working name
+> Tabular; no layout/interaction behavior changes; legacy `tabular.*`
+> localStorage values migrate on read) on top of **v0.18** release engineering
+> and **v0.17 M4.5 phase 2 one-off task transfer** (Move arrow on one-off
+> Today/past rows + lazy **Move task** dialog, title/notes/completion
 > preserved, Today/past lists + heatmap refresh, routine occurrences rejected/
 > hidden), on top of **v0.16 header Settings menu** consolidating secondary
 > actions (desktop: Phone access, Day tags, Sync, Year overview; browser/PWA:
@@ -50,7 +53,7 @@
 | Minimum desktop window | **384 × 324** outer logical (preserves old 360 × 300 content floor); resizable via custom handles; browser minimum is fluid/360 px |
 | Page max width (browser/PWA) | 1240 px, centered |
 | Desktop chrome | Frameless transparent rounded card widget (Tauri only): 12 px transparent shadow margin around a rounded 22 px paper card with inset ring/hairline and CSS drop shadow (no separate title rail or notch cutouts). The existing app header is the draggable title row; a matching pill of circular Minimize / Maximize↔Restore / Close buttons sits at the right end of the header actions. Browser/PWA keeps browser chrome and has no desktop shell or window-control pill. |
-| Header | Brand mark + single-line **Tabular** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle, **Today** toggle (both Overview only), **Settings** pill menu (all modes; desktop contains Phone access/Day tags/Sync/Year overview, browser/PWA contains Year overview only) and (desktop only) Window controls pill right. Heatmap footer is stat + plain legends only (Less/More, Scheduled) — no action buttons. Compact 844×328: Settings 85×34, header fits with brand gap 17, footer 746×27, docWidth 844 |
+| Header | Brand mark + single-line **Ularis** title left (title vertically centered beside the logo; no subtitle/tagline); optional demo badge, Overview/Tasks tablist, year switcher, **Large/Compact** heatmap-size toggle, **Today** toggle (both Overview only), **Settings** pill menu (all modes; desktop contains Phone access/Day tags/Sync/Year overview, browser/PWA contains Year overview only) and (desktop only) Window controls pill right. Heatmap footer is stat + plain legends only (Less/More, Scheduled) — no action buttons. Compact 844×328: Settings 85×34, header fits with brand gap 17, footer 746×27, docWidth 844 |
 | Main | Overview: heatmap card (left/hero) + optional 300 px Day panel (right), 12 px gap. Tasks: full-width consistency board. The Tasks tab widens the desktop shell to the with-panel size while open and restores the panel-derived size on return. |
 | Stack breakpoint | ≤ 920 px: Overview panel moves below the heatmap (380 px tall; 400 px at ≤ 640 px) and the page scrolls vertically in browser/PWA; desktop shell keeps its main/tab/workspace filling the fixed card and lets main scroll if a window is dragged very small. Tasks cards stack one column. |
 | Phone header | ≤ 640 px: brand title stays single-line, header actions wrap within the viewport (`max-width: 100%`); at 360 px the controls wrap as two action rows (tabs + year, then Large/Compact + Today) so nothing clips or widens the page |
@@ -118,7 +121,7 @@ Header controls, left to right at the right edge:
   buttons/tabs, so all controls remain normal clicks). The brand shows a
   grab/grabbing cursor motif and header text is non-selectable in the desktop
   shell. The `Window controls` group (`role="group"`) holds the three 26 px
-  circular buttons described above; there is no duplicate "Tabular" title line
+  circular buttons described above; there is no duplicate "Ularis" title line
   and no grip dots.
 - **Resizing:** eight invisible decorative (`aria-hidden`) pointer-only hit
   targets — 4 px strips along edges, 8 px corners — call native
@@ -173,7 +176,7 @@ Header controls, left to right at the right edge:
   explaining the local server is running, a list of detected URLs (Tailscale
   100.x first when routed, then LAN IPv4, then `http://127.0.0.1:{port}/`), a
   read-only **Access token** input (64 hex chars; click selects all) with
-  **Copy** button (`Copied` feedback), a hint to keep Tabular open, and
+  **Copy** button (`Copied` feedback), a hint to keep Ularis open, and
   **Stop phone access** (graceful stop, closes port/dialog, clears status) +
   **Close** buttons. Backdrop click closes the dialog without stopping the
   server.
@@ -200,7 +203,7 @@ Header controls, left to right at the right edge:
   line showing status, optional last-synced time, and message (`Not set up yet.`
   when unconfigured); optional inline `role="alert"` errors; labelled **Server
   URL** (autofocus, `type=url`, http/https, optional path prefix such as
-  `/tabular/`), **Access token** (`type=password`, reused server token ≥16
+  `/ularis/`), **Access token** (`type=password`, reused server token ≥16
   chars) and **Device name** inputs; **Sync now** (primary, disabled while running
   — saves the fields first then syncs), **Save** (validation/persist only,
   resets pending), and **Close**. Backdrop click/Close closes without syncing.
@@ -222,9 +225,9 @@ Header controls, left to right at the right edge:
   QR/NFC tags; auto-focused **Scan/open tag** field with button (accepts a tag
   URL containing `?tag={uuid}` or a UUID; Enter opens; invalid value shows
   inline `role=alert`); **Tag URL base** input (http/https base such as
-  `https://apps.example.com/tabular/` or Tailscale URL, stored locally in
-  `tabular.tagBaseUrl`) + **Download QR labels** (builds self-contained
-  printable `tabular-day-tags.html` with local SVG QR codes, label/date/ID, and
+  `https://apps.example.com/ularis/` or Tailscale URL, stored locally in
+  `ularis.tagBaseUrl`) + **Download QR labels** (builds self-contained
+  printable `ularis-day-tags.html` with local SVG QR codes, label/date/ID, and
   same URLs/NFC NDEF note; labels HTML-escaped); **New tag label** + **Add tag**
   (defaults `Tag N`); tag list rows with editable label (rename on blur),
   native date input (assign/clear day immediately), delete icon button; footer
@@ -362,7 +365,7 @@ The panel has one DOM container and two views:
 
 - Shown before `<App />` mounts when the server reports `authRequired` from
   `/api/v1/health` and no valid token is saved. Centered card with brand mark,
-  "Tabular" heading, copy "This server is protected. Enter its access token to
+  "Ularis" heading, copy "This server is protected. Enter its access token to
   unlock your tasks and notes.", password input labelled "Access token",
   **Unlock** button (disabled until non-empty or while checking), and hint that
   the token is stored only in this browser and never shown in the address bar.
@@ -373,7 +376,7 @@ The panel has one DOM container and two views:
   token is cleared and the gate explains it is no longer accepted. Any later
   401 from an API call also clears the stored token and asks for reload/re-entry.
 - If the server cannot be reached, the gate shows a friendly unreachable card
-  ("Tabular could not reach its server… check network or VPN") with **Try
+  ("Ularis could not reach its server… check network or VPN") with **Try
   again**, never a blank page. Offline reload of the cached PWA shell shows this
   same honest screen.
 
@@ -436,7 +439,7 @@ Sunday at the top, 53 or 54 columns per year.
   Compact (844 × 328 widget window) or Large's remembered panel state. Size and
   Today toggles render only on Overview.
 - **Remembered layout (ADR 0007):** Large/Compact and Today panel open/closed
-  are persisted in localStorage `tabular.layout` and restored on relaunch.
+  are persisted in localStorage `ularis.layout` and restored on relaunch.
   Compact or panel-hidden desktop launches request the compact window footprint
   once on mount (Large + panel-open uses the launch default, no extra IPC);
   invalid/corrupt/blocked storage falls back to Large + panel open. Selected
@@ -582,7 +585,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   44 px with 16 px text (prevents iOS focus zoom); task rows ≥ 40 px,
   checkboxes 20 px, delete/save 40 px; note toggle ≥ 44 px; note textarea
   16 px text / ≥ 88 px tall; Undo and Retry ≥ 36 px.
-- **Header wrapping:** the logo + single-line "Tabular" title stays compact and
+- **Header wrapping:** the logo + single-line "Ularis" title stays compact and
   header actions wrap right-aligned so demo badge, year switcher, Large/Compact
   toggle, and Today toggle stay reachable at 360 px (two action rows at 360).
   The brand row sits above the action rows at phone width.
@@ -668,7 +671,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   1 of 2 tasks done", "Saved", "Demo · not saved", "One consistency grid per
   recurring task. Green means done.", "Stop tracking future days? History stays
   visible.", "Task added for December 25, 2026.", "This server is protected.
-  Enter its access token to unlock your tasks and notes.", "Tabular could not
+  Enter its access token to unlock your tasks and notes.", "Ularis could not
   reach its server. Check that the server is running and that this device is on
   the same network or VPN."
 - Avoid: streak shaming, "you failed", "nothing done", exclamation-heavy hype.

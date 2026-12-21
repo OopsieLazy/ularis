@@ -4,7 +4,7 @@
 - **Reviewer perspective:** Senior developer seeing the diff fresh (correctness,
   security, performance, architecture, accessibility, maintainability, docs)
 - **Scope:** everything in the bootstrap commit — rules/docs, Cargo + npm
-  workspaces, `tabular-core`, `tabular-server`, Tauri shell, shared React UI,
+  workspaces, `ularis-core`, `ularis-server`, Tauri shell, shared React UI,
   tests, CI definition
 - **Verdict:** **Approved for the Milestone 0 skeleton.** All blocking findings
   found during build, verification, and review were fixed. No known blockers.
@@ -114,8 +114,8 @@
 | `cargo fmt --all --check` | Pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
 | `cargo test --workspace` | Pass: 14 core + 3 server + 1 doctest (desktop has 0 tests) |
-| Tauri `build --debug --no-bundle` | Pass; `target/debug/tabular-desktop.exe` built |
-| Launch desktop binary | Window title "Tabular", outer 836 × 343 px (820 × 304 client + frame), DB created and migrated at `%APPDATA%\com.tabular.desktop\tabular.db`; screenshot captured |
+| Tauri `build --debug --no-bundle` | Pass; `target/debug/ularis-desktop.exe` built |
+| Launch desktop binary | Window title "Ularis", outer 836 × 343 px (820 × 304 client + frame), DB created and migrated at `%APPDATA%\com.ularis.desktop\ularis.db`; screenshot captured |
 | Live server smoke | `/api/v1/health` 200 JSON, `/` 200 HTML, SPA route 200, `/api/v1/nope` 404 JSON, DB file created |
 | CI workflow | Not run on GitHub yet |
 

@@ -37,7 +37,7 @@
   background/shape).
 - **Docs:** ADR 0007 (layout persistence), ADR 0008 (desktop frame), roadmap
   v0.7/M3.6, README, ARCHITECTURE, UX, development, HANDOFF,
-  verify-tabular skill, this review; ADR 0006/0005/M4 references where needed.
+  verify-ularis skill, this review; ADR 0006/0005/M4 references where needed.
 
 ## 2. Findings and resolutions
 
@@ -51,7 +51,7 @@
 | 6 | UX / frame interaction correctness | Frameless window needs reliable move/maximize/minimize/close/resize without native chrome. Risks: drag region stealing button clicks; resize handles overlapping the close button; double toggle of maximize; missing permissions resulting in silent failure; maximized window retaining rounded margins/notches/handles. | High | Titlebar controls live outside the `data-tauri-drag-region="deep"` zone; built-in Tauri script ignores buttons by tag and handles drag + double-click maximize. Resize handles are 4 px edges / 8 px corners (not 12 px) and titlebar has 12 px right padding so close stays clickable. Minimal five window permissions added; JS helpers no-op/catch outside Tauri. Maximized state fills screen, removes mask/radius/shadow/handles, switches label to Restore window. Real WebView2 CDP verified maximize/restore geometry (1920×1040), drag-region double-click maximize, minimize (WinAPI `IsIconic`), compact resize, relaunch persistence, Large restore, close process exit, and zero console errors. |
 | 7 | Visual / PrintWindow transparency | `PrintWindow(hwnd, hdc, 2)` captures the transparent window margin as opaque black (GDI has no alpha), so raw captures would show black corners/notches in docs. Actual desktop show-through could not be captured in the test session because another top-level window remained foreground. | Medium (evidence/clarity) | Documented limitation honestly; composited the real PrintWindow seeded captures over a neutral gradient with the exact rounded-card + notch clip (and approximate shadow) for `today-panel.png` and refreshed `compact-heatmap.png`. Live window uses Tauri `transparent:true`, `shadow:false`, transparent html/body computed `rgba(0,0,0,0)`, CSS mask circles and drop-shadow; owner sees real desktop show-through in the running app. |
 | 8 | Performance / bundle budget | Importing `@tauri-apps/api/window` plus frame/resize/persistence logic grew shared JS even though browser/PWA never uses desktop controls: gzip JS went from 83.90 KB (M3.5) to 88.90 KB (+5.0 KB; persistence alone 84.12 KB, frame ~4.8 KB). | Medium (budget risk) | Still under the 100 KB gzip budget (≈11.1 KB headroom) and CSS 6.69 KB ≤20 KB. No new runtime npm dependency (window API already in `@tauri-apps/api` dependency). Frame/titlebar code is Tauri-only at runtime; browser render path unchanged. Flagged in ADR 0008/review to monitor during M4 sync. |
-| 9 | Accessibility / focus & semantics | Custom titlebar adds keyboard tab stops before the app header and duplicates the "Tabular" brand; duplicate visible heading/accessible text or unlabelled icon buttons would hurt screen-reader/keyboard users. Resize handles must not enter tab order. | Medium | Drag zone/title/grip are `aria-hidden`; controls are native buttons with explicit `aria-label`/`title` (Minimize window, Maximize/Restore window, Close window), visible focus ring, hover states using existing contrast tokens; resize handles are decorative `aria-hidden` pointer-only divs. Header controls remain reachable; App test confirms header tabs/Large still present inside frame. `main.tsx` adds desktop-shell class synchronously only in Tauri to prevent background flash. |
+| 9 | Accessibility / focus & semantics | Custom titlebar adds keyboard tab stops before the app header and duplicates the "Ularis" brand; duplicate visible heading/accessible text or unlabelled icon buttons would hurt screen-reader/keyboard users. Resize handles must not enter tab order. | Medium | Drag zone/title/grip are `aria-hidden`; controls are native buttons with explicit `aria-label`/`title` (Minimize window, Maximize/Restore window, Close window), visible focus ring, hover states using existing contrast tokens; resize handles are decorative `aria-hidden` pointer-only divs. Header controls remain reachable; App test confirms header tabs/Large still present inside frame. `main.tsx` adds desktop-shell class synchronously only in Tauri to prevent background flash. |
 | 10 | Architecture / rollback & docs | Owner explicitly asked to save a commit before the frame experiment. Persistence and frame are different concerns/risk profiles; capability expansion and window-size changes need clear documentation. | High | Persistence committed separately (`9495760`) with ADR 0007; frame experiment committed separately (`4b356d7`) with ADR 0008 including revert guidance; checkpoint `4a4ed76` remains the M3.5 baseline. ADR 0008 records five capability permissions, no Rust command/plugin/network additions, CSP unchanged, geometry sync between config/lib.rs/CSS, browser fallback/mask fallback, Linux/Linux transparency gap, and M4 sync ADR number shifted to 0009. Docs/roadmap/handoff/skill updated. |
 | 11 | Testing isolation | Layout persistence writes localStorage on every App mount; a previous test's saved layout could leak into later App tests, and localStorage from the demo could affect expectations. | Medium | App test suite clears `LAYOUT_STORAGE_KEY` in `afterEach`; layoutPreference tests clear key/restore mocks; each test explicitly asserts state. Browser-mode App test confirms no `.desktop-stage`/window controls/resize handles; native Tauri helper no-ops safely in jsdom tests. |
 
@@ -84,13 +84,13 @@
   `allow-start-resize-dragging`, `allow-minimize`, `allow-toggle-maximize`,
   `allow-close` added to existing `core:default`; no fs/shell/network/plugin
   permissions; no new Rust commands; CSP unchanged; no secrets/local data in
-  localStorage layout key (`tabular.layout` contains only size enum + boolean).
+  localStorage layout key (`ularis.layout` contains only size enum + boolean).
 - **Tauri-only enforcement:** desktop window wrappers check `isTauriRuntime()`
   before `getCurrentWindow()`; callbacks catch errors; browser/PWA hosts never
   import/use capabilities at runtime; token auth unaffected; no schema/API
   changes.
 - **Server/core:** untouched; auth/rate-limit/Origin guard/headers still pass
-  existing 12 server tests; token key `tabular.authToken` separate from layout
+  existing 12 server tests; token key `ularis.authToken` separate from layout
   key.
 - **Supply chain:** no new runtime or dev dependencies (`@tauri-apps/api/window`
   is part of existing `@tauri-apps/api`), Cargo.lock unchanged.
@@ -151,7 +151,7 @@
 - ADR 0007 (layout persistence) and ADR 0008 (custom widget frame) added;
   roadmap v0.7 records owner-directed M3.6 with checkpoint/rollback commits,
   approval log, and M4 sync ADR now 0009; README/ARCHITECTURE/UX/development/
-  HANDOFF/verify-tabular updated for layout memory, frame visuals/interactions,
+  HANDOFF/verify-ularis updated for layout memory, frame visuals/interactions,
   new window logical sizes/content geometry, capability permissions, counts/
   sizes/hashes, verification evidence, and known gaps. Review dated
   2026-12-19 recorded.

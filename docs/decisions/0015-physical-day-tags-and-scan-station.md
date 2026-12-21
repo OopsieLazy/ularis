@@ -26,24 +26,24 @@
   `crates/server/src/lib.rs`, `apps/desktop/src-tauri/src/tags.rs`,
   `apps/ui/src/features/tags/`, `docs/reviews/2026-12-20-security-audit.md`
 
-## Context and recommendation (why it stays in Tabular)
+## Context and recommendation (why it stays in Ularis)
 
 The owner wants a physical wall-calendar tracker: reusable QR/NFC tags (7 for
 a week or 31 for a month) linked to days; scanning a tag on a phone or an
 always-open PC station opens/loads that day so incomplete tasks can be
 completed (transfer/reschedule was also mentioned as a possible later ability);
 completing saves to the app/database and syncs. The owner asked whether this
-should be a separate calendar app or part of Tabular.
+should be a separate calendar app or part of Ularis.
 
-**Recommendation (accepted): keep it in Tabular as an input surface.** Tabular
+**Recommendation (accepted): keep it in Ularis as an input surface.** Ularis
 already has the hard parts this feature needs: local SQLite, day-addressed
 tasks/notes/routines, heatmap history, interactive completion, offline-first
 desktop + sync (ADR 0014), self-hosted auth/PWA (ADR 0005), and Phone host
 (ADR 0013). A separate app would duplicate the database/auth/sync/UI and still
-need to talk to Tabular to complete Tabular tasks. The tags are just a thin
+need to talk to Ularis to complete Ularis tasks. The tags are just a thin
 physical pointer layer; an optional platform-specific station helper (if
 hardware requires one) should be a small companion module in this repo, not a
-second calendar product. Tabular is more than a "glorified calendar": the
+second calendar product. Ularis is more than a "glorified calendar": the
 heatmap/routine consistency, local-first sync, exports, and cross-device model
 are the core; tags bring that existing data to a physical wall.
 
@@ -99,7 +99,7 @@ are the core; tags bring that existing data to a physical wall.
    under 100 KB. Dialog lets you create tags, rename inline, assign/clear a day,
    delete, enter a tag URL base (stored locally in localStorage), test/open a
    scan value ("Scan QR/NFC tag URL or paste tag ID"), and **Download QR
-   labels** (`tabular-day-tags.html`, self-contained printable HTML with locally
+   labels** (`ularis-day-tags.html`, self-contained printable HTML with locally
    rendered SVG QR codes). Rust `qrcode` 0.14.1 (`svg` feature only, no image
    defaults) generates QR SVGs from the validated URL; user labels are
    HTML-escaped. The sheet also carries the same URLs for writing NFC NDEF tags.
@@ -108,7 +108,7 @@ are the core; tags bring that existing data to a physical wall.
 6. **Recommended hardware/usage (owner asked for recommendation):**
    - **Phone:** print QR labels and/or write the same URL to NTAG213/215 NFC
      stickers/cards as an NDEF URI (e.g., with the NFC Tools app); scan with the
-     phone camera or tap NFC to open the hosted HTTPS Tabular PWA. The token
+     phone camera or tap NFC to open the hosted HTTPS Ularis PWA. The token
      gate asks once per browser; HTTPS/Tailscale is required for reliable PWA
      install/NFC; tag URLs contain no secret so the token remains the access
      control.
@@ -135,7 +135,7 @@ are the core; tags bring that existing data to a physical wall.
 
 | Topic | Chosen | Alternative | Why not |
 | --- | --- | --- | --- |
-| App boundary | Extend Tabular (phase 1); optional station helper later | Separate calendar app | Duplicates DB/auth/sync/tasks/heatmap; tags must open Tabular days/tasks; one source of truth |
+| App boundary | Extend Ularis (phase 1); optional station helper later | Separate calendar app | Duplicates DB/auth/sync/tasks/heatmap; tags must open Ularis days/tasks; one source of truth |
 | Tag payload | App-generated UUID linked to date in DB; QR + NFC encode same `?tag=` URL | Write date directly; store task list on tag | 7/31 reusable tags can be reassigned without rewriting; payload stays tiny/opaque/non-sensitive; no capacity/conflict issues |
 | Sync | Include `day_tags` in full snapshot, bump schemaVersion to 4 | Local-only tag mappings / separate endpoint | Desktop-provisioned tags must resolve on phone/PWA/server; existing merge/tombstone machinery reuses cleanly; old clients fail clearly |
 | Past-day completion | Enable completion checkboxes on past day detail | Keep all non-today days read-only; only support today | Owner needs to complete undone tasks for the scanned physical day; updates that day's heatmap; future days stay read-only |
@@ -209,12 +209,12 @@ are the core; tags bring that existing data to a physical wall.
   324.31 KB raw / **98.80 KB gzip** (`index-CpBAqKV_.js`), lazy `TagsDialog`
   7.84 KB raw / **3.10 KB gzip** (`TagsDialog-1kPMHfYF.js`), HTML 0.99 KB /
   **0.50 KB gzip**; initial budget 100 KB met (~1.2 KB headroom remains).
-- Real release portable (`release/Tabular/Tabular.exe` 16,742,912 bytes + `web/`)
+- Real release portable (`release/Ularis/Ularis.exe` 16,742,912 bytes + `web/`)
   CDP + seeded DB: footer Tags/Sync/Year controls fit Large (x586..629 /
   641..693 / 705..803) and Compact 844×328 (Tags 42×24, Sync 53×24, Year 98×24
   all inside 746×34 footer, header brand gap 27, docWidth 844); Tags dialog
   opened/title `Day tags`; created tag; assigned 2026-12-09; QR label download
-  produced actual `Downloads/tabular-day-tags.html` (13,674 bytes, contains
+  produced actual `Downloads/ularis-day-tags.html` (13,674 bytes, contains
   `<svg`, tag ID, label, NFC NDEF note); scanning full `?tag=` URL in dialog
   opened "December 9, 2026" past day and completed an open Exercise task
   (checkbox flipped to not done, heatmap refreshed); zero console errors.
@@ -244,7 +244,7 @@ are the core; tags bring that existing data to a physical wall.
   **TagsDialog 3.10 KB gzip** (`TagsDialog-xBFJYuap.js`) / CSS 39.64 KB raw /
   **7.52 KB gzip** (`index-DvCVP5RG.css`) / HTML **0.50 KB gzip**; 100 KB/20 KB
   budgets met (~0.5 KB initial JS headroom).
-- Real release portable (`release/Tabular/Tabular.exe` 16,772,608 bytes + `web/`)
+- Real release portable (`release/Ularis/Ularis.exe` 16,772,608 bytes + `web/`)
   CDP + seeded DB: opened Dec 8 2026 past day; only one-off "Transfer check" row
   showed Move arrow (routine Exercise row none); Move dialog title `Move task`,
   default date 2026-12-20, copy names title/source day; moved to Today, dialog

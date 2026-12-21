@@ -77,14 +77,14 @@ capabilities unchanged.
 
 ## Decision (phase 2 — desktop client, owner-approved 2026-12-20)
 
-1. **Network client:** direct Rust `reqwest` 0.13.5 in `tabular-desktop` with
+1. **Network client:** direct Rust `reqwest` 0.13.5 in `ularis-desktop` with
    `default-features = false, features = ["json", "rustls"]`; 20 s timeout;
    HTTPS/TLS via rustls with platform verifier. Exposed through thin async Tauri
    commands `get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`.
    Browser/PWA JS bundle and the five narrow Tauri JS capabilities stay
    unchanged (no Tauri HTTP plugin/capability). Request goes to
    `{server_url}/api/v1/sync` with `Authorization: Bearer <token>` when set, so
-   a URL with a unique path prefix (for example `https://host/tabular`) works
+   a URL with a unique path prefix (for example `https://host/ularis`) works
    with the existing reverse-proxy templates.
 2. **Credentials/model:** owner chose reusing the server access token for v1
    (same token as the hosted server/Phone host); no per-device token
@@ -192,9 +192,9 @@ capabilities unchanged.
   validation/persistence/endpoint normalization; fingerprint changes; real local
   server roundtrip with token, idempotence, auto-skip, wrong-token error,
   unreachable offline outcome; existing token/URL tests.
-- Real release portable (`release/Tabular/Tabular.exe` 16,448,512 bytes + `web/`)
+- Real release portable (`release/Ularis/Ularis.exe` 16,448,512 bytes + `web/`)
   built via `npm run package:windows`, launched from clean DB with CDP + live
-  `tabular-server` (token-protected): footer Sync opened dialog (labels Server
+  `ularis-server` (token-protected): footer Sync opened dialog (labels Server
   URL/Access token/Device name, status region, buttons Sync now/Save/Close);
   manual sync pushed local task and pulled server task + server day note that
   refreshed into the UI without restart; status Synced + last-synced time;

@@ -27,7 +27,7 @@ requested and stay session-only.
 
 ### 1. Storage: one tiny localStorage JSON entry per browser/install
 
-- **Key:** `tabular.layout` (via `LAYOUT_STORAGE_KEY` in
+- **Key:** `ularis.layout` (via `LAYOUT_STORAGE_KEY` in
   `apps/ui/src/features/layout/layoutPreference.ts`).
 - **Value:** `{"heatmapSize":"large"|"compact","panelOpen":boolean}`. Only these
   two fields are written.
@@ -78,7 +78,7 @@ requested and stay session-only.
 
 | Topic | Chosen | Alternative | Why not |
 | --- | --- | --- | --- |
-| Storage location | localStorage `tabular.layout` in UI | SQLite table / core preference / server sync | Layout is per-device presentation, not user data; SQLite-core changes would require a migration, desktop + server + sync plumbing for a cosmetic preference |
+| Storage location | localStorage `ularis.layout` in UI | SQLite table / core preference / server sync | Layout is per-device presentation, not user data; SQLite-core changes would require a migration, desktop + server + sync plumbing for a cosmetic preference |
 | Validation/fallback | Per-field validation + safe defaults; swallow storage errors | Trust JSON / crash / reset entire layout on one bad field | A corrupt or partially written value must never block startup; graceful fallback is cheap |
 | What persists | Large/Compact + Today panel open/closed | Also last tab, picked day/year, note editor, view | Owner picked layout state; selected date/tab/year following today is intentional and avoids reopening stale days |
 | Launch window restore | Request compact footprint once on mount when stored layout needs it; Large+open uses config default | Always call `setTaskPanelOpen(open)` on mount; persist window size in Rust config/state | Avoid unnecessary IPC/desktop changes for the default path; one effect handles only the compact/panel-hidden case |
@@ -96,7 +96,7 @@ requested and stay session-only.
 - No SQLite migration, server endpoint, sync shape change, or new runtime
   dependency; the helper is pure and unit-tested.
 - Existing UI tests were isolated from layout writes by clearing
-  `tabular.layout` after each App test, and new tests cover round-trip,
+  `ularis.layout` after each App test, and new tests cover round-trip,
   corrupt fallback, Compact restore, panel-hidden restore, and Large+open
   no-resize relaunch.
 

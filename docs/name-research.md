@@ -3,10 +3,11 @@
 - **Date checked:** 2026-12-20 (original candidates); **owner update
   2026-12-21** (see bottom section: owner selected **Ularis**, derived from
   Tabularis, and asked for more Ularis/Tabularis-based recommendations).
-- **Status:** Owner selected **Ularis** on 2026-12-21; formal trademark/domain
-  clearance and the actual rename have **not** been executed. The app, package
-  names, identifiers, data folder, and docs still use "Tabular" until the staged
-  rename in `docs/rename-plan.md` is approved/run.
+- **Status:** Owner selected **Ularis** on 2026-12-21 and the content rename
+  was executed in **v0.19.0** (see `docs/rename-plan.md` for the staged plan,
+  legacy compatibility migrations, and directory refactor record). Formal
+  trademark/domain/store clearance has **not** been performed; see the Ularis
+  availability caveats below before buying domains or publishing.
 - **Scope:** Preliminary public availability check before choosing a name for a
   public release. **This is not legal advice or trademark clearance.**
 
@@ -110,8 +111,11 @@ software product in public web searches.
 
 **Owner decision:** New name is **Ularis**, derived from "Tabularis". Owner
 asked for a few more names based on this and noted that a rename (including
-directory refactor) will follow. No rename was executed in this research step;
-see `docs/rename-plan.md` for the staged plan and compatibility decisions.
+directory refactor) would follow. The owner then chose **safe migration**
+(legacy data/config fallbacks) and **root-folder rename after content commits**;
+v0.19.0 executed the content rename (packages/crates/binaries/UI/PWA/data
+compatibility/CI/deploy/docs) and `docs/rename-plan.md` records the plan,
+compatibility implementation, and final directory/release step.
 
 ### Source name "Tabularis" — already taken
 

@@ -11,7 +11,7 @@
 
 ## Context
 
-Tabular's hard requirement is a compact, heatmap-first window: "window should
+Ularis's hard requirement is a compact, heatmap-first window: "window should
 only be the tab size (github tracker) and some headers/buttons." Milestone 1
 must add real task capture (quick-add, list, complete, edit, delete with undo)
 without burying the heatmap or turning the app into a dashboard. The agent

@@ -1,8 +1,12 @@
 # Rename plan: Tabular (working name) -> Ularis
 
 - **Date:** 2026-12-21
-- **Status:** Planned, **not executed**. The app, packages, crates, binaries,
-  identifiers, data folder, release folder, and docs still use "Tabular".
+- **Status:** **Content rename executed (v0.19.0, 2026-12-21)** with owner
+  choices **safe migration** and **root-folder rename after content commits**.
+  Code/packages/crates/binary/UI/PWA/data compatibility/CI/deploy/current docs
+  are renamed to Ularis; the final repository-folder rename, release rebuild,
+  screenshots, and runtime evidence are recorded in the final checklist below
+  and `docs/HANDOFF.md`. Original plan text is retained for audit/reference.
   Owner selected **Ularis** (derived from "Tabularis"); see
   `docs/name-research.md` for name evidence and additional Ularis-derived
   suggestions (Tularion, Ularisio, Ularion, Ularity).
@@ -14,13 +18,13 @@
 
 ## Decisions needed before executing
 
-| # | Decision | Options | Recommendation |
-| --- | --- | --- | --- |
-| 1 | Tauri identifier + local data folder | (a) Keep `com.tabular.desktop` (zero data-path change); (b) change to `com.ularis.desktop` (clean public ID) with no migration; (c) change to `com.ularis.desktop` **and copy legacy data on first launch** from `%APPDATA%\com.tabular.desktop` / `~/.local/share/com.tabular.desktop` if the new DB is absent (leave legacy folder untouched) | **(c)** if this is the public v1 identity: clean identifier plus a small one-time copy of `tabular.db`, `sync-settings.json`, and `phone-host-token.txt` from the sibling legacy app-data folder when present. **(a)** is also acceptable if you want zero migration code; note the public bundle ID would still say `tabular`. |
-| 2 | Server env vars + default DB filename | (a) Rename `TABULAR_BIND`/`TABULAR_DB_PATH`/`TABULAR_WEB_DIR`/`TABULAR_AUTH_TOKEN` -> `ULARIS_*`, default DB `tabular.db` -> `ularis.db`, clean break documented; (b) same rename but read legacy env vars / existing `tabular.db` as fallback with a warning | **(b)** if any server config/DB already exists; **(a)** is fine if this is pre-deployment and you accept updating docs/units. Either way update `deploy/` templates and `docs/hosting.md`. |
-| 3 | localStorage keys | `tabular.authToken`, `tabular.layout`, `tabular.tagBaseUrl` -> `ularis.*` | **Rename with one-time read/fallback migration** (read old key when new key absent, write new key). Tiny code, preserves saved token/layout/tag URL base. |
-| 4 | Repository root folder | `C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` | Do this **last**, after content commits: stop running app (currently PID 33560), rename from the parent Desktop folder, update the OpenCode session directory / reopen in the new path, rebuild `release/Ularis`, update Desktop shortcut. Can also be done manually by owner while workspace is closed. |
-| 5 | Historical docs/ADRs/reviews | Bulk replace every historical "Tabular" vs rename current-state docs and keep dated historical records as history with a rename note | **Rename all current-state docs/commands/links; keep historical dated review/ADR/roadmap log entries as historical record** (optionally add one top rename note in README/HANDOFF/CHANGELOG). Avoid rewriting git history. |
+| # | Decision | Resolved choice / implementation |
+| --- | --- | --- |
+| 1 | Tauri identifier + local data folder | **Safe migration (c):** identifier `com.ularis.desktop`; desktop `migrate_legacy_app_data` copies legacy `%APPDATA%\com.tabular.desktop` / `~/.local/share/com.tabular.desktop` `tabular.db`, `sync-settings.json`, and `phone-host-token.txt` once when new `ularis.db` is absent, never overwrites an existing new DB, leaves legacy folder untouched; desktop unit test added. |
+| 2 | Server env vars + default DB filename | **Rename + fallback (b):** `ULARIS_BIND`/`ULARIS_DB_PATH`/`ULARIS_WEB_DIR`/`ULARIS_AUTH_TOKEN` and `ularis.db` preferred; legacy `TABULAR_*` vars read when new vars unset (deprecation note), existing working-directory `tabular.db` used if `ularis.db` absent, explicit env path wins; unit test added; `npm run host:pwa` accepts legacy env vars and copies legacy desktop DB/token/settings once. Deploy/docs updated to new names. |
+| 3 | localStorage keys | **Rename + one-time fallback:** `ularis.authToken`, `ularis.layout`, `ularis.tagBaseUrl`; each reads/migrates the former `tabular.*` key when new absent (helpers/tests added). |
+| 4 | Repository root folder | **Rename last after content commits:** stop old release app, rename `C:\Users\znott\Desktop\Tabular` -> `C:\Users\znott\Desktop\Ularis` from parent, move session/reopen, rebuild `release/Ularis` + NSIS `Ularis_0.19.0_x64-setup.exe`, update Desktop shortcut (remove old `Tabular.lnk`, create `Ularis.lnk`), verify legacy data copy, record evidence in HANDOFF. |
+| 5 | Historical docs/ADRs/reviews | **Current-state docs/commands/links renamed to Ularis; historical docs/reviews/roadmap log wording also mechanically rebranded except `docs/name-research.md`/`docs/rename-plan.md` which preserve Tabular/Tabularis research facts; git history preserves original commits/messages. `CHANGELOG.md` notes "formerly developed under working name Tabular".** |
 
 ## Inventory (from planning grep, 2026-12-21)
 

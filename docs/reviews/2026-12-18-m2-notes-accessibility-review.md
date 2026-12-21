@@ -34,7 +34,7 @@
   - Test config: `@testing-library/user-event`, `axe-core`, async query timeout
     4 s, test timeout 20 s.
 - Docs: ADR 0003, ADR 0002 amendment, ARCHITECTURE, UX (contrast + CVD tables),
-  development guide, roadmap, README, handoff, verify-tabular skill.
+  development guide, roadmap, README, handoff, verify-ularis skill.
 
 ## 2. Findings and resolutions
 
@@ -165,7 +165,7 @@
   3 server. `npm run check` and `--no-bundle` Tauri build are the recorded gate.
 - Docs updated: README (with fresh desktop/phone screenshots), ARCHITECTURE,
   UX (keyboard model, contrast, CVD), development guide, roadmap, ADR 0003,
-  ADR 0002 amendment, skills registry + `verify-tabular` skill, handoff, this
+  ADR 0002 amendment, skills registry + `verify-ularis` skill, handoff, this
   review.
 - CI workflow still not observed remotely; Linux build/runtime still unverified.
 

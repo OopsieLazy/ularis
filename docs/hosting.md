@@ -1,9 +1,9 @@
-# Hosting Tabular for phone and web
+# Hosting Ularis for phone and web
 
-This guide is for running the small self-hosted Tabular server so a phone (or
+This guide is for running the small self-hosted Ularis server so a phone (or
 desktop browser) can use the same shared UI as an installable web app. It is
 written for a single owner on a home PC, LAN, or private VPN — **not** for
-exposing Tabular to the public internet.
+exposing Ularis to the public internet.
 
 For architecture and security rationale see
 [`decisions/0005-m3-server-api-auth-pwa.md`](decisions/0005-m3-server-api-auth-pwa.md).
@@ -11,9 +11,9 @@ For local development commands see [`development.md`](development.md).
 
 ## 1. What you need
 
-- A Windows or Linux PC that stays on (or wakes) when you want to use Tabular
+- A Windows or Linux PC that stays on (or wakes) when you want to use Ularis
   from your phone.
-- Rust toolchain to build (or a built `tabular-server` binary).
+- Rust toolchain to build (or a built `ularis-server` binary).
 - Node.js + npm to build the shared UI once (`npm run build:ui`) so the server
   has web assets to serve.
 - A phone on the same LAN/Wi-Fi, or connected via a VPN such as Tailscale.
@@ -31,23 +31,33 @@ From the repository root:
 ```bash
 npm install
 npm run build:ui                       # writes apps/ui/dist (HTML, JS, CSS, manifest, sw.js, icons)
-cargo build --release -p tabular-server
-# Linux:   target/release/tabular-server
-# Windows: target\release\tabular-server.exe
+cargo build --release -p ularis-server
+# Linux:   target/release/ularis-server
+# Windows: target\release\ularis-server.exe
 ```
 
 Keep the `apps/ui/dist` folder next to the binary (or point
-`TABULAR_WEB_DIR` at it). Do **not** edit `apps/ui/dist` by hand; rebuild it.
+`ULARIS_WEB_DIR` at it). Do **not** edit `apps/ui/dist` by hand; rebuild it.
 
 ## 3. Configure (environment variables)
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `TABULAR_BIND` | `127.0.0.1:4173` | Listen address. Loopback is local-only. For LAN/phone exposure choose a specific address or `0.0.0.0:4173` / `:4173`, **with a token** (required — the server refuses to start on a non-loopback address without `TABULAR_AUTH_TOKEN`). |
-| `TABULAR_DB_PATH` | `tabular.db` (working directory) | SQLite file to open/create and migrate at startup. Point this at a persistent data folder, not the repo. |
-| `TABULAR_WEB_DIR` | `apps/ui/dist` (working directory) | Folder with the built UI/PWA assets. |
-| `TABULAR_AUTH_TOKEN` | unset | Shared access token. Required for non-loopback binds; strongly recommended for any phone/network use. After trimming, must be **at least 16 characters**; use a long random token (32+ random bytes hex/base64). |
-| `RUST_LOG` | `info` | Optional tracing filter, e.g. `tabular_server=debug`. |
+| `ULARIS_BIND` | `127.0.0.1:4173` | Listen address. Loopback is local-only. For LAN/phone exposure choose a specific address or `0.0.0.0:4173` / `:4173`, **with a token** (required — the server refuses to start on a non-loopback address without `ULARIS_AUTH_TOKEN`). |
+| `ULARIS_DB_PATH` | `ularis.db` (working directory) | SQLite file to open/create and migrate at startup. Point this at a persistent data folder, not the repo. |
+| `ULARIS_WEB_DIR` | `apps/ui/dist` (working directory) | Folder with the built UI/PWA assets. |
+| `ULARIS_AUTH_TOKEN` | unset | Shared access token. Required for non-loopback binds; strongly recommended for any phone/network use. After trimming, must be **at least 16 characters**; use a long random token (32+ random bytes hex/base64). |
+| `RUST_LOG` | `info` | Optional tracing filter, e.g. `ularis_server=debug`. |
+
+**Upgrading from the former working name (v0.19.0):** new `ULARIS_*` variable
+names take precedence; if unset, the server still accepts legacy `TABULAR_BIND`,
+`TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, and `TABULAR_AUTH_TOKEN` (logging a
+deprecation note). With no explicit DB env path, an existing working-directory
+`tabular.db` is kept when `ularis.db` does not exist; an explicit env path
+always wins. Update systemd/Task Scheduler unit files to `ULARIS_*` and rename
+`tabular.db` to `ularis.db` when convenient. Desktop app data is copied once
+from `com.tabular.desktop` to `com.ularis.desktop` when the new `ularis.db` is
+absent (legacy folder left untouched).
 
 Generate a token:
 
@@ -75,51 +85,51 @@ The web app sends it as `Authorization: Bearer <token>` on same-origin requests.
 Example layout:
 
 ```text
-/opt/tabular/tabular-server          # release binary
-/opt/tabular/dist/                   # apps/ui/dist copied here
-/var/lib/tabular/tabular.db          # server database
-/etc/tabular/tabular.env             # secrets + env vars, chmod 600, owned by root:tabular
+/opt/ularis/ularis-server          # release binary
+/opt/ularis/dist/                   # apps/ui/dist copied here
+/var/lib/ularis/ularis.db          # server database
+/etc/ularis/ularis.env             # secrets + env vars, chmod 600, owned by root:ularis
 ```
 
-`/etc/tabular/tabular.env` (example — replace the token; bind loopback when a
+`/etc/ularis/ularis.env` (example — replace the token; bind loopback when a
 reverse proxy terminates HTTPS on the same machine, as recommended):
 
 ```ini
-TABULAR_BIND=127.0.0.1:4173
-TABULAR_DB_PATH=/var/lib/tabular/tabular.db
-TABULAR_WEB_DIR=/opt/tabular/dist
-TABULAR_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
+ULARIS_BIND=127.0.0.1:4173
+ULARIS_DB_PATH=/var/lib/ularis/ularis.db
+ULARIS_WEB_DIR=/opt/ularis/dist
+ULARIS_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
 RUST_LOG=info
 ```
 
 If you want the phone to connect directly over the LAN/Tailscale without a
-reverse proxy, set `TABULAR_BIND=0.0.0.0:4173` (or the specific interface IP).
+reverse proxy, set `ULARIS_BIND=0.0.0.0:4173` (or the specific interface IP).
 Without a token the server will refuse to start; keep the token set. Remember
 plain LAN HTTP works online but does not install/offline-cache as a PWA — use
 §5 for a proper HTTPS origin.
 
-`/etc/systemd/system/tabular.service`:
+`/etc/systemd/system/ularis.service`:
 
 ```ini
 [Unit]
-Description=Tabular self-hosted server
+Description=Ularis self-hosted server
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=tabular
-Group=tabular
-WorkingDirectory=/opt/tabular
-EnvironmentFile=/etc/tabular/tabular.env
-ExecStart=/opt/tabular/tabular-server
+User=ularis
+Group=ularis
+WorkingDirectory=/opt/ularis
+EnvironmentFile=/etc/ularis/ularis.env
+ExecStart=/opt/ularis/ularis-server
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/tabular
+ReadWritePaths=/var/lib/ularis
 
 [Install]
 WantedBy=multi-user.target
@@ -128,19 +138,19 @@ WantedBy=multi-user.target
 Enable and start:
 
 ```bash
-sudo useradd --system --home /var/lib/tabular --shell /usr/sbin/nologin tabular
-sudo mkdir -p /var/lib/tabular /opt/tabular /etc/tabular
+sudo useradd --system --home /var/lib/ularis --shell /usr/sbin/nologin ularis
+sudo mkdir -p /var/lib/ularis /opt/ularis /etc/ularis
 # copy binary + dist as above; set ownership/permissions
-sudo chown tabular:tabular /var/lib/tabular
-sudo chown root:root /etc/tabular/tabular.env && sudo chmod 600 /etc/tabular/tabular.env
+sudo chown ularis:ularis /var/lib/ularis
+sudo chown root:root /etc/ularis/ularis.env && sudo chmod 600 /etc/ularis/ularis.env
 sudo systemctl daemon-reload
-sudo systemctl enable --now tabular
-sudo systemctl status tabular
+sudo systemctl enable --now ularis
+sudo systemctl status ularis
 curl -s http://127.0.0.1:4173/api/v1/health
-# {"status":"ok","service":"tabular-server","version":"0.18.0","authRequired":true}
+# {"status":"ok","service":"ularis-server","version":"0.19.0","authRequired":true}
 ```
 
-Check logs with `journalctl -u tabular -f`. Request logs are not emitted by
+Check logs with `journalctl -u ularis -f`. Request logs are not emitted by
 default; tokens are never logged.
 
 ## 5. Reach it from your phone safely
@@ -150,18 +160,18 @@ Pick one of these. All keep the server off the public internet.
 ### Quick desktop-hosted option: desktop Settings → Phone access or `npm run host:pwa`
 
 - The packaged Windows desktop app has **Settings → Phone access** in its
-  header (v0.16 dropdown). Choosing it starts an embedded token-protected Tabular PWA/API server
+  header (v0.16 dropdown). Choosing it starts an embedded token-protected Ularis PWA/API server
   on the first free port in 4173–4182, bound to all interfaces, using the same
   local DB and a persistent 64-hex token at
-  `%APPDATA%\com.tabular.desktop\phone-host-token.txt`. The dialog shows the
+  `%APPDATA%\com.ularis.desktop\phone-host-token.txt`. The dialog shows the
   detected Tailscale address first (e.g. `http://100.x.x.x:4173/`), LAN address,
   and localhost, plus token/Copy/Stop controls. Keep the `web/` folder beside
-  `Tabular.exe`, keep the app open, and open the Tailscale URL on your phone
+  `Ularis.exe`, keep the app open, and open the Tailscale URL on your phone
   (same tailnet) — enter the token once. Closing the app or Stop phone access
   stops the server.
 - From a source checkout on Windows or Linux, `npm run host:pwa` builds the UI
-  and release `tabular-server`, uses the same per-user DB/token paths (or
-  `TABULAR_DB_PATH`/`TABULAR_AUTH_TOKEN`), binds `0.0.0.0:4173`, prints
+  and release `ularis-server`, uses the same per-user DB/token paths (or
+  `ULARIS_DB_PATH`/`ULARIS_AUTH_TOKEN`), binds `0.0.0.0:4173`, prints
   Tailscale/LAN/localhost URLs + token, and hosts until Ctrl+C (`--no-build`
   skips rebuilding).
 - The built-in host is plain HTTP protected by the token; Tailscale encrypts
@@ -174,16 +184,16 @@ Pick one of these. All keep the server off the public internet.
 ### Connect desktop app to a server (M4 Sync, ADR 0014)
 
 - In the packaged desktop app open header **Settings → Sync**. Enter the
-  **Server URL** (for example `https://tabular.your-domain`, Tailscale/LAN
-  `http://100.x.x.x:4173/`, or path-hosted `https://apps.your-domain/tabular` —
+  **Server URL** (for example `https://ularis.your-domain`, Tailscale/LAN
+  `http://100.x.x.x:4173/`, or path-hosted `https://apps.your-domain/ularis` —
   the app appends `/api/v1/sync`), the server **Access token** (same
-  `TABULAR_AUTH_TOKEN` as the server, or the Phone host token when syncing with
+  `ULARIS_AUTH_TOKEN` as the server, or the Phone host token when syncing with
   the built-in host), and an optional device name; click **Sync now** (saves
   settings first) or **Save**. Status shows Synced/Pending/Offline/Error and
   never blocks local logging.
 - Settings and token stay only on that desktop in
-  `%APPDATA%\com.tabular.desktop\sync-settings.json` (Linux
-  `~/.local/share/com.tabular.desktop/`; Unix mode 600). They are never sent to
+  `%APPDATA%\com.ularis.desktop\sync-settings.json` (Linux
+  `~/.local/share/com.ularis.desktop/`; Unix mode 600). They are never sent to
   the browser/PWA or bundled/logged. To rotate a reused token, change/restart
   the server token and re-save sync settings on each desktop; per-device tokens
   are not implemented yet.
@@ -196,13 +206,13 @@ Pick one of these. All keep the server off the public internet.
   phone PWA remains online-only (no offline phone write queue), so phone edits
   made online show up on desktop at the next sync.
 - Sync does not replace backups (§7): still back up the server DB and desktop
-  `tabular.db`; `sync-settings.json` is credentials/config, not backup data.
+  `ularis.db`; `sync-settings.json` is credentials/config, not backup data.
 
 ### Physical day tags with QR/NFC (M4.5, ADR 0015)
 
 - **Provision tags on desktop:** **Settings → Day tags** → add 7 weekly or 31 monthly
   tag labels → assign each to a day (or leave unassigned) → enter the **Tag URL
-  base** (for example `https://apps.your-domain/tabular/`, or a Tailscale HTTPS
+  base** (for example `https://apps.your-domain/ularis/`, or a Tailscale HTTPS
   base) → **Download QR labels**. The printable HTML sheet is self-contained
   with locally rendered SVG QR codes, label/date/ID, and the same URLs for NFC
   writers. Tag payloads are opaque `{base}/?tag={uuid}` pointers only — no
@@ -211,7 +221,7 @@ Pick one of these. All keep the server off the public internet.
   cards as an NFC NDEF URI (for example with the NFC Tools app). Reassign a
   tag to another day in the app; you never rewrite its QR/NFC payload.
 - **Phone:** use the phone camera on the QR label or tap the NFC card; the URL
-  opens the hosted Tabular PWA (after the normal access-token gate, saved once
+  opens the hosted Ularis PWA (after the normal access-token gate, saved once
   per browser). HTTPS/Tailscale is recommended/required for reliable PWA/NFC.
   Scanning opens the linked day; past-day open tasks can be completed and the
   heatmap/routines update.
@@ -230,36 +240,36 @@ Pick one of these. All keep the server off the public internet.
 
 ### Unique HTTPS URL when the Linux server runs multiple apps
 
-Give Tabular its own URL so it never collides with other apps on the same
+Give Ularis its own URL so it never collides with other apps on the same
 machine. Two patterns work with the same build; copy-ready templates live in
 [`deploy/Caddyfile.example`](../deploy/Caddyfile.example) and
-[`deploy/nginx-tabular.conf.example`](../deploy/nginx-tabular.conf.example).
+[`deploy/nginx-ularis.conf.example`](../deploy/nginx-ularis.conf.example).
 
-1. **Unique hostname (recommended): `https://tabular.your-domain` or a private
+1. **Unique hostname (recommended): `https://ularis.your-domain` or a private
    `.home.arpa` / Tailscale name.** Terminate HTTPS in Caddy/nginx and proxy to
-   Tabular bound to `127.0.0.1:4173` with `TABULAR_AUTH_TOKEN` set. No path
+   Ularis bound to `127.0.0.1:4173` with `ULARIS_AUTH_TOKEN` set. No path
    configuration is needed; phones install the PWA from that hostname.
-   - Caddy: `tabular.example.com { tls you@example.com; reverse_proxy 127.0.0.1:4173 }`
-   - nginx: `server_name tabular.example.com; location / { proxy_pass http://127.0.0.1:4173; proxy_set_header Host $http_host; ... }`
-2. **Unique path on a shared hostname: `https://apps.your-domain/tabular/`.**
-   Proxy the prefix and strip it before forwarding to the Tabular upstream
-   root, e.g. Caddy `handle_path /tabular/* { reverse_proxy 127.0.0.1:4173 }`
-   or nginx `location /tabular/ { proxy_pass http://127.0.0.1:4173/; ... }`
-   (trailing slash on `proxy_pass` strips `/tabular`).
+   - Caddy: `ularis.example.com { tls you@example.com; reverse_proxy 127.0.0.1:4173 }`
+   - nginx: `server_name ularis.example.com; location / { proxy_pass http://127.0.0.1:4173; proxy_set_header Host $http_host; ... }`
+2. **Unique path on a shared hostname: `https://apps.your-domain/ularis/`.**
+   Proxy the prefix and strip it before forwarding to the Ularis upstream
+   root, e.g. Caddy `handle_path /ularis/* { reverse_proxy 127.0.0.1:4173 }`
+   or nginx `location /ularis/ { proxy_pass http://127.0.0.1:4173/; ... }`
+   (trailing slash on `proxy_pass` strips `/ularis`).
    - The production UI uses relative assets, a scope-relative PWA service
      worker/manifest, and API calls relative to the document base
-     (`/tabular/api/v1/...`), so the same build works at `/`, at `/tabular/`,
+     (`/ularis/api/v1/...`), so the same build works at `/`, at `/ularis/`,
      and inside the desktop app. Verified with a real prefix-stripping proxy at
-     `http://127.0.0.1:4180/tabular/` (assets, manifest, token gate, API,
+     `http://127.0.0.1:4180/ularis/` (assets, manifest, token gate, API,
      service-worker scope, offline cached shell).
-   - Always include the **trailing slash** when opening `/tabular/`; other apps
+   - Always include the **trailing slash** when opening `/ularis/`; other apps
      cannot share that exact prefix.
    - Keep `Host` preserved (Caddy default; nginx `$http_host`) and do not add
-     CORS headers — Tabular's same-origin guard relies on it.
-3. Keep the token set whenever a proxy exposes Tabular; do not port-forward to
+     CORS headers — Ularis's same-origin guard relies on it.
+3. Keep the token set whenever a proxy exposes Ularis; do not port-forward to
    the public internet. Trust the proxy's certificate (or public CA) on the
    phone so PWA install/offline works. The example templates include
-   `Strict-Transport-Security`; Tabular itself sends strict CSP (`object-src
+   `Strict-Transport-Security`; Ularis itself sends strict CSP (`object-src
    'none'`), COOP/CORP `same-origin`, frame-deny, no-referrer, Permissions-
    Policy and `Cache-Control: no-store` on API responses. Desktop sync rejects
    HTTP redirects so the Bearer token only goes to the configured URL. Token and
@@ -267,14 +277,14 @@ machine. Two patterns work with the same build; copy-ready templates live in
 
 ### Option A (recommended): private HTTPS reverse proxy on the LAN
 
-On the same PC/VM/LXC that runs Tabular, put a reverse proxy such as Caddy in
+On the same PC/VM/LXC that runs Ularis, put a reverse proxy such as Caddy in
 front of `127.0.0.1:4173` and give the phone an HTTPS URL.
 
 - **Caddy** (e.g. internal TLS or a LAN DNS name; example with a local CA /
   internal issuer, adjust to your setup):
 
   ```caddyfile
-  https://tabular.home.arpa {
+  https://ularis.home.arpa {
       tls internal
       reverse_proxy 127.0.0.1:4173
   }
@@ -292,7 +302,7 @@ front of `127.0.0.1:4173` and give the phone an HTTPS URL.
   ```nginx
   server {
       listen 443 ssl;
-      server_name tabular.home.arpa;
+      server_name ularis.home.arpa;
       # ssl_certificate / ssl_certificate_key ...
       location / {
           proxy_pass http://127.0.0.1:4173;
@@ -307,8 +317,8 @@ front of `127.0.0.1:4173` and give the phone an HTTPS URL.
   `Origin`, API mutations are rejected with 403 `forbidden` by design. No CORS
   headers should be added.
 
-If you keep Tabular bound to `127.0.0.1`, **still set
-`TABULAR_AUTH_TOKEN`** because the proxy exposes the app to the phone/LAN.
+If you keep Ularis bound to `127.0.0.1`, **still set
+`ULARIS_AUTH_TOKEN`** because the proxy exposes the app to the phone/LAN.
 
 ### Option B: Tailscale / WireGuard / private VPN
 
@@ -316,13 +326,13 @@ A private VPN like Tailscale lets only your devices reach the server and can
 provide HTTPS on a `*.ts.net` name (`tailscale serve` / MagicDNS). Two common
 patterns:
 
-1. Tabular bound to `127.0.0.1:4173`, `tailscale serve` proxying HTTPS to the
+1. Ularis bound to `127.0.0.1:4173`, `tailscale serve` proxying HTTPS to the
    local port (preserves the external `Host`), and your phone signed into the
    tailnet. Keep a token set.
-2. Tabular bound to the tailnet interface address with a token; HTTP works
+2. Ularis bound to the tailnet interface address with a token; HTTP works
    online but PWA install/offline still needs HTTPS, so prefer pattern 1.
 
-Do not port-forward Tabular to the public internet.
+Do not port-forward Ularis to the public internet.
 
 ### Option C: plain HTTP on the LAN (online only)
 
@@ -338,11 +348,11 @@ Do not use this for daily phone use; use A or B.
 ### First phone visit / install
 
 1. Open your HTTPS (or VPN HTTPS) URL on the phone.
-2. If the server requires a token, enter it on the Tabular unlock screen. The
+2. If the server requires a token, enter it on the Ularis unlock screen. The
    token is stored in this browser only (this is separate per browser/profile;
    clearing site data or rotating the token asks again). This browser/profile
    also remembers the Large/Compact heatmap size + Today panel layout in
-   localStorage `tabular.layout` (per device, not synced; clearing site data
+   localStorage `ularis.layout` (per device, not synced; clearing site data
    resets to Large + panel open). The custom rounded desktop window frame is
    Tauri-only and does not appear in the browser/PWA.
 3. **Install:** in Safari use Share → **Add to Home Screen**; in Chrome/Android
@@ -358,27 +368,27 @@ Do not use this for daily phone use; use A or B.
 
 ## 6. Run on Windows (Task Scheduler)
 
-Simplest reliable approach: create a small wrapper `start-tabular.cmd` (outside
-the repo, e.g. `C:\Tabular\start-tabular.cmd`) that sets env vars and starts the
+Simplest reliable approach: create a small wrapper `start-ularis.cmd` (outside
+the repo, e.g. `C:\Ularis\start-ularis.cmd`) that sets env vars and starts the
 exe; point Task Scheduler at the wrapper:
 
 ```bat
 @echo off
-set TABULAR_BIND=127.0.0.1:4173
-set TABULAR_DB_PATH=C:\TabularData\tabular.db
-set TABULAR_WEB_DIR=C:\Tabular\dist
-set TABULAR_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
+set ULARIS_BIND=127.0.0.1:4173
+set ULARIS_DB_PATH=C:\UlarisData\ularis.db
+set ULARIS_WEB_DIR=C:\Ularis\dist
+set ULARIS_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
 set RUST_LOG=info
-"C:\Tabular\tabular-server.exe"
+"C:\Ularis\ularis-server.exe"
 ```
 
 - Restrict file permissions on the wrapper/secret folder to your user.
 - For LAN/phone use, put HTTPS in front (Caddy for Windows or a VPN) and keep
-  Tabular bound to loopback; if you bind a LAN address directly, the token is
+  Ularis bound to loopback; if you bind a LAN address directly, the token is
   required and plain HTTP is online-only (§5 C).
 - Task Scheduler: Create Task → **Run whether user is logged on or not** →
-  trigger **At startup** → action starts `C:\Tabular\start-tabular.cmd` with
-  **Start in** `C:\Tabular` → Settings: restart on failure / do not stop after
+  trigger **At startup** → action starts `C:\Ularis\start-ularis.cmd` with
+  **Start in** `C:\Ularis` → Settings: restart on failure / do not stop after
   3 days. Avoid running two instances against the same DB file.
 - Allow the chosen port through Windows Firewall only for the private network
   profile if the phone connects directly; with a reverse proxy on the same PC
@@ -386,27 +396,27 @@ set RUST_LOG=info
 
 ## 7. Backups and restore
 
-The server keeps everything in one SQLite file (`TABULAR_DB_PATH`), same schema
+The server keeps everything in one SQLite file (`ULARIS_DB_PATH`), same schema
 as the desktop build.
 
 1. Stop the server (desktop and server keep separate databases even with sync,
    which merges copies rather than acting as backup — back up each independently
    if you use both).
-2. Copy `tabular.db` to a safe/versioned location (a timestamped folder outside
+2. Copy `ularis.db` to a safe/versioned location (a timestamped folder outside
    the app folder is fine). If you ever enable WAL/SQLite sidecar files
-   (`tabular.db-wal`, `tabular.db-shm`), copy them together or checkpoint first;
+   (`ularis.db-wal`, `ularis.db-shm`), copy them together or checkpoint first;
    the current server uses default journal mode so a stopped copy of
-   `tabular.db` is sufficient.
+   `ularis.db` is sufficient.
 3. Restart.
 
 Sync (M4) converges clients but is **not** a backup — keep periodic DB backups
-of both server `tabular.db` and desktop `%APPDATA%\com.tabular.desktop\tabular.db`
-(or `~/.local/share/com.tabular.desktop/tabular.db`); `sync-settings.json` holds
+of both server `ularis.db` and desktop `%APPDATA%\com.ularis.desktop\ularis.db`
+(or `~/.local/share/com.ularis.desktop/ularis.db`); `sync-settings.json` holds
 local credentials/config and need not be backed up. Physical day-tag mappings
 are in the DB `day_tags` table (schema v4) and sync; printed QR labels/NFC tags
 only hold opaque IDs and can be re-provisioned/reassigned if labels are lost.
 
-Restore: stop the server, put the backup `tabular.db` at `TABULAR_DB_PATH`
+Restore: stop the server, put the backup `ularis.db` at `ULARIS_DB_PATH`
 (remove any stale `-wal`/`-shm` files), start the server. Migrations run
 automatically on startup. If the DB has a newer schema version than the binary,
 core refuses to open it rather than risk corruption — restore a matching
@@ -417,9 +427,9 @@ commit `*.db*` to git.
 
 ## 8. Upgrade checklist
 
-1. Back up `tabular.db` (§7).
-2. Stop the service (`sudo systemctl stop tabular` / stop the scheduled task).
-3. Rebuild or replace `tabular-server` and copy the fresh `apps/ui/dist`.
+1. Back up `ularis.db` (§7).
+2. Stop the service (`sudo systemctl stop ularis` / stop the scheduled task).
+3. Rebuild or replace `ularis-server` and copy the fresh `apps/ui/dist`.
 4. Start the service; check `/api/v1/health` and open the app on phone/desktop
    browser. Migrations (e.g. 0002 routines) upgrade existing DBs in place on
    first open.
@@ -433,9 +443,9 @@ commit `*.db*` to git.
 
 | Symptom | Likely cause / fix |
 | --- | --- |
-| Server exits immediately with `configuration error: refusing to listen on non-loopback address ... without TABULAR_AUTH_TOKEN` | You bound a LAN address without a token. Set a ≥16-char `TABULAR_AUTH_TOKEN` or switch to `127.0.0.1`. |
-| Server exits with `TABULAR_AUTH_TOKEN must be at least 16 characters long` | Token too short after trimming whitespace. Use a long random token. |
-| Browser shows blank/404 at `/` | `TABULAR_WEB_DIR` doesn't point at `apps/ui/dist`; run `npm run build:ui` and fix the path. |
+| Server exits immediately with `configuration error: refusing to listen on non-loopback address ... without ULARIS_AUTH_TOKEN` | You bound a LAN address without a token. Set a ≥16-char `ULARIS_AUTH_TOKEN` or switch to `127.0.0.1`. |
+| Server exits with `ULARIS_AUTH_TOKEN must be at least 16 characters long` | Token too short after trimming whitespace. Use a long random token. |
+| Browser shows blank/404 at `/` | `ULARIS_WEB_DIR` doesn't point at `apps/ui/dist`; run `npm run build:ui` and fix the path. |
 | API returns HTML instead of JSON | You hit an old binary or wrong URL; `/api/*` should always be JSON. Check version in `/api/v1/health`. |
 | Phone shows "This server is protected" repeatedly | Wrong token, or token rotated on server. Reload the page and enter the current token; a stale saved token is cleared automatically after 401. |
 | 403 `forbidden` with "Cross-origin requests are not allowed" after adding a reverse proxy | Proxy rewrites `Host` so it no longer matches the browser's `Origin`. Pass the original `Host` (nginx `$http_host`, Caddy default). Do not add CORS headers. |

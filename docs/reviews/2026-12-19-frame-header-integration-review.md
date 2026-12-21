@@ -47,7 +47,7 @@
   needed). Test count unchanged at 109 across 11 files.
 - **Docs/assets:** ADR 0008 amended (final design + history), ADR 0007 window
   sizes refreshed, roadmap v0.8 follow-up approval, README/ARCHITECTURE/UX/
-  development/handoff/verify-tabular updated (no title rail/notches, integrated
+  development/handoff/verify-ularis updated (no title rail/notches, integrated
   controls, new sizes/build hashes), refreshed `today-panel.png` (1164×444) and
   `compact-heatmap.png` (844×328) composited over neutral gradient with rounded
   22 px clip (no notch circles); this review and initial M3.6 review retained
@@ -126,7 +126,7 @@
 ### Docs/roadmap
 - ADR 0008 rewritten with amendment history/final decision/verification; ADR
   0007 sizes aligned; roadmap v0.8 notes owner follow-up and final geometry;
-  README/ARCHITECTURE/UX/development/hand-off/verify-tabular updated; initial
+  README/ARCHITECTURE/UX/development/hand-off/verify-ularis updated; initial
   review retained as history and this follow-up review added; M4 sync next
   (ADR 0009).
 

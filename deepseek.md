@@ -1,10 +1,10 @@
-# deepseek.md — Operating Rules for Tabular
+# deepseek.md — Operating Rules for Ularis
 
 > **Status:** Active. Owner-approved on 2026-12-18 (initial bootstrap).
 > **Read this file at the start of every prompt/turn and every new session, before touching code or docs.**
 > If anything in a request conflicts with this file, this file wins until the owner explicitly amends it.
 
-Tabular is a local-first, minimalist daily-task tracker that borrows GitHub's contribution heatmap:
+Ularis is a local-first, minimalist daily-task tracker that borrows GitHub's contribution heatmap:
 each completed task fills a little square with more green, and consistency is the game. It should be
 small, start fast, feel calm, and help people with ADHD keep momentum.
 
@@ -141,7 +141,7 @@ If a change threatens a budget, raise it with measurements before merging.
 ### Agent skills (owner-approved 2026-12-18)
 
 The agent **may create, update, or remove repo-scoped skills whenever one would genuinely improve
-the workflow or help build Tabular**, without asking for separate permission each time. Use them to
+the workflow or help build Ularis**, without asking for separate permission each time. Use them to
 capture repeatable procedures (verification routines, release steps, sync debugging, UI checklists)
 so knowledge is reusable instead of re-derived every session.
 

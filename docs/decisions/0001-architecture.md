@@ -14,7 +14,7 @@
 
 ## Context
 
-Tabular is a compact daily-task tracker built around a GitHub-style
+Ularis is a compact daily-task tracker built around a GitHub-style
 contribution heatmap. The owner's requirements:
 
 - small, fast to start, minimal UI whose window is essentially the heatmap plus
@@ -40,10 +40,10 @@ Use a **single repository with three runtimes sharing one UI and one core**:
    It produces a small native binary, starts quickly, works offline, and can
    later target mobile if the PWA is not enough. Its only permissions are core
    window permissions.
-3. **Core:** a shared Rust crate (`tabular-core`) owning domain types, fixed
+3. **Core:** a shared Rust crate (`ularis-core`) owning domain types, fixed
    heat scoring, validation, and SQLite storage (bundled SQLite, numbered
    migrations, `PRAGMA user_version`). Both shells depend on it.
-4. **Server:** **Axum** (`tabular-server`) hosting the built UI and `/api/v1/*`
+4. **Server:** **Axum** (`ularis-server`) hosting the built UI and `/api/v1/*`
    for phone/web use, with SQLite in the same schema. Loopback-only in M0;
    authentication is mandatory before non-loopback exposure in M3.
 5. **Phone (v1):** an installable, offline-capable **PWA** served by the
@@ -100,7 +100,7 @@ Key technical choices inside that structure:
   WebView2 (present on supported Windows versions).
 - Mobile v1 is a PWA, not an App Store/Play Store app; home-screen install and
   background behaviour are more limited than native.
-- Shared `tabular-core` is compiled into both binaries; strict versioning is
+- Shared `ularis-core` is compiled into both binaries; strict versioning is
   needed once schema migrations ship (newer schema is refused, not downgraded).
 - No server auth exists yet by design; exposing it requires Milestone 3 work.
 

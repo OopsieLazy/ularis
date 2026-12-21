@@ -1,6 +1,6 @@
 # Development guide
 
-A beginner-friendly handbook for running, changing, and verifying Tabular.
+A beginner-friendly handbook for running, changing, and verifying Ularis.
 Everything here is runnable from the repository root.
 
 ## 1. Toolchain
@@ -27,8 +27,8 @@ Platform prerequisites:
 ## 2. First-time setup
 
 ```bash
-git clone <repo-url> tabular
-cd tabular
+git clone <repo-url> ularis
+cd ularis
 npm install          # installs UI + Tauri CLI and links workspaces
 ```
 
@@ -44,7 +44,7 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run build:ui` | Type-checks (`tsc -b`) and builds `apps/ui/dist` |
 | `npm run preview:ui` | Serves the built UI with Vite preview |
 | `npm run build:desktop` | Full Tauri build including installers |
-| `npm run package:windows` | Release portable folder `release/Tabular/` (+ `SHA256SUMS.txt`, Desktop shortcut) |
+| `npm run package:windows` | Release portable folder `release/Ularis/` (+ `SHA256SUMS.txt`, Desktop shortcut) |
 | `npm run package:windows:installer` | NSIS installer under `target/release/bundle/nsis/` |
 | `npm run package:linux` | Linux `.deb`/AppImage bundles (Linux host/CI) |
 | `npm run version:check` | Verify single-source version across manifests/Cargo/Tauri/lockfile/CHANGELOG |
@@ -58,8 +58,8 @@ npm install          # installs UI + Tauri CLI and links workspaces
 ### Fast desktop build without installers (verified in M0–M2)
 
 ```bash
-npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
-# Binary: target/debug/tabular-desktop.exe (Windows) / target/debug/tabular-desktop (Linux)
+npm run tauri --workspace @ularis/desktop -- build --debug --no-bundle
+# Binary: target/debug/ularis-desktop.exe (Windows) / target/debug/ularis-desktop (Linux)
 ```
 
 This runs the UI production build, embeds `apps/ui/dist`, compiles the Tauri
@@ -76,7 +76,7 @@ npm run server
 ```bash
 # Another terminal
 curl http://127.0.0.1:4173/api/v1/health
-# {"status":"ok","service":"tabular-server","version":"0.18.0","authRequired":false}
+# {"status":"ok","service":"ularis-server","version":"0.19.0","authRequired":false}
 curl -I http://127.0.0.1:4173/            # 200 HTML + CSP/nosniff/referrer/frame headers
 curl -I http://127.0.0.1:4173/manifest.webmanifest
 curl -I http://127.0.0.1:4173/sw.js
@@ -86,7 +86,7 @@ curl 'http://127.0.0.1:4173/api/v1/days?year=2026'
 # []
 ```
 
-To smoke auth locally, set `TABULAR_AUTH_TOKEN` (≥16 chars) in the server
+To smoke auth locally, set `ULARIS_AUTH_TOKEN` (≥16 chars) in the server
 environment before starting; `health` then reports `"authRequired":true`, an
 unauthenticated `GET /api/v1/tasks?date=2026-12-18` returns 401 JSON
 `{"code":"unauthorized",...}`, and the same request with header
@@ -103,14 +103,23 @@ Server environment variables:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `TABULAR_BIND` | `127.0.0.1:4173` | Listen address. Loopback can run without a token; **non-loopback refuses to start without `TABULAR_AUTH_TOKEN`**. |
-| `TABULAR_DB_PATH` | `tabular.db` (in current working directory) | SQLite file to open/create and migrate at startup. |
-| `TABULAR_WEB_DIR` | `apps/ui/dist` (relative to current working directory) | Built UI/PWA folder to serve. |
-| `TABULAR_AUTH_TOKEN` | unset | Shared bearer token (trimmed ≥16 chars required when set; required for non-loopback bind). Rotate by changing and restarting; browsers re-prompt. |
-| `RUST_LOG` | `info` | Tracing filter, e.g. `tabular_server=debug`. |
+| `ULARIS_BIND` | `127.0.0.1:4173` | Listen address. Loopback can run without a token; **non-loopback refuses to start without `ULARIS_AUTH_TOKEN`**. |
+| `ULARIS_DB_PATH` | `ularis.db` (in current working directory) | SQLite file to open/create and migrate at startup. |
+| `ULARIS_WEB_DIR` | `apps/ui/dist` (relative to current working directory) | Built UI/PWA folder to serve. |
+| `ULARIS_AUTH_TOKEN` | unset | Shared bearer token (trimmed ≥16 chars required when set; required for non-loopback bind). Rotate by changing and restarting; browsers re-prompt. |
+| `RUST_LOG` | `info` | Tracing filter, e.g. `ularis_server=debug`. |
+
+**Legacy working-name compatibility (v0.19.0):** when a new `ULARIS_*` variable
+is unset/blank the server still reads the former `TABULAR_BIND`,
+`TABULAR_DB_PATH`, `TABULAR_WEB_DIR`, and `TABULAR_AUTH_TOKEN` (logging a
+deprecation note). With no explicit DB env path, the default is `ularis.db`
+unless that file is absent and a legacy working-directory `tabular.db` exists,
+in which case the server keeps using `tabular.db` (explicit env path always
+wins). `npm run host:pwa` accepts the same legacy env vars and copies a legacy
+desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 > Running the server from outside the repo root without setting
-> `TABULAR_WEB_DIR` / `TABULAR_DB_PATH` will serve 404s or create `tabular.db`
+> `ULARIS_WEB_DIR` / `ULARIS_DB_PATH` will serve 404s or create `ularis.db`
 > wherever you launched it. Set both variables explicitly for services.
 > Reverse proxies must preserve the original `Host` header (standard nginx/Caddy
 > defaults) so the API's same-origin Origin/Host guard keeps accepting browser
@@ -118,33 +127,41 @@ Server environment variables:
 
 ## 4. Where data lives
 
-- **Desktop app:** `tabular.db` inside the per-app data directory for
-  `com.tabular.desktop`:
-  - Windows: `%APPDATA%\com.tabular.desktop\tabular.db`
-  - Linux: `~/.local/share/com.tabular.desktop/tabular.db`
+- **Desktop app:** `ularis.db` inside the per-app data directory for
+  `com.ularis.desktop`:
+  - Windows: `%APPDATA%\com.ularis.desktop\ularis.db`
+  - Linux: `~/.local/share/com.ularis.desktop/ularis.db`
+  - **Legacy upgrade:** on first launch, if `ularis.db` is absent and the old
+    working-name folder (`%APPDATA%\com.tabular.desktop\tabular.db` or
+    `~/.local/share/com.tabular.desktop/tabular.db`) exists, Ularis copies the
+    DB plus `sync-settings.json` and `phone-host-token.txt` into the new folder
+    without modifying/deleting the old folder; an existing new DB is never
+    overwritten.
   - Optional desktop sync settings/token live beside it in
     `sync-settings.json` (local-only, Unix mode 600; not synced; delete/resave
     in the Sync dialog to rotate a token). Phone host token lives in
     `phone-host-token.txt` (same private creation permissions).
   - Physical day-tag mappings live in the DB `day_tags` table (schema v4, sync
     schemaVersion 4); desktop tag URL base is stored only in WebView2
-    localStorage `tabular.tagBaseUrl` (not secret). Printable QR labels include
-    only `{base}/?tag={uuid}` + label/date/ID, never task data/token.
-- **Server:** wherever `TABULAR_DB_PATH` points.
+    localStorage `ularis.tagBaseUrl` (legacy `tabular.tagBaseUrl` is migrated
+    on read; not secret). Printable QR labels include only
+    `{base}/?tag={uuid}` + label/date/ID, never task data/token.
+- **Server:** wherever `ULARIS_DB_PATH` points (legacy `TABULAR_DB_PATH` / an
+  existing working-directory `tabular.db` fallback as noted above).
 - Neither file is committed (`*.db*` is ignored). Do not put test databases in
   the repository.
 
 ## 5. Verification expectations
 
 Before claiming a code task is done, run the checks listed in `deepseek.md` §7
-and update `docs/HANDOFF.md`. Latest full run (v0.18 release engineering:
-version `0.18.0` single-source check + `CHANGELOG.md`/release checklist, NSIS
-installer build, portable SHA-256 manifest, CI audit/release workflow config;
-on top of v0.17 one-off task transfer, M4.5 phase 1, security audit fixes, M4
-Sync, M3.9 Phone host, M3.8 exports, unique HTTPS path support, portable
-Windows folder, 2026-12-20): `npm run check` exit 0 — **133 UI tests** across
-14 files, **74 core + 12 desktop + 17 server** unit tests, **3 doctests**.
-Additional evidence:
+and update `docs/HANDOFF.md`. Latest full run (v0.19.0 Ularis rename: version
+`0.19.0` single-source metadata + safe legacy migrations for desktop data,
+server env/DB, and localStorage; on top of v0.18 release engineering, v0.17
+one-off task transfer, M4.5 phase 1, security audit fixes, M4 Sync, M3.9 Phone
+host, M3.8 exports, unique HTTPS path support, portable Windows folder,
+2026-12-21): `npm run check` exit 0 — **136 UI tests** across 14 files,
+**74 core + 13 desktop + 18 server** unit tests (17 server integration + 1
+server config test), **3 doctests**. Additional evidence:
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -170,13 +187,14 @@ Additional evidence:
   App scanned-tag deep-link past-day completion/heatmap + unassigned-tag error
   tests, header Settings menu items/keyboard Arrow/Escape/focus/browser-only
   Year overview, a keyboard-only App flow (updated tab stops without footer
-  action buttons), and v0.17 one-off past-task Move dialog -> Today refresh.
-  The axe scan prints a harmless jsdom
+  action buttons), v0.17 one-off past-task Move dialog -> Today refresh, and
+  v0.19 legacy `tabular.*` localStorage migration tests for token/layout/tag
+  base URL. The axe scan prints a harmless jsdom
   "HTMLCanvasElement getContext not implemented" notice to stderr; it does not
   fail the run.
 - Tauri `build --debug --no-bundle` / release portable build succeeds with the
-  embedded final UI (hashes `index-DvCVP5RG.css`, `index-BklRs4hZ.js` + lazy
-  `MoveTaskDialog-BICGPmbh.js` and `TagsDialog-xBFJYuap.js`) and real SQLite
+  embedded final UI (hashes `index-DvCVP5RG.css`, `index-DPxIVI1W.js` + lazy
+  `MoveTaskDialog-5Gcog_el.js` and `TagsDialog-DDNJeKqT.js`) and real SQLite
   storage. The debug
   binary opens as the frameless rounded card widget at **1164 × 444** logical
   (12 px transparent margin + 1140 × 420 card; main 1104 × 340) and
@@ -187,7 +205,7 @@ Additional evidence:
 - Live Tauri/WebView2 runtime check via `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
   --remote-debugging-port=9223` + CDP/WinAPI on the M3.7 build: Large window
   1164 × 444, app/card 1140 × 420 at (12,12), main 1104 × 340, brand x30..128
-  (logo + single-line "Tabular" only, mark/title vertical center delta 0 px),
+  (logo + single-line "Ularis" only, mark/title vertical center delta 0 px),
   actions x558..1134 width 576, `headerFits=true`, `controlsInActions=true`,
   `data-tauri-drag-region="deep"` on header, no titlebar/drag-zone elements,
   computed `maskImage=none`, radius 22 px, 8 handles. Overview panel 300 × 340
@@ -205,21 +223,21 @@ Additional evidence:
   Maximize → 1920 × 1040 work area, radius 0, handles 0, label Restore; Restore;
   header-brand double-click maximize; Minimize `IsIconic`; persisted Compact
   relaunch.)
-- M3.8 release/portable runtime check via real `release/Tabular/Tabular.exe`
+- M3.8 release/portable runtime check via real `release/Ularis/Ularis.exe`
   (CDP + WinAPI): Large 1164×444 export buttons/footer fit (footer 754×34 inside
   card 792×340; Year overview button x705..803; day export 26×26; 2 task export
   buttons; panel fits; docWidth 1164); Compact 844×328 footer fits/year button
   x697..795/docWidth 844; Tasks tab heading + 7 weekday picker buttons intact;
   zero console issues. Real Tauri click on task export downloaded
-  `tabular-task-2026-12-19-Exercise.md` to Downloads with correct Markdown
-  (removed afterward). `npm run package:windows` exit 0; release `Tabular.exe`
-  12,646,912 bytes + README + shortcut cmd; Desktop `Tabular.lnk` target/working
+  `ularis-task-2026-12-19-Exercise.md` to Downloads with correct Markdown
+  (removed afterward). `npm run package:windows` exit 0; release `Ularis.exe`
+  12,646,912 bytes + README + shortcut cmd; Desktop `Ularis.lnk` target/working
   dir verified; clean release launch window 1164×444, empty DB 49 KB.
 - Unique-path HTTPS hosting check via temporary prefix-stripping proxy at
-  `http://127.0.0.1:4180/tabular/` + headless Edge CDP: relative script/css/
-  manifest resolved under `/tabular/`; manifest `start_url/scope` `./`, icon
+  `http://127.0.0.1:4180/ularis/` + headless Edge CDP: relative script/css/
+  manifest resolved under `/ularis/`; manifest `start_url/scope` `./`, icon
   relative; token unlock/app loaded/export button present; service worker scope
-  and controller `http://127.0.0.1:4180/tabular/`; offline reload showed cached
+  and controller `http://127.0.0.1:4180/ularis/`; offline reload showed cached
   shell unreachable screen; zero console errors. Root hosted `m3-visual` rerun
   also passed after scope-relative SW changes (token gate, adaptive levels,
   cards, 360 px, SW active/controls, offline shell/back online); refreshed docs
@@ -237,11 +255,11 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: initial **99.50 KB gzip JS** (raw 327.26 KB,
-  `index-BklRs4hZ.js`) + lazy **MoveTaskDialog 1.02 KB gzip** (`MoveTaskDialog-BICGPmbh.js`)
-  and **TagsDialog 3.10 KB gzip** (`TagsDialog-xBFJYuap.js`) / **7.52 KB gzip
+- UI production bundle sizes: initial **99.60 KB gzip JS** (raw 327.70 KB,
+  `index-DPxIVI1W.js`) + lazy **MoveTaskDialog 1.02 KB gzip** (`MoveTaskDialog-5Gcog_el.js`)
+  and **TagsDialog 3.16 KB gzip** (`TagsDialog-DDNJeKqT.js`) / **7.52 KB gzip
   CSS** (`index-DvCVP5RG.css`) / **0.50 KB gzip HTML**; budgets in `deepseek.md`
-  §5: 100 KB initial JS / 20 KB CSS met; only ~0.5 KB initial JS headroom
+  §5: 100 KB initial JS / 20 KB CSS met; only ~0.40 KB initial JS headroom
   remains — lazy-load/trim future UI or revisit budget with owner before adding
   UI.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
@@ -253,11 +271,11 @@ Additional evidence:
   private-file permissions, CSPRNG token doc). Core tests 73 (tag CRUD/sync
   tombstones/mismatch), desktop 12 (tag URL/QR + redirect rejection + sync
   roundtrip/settings/fingerprint), server 16 (day-tag route flow + schema v4 +
-  headers), UI 132/14. Real release portable (`Tabular.exe` 16,742,912 bytes +
+  headers), UI 132/14. Real release portable (`Ularis.exe` 16,742,912 bytes +
   `web/`) CDP + seeded DB: footer Tags/Sync/Year fit Large 1164×444 and Compact
   844×328 (footer 746×34; Tags 42×24, Sync 53×24, Year 98×24 inside; brand gap
   27; docWidth 844); Day tags dialog opened; created/assigned 2026-12-09;
-  actual QR label download `Downloads/tabular-day-tags.html` 13,674 bytes with
+  actual QR label download `Downloads/ularis-day-tags.html` 13,674 bytes with
   `<svg`, tag ID, label, NFC NDEF note; scanning full `?tag=` URL opened
   "December 9, 2026" past day and completed an open Exercise task; zero console
   errors; screenshots refreshed. Final clean release PID 34448 left running
@@ -294,7 +312,7 @@ Additional evidence:
   (`index-BklRs4hZ.js`) + lazy MoveTaskDialog 1.02 KB (`MoveTaskDialog-BICGPmbh.js`)
   + TagsDialog 3.10 KB (`TagsDialog-xBFJYuap.js`) / 7.52 KB CSS
   (`index-DvCVP5RG.css`) / 0.50 KB HTML (~0.5 KB initial JS headroom). Real
-  release portable (`release/Tabular/Tabular.exe` 16,772,608 bytes + `web/`)
+  release portable (`release/Ularis/Ularis.exe` 16,772,608 bytes + `web/`)
   CDP + seeded DB: opened Dec 8 2026 past day, only one-off "Transfer check" had
   a Move arrow (routine Exercise row had none), dialog title `Move task` with
   default date 2026-12-20 and explanatory copy, clicking `Move task` closed the
@@ -311,14 +329,14 @@ Additional evidence:
   `CHANGELOG.md`; added `scripts/check-version.mjs` (`npm run version:check`,
   included first in `npm run check`). Portable script now reads version, writes
   version/deferred-hardware/integrity README text, and writes
-  `release/Tabular/SHA256SUMS.txt` (14 files: exe + web assets; all 14 verified;
+  `release/Ularis/SHA256SUMS.txt` (14 files: exe + web assets; all 14 verified;
   exe SHA-256 `914b4ca430957caeca9bb634da27afb4e212412b9275c3999710cf13e819de8f`);
   release exe is 16,772,608 bytes with Windows FileVersion/ProductVersion
   **0.18.0** (UI hashes unchanged: initial 99.50 KB gzip JS
   `index-BklRs4hZ.js` + lazy MoveTaskDialog 1.02 KB/TagsDialog 3.10 KB / 7.52 KB
   CSS `index-DvCVP5RG.css` / 0.50 KB HTML). Added
   `npm run package:windows:installer`; NSIS built
-  `target/release/bundle/nsis/Tabular_0.18.0_x64-setup.exe` **4,599,566 bytes**
+  `target/release/bundle/nsis/Ularis_0.18.0_x64-setup.exe` **4,599,566 bytes**
   SHA-256 `45736a06abb07e415137c2802fc75b4e496ae6a9d4846998cb2574bd3293b479`
   (clean-profile install/upgrade/uninstall not yet executed). Added
   `npm run package:linux` script for `.deb`/AppImage (not yet built locally).
@@ -335,6 +353,33 @@ Additional evidence:
   **PID 33560** (61,440 bytes; no sync-settings/phone token/tag base); Desktop
   shortcut verified. Linux/CI runs and clean-profile installer verification
   remain M5 open; M6 hardening/v1 next.
+- **v0.19.0 Ularis rename (2026-12-21):** completed content rename from working
+  name Tabular -> **Ularis** (derived from Tabularis) across UI/PWA strings,
+  `@ularis/ui` + `@ularis/desktop` packages, `ularis-core`/`ularis-server`/
+  `ularis-desktop` crates/lib/binary, Tauri identifier `com.ularis.desktop` and
+  window title, release folder/artifacts (`release/Ularis`, `Ularis.exe`,
+  `Ularis_0.19.0_x64-setup.exe`), CI/release workflow artifact names, deploy
+  `nginx-ularis.conf.example` + `/ularis/` examples, export/QR filenames
+  (`ularis-task-*`, `ularis-day-*`, `ularis-<year>-overview`,
+  `ularis-day-tags.html`), docs/skill (`verify-ularis`), and version 0.19.0.
+  Safe legacy migrations added + tested: desktop copies legacy
+  `%APPDATA%\com.tabular.desktop\tabular.db` + settings/token once into
+  `com.ularis.desktop` when new DB absent (legacy untouched, existing new DB
+  never overwritten; desktop test `legacy_working_name_data_is_copied_once_
+  without_touching_source`); server prefers `ULARIS_*` env / `ularis.db` with
+  legacy `TABULAR_*` env and existing working-dir `tabular.db` fallbacks (env
+  precedence unit test); `host:pwa` accepts legacy env vars and copies legacy
+  desktop data; UI `ularis.authToken`/`ularis.layout`/`ularis.tagBaseUrl` read
+  and migrate `tabular.*` keys (3 new UI tests). Restored CSS
+  `font-variant-numeric: tabular-nums` after bulk rename caught the technical
+  keyword. `npm run check` exit 0: version check 0.19.0 + **136 UI/14 files +
+  74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests**;
+  lint/typecheck/fmt/clippy clean. Build initial 99.60 KB gzip JS
+  (`index-DPxIVI1W.js`, ~0.40 KB headroom) + MoveTaskDialog 1.02 KB
+  (`MoveTaskDialog-5Gcog_el.js`) + TagsDialog 3.16 KB
+  (`TagsDialog-DDNJeKqT.js`) / 7.52 KB CSS (`index-DvCVP5RG.css`) / 0.50 KB
+  HTML. Commit `9a679bb` (content rename) + docs commit; root folder refactor
+  + final release rebuild/runtime/migration verification recorded in HANDOFF.
 - **M4 Sync complete (ADR 0014 phase 1+2, 2026-12-20):** core tests cover merge
   symmetry/idempotence/LWW/tiebreak, routine-occurrence different-id collapse,
   tombstone propagation into active queries, atomic rejection of invalid
@@ -346,7 +391,7 @@ Additional evidence:
   validation/persistence/endpoint normalization, fingerprint changes, no-redirect
   rejection, real local server roundtrip (push/pull, wrong token error, offline
   outcome, idempotent second sync, auto-skip), plus existing token/URL tests.
-  Real release portable (`Tabular.exe` 16,448,512 bytes + `web/`) CDP +
+  Real release portable (`Ularis.exe` 16,448,512 bytes + `web/`) CDP +
   token-protected server check: footer Sync opened accessible dialog (labels
   Server URL/Access token/Device name, status region, Sync now/Save/Close);
   manual sync pushed local task and pulled server task + server day note that
@@ -368,37 +413,38 @@ them. Full release steps/checklist: [`docs/release.md`](release.md).
 ### Portable Windows folder, installers & unique HTTPS URL
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
-  build without installers and writes git-ignored `release/Tabular/` containing
-  `Tabular.exe` (version 0.18.0), `web/` PWA assets, `README.txt` (version,
-  Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware note),
-  `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
-  `Create Desktop Shortcut.cmd`; it also creates `Desktop\Tabular.lnk` pointing
+  build without installers and writes git-ignored `release/Ularis/` containing
+  `Ularis.exe` (version 0.19.0), `web/` PWA assets, `README.txt` (version,
+  Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
+  legacy-Tabular-upgrade notes), `SHA256SUMS.txt` (SHA-256 for exe + web
+  assets), and
+  `Create Desktop Shortcut.cmd`; it also creates `Desktop\Ularis.lnk` pointing
   at the folder. Drag the folder into an apps folder; if moved, run the
   included `.cmd` to refresh the shortcut. Data stays in
-  `%APPDATA%\com.tabular.desktop\tabular.db`, so moving/updating the folder
+  `%APPDATA%\com.ularis.desktop\ularis.db`, so moving/updating the folder
   keeps tasks/notes. WebView2 Runtime is required (preinstalled on Windows
   10/11). Remove the folder to uninstall the app; delete app-data separately to
-  erase data. Verify with `certutil -hashfile Tabular.exe SHA256`,
-  `Get-FileHash .\Tabular.exe -Algorithm SHA256`, or Git Bash
+  erase data. Verify with `certutil -hashfile Ularis.exe SHA256`,
+  `Get-FileHash .\Ularis.exe -Algorithm SHA256`, or Git Bash
   `sha256sum -c SHA256SUMS.txt`.
 - **NSIS installer:** `npm run package:windows:installer` writes
-  `target/release/bundle/nsis/Tabular_<version>_x64-setup.exe` (unsigned;
+  `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned;
   code signing out of scope). Clean-profile install/upgrade/uninstall
   verification is still required before M5 Done. Linux bundles:
   `npm run package:linux` on Linux (CI workflow configured; not yet run).
 - **Unique HTTPS URL:** behind Caddy/nginx use a unique hostname
-  (`https://tabular.example.com`) or a stripped unique path
-  (`https://apps.example.com/tabular/`). Templates:
-  `deploy/Caddyfile.example`, `deploy/nginx-tabular.conf.example`; details in
-  `docs/hosting.md`. Keep Tabular bound to loopback with `TABULAR_AUTH_TOKEN`,
-  preserve Host, add no CORS, and include the trailing slash for `/tabular/`.
+  (`https://ularis.example.com`) or a stripped unique path
+  (`https://apps.example.com/ularis/`). Templates:
+  `deploy/Caddyfile.example`, `deploy/nginx-ularis.conf.example`; details in
+  `docs/hosting.md`. Keep Ularis bound to loopback with `ULARIS_AUTH_TOKEN`,
+  preserve Host, add no CORS, and include the trailing slash for `/ularis/`.
   The build uses relative assets/API/manifest and scope-relative service worker,
   so no rebuild or path-specific server config is needed.
 
 ### Manual desktop smoke checklist (Windows)
 
-1. Run `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`
-   and launch `target/debug/tabular-desktop.exe`.
+1. Run `npm run tauri --workspace @ularis/desktop -- build --debug --no-bundle`
+   and launch `target/debug/ularis-desktop.exe`.
 2. The window opens as the frameless rounded card widget at **1164 × 444**
    logical (12 px transparent margin + 1140 × 420 card; main 1104 × 340) with
    the Day panel on Today and the quick-add input focused. No "Demo" badge
@@ -463,7 +509,7 @@ them. Full release steps/checklist: [`docs/release.md`](release.md).
     and relaunch. The app should reopen in Compact (or panel-hidden Large) with
     the compact window footprint and the header controls/handles intact;
     clicking Large (or Today) restores the panel and 1164 × 444. Clear WebView site data
-    / remove `tabular.layout` from localStorage to reset layout defaults.
+    / remove `ularis.layout` from localStorage to reset layout defaults.
 12. Close and relaunch. Tasks, routines, notes (today and the other day), and
     checked state are still there. Clearing a note's textarea and waiting for
     Saved removes it. Selected tab/year/day and note-editor open state reset to
@@ -472,9 +518,9 @@ them. Full release steps/checklist: [`docs/release.md`](release.md).
     task (trash → Undo bar → Undo), and switching years. With more than 8
     completed tasks on one day, smaller days in the same year render lighter
     (adaptive scale).
-14. Data is at `%APPDATA%\com.tabular.desktop\tabular.db`; layout preference is
-    in the WebView2 localStorage under `%APPDATA%\com.tabular.desktop`
-    (`tabular.layout`, not in the DB). To reset test data, close the app and
+14. Data is at `%APPDATA%\com.ularis.desktop\ularis.db`; layout preference is
+    in the WebView2 localStorage under `%APPDATA%\com.ularis.desktop`
+    (`ularis.layout`, not in the DB). To reset test data, close the app and
     delete the app-data folder (it is not in the repo).
 
 ## 6. How to make common changes
@@ -490,7 +536,7 @@ them. Full release steps/checklist: [`docs/release.md`](release.md).
 3. Update the migration tests (fresh DB asserts the latest version; add focused
    tests for new constraints and upgrade-from-previous-version where
    relevant — e.g. 0002 leaves existing one-off tasks untouched).
-4. Run `cargo test -p tabular-core`.
+4. Run `cargo test -p ularis-core`.
 
 ### Add a UI feature
 
@@ -566,7 +612,7 @@ summaries, notes, routines, panel resize). To add another:
    geometry). Also keep `--widget-margin` and the card padding/gap CSS in sync
    if frame chrome changes.
 6. Run `cargo clippy --workspace --all-targets -- -D warnings` and
-   `npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle`.
+   `npm run tauri --workspace @ularis/desktop -- build --debug --no-bundle`.
 
 ### Change note or heatmap behaviour
 
@@ -635,7 +681,7 @@ summaries, notes, routines, panel resize). To add another:
   on Overview; size switching disables quick-add autofocus so focus stays on
   the header button.
 - **Layout persistence (ADR 0007):** `features/layout/layoutPreference.ts`
-  reads/writes localStorage key `tabular.layout` (`{heatmapSize, panelOpen}`)
+  reads/writes localStorage key `ularis.layout` (`{heatmapSize, panelOpen}`)
   with safe per-field validation/defaults and try/catch around storage. `App`
   lazily initializes from it, saves via effect on layout change, and calls
   `backend.setTaskPanelOpen(false)` **once** on mount only when stored layout
@@ -676,7 +722,7 @@ summaries, notes, routines, panel resize). To add another:
   mirror `data/httpBackend.ts`; auth env/token rules in `main.rs`/`AuthState`.
   Keep token comparisons constant-time, no token logging/URLs, JSON errors
   `{code,message}`, same-origin Origin/Host guard, security headers, and body
-  limit intact. Run `cargo test -p tabular-server`; smoke live via
+  limit intact. Run `cargo test -p ularis-server`; smoke live via
   `docs/hosting.md`. Service-worker changes: never cache `/api/*`/non-GET, bump
   `SHELL_CACHE` when shell strategy changes. `Root.tsx` token gate validates
   saved tokens and clears invalid ones; keep `httpBackend.test.ts` route/body
@@ -733,22 +779,22 @@ not planned yet). Remember XML comments cannot contain `--`.
 | `TS1149: File name ... differs ... only in casing` | Two files in one folder differ only by case. Rename one (see `ContributionHeatmap.tsx`). |
 | Tauri build fails looking for WebView2 / linker | Install Visual Studio Build Tools C++ workload (Windows) or WebKitGTK dev packages (Linux). |
 | `npm run dev:ui` says port 1420 is in use | Another Vite/Tauri dev process is running. Stop it; `strictPort` refuses to silently pick another port. |
-| Server returns 404 HTML page for `/` | `TABULAR_WEB_DIR` does not point at `apps/ui/dist`. Run `npm run build:ui` and set the variable. |
+| Server returns 404 HTML page for `/` | `ULARIS_WEB_DIR` does not point at `apps/ui/dist`. Run `npm run build:ui` and set the variable. |
 | Server API path returns the UI | It should not: `/api/*` is nested before the static fallback. Check you are running the current build. |
-| Server exits immediately: "refusing to listen on non-loopback address … without TABULAR_AUTH_TOKEN" | Deliberate safety gate. Set a ≥16-char random `TABULAR_AUTH_TOKEN`, or bind `127.0.0.1` and put HTTPS/VPN in front (see `docs/hosting.md`). |
+| Server exits immediately: "refusing to listen on non-loopback address … without ULARIS_AUTH_TOKEN" | Deliberate safety gate. Set a ≥16-char random `ULARIS_AUTH_TOKEN`, or bind `127.0.0.1` and put HTTPS/VPN in front (see `docs/hosting.md`). |
 | Browser shows token gate repeatedly / 401 after rotating token | Old token was cleared on 401; reload and enter the new token. Token is stored per browser/localStorage. |
 | 403 `forbidden` "Cross-origin requests are not allowed" behind reverse proxy | Proxy rewrote `Host` so it differs from browser `Origin`. Preserve original Host (Caddy default; nginx `proxy_set_header Host $http_host`). Don't add CORS headers. |
 | PWA install/offline unavailable on phone | Plain `http://<lan-ip>` is not a secure context. Use HTTPS reverse proxy/Tailscale or localhost; see `docs/hosting.md`. |
 | Mini routine grids show blank/January on phone | Should be fixed by responsive 4 px cells at ≤640 px; verify CSS rebuild/version. `RoutineHeatmap` scrolls to newest weeks only if a tiny screen still overflows. |
 | Large heatmap doesn't grow / looks like small cells | Check the window/card width: square cells fill width up to 24 px and stay 10 px + horizontal scroll below the fitted minimum on phones/narrow cards. Ensure `fitHeatmapMetrics` receives measured stage width and `ContributionHeatmap` has `size="large"`; resizing the window or hiding the panel increases available width. |
 | Clicking Compact in a browser tab doesn't shrink the browser window | Expected: browser tabs cannot be resized by the page. Compact hides the Day panel and switches to the 10 px grid; the desktop Tauri window shrinks to 844 × 328 logical (820 × 304 content area). |
-| Large/Compact or Today panel state not remembered | Layout is stored per browser/WebView2 profile in localStorage key `tabular.layout`; corrupt/blocked storage falls back to Large + panel open. Check site data isn't cleared/blocked; selected year/day/tab are intentionally not persisted. |
+| Large/Compact or Today panel state not remembered | Layout is stored per browser/WebView2 profile in localStorage key `ularis.layout`; corrupt/blocked storage falls back to Large + panel open. Check site data isn't cleared/blocked; selected year/day/tab are intentionally not persisted. |
 | Desktop relaunch starts large then shrinks to Compact/panel-hidden | Expected: WebView2 local layout restores just after mount and calls `set_task_panel_open(false)` once; final geometry is 844 × 328 compact. Large + panel-open uses the launch default with no resize IPC. |
 | Header window controls/resize handles missing | Expected in browser/PWA/demo modes — the frame renders only when `backend.mode === 'local'` (Tauri) under `html.desktop-shell`. If missing in Tauri, check `main.tsx`/App class toggle and rebuilt embedded UI. |
 | Window controls or resize handles do nothing in Tauri | Check `capabilities/default.json` still grants `core:window:allow-minimize`, `allow-toggle-maximize`, `allow-close`, `allow-start-dragging`, `allow-start-resize-dragging`; wrappers swallow errors, so inspect WebView2 devtools/console or test via CDP. Ensure handles aren't hidden by maximized state (`data-maximized=true`). |
 | PrintWindow screenshot shows black corners around the widget | GDI PrintWindow cannot capture window transparency; transparent margins render black. Use actual desktop capture or composite the rounded 22 px clip over a neutral background for docs (see ADR 0008 verification). |
 | Linux transparency/frame looks wrong around corners | Frameless transparent windows depend on compositor support; Linux runtime/frame behavior is unverified (M5/M6). Revert frame commits `4b356d7` + `b35e7b6` or try an opaque fallback if needed. |
-| Cargo warns about a newer schema version | Open the DB with a newer Tabular build or restore a backup; the core refuses to read unknown future schemas by design. |
+| Cargo warns about a newer schema version | Open the DB with a newer Ularis build or restore a backup; the core refuses to read unknown future schemas by design. |
 | Fonts/colours look different | Only system fonts are used; rendering varies slightly by OS. Palette tokens live in `apps/ui/src/styles.css`. |
 | `npm install` fails resolving a version | Check `package.json` against `npm view <pkg> versions`; versions were pinned to the tested set on 2026-12-18. Use the committed `package-lock.json`. |
 

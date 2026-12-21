@@ -10,8 +10,8 @@
 
 ## Context
 
-Through M2, Tabular was a desktop-only Tauri app backed by local SQLite. The
-owner approved M3: use Tabular from a phone on the same LAN/VPN through an
+Through M2, Ularis was a desktop-only Tauri app backed by local SQLite. The
+owner approved M3: use Ularis from a phone on the same LAN/VPN through an
 installable PWA served by a small self-hosted Rust server, without exposing
 data to the public internet. The roadmap required an ADR before any
 non-loopback binding, covering auth/pairing, loopback defaults, constant-time
@@ -19,7 +19,7 @@ comparison, security headers, rate limiting, request limits, API semantics
 mirroring core, and PWA assets. The owner also confirmed the installable-PWA
 approach (no native wrapper for v1).
 
-The existing `Database` in `tabular-core` owns one `rusqlite::Connection` and
+The existing `Database` in `ularis-core` owns one `rusqlite::Connection` and
 must stay the single source of SQL/validation. The UI already talks to a
 narrow `TaskBackend` interface with Tauri and demo adapters, so the web client
 should add a transport rather than rewrite components.
@@ -85,7 +85,7 @@ timestamps). Routes:
 
 ### 3. Authentication and loopback safety
 
-- **One shared access token** configured by `TABULAR_AUTH_TOKEN`
+- **One shared access token** configured by `ULARIS_AUTH_TOKEN`
   (environment variable). Surrounding whitespace is trimmed; the token must be
   at least 16 characters or startup fails with a configuration error. Generate
   a long random token (see `docs/hosting.md`).
@@ -106,7 +106,7 @@ timestamps). Routes:
 - **UI token gate (`Root.tsx`):** in production browser/PWA mode, the UI probes
   `/health`; when `authRequired` is true it asks for the access token and checks
   it against `/auth/check` before mounting the app. A saved token in this
-  browser (`localStorage['tabular.authToken']`) is validated on **every load**:
+  browser (`localStorage['ularis.authToken']`) is validated on **every load**:
   if the server rejects it (token rotated/removed), it is cleared and the gate
   is shown with an explanatory message instead of looping on 401s. Any 401 from
   a normal API call also clears the stored token and tells the user to reload
@@ -114,7 +114,7 @@ timestamps). Routes:
 - The token is stored only in that browser's `localStorage`; it is never shown
   in the address bar, logged, or sent to any origin other than the one serving
   the app (same-origin `fetch`).
-- **Token changes/rotation:** change `TABULAR_AUTH_TOKEN`, restart the server;
+- **Token changes/rotation:** change `ULARIS_AUTH_TOKEN`, restart the server;
   existing browsers clear the stale token on next load/401 and ask for the new
   one.
 
@@ -135,7 +135,7 @@ Every response (API and static/PWA assets) gets:
   data never cached by browsers or proxies).
 
 Static hosting: `/api` is nested before the static service. Everything else is
-served from `TABULAR_WEB_DIR` (`apps/ui/dist`) by `ServeDir`; unknown paths
+served from `ULARIS_WEB_DIR` (`apps/ui/dist`) by `ServeDir`; unknown paths
 fall back to `index.html` with 200 so SPA refreshes work. `index.html`,
 `manifest.webmanifest`, `sw.js`, `offline.html`, and icons are served from the
 same origin; API routes never fall back to HTML.

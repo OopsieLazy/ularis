@@ -235,7 +235,7 @@ Today) and the page stays exactly 360 px wide.
   service worker active/controlling, offline cached-shell unreachable screen,
   online remount all still pass; refreshed `server-overview.png`,
   `phone-view.png`, `tasks-consistency.png`, `tasks-phone.png`, `token-gate.png`.
-- Desktop: `npm run tauri --workspace @tabular/desktop -- build --debug
+- Desktop: `npm run tauri --workspace @ularis/desktop -- build --debug
   --no-bundle` passed with final embedded UI (hashes `index-lYXzbby9.css`,
   `index-BdHKZp2O.js`); seeded local DB via server API + real desktop
   `PrintWindow` capture (`Tauri Window` class, outer 1156 × 459) refreshed

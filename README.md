@@ -1,8 +1,8 @@
-# Tabular
+# Ularis
 
 **Small wins, one square at a time.**
 
-Tabular is a local-first daily task tracker built around a GitHub-style
+Ularis is a local-first daily task tracker built around a GitHub-style
 contribution heatmap. Finish a task, your day's square gets greener. Leave a
 short note about the day, click any square to revisit it, and keep the whole
 thing running in a compact desktop window or installable web app on your phone.
@@ -26,13 +26,17 @@ people with ADHD.
 > `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable
 > QR labels, Move dialog for one-off tasks, security audit fixes; ADR 0015 —
 > remaining physical hardware items are deferred until the owner has funds);
-> **v0.18 release engineering starts M5 packaging cleanup:** single-source
-> version `0.18.0` + `npm run version:check`, changelog, release checklist,
+> **v0.18 release engineering started M5 packaging cleanup:** single-source
+> version `0.19.0` + `npm run version:check`, changelog, release checklist,
 > Windows portable folder with `SHA256SUMS.txt`, NSIS installer script, Linux
 > `.deb`/AppImage script, and CI tag-release workflow config (Linux/CI runs and
-> clean-profile installer verification still pending). M5 Windows portable
-> folder `release/Tabular` + embedded `web/` PWA assets + Desktop shortcut
-> helper built (`npm run package:windows`).**
+> clean-profile installer verification still pending). **v0.19 renames the app
+> and repository from working name Tabular to Ularis** (derived from Tabularis):
+> UI/PWA, packages (`@ularis/*`), crates (`ularis-*`), binary/folder
+> (`Ularis.exe`/`release/Ularis`), Tauri identifier `com.ularis.desktop`,
+> `ULARIS_*` env vars/`ularis.db`, docs/CI/deploy, with safe legacy data/config
+> migrations (legacy desktop DB/settings/token copied once, `TABULAR_*`/
+> `tabular.db` fallbacks, `tabular.*` localStorage read/migration).**
 > The desktop app stores tasks, daily notes, and recurring tasks in local
 > SQLite. The self-hosted Rust server exposes the same core through a
 > token-protected `/api/v1` API, serves the shared UI with PWA manifest/service
@@ -57,26 +61,31 @@ people with ADHD.
 > write, physical hardware tests) is deferred until the owner has funds for
 > hardware and will be implemented then. Meanwhile: M5 remaining Linux/CI
 > artifact runs + clean-profile installer verification, then M6 hardening/v1**
-> (M4 Sync Done; one-off task transfer Done; v0.18 release engineering done).
+> (M4 Sync Done; one-off task transfer Done; v0.18 release engineering and
+> v0.19 Ularis rename done).
 > Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 done; M4 Sync done
 > (desktop↔server, limits documented); M4.5 In progress (phase 1 + task
 > transfer done; hardware deferred pending owner funds); M5 in progress
 > (Windows portable/NSIS + versioning/release workflow done; Linux/CI runs
 > pending); M6 approved. See [`docs/roadmap.md`](docs/roadmap.md).
 >
-> **Name note:** "Tabular" is a working/internal name — public checks found
-> active products using it. On 2026-12-21 the owner selected **Ularis** (derived
-> from Tabularis); the actual rename has not been executed yet and current builds
-> still use Tabular internally. See [`docs/name-research.md`](docs/name-research.md)
-> for evidence/Ularis-derived candidates and
-> [`docs/rename-plan.md`](docs/rename-plan.md) for the staged rename plan
-> (including compatibility decisions and directory refactor).
+> **Name note:** Ularis (v0.19.0, 2026-12-21) was formerly developed under the
+> working name "Tabular" — public checks found "Tabular" and "Tabularis" already
+> used by active products, so the owner selected **Ularis** (derived from
+> Tabularis). The rename covers UI/PWA text, packages, crates, binaries,
+> identifier (`com.ularis.desktop`), release/CI/deploy names, docs, and the
+> repository folder, with safe legacy migrations (Tauri data folder copy,
+> `ULARIS_*` env vars / `ularis.db` fallbacks, and `ularis.*` localStorage keys
+> reading old `tabular.*` values). See [`docs/name-research.md`](docs/name-research.md)
+> for naming evidence/Ularis-derived candidates (Tularion, Ularisio, Ularion,
+> Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
+> staged rename/compatibility plan.
 
-![Tabular desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
+![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
 <p align="center">
-  <img src="docs/assets/tasks-consistency.png" width="520" alt="Tabular Tasks tab showing per-recurring-task consistency cards with schedule labels, weekday picker, all-time percentage, last 30 days, streaks, and compact full-year heatmaps" />
-  <img src="docs/assets/phone-view.png" width="220" alt="Tabular hosted PWA at 360 px phone width with the heatmap above the Today panel" />
+  <img src="docs/assets/tasks-consistency.png" width="520" alt="Ularis Tasks tab showing per-recurring-task consistency cards with schedule labels, weekday picker, all-time percentage, last 30 days, streaks, and compact full-year heatmaps" />
+  <img src="docs/assets/phone-view.png" width="220" alt="Ularis hosted PWA at 360 px phone width with the heatmap above the Today panel" />
 </p>
 
 _Top: real desktop app (Tauri + local SQLite, seeded temporarily for the
@@ -123,7 +132,7 @@ in [`docs/assets/`](docs/assets/)._
     the prior panel/window state. The Today panel toggle remains separate.
   - **Remembered layout (M3.6, ADR 0007):** Large/Compact and Today panel
     open/closed are saved per browser/WebView2 profile in localStorage
-    (`tabular.layout`) and restored on relaunch; Compact or panel-hidden
+    (`ularis.layout`) and restored on relaunch; Compact or panel-hidden
     desktop launches restore the compact window footprint automatically. Invalid
     or blocked storage falls back to Large + panel open; selected year/day,
     note editor, and active tab still reset each launch.
@@ -204,7 +213,7 @@ in [`docs/assets/`](docs/assets/)._
   day events ignored) without losing quick-add focus or dropping an unsaved note.
 - **Self-hosted server + phone/PWA (M3):**
   - `crates/server` (Axum) serves the built shared UI/PWA assets and a `/api/v1`
-    JSON API backed by the same `tabular-core` rules for tasks, adaptive yearly
+    JSON API backed by the same `ularis-core` rules for tasks, adaptive yearly
     summaries, daily notes (clear/revive), and routines/consistency;
   - **M4 Sync (ADR 0014, Done):** core exposes full-row sync snapshots
     (`schemaVersion`/`SyncTask`/`SyncNote`/`SyncRoutine`/`SyncSnapshot` incl.
@@ -226,7 +235,7 @@ in [`docs/assets/`](docs/assets/)._
     LWW clock skew, token reuse/no per-device revocation, 4 MiB snapshot cap,
     tombstones not purged, phone PWA remains online-only (no offline phone
     write queue);
-  - **auth:** shared `TABULAR_AUTH_TOKEN` bearer auth (trimmed ≥16 chars).
+  - **auth:** shared `ULARIS_AUTH_TOKEN` bearer auth (trimmed ≥16 chars).
     Loopback (`127.0.0.1`/`::1`) works without a token for local convenience;
     **non-loopback binds refuse to start without a token**. Constant-time token
     comparison, failure rate limit (10/60 s → 429), no token logging, strict CSP
@@ -317,10 +326,10 @@ apps/ui (React + TS + Vite)
   dialogs, recurring tasks with weekday picker, future-dated one-off quick-add,
   task/day/year exports, daily notes, keyboard accessibility, PWA assets.
 - **Desktop Sync (M4, ADR 0014):** click **Settings → Sync** to pair with a
-  Tabular server (URL including optional unique path prefix, server
+  Ularis server (URL including optional unique path prefix, server
   access token, device name); Save/Sync now/Close; status never blocks local
   tasks or notes. Use HTTPS reverse proxy (or Tailscale/trusted LAN); token
-  stays local in `%APPDATA%\com.tabular.desktop\sync-settings.json` (delete/
+  stays local in `%APPDATA%\com.ularis.desktop\sync-settings.json` (delete/
   resave to pair a rotated token). Auto-sync pushes/pulls merged changes after
   edits settle and on focus/online/retry.
 - **Built-in desktop Phone host + standalone host script (M3.9, ADR 0013):**
@@ -329,24 +338,24 @@ apps/ui (React + TS + Vite)
   interfaces, same local DB) and opens a dialog with auto-detected Tailscale /
   LAN / localhost URLs, a persistent 64-hex access token (select/copy), and
   **Stop phone access**. Keep the folder together (`web/` holds PWA assets); keep
-  Tabular open while using the phone; built-in server is HTTP so use Tailscale
+  Ularis open while using the phone; built-in server is HTTP so use Tailscale
   (encrypted tunnel) or put HTTPS in front for PWA install. `npm run host:pwa`
   builds UI + release server and hosts on Windows or Linux with the same token/
   DB paths and prints URLs/token.
 - **Portable Windows build (`scripts/package-windows-portable.mjs`):**
   `npm run package:windows` builds the Tauri release binary without installers
-  and creates git-ignored `release/Tabular/` containing `Tabular.exe`, `web/`
+  and creates git-ignored `release/Ularis/` containing `Ularis.exe`, `web/`
   (built PWA assets for Phone access/Day tags), `README.txt`, and `Create Desktop
-  Shortcut.cmd`; it also creates/updates `Desktop\Tabular.lnk` pointing at the
+  Shortcut.cmd`; it also creates/updates `Desktop\Ularis.lnk` pointing at the
   folder so the folder can be dragged into an apps folder (run the included
   `.cmd` after moving to refresh the shortcut). Keeps the folder together if you
   move it. Requires Windows 10/11 with the preinstalled WebView2 Runtime; app
-  data stays in `%APPDATA%\com.tabular.desktop`.
+  data stays in `%APPDATA%\com.ularis.desktop`.
 - **Unique HTTPS URL hosting (`deploy/`, ADR 0011):** the production UI uses
   relative assets, a scope-relative service worker/manifest, and relative API
   prefix, so it works at the origin root, a unique subdomain
-  (`https://tabular.example.com`), or a stripped unique path
-  (`https://apps.example.com/tabular/`). Copy-ready Caddy/nginx templates and
+  (`https://ularis.example.com`), or a stripped unique path
+  (`https://apps.example.com/ularis/`). Copy-ready Caddy/nginx templates and
   phone/PWA install steps live in [`docs/hosting.md`](docs/hosting.md).
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and ADRs
@@ -386,18 +395,18 @@ npm run server
 # → http://127.0.0.1:4173  (health: /api/v1/health)
 
 # Phone / LAN / remote access requires a token (and HTTPS/VPN for PWA install):
-# TABULAR_AUTH_TOKEN="$(openssl rand -hex 32)" TABULAR_BIND=0.0.0.0:4173 npm run server
+# ULARIS_AUTH_TOKEN="$(openssl rand -hex 32)" ULARIS_BIND=0.0.0.0:4173 npm run server
 # Read docs/hosting.md first — recommends loopback + HTTPS reverse proxy/Tailscale.
 
 # Fast embedded-UI desktop build without installers
-npm run tauri --workspace @tabular/desktop -- build --debug --no-bundle
+npm run tauri --workspace @ularis/desktop -- build --debug --no-bundle
 
 # Version consistency (root package.json + workspaces + Cargo + Tauri + lockfile + CHANGELOG)
 npm run version:check
 
-# Portable Windows release folder + Desktop shortcut (release/Tabular/Tabular.exe)
+# Portable Windows release folder + Desktop shortcut (release/Ularis/Ularis.exe)
 npm run package:windows
-# NSIS installer only (target/release/bundle/nsis/Tabular_<version>_x64-setup.exe)
+# NSIS installer only (target/release/bundle/nsis/Ularis_<version>_x64-setup.exe)
 npm run package:windows:installer
 # Linux .deb + AppImage bundles (Linux host / CI)
 npm run package:linux
@@ -406,7 +415,7 @@ npm run package:linux
 npm run host:pwa
 ```
 
-Current version: **0.18.0**. Release process, artifact checksums, CI
+Current version: **0.19.0**. Release process, artifact checksums, CI
 workflows, and the pre-release screening checklist live in
 [`docs/release.md`](docs/release.md); user-facing history is in
 [`CHANGELOG.md`](CHANGELOG.md).
@@ -415,21 +424,34 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = UI lint + typecheck + Vitest (133 tests across 14 files; includes 4 axe-core scans) + production build
+# = version check + UI lint + typecheck + Vitest (136 tests across 14 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (74 core + 12 desktop + 17 server unit tests, 3 doctests)
+#   (74 core + 13 desktop + 18 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.50 KB gzip initial JS** (`index-BklRs4hZ.js`)
-+ lazy **1.02 KB gzip** `MoveTaskDialog-BICGPmbh.js` and **3.10 KB gzip**
-`TagsDialog-xBFJYuap.js`, **7.52 KB gzip CSS** (`index-DvCVP5RG.css`), **0.50 KB
-gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~0.5 KB initial JS headroom
+Current production UI build: **99.60 KB gzip initial JS** (`index-DPxIVI1W.js`)
++ lazy **1.02 KB gzip** `MoveTaskDialog-5Gcog_el.js` and **3.16 KB gzip**
+`TagsDialog-DDNJeKqT.js`, **7.52 KB gzip CSS** (`index-DvCVP5RG.css`), **0.50 KB
+gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~0.40 KB initial JS headroom
 remains — lazy-load/trim future UI or revisit budget). The header brand is just the
-tiled logo mark + single-line "Tabular" title, vertically centered. Desktop data lives in
-`%APPDATA%\com.tabular.desktop\tabular.db` on Windows or
-`~/.local/share/com.tabular.desktop/tabular.db` on Linux. Server data lives at
-`TABULAR_DB_PATH` (default `tabular.db` in the server working directory). Local
+tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
+`%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
+`~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
+`ULARIS_DB_PATH` (default `ularis.db` in the server working directory). Local
 databases are never committed.
+
+**Safe legacy migration (Tabular working name -> Ularis, v0.19.0):** on first
+launch, if the new desktop DB is absent and the legacy
+`%APPDATA%\com.tabular.desktop\tabular.db` (or Linux
+`~/.local/share/com.tabular.desktop/tabular.db`) exists, Ularis copies the DB
+plus `sync-settings.json` and `phone-host-token.txt` into the new data folder
+and leaves the legacy folder untouched (never overwriting an existing new DB).
+The server accepts legacy `TABULAR_*` env vars when new `ULARIS_*` vars are
+unset and keeps using an existing working-directory `tabular.db` when
+`ularis.db` is absent (explicit env path always wins; deprecation note logged).
+The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
+`tabular.tagBaseUrl` localStorage values into `ularis.*`. Full plan:
+[`docs/rename-plan.md`](docs/rename-plan.md).
 
 ## Repository map
 
@@ -451,9 +473,9 @@ databases are never committed.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
 - [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + versioning/release workflow done, Linux/CI runs + installer clean-profile verification remaining); M6 hardening/v1 remaining
 - [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums, and CI release workflow
-- [`CHANGELOG.md`](CHANGELOG.md) - milestone history and v0.18.0 release notes
-- [`docs/name-research.md`](docs/name-research.md) - public availability check showing "Tabular" is already in use, owner-selected name **Ularis** (from Tabularis) check, and additional Ularis-derived candidates (Tularion, Ularisio, Ularion, Ularity)
-- [`docs/rename-plan.md`](docs/rename-plan.md) - staged rename plan from Tabular to Ularis (compatibility decisions, package/crate/UI/data/CI/docs inventory, directory refactor, verification)
+- [`CHANGELOG.md`](CHANGELOG.md) - milestone history and v0.19.0 Ularis rename release notes
+- [`docs/name-research.md`](docs/name-research.md) - public availability checks: "Tabular"/"Tabularis" already in use, owner-selected **Ularis** (from Tabularis) check, and additional Ularis-derived candidates (Tularion, Ularisio, Ularion, Ularity)
+- [`docs/rename-plan.md`](docs/rename-plan.md) - recorded staged rename plan from Tabular to Ularis (safe legacy migrations, package/crate/UI/data/CI/docs inventory, directory refactor, verification, rollback)
 - [`docs/hosting.md`](docs/hosting.md) — running the server for phone/web: token, systemd, Windows Task Scheduler, HTTPS reverse proxy/VPN, backups, phone install
 - [`docs/decisions/0004-adaptive-heat-and-routine-consistency.md`](docs/decisions/0004-adaptive-heat-and-routine-consistency.md) — adaptive heat scale + daily routine consistency grids
 - [`docs/decisions/0005-m3-server-api-auth-pwa.md`](docs/decisions/0005-m3-server-api-auth-pwa.md) — server API/auth/security/PWA decisions
@@ -463,7 +485,7 @@ databases are never committed.
 - [`docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md`](docs/decisions/0009-day-specific-scheduled-tasks-and-heatmap-markers.md) — weekday recurring routines, future one-off task dates, accessible heatmap schedule markers
 - [`docs/decisions/0010-task-day-export-and-year-overview.md`](docs/decisions/0010-task-day-export-and-year-overview.md) — M3.8 click-to-export task/day Markdown + printable HTML year overview (implemented; no drag-out/PDF dependency)
 - [`docs/decisions/0011-unique-https-url-path-hosting.md`](docs/decisions/0011-unique-https-url-path-hosting.md) — unique HTTPS URL path/subdomain support for multi-app Linux hosts (relative UI/PWA/API-build, deploy templates)
-- [`docs/decisions/0012-portable-windows-folder-and-shortcut.md`](docs/decisions/0012-portable-windows-folder-and-shortcut.md) — drag-and-drop Windows portable folder `release/Tabular` + Desktop shortcut helper via `npm run package:windows`
+- [`docs/decisions/0012-portable-windows-folder-and-shortcut.md`](docs/decisions/0012-portable-windows-folder-and-shortcut.md) — drag-and-drop Windows portable folder `release/Ularis` + Desktop shortcut helper via `npm run package:windows`
 - [`docs/decisions/0013-desktop-phone-host-toggle.md`](docs/decisions/0013-desktop-phone-host-toggle.md) — embedded desktop Phone server toggle (Tailscale/LAN URLs + token dialog) and standalone `npm run host:pwa` script
 - [`docs/decisions/0014-sync-snapshot-merge-engine.md`](docs/decisions/0014-sync-snapshot-merge-engine.md) — M4 Sync (implemented): full-snapshot schema-versioned LWW merge engine, authenticated `/api/v1/sync`, desktop Rust reqwest client/settings/manual+auto sync, offline/error status, live refresh
 - [`docs/decisions/0015-physical-day-tags-and-scan-station.md`](docs/decisions/0015-physical-day-tags-and-scan-station.md) - M4.5 physical day tags (phase 1) + one-off task transfer: opaque unique-ID QR/NFC day mappings, sync schema v4, `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable QR labels, Move dialog/row arrows, recommended hardware workflow
@@ -487,6 +509,6 @@ databases are never committed.
 
 ## License
 
-The owner confirmed Tabular will be **open source** on 2026-12-18. The specific
+The owner confirmed Ularis will be **open source** on 2026-12-18. The specific
 SPDX license (MIT recommended) and `LICENSE` file are still to be chosen; license
 fields are intentionally omitted from manifests until then.

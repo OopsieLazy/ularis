@@ -73,7 +73,7 @@ history.
 
 ### 2. Existing app header is the title row; integrated window controls
 
-- **No separate title rail, grip, or duplicate "Tabular" title line.** The
+- **No separate title rail, grip, or duplicate "Ularis" title line.** The
   normal `.app-header` stays single-row: brand/logo left; Overview/Tasks tabs,
   year switcher, Large/Compact toggle, Today toggle, then the **Window controls
   pill** at the far right (existing buttons naturally shift left to make room).

@@ -33,7 +33,7 @@
 - Tests: `heatmap.test.ts` (+3), `ContributionHeatmap.test.tsx` (+2),
   `App.test.tsx` (+4); full gate `npm run check`.
 - Docs/assets: ADR 0006, roadmap v0.6, ARCHITECTURE, UX, development, README,
-  HANDOFF, verify-tabular skill, refreshed `today-panel.png` (real desktop),
+  HANDOFF, verify-ularis skill, refreshed `today-panel.png` (real desktop),
   `server-overview.png`, `tasks-consistency.png`, `tasks-phone.png`,
   `phone-view.png`, `token-gate.png`; this review.
 
@@ -123,7 +123,7 @@
   phone behavior and contrast; ARCHITECTURE updates components/flows/open
   decisions; development updates test counts/build sizes/smoke checklist/helpers;
   README shows new feature and links; handoff reflects latest state/commits/
-  verification/gaps and M4 next (ADR 0007); verify-tabular skill updated counts/
+  verification/gaps and M4 next (ADR 0007); verify-ularis skill updated counts/
   smoke procedure; review in `docs/reviews/`.
 
 ## 4. Verification summary (final code, 2026-12-19)
@@ -137,7 +137,7 @@
 | `cargo fmt --all --check` / `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
 | `cargo test --workspace` | Pass: **62 core + 5 desktop + 12 server** unit tests, **3 core doctests** |
 | Tauri `build --debug --no-bundle` | Pass with final embedded UI (hashes `index-lYXzbby9.css`, `index-BdHKZp2O.js`) |
-| Real desktop render | Seeded throwaway local DB via server API (dynamic local date 2026-12-19: Exercise 83% 40/48, Read 10 pages 69% 20/29), launched final binary, enumerated `Tauri Window` / title `Tabular` (1156 × 459 outer), `PrintWindow(hwnd, hdc, 2)` refreshed `docs/assets/today-panel.png`; verified Large/Compact + Today controls and fitted grid; deleted seeded DB afterwards |
+| Real desktop render | Seeded throwaway local DB via server API (dynamic local date 2026-12-19: Exercise 83% 40/48, Read 10 pages 69% 20/29), launched final binary, enumerated `Tauri Window` / title `Ularis` (1156 × 459 outer), `PrintWindow(hwnd, hdc, 2)` refreshed `docs/assets/today-panel.png`; verified Large/Compact + Today controls and fitted grid; deleted seeded DB afterwards |
 | Headless Edge/CDP sizing check (`?demo=1`) | 1140: Large 11.66 px/2 px, stage 754, inner 753.78, no h-scroll, panel visible; Compact 10 px/3 px, panel hidden; 1400 Large 12.56/3; 800 Large 10.84/2 no page overflow; 360 phone both 10/3 internal scroll, `docWidth=innerWidth=360`, aria-pressed states correct |
 | Hosted seeded server/CDP rerun (dynamic seed, Dec 19) | Token gate wrong/right + stored token; adaptive Dec 1=4/Dec 5=3/Dec 10=2/today=1; routine cards same stats; 360 Tasks+Overview `docWidth=innerWidth=360`, coarse true; service worker active/controls; offline cached-shell unreachable screen; online remount; screenshots refreshed |
 | Owner playtest launch | Clean local DB after screenshot; final debug binary launched from empty DB and left running for playtest |
