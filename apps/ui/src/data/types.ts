@@ -141,6 +141,18 @@ export interface UpdateTaskInput {
  */
 export type BackendMode = 'local' | 'http' | 'demo';
 
+/** Desktop-only automatic rolling backup state (v0.25.0). */
+export interface BackupStatus {
+  /** Folder holding daily automatic JSON snapshots on this PC. */
+  backupDirectory: string;
+  /** Latest `YYYY-MM-DD` automatic snapshot, or null when none exists yet. */
+  lastAutoBackupDate: string | null;
+  /** Number of automatic backups currently retained. */
+  autoBackupCount: number;
+  /** Maximum daily automatic snapshots kept (oldest pruned). */
+  autoBackupRetention: number;
+}
+
 /**
  * The single boundary between React and the Rust core.
  *
@@ -184,6 +196,8 @@ export interface TaskBackend {
   exportBackup(): Promise<unknown>;
   /** Replace all data with a validated backup snapshot (exact restore). */
   importBackup(snapshot: unknown): Promise<unknown>;
+  /** Automatic desktop backup status; `null` for HTTP/demo transports. */
+  getBackupStatus(): Promise<BackupStatus | null>;
   /** Resolve a scanned physical day tag ID to its linked tag/day (M4.5). */
   resolveDayTag(id: string): Promise<DayTag | null>;
   /**

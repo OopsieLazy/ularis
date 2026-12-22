@@ -642,6 +642,10 @@ export function createDemoBackend(): TaskBackend {
       );
     },
 
+    async getBackupStatus(): Promise<null> {
+      return null;
+    },
+
     async resolveDayTag(): Promise<null> {
       return null;
     },

@@ -6,9 +6,9 @@
  * asks for explicit confirmation, and replaces all data via the backend's
  * validated `importBackup`; App refreshes every live hook afterwards.
  */
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { BackendError, toUserMessage } from '../../data/backend';
-import type { TaskBackend } from '../../data/types';
+import type { BackupStatus, TaskBackend } from '../../data/types';
 import { downloadTextFile } from '../export/download';
 
 function backupFilename(todayIso: string): string {
@@ -29,10 +29,31 @@ export default function BackupDialog({
   const [busy, setBusy] = useState<'export' | 'restore' | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [autoStatus, setAutoStatus] = useState<BackupStatus | null>(null);
   const [pending, setPending] = useState<{
     fileName: string;
     snapshot: unknown;
   } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void backend
+      .getBackupStatus()
+      .then((status) => {
+        if (!cancelled) {
+          setAutoStatus(status);
+        }
+      })
+      .catch(() => {
+        // Status is informational; backup/restore still work if it fails.
+        if (!cancelled) {
+          setAutoStatus(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [backend]);
 
   async function handleExport() {
     if (busy) {
@@ -154,6 +175,19 @@ export default function BackupDialog({
           notes, routines, and day tags, or restore a backup file. Restoring
           replaces all current data on this device/server and cannot be undone.
         </p>
+        {autoStatus ? (
+          <div className="backup-auto-status">
+            <p className="phone-host-hint">
+              {autoStatus.lastAutoBackupDate
+                ? `Automatic backups: ${autoStatus.autoBackupCount} of ${autoStatus.autoBackupRetention} daily copies saved (latest ${autoStatus.lastAutoBackupDate}).`
+                : `Automatic backups: none saved yet (up to ${autoStatus.autoBackupRetention} daily copies kept when Ularis starts).`}{' '}
+              To restore one, choose its JSON file from the folder below.
+            </p>
+            <p className="phone-host-hint backup-auto-path">
+              {autoStatus.backupDirectory}
+            </p>
+          </div>
+        ) : null}
         {error ? (
           <p className="sync-error" role="alert">
             {error}

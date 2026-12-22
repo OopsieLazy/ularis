@@ -333,6 +333,31 @@ describe('<App /> exports (M3.8)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Backup & restore' })).toBeNull();
   });
+
+  it('shows desktop automatic backup status and folder in the backup dialog', async () => {
+    const getBackupStatus = vi.fn(async () => ({
+      backupDirectory: 'C:\\Users\\demo\\AppData\\Roaming\\com.ularis.desktop\\backups',
+      lastAutoBackupDate: '2026-12-22',
+      autoBackupCount: 3,
+      autoBackupRetention: 7,
+    }));
+    const backend = wrapBackend({ mode: 'local', getBackupStatus });
+    render(<App backend={backend} />);
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Backup and restore' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Backup & restore' });
+    await within(dialog).findByText(
+      /Automatic backups: 3 of 7 daily copies saved \(latest 2026-12-22\)/,
+    );
+    expect(
+      within(dialog).getByText(/com\.ularis\.desktop\\backups/),
+    ).toBeTruthy();
+    expect(getBackupStatus).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  });
 });
 
 describe('<App /> daily loop', () => {

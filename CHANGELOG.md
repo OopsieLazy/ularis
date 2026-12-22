@@ -6,6 +6,58 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.25.0] - 2026-12-22
+
+### Added
+
+- **Automatic rolling local backups (desktop):** on each launch Ularis saves
+  the full JSON snapshot to `<app data>/backups/ularis-auto-YYYY-MM-DD.json`
+  (private permissions on Unix, same schema as manual backups). The current
+  day is refreshed on later launches; the newest **7 daily copies** are kept
+  and only `ularis-auto-*.json` files are pruned. Failures are logged without
+  blocking startup. **Settings -> Backup** now shows the automatic backup
+  folder, latest date, and retained count, and explains how to restore an
+  automatic copy via the existing file picker. Hosted/demo transports return
+  `null` and hide the desktop-only status. New desktop helper tests cover
+  snapshot contents, same-day refresh, retention/preservation of manual and
+  unrelated files, private permissions, status metadata, and invalid dates
+  (**15 desktop tests**); new UI test covers the status display (**146 UI
+  tests / 15 files**).
+- **Build/debug cleanup:** `npm run clean:debug` (`scripts/clean-debug.mjs`)
+  removes `target/debug/`, repeated `target/release/build` caches,
+  `target/release/incremental`, release `.pdb` symbols, and old `tabular-*`
+  artifacts while keeping `release/`, final release executables, and the NSIS
+  installer. Supports `--dry-run` and reports reclaimed space. Documented in
+  `docs/development.md`, `docs/maintenance-audit.md`, `CONTRIBUTING.md`, and
+  this feature was prompted by the 2026-12-22 cleanup that reduced the repo
+  directory from ~42.4 GB to ~323 MB.
+- **Maintenance docs:** note to run `npm run clean:debug` periodically/as
+  build caches grow, since repeated Tauri builds leave duplicate build-script
+  outputs and debug symbols.
+
+### Changed
+
+- UI production build (verified): initial JS **97.07 KB gzip**
+  (`index-Dpi9QTpF.js`, raw 321.29 KB, ~2.93 KB headroom), lazy
+  `BackupDialog-Dsi9XoPm.js` 1.70 KB, `ShortcutsDialog-H_z5DmA2.js` 0.80 KB,
+  `MoveTaskDialog-C5fKDNZb.js` 1.02 KB, `TagsDialog-rWw-BAhV.js` 3.18 KB,
+  `ShareCardDialog-YK3PxmjR.js` 3.87 KB, `builders-Dp73U1xx.js` 4.40 KB,
+  CSS **7.96 KB gzip** (`index-rECaZ3_K.css`), HTML 0.50 KB.
+- Rebuilt v0.25.0 Windows artifacts + Desktop shortcut: portable
+  `release/Ularis/Ularis.exe` **16,916,480 bytes** (FileVersion/ProductVersion
+  0.25.0, SHA-256
+  `db9eb26ab4a42e3e76cc95f1bf4e64a0429d262c1c44855030c0adb158761eec`,
+  `SHA256SUMS.txt` **18/18 verified**); Desktop `Ularis.lnk` ->
+  `release\Ularis\Ularis.exe` verified; NSIS `Ularis_0.25.0_x64-setup.exe`
+  **6,536,349 bytes** SHA-256
+  `8ca469ee440c26309aab264f19d506ce27c4b42a81026e538a89827d613c7800`
+  (unsigned; old 0.24 removed). Runtime CDP verified automatic backup creation,
+  task capture on relaunch, and Settings -> Backup status/folder, zero
+  exceptions; clean app left running PID 26612. Linux v0.25.0 artifacts not
+  rebuilt (WSL Ubuntu removed during cleanup); `release/linux/` retains
+  v0.24.0 `.deb`/AppImage with `SHA256SUMS.txt`. `npm run clean:debug` verified
+  live (6.42 GB freed; release deliverables/NSIS bundle preserved).
+
 ## [0.24.0] - 2026-12-22
 
 ### Added

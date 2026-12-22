@@ -16,6 +16,7 @@ export { BackendError, toBackendError, toUserMessage } from './errors';
 export { DAY_NOTE_MAX_CHARS } from './types';
 export type {
   BackendMode,
+  BackupStatus,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,

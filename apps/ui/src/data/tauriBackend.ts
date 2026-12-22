@@ -8,6 +8,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { BackendError, toBackendError } from './errors';
 import type {
+  BackupStatus,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
@@ -107,6 +108,9 @@ export function createTauriBackend(): TaskBackend {
 
     importBackup: (snapshot: unknown): Promise<unknown> =>
       call('import_backup', { backup: snapshot }),
+
+    getBackupStatus: (): Promise<BackupStatus | null> =>
+      call<BackupStatus>('get_backup_status'),
 
     resolveDayTag: (id: string): Promise<DayTag | null> =>
       call('get_day_tag', { id }),

@@ -16,6 +16,7 @@
  */
 import { BackendError, toBackendError } from './errors';
 import type {
+  BackupStatus,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
@@ -304,6 +305,12 @@ export function createHttpBackend(): TaskBackend {
         method: 'PUT',
         body: jsonBody(snapshot),
       }),
+
+    async getBackupStatus(): Promise<BackupStatus | null> {
+      // Rolling local backups are a desktop-only feature; the hosted server
+      // owner backs up its database outside the browser.
+      return null;
+    },
 
     resolveDayTag: (id: string): Promise<DayTag | null> =>
       request(`/day-tags/${encodeURIComponent(id)}`),

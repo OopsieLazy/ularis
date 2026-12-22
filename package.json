@@ -1,6 +1,6 @@
 {
   "name": "ularis",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "private": true,
   "description": "A local-first, contribution-heatmap daily task tracker.",
   "license": "MIT",
@@ -26,6 +26,7 @@
     "package:windows:installer": "npm run tauri --workspace @ularis/desktop -- build --bundles nsis",
     "package:linux": "npm run tauri --workspace @ularis/desktop -- build --bundles deb,appimage",
     "host:pwa": "node scripts/host-pwa.mjs",
+    "clean:debug": "node scripts/clean-debug.mjs",
     "version:check": "node scripts/check-version.mjs",
     "lint": "npm run lint --workspace @ularis/ui",
     "typecheck": "npm run typecheck --workspace @ularis/ui",

@@ -49,6 +49,13 @@ const LEGACY_APP_IDENTIFIER: &str = "com.tabular.desktop";
 const LEGACY_DB_FILE_NAME: &str = "tabular.db";
 /// Current app-data database filename (also used when copying legacy data).
 const DB_FILE_NAME: &str = "ularis.db";
+/// Automatic desktop backups live in a dedicated folder beside the database.
+const AUTO_BACKUP_DIR_NAME: &str = "backups";
+/// File prefix makes pruning safe: only files written by this feature are
+/// touched, never manual backups or unrelated user files.
+const AUTO_BACKUP_PREFIX: &str = "ularis-auto-";
+/// Keep one rolling daily JSON snapshot for the last seven days.
+const AUTO_BACKUP_RETENTION: usize = 7;
 
 /// Shared application state managed by Tauri.
 ///
@@ -96,6 +103,16 @@ struct PhoneHostInfo {
     port: u16,
     urls: Vec<String>,
     token: String,
+}
+
+/// Automatic local backup status shown in Settings -> Backup.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupStatus {
+    backup_directory: String,
+    last_auto_backup_date: Option<String>,
+    auto_backup_count: usize,
+    auto_backup_retention: usize,
 }
 
 /// Resolve the built PWA folder served by the embedded Phone server.
@@ -208,6 +225,101 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     }
     Ok(())
+}
+
+/// Parse a canonical automatic-backup file name, ignoring every other file in
+/// the backup folder (manual backups, notes, temporary files, malformed names).
+fn auto_backup_date_from_name(name: &str) -> Option<NaiveDate> {
+    let stem = name
+        .strip_prefix(AUTO_BACKUP_PREFIX)?
+        .strip_suffix(".json")?;
+    let date = NaiveDate::parse_from_str(stem, "%Y-%m-%d").ok()?;
+    // Require zero-padded YYYY-MM-DD so pruning can never touch odd names.
+    (date.format("%Y-%m-%d").to_string() == stem).then_some(date)
+}
+
+/// List valid automatic backups oldest-first. Missing/unreadable folders act
+/// like an empty list so startup and the status dialog remain safe.
+fn automatic_backup_files(backups_dir: &Path) -> Vec<(NaiveDate, PathBuf)> {
+    let mut files = Vec::new();
+    let Ok(entries) = fs::read_dir(backups_dir) else {
+        return files;
+    };
+    for entry in entries.flatten() {
+        if !entry
+            .file_type()
+            .map(|kind| kind.is_file())
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if let Some(date) = auto_backup_date_from_name(name) {
+            files.push((date, entry.path()));
+        }
+    }
+    files.sort_by_key(|left| left.0);
+    files
+}
+
+/// Keep only the newest `retention` automatic backups; never delete anything
+/// that does not match the automatic-backup naming pattern.
+fn prune_auto_backups(backups_dir: &Path, retention: usize) -> std::io::Result<()> {
+    let files = automatic_backup_files(backups_dir);
+    let remove_count = files.len().saturating_sub(retention);
+    for (_, path) in files.into_iter().take(remove_count) {
+        fs::remove_file(path)?;
+    }
+    Ok(())
+}
+
+/// Write today's complete JSON backup snapshot and prune older daily copies.
+///
+/// Uses the same validated sync snapshot exported by manual backups so automatic
+/// and manual restores share one compatible format. Private permissions match
+/// other local settings files because task titles/notes are sensitive data.
+fn create_rolling_backup(
+    database: &Database,
+    data_dir: &Path,
+    today: &str,
+) -> Result<PathBuf, String> {
+    let date = NaiveDate::parse_from_str(today, "%Y-%m-%d")
+        .map_err(|error| format!("invalid backup date: {error}"))?;
+    let canonical = date.format("%Y-%m-%d").to_string();
+    if canonical != today {
+        return Err("backup date must use YYYY-MM-DD".into());
+    }
+    let snapshot = database
+        .export_sync_snapshot()
+        .map_err(|error| format!("could not export backup snapshot: {error}"))?;
+    let backups_dir = data_dir.join(AUTO_BACKUP_DIR_NAME);
+    fs::create_dir_all(&backups_dir)
+        .map_err(|error| format!("could not create automatic backup folder: {error}"))?;
+    let destination = backups_dir.join(format!("{AUTO_BACKUP_PREFIX}{canonical}.json"));
+    let json = serde_json::to_vec_pretty(&snapshot)
+        .map_err(|error| format!("could not encode automatic backup: {error}"))?;
+    write_private_file(&destination, &json)
+        .map_err(|error| format!("could not write automatic backup: {error}"))?;
+    prune_auto_backups(&backups_dir, AUTO_BACKUP_RETENTION)
+        .map_err(|error| format!("could not prune old automatic backups: {error}"))?;
+    Ok(destination)
+}
+
+/// Report the latest automatic backup metadata without exposing file contents.
+fn backup_status(data_dir: &Path) -> BackupStatus {
+    let backups_dir = data_dir.join(AUTO_BACKUP_DIR_NAME);
+    let files = automatic_backup_files(&backups_dir);
+    BackupStatus {
+        backup_directory: backups_dir.display().to_string(),
+        last_auto_backup_date: files
+            .last()
+            .map(|(date, _)| date.format("%Y-%m-%d").to_string()),
+        auto_backup_count: files.len(),
+        auto_backup_retention: AUTO_BACKUP_RETENTION,
+    }
 }
 
 /// Best-effort local IPv4 used to reach this PC through a target route.
@@ -526,6 +638,12 @@ fn import_backup(
     Ok(db.restore_sync_snapshot(&snapshot)?)
 }
 
+/// Report automatic backup folder/count/latest date for Settings -> Backup.
+#[tauri::command]
+fn get_backup_status(state: State<'_, AppState>) -> BackupStatus {
+    backup_status(&state.data_dir)
+}
+
 /// Resize the main window to fit the approved Today panel layout (ADR 0002).
 ///
 /// Called by the header toggle. Window sizing is cosmetic: if it fails, the
@@ -748,6 +866,16 @@ pub fn run() {
             // with a clear error instead of leaving a half-working window.
             let db_path = data_dir.join(DB_FILE_NAME);
             let database = Database::open(&db_path)?;
+            // Save a latest rolling JSON backup on every launch. Failures are
+            // logged but never block the app; the manual Backup dialog remains
+            // available if the disk is full/read-only.
+            let today = chrono::Local::now()
+                .date_naive()
+                .format("%Y-%m-%d")
+                .to_string();
+            if let Err(error) = create_rolling_backup(&database, &data_dir, &today) {
+                eprintln!("[ularis] automatic local backup failed: {error}");
+            }
             let web_dir = resolve_web_dir();
 
             // Keep the connection alive for the whole app lifetime; commands
@@ -780,6 +908,7 @@ pub fn run() {
             get_year_export,
             export_backup,
             import_backup,
+            get_backup_status,
             set_task_panel_open,
             get_phone_host_status,
             start_phone_host,
@@ -899,6 +1028,97 @@ mod tests {
         // A folder without a legacy DB is left alone.
         let empty = root.join("empty").join("com.ularis.desktop");
         assert!(!migrate_legacy_app_data(&empty).expect("empty migration"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn automatic_backups_snapshot_today_prune_to_seven_and_ignore_other_files() {
+        let root = std::env::temp_dir().join(format!("ularis-auto-backups-{}", Uuid::new_v4()));
+        let backups = root.join(AUTO_BACKUP_DIR_NAME);
+        fs::create_dir_all(&backups).expect("create backups dir");
+        for day in 10..=18 {
+            fs::write(
+                backups.join(format!("{AUTO_BACKUP_PREFIX}2026-12-{day:02}.json")),
+                b"{}",
+            )
+            .expect("seed old backup");
+        }
+        fs::write(backups.join("ularis-backup-2026-12-10.json"), b"{}")
+            .expect("manual backup stays");
+        fs::write(backups.join("notes.txt"), b"keep").expect("unrelated file stays");
+        fs::write(backups.join(format!("{AUTO_BACKUP_PREFIX}bad.json")), b"{}")
+            .expect("malformed auto-looking file stays");
+
+        let date = NaiveDate::from_ymd_opt(2026, 12, 22).expect("valid date");
+        let mut db = Database::open_in_memory().expect("open in-memory db");
+        db.create_task("Backup task", "Backup notes", date)
+            .expect("create task");
+
+        let path = create_rolling_backup(&db, &root, "2026-12-22").expect("rolling backup");
+        assert_eq!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("ularis-auto-2026-12-22.json")
+        );
+        let backup: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read backup"))
+                .expect("backup JSON");
+        assert_eq!(backup["schemaVersion"], ularis_core::SYNC_SCHEMA_VERSION);
+        assert_eq!(backup["tasks"][0]["title"], "Backup task");
+        assert_eq!(backup["tasks"][0]["notes"], "Backup notes");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&path)
+                .expect("backup metadata")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o600, "automatic backups must be private");
+        }
+
+        // Newest seven automatic files remain (13-18 plus today); older
+        // automatic copies and malformed names are left untouched.
+        let mut remaining: Vec<String> = fs::read_dir(&backups)
+            .expect("list backups")
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect();
+        remaining.sort();
+        assert_eq!(
+            remaining,
+            vec![
+                "notes.txt",
+                "ularis-auto-2026-12-13.json",
+                "ularis-auto-2026-12-14.json",
+                "ularis-auto-2026-12-15.json",
+                "ularis-auto-2026-12-16.json",
+                "ularis-auto-2026-12-17.json",
+                "ularis-auto-2026-12-18.json",
+                "ularis-auto-2026-12-22.json",
+                "ularis-auto-bad.json",
+                "ularis-backup-2026-12-10.json",
+            ]
+        );
+        let status = backup_status(&root);
+        assert_eq!(status.auto_backup_count, 7);
+        assert_eq!(status.last_auto_backup_date.as_deref(), Some("2026-12-22"));
+        assert_eq!(status.auto_backup_retention, AUTO_BACKUP_RETENTION);
+        assert!(status.backup_directory.ends_with(AUTO_BACKUP_DIR_NAME));
+
+        // Starting again on the same day refreshes today's snapshot.
+        db.create_task("Second task", "", date)
+            .expect("second task");
+        create_rolling_backup(&db, &root, "2026-12-22").expect("refresh backup");
+        let updated: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read updated backup"))
+                .expect("updated backup JSON");
+        assert_eq!(updated["tasks"].as_array().map(Vec::len), Some(2));
+        assert_eq!(backup_status(&root).auto_backup_count, 7);
+
+        // Non-canonical dates cannot escape the backup folder or become names.
+        assert!(create_rolling_backup(&db, &root, "../2026-12-23").is_err());
+        assert!(create_rolling_backup(&db, &root, "2026-12-3").is_err());
         let _ = fs::remove_dir_all(&root);
     }
 }

@@ -1680,6 +1680,25 @@ html.desktop-shell .app.app--desktop .brand:active {
   width: min(460px, 100%);
 }
 
+.backup-auto-status {
+  margin: 0 0 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f8fbf8;
+}
+
+.backup-auto-status .phone-host-hint {
+  margin: 0;
+}
+
+.backup-auto-status .backup-auto-path {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
 .shortcuts-dialog {
   width: min(420px, 100%);
 }
