@@ -6,6 +6,35 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.21.0] - 2026-12-21
+
+### Added
+
+- **Share progress card (`Settings -> Share card`):** lazy-loaded dialog builds
+  a privacy-safe card in Ularis's original rounded widget layout (brand, year
+  heatmap, completed tasks, active days, longest streak, routine count) with
+  optional display name, tagline, and link fields. Downloads a self-contained
+  SVG (`ularis-YYYY-progress-card.svg`) or standalone HTML page
+  (`ularis-YYYY-progress-card.html`) that can be hosted on any static site;
+  task titles, task notes, daily notes, and routine names are never included,
+  links are restricted to http/https, and user text is escaped.
+- **Roadmap future backlog + research updates:** OpenCode agent integration
+  small plan (future; user-approved loopback API/MCP recipe, no hosted AI/API
+  keys), all simple improvements approved (share card done; remaining items
+  listed), static app-hub/browser-local PWA plan, Todoist competitiveness/
+  drawbacks, and launch/get-the-word-out procedure in `docs/product-research.md`
+  and `docs/roadmap.md`.
+- Tests: 5 share-card builder tests + App dialog/download test now **141 UI
+  tests across 15 files** (plus 74 core + 13 desktop + 17 server lib + 1
+  server main + 3 doctests).
+
+### Changed
+
+- UI production build: initial JS **99.74 KB gzip** (`index-DcxAQQyY.js`,
+  ~0.26 KB headroom), lazy `ShareCardDialog` **3.86 KB gzip**
+  (`ShareCardDialog-D_k6BneQ.js`), lazy MoveTaskDialog 1.02 KB + TagsDialog
+  3.16 KB, CSS **7.64 KB gzip** (`index--nFnmEIH.css`), HTML 0.50 KB.
+
 ## [0.20.0] - 2026-12-21
 
 ### Added

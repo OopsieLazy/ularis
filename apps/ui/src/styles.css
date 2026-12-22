@@ -1672,6 +1672,53 @@ html.desktop-shell .app.app--desktop .brand:active {
   width: min(360px, 100%);
 }
 
+.share-card-dialog {
+  width: min(760px, 100%);
+}
+
+.share-card-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.share-card-fields .sync-input {
+  margin-bottom: 4px;
+}
+
+.share-card-preview {
+  margin: 8px 0 2px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  background: #e7eee8;
+}
+
+.share-card-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.share-card-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.share-card-actions .phone-host-close {
+  margin-left: 0;
+}
+
+.share-card-tip {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 560px) {
+  .share-card-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .task-edit-form {
   flex: 1;
   min-width: 0;

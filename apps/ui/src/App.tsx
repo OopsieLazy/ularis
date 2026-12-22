@@ -107,6 +107,7 @@ const LATEST_YEAR = 2100;
 const defaultBackend = createBackend();
 const TagsDialog = lazy(() => import('./features/tags/TagsDialog'));
 const MoveTaskDialog = lazy(() => import('./features/tasks/MoveTaskDialog'));
+const ShareCardDialog = lazy(() => import('./features/share/ShareCardDialog'));
 
 /**
  * Brand mark: a tiny 3×3 contribution grid using the same green palette as
@@ -290,10 +291,11 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const [syncToken, setSyncToken] = useState('');
   const [syncDeviceName, setSyncDeviceName] = useState('');
   const syncInFlight = useRef(false);
-  // Header Settings menu (Phone/Tags/Sync/year overview on desktop; year
-  // overview only in browser/PWA).
+  // Header Settings menu (Phone/Tags/Sync on desktop; year overview and
+  // share card in both desktop and browser/PWA).
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement | null>(null);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
   // Desktop-only physical day tag provisioning + scan/tag deep-link state.
   const [tagsOpen, setTagsOpen] = useState(false);
   // One-off task transfer dialog (M4.5 phase 2; works in desktop + browser/PWA).
@@ -1362,6 +1364,20 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                   <span>Year overview</span>
                   <span className="settings-menu-meta">HTML · print to PDF</span>
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="settings-menu-item"
+                  aria-label="Share progress card"
+                  title="Create a shareable progress card (SVG or standalone HTML)"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setShareCardOpen(true);
+                  }}
+                >
+                  <span>Share card</span>
+                  <span className="settings-menu-meta">SVG / HTML</span>
+                </button>
               </div>
             ) : null}
           </div>
@@ -1620,6 +1636,17 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             todayIso={todayIso}
             onClose={() => setMovingTask(null)}
             onMove={handleMoveTaskDate}
+          />
+        </Suspense>
+      ) : null}
+
+      {shareCardOpen ? (
+        <Suspense fallback={null}>
+          <ShareCardDialog
+            backend={backend}
+            year={year}
+            todayIso={todayIso}
+            onClose={() => setShareCardOpen(false)}
           />
         </Suspense>
       ) : null}

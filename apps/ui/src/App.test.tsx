@@ -227,6 +227,49 @@ describe('<App /> exports (M3.8)', () => {
     expect(String(content)).toContain(`Ularis — ${year} Year Overview`);
     expect(String(content)).toContain('Year task');
   });
+
+  it('opens the share card dialog and downloads SVG and HTML cards without task text', async () => {
+    const base = createDemoBackend();
+    const todayIso = toLocalIsoDate(new Date());
+    const year = new Date().getFullYear();
+    const created = await base.createTask({ title: 'Share task', taskDate: todayIso });
+    await base.toggleTask(created.id);
+    render(<App backend={wrapBackend({}, base)} />);
+    await panelQueries().findByText('Share task');
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Share progress card' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Share progress card',
+    });
+    const downloadSvg = await within(dialog).findByRole('button', {
+      name: 'Download SVG',
+    });
+    fireEvent.change(within(dialog).getByLabelText('Display name (optional)'), {
+      target: { value: 'Alex' },
+    });
+    fireEvent.click(downloadSvg);
+    await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalledTimes(1));
+    const [svgName, svgContent, svgMime] = vi.mocked(downloadTextFile).mock.calls[0]!;
+    expect(svgName).toBe(`ularis-${year}-progress-card.svg`);
+    expect(svgMime).toBe('image/svg+xml;charset=utf-8');
+    expect(String(svgContent)).toContain('Alex');
+    expect(String(svgContent)).toContain('1 task completed');
+    expect(String(svgContent)).not.toContain('Share task');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download HTML page' }));
+    await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalledTimes(2));
+    const [htmlName, htmlContent, htmlMime] = vi.mocked(downloadTextFile).mock.calls[1]!;
+    expect(htmlName).toBe(`ularis-${year}-progress-card.html`);
+    expect(htmlMime).toBe('text/html;charset=utf-8');
+    expect(String(htmlContent)).toContain('Ularis - ' + year + ' progress card');
+    expect(String(htmlContent)).not.toContain('Share task');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Share progress card' })).toBeNull();
+  });
 });
 
 describe('<App /> daily loop', () => {
