@@ -45,7 +45,11 @@ npm run test:ui
 npm run build:ui
 npm run check:rust
 npm run version:check
+npm run version:bump -- 0.27.0   # bump manifests/Cargo/Tauri/locks + prepend CHANGELOG heading
 npm run clean:debug   # dry-run: node scripts/clean-debug.mjs --dry-run
+npm run check:bundle  # after build:ui; enforces 100 KB initial JS / 20 KB CSS gzip
+npm run audit:deps    # npm production audit + RustSec cargo audit if installed
+npm run release:verify # after packaging; verifies hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
 Tauri/Rust builds can leave multiple GB of debug/release build caches and
@@ -68,6 +72,10 @@ installer bundle.
    `package.json`), `docs/development.md`, `docs/release.md`,
    `docs/HANDOFF.md`, and the relevant ADR/review. Keep current-state facts
    consistent; old historical notes should be clearly dated.
+   Backup/sync schema changes must follow
+   [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and keep the
+   checked-in v4 fixture working (add an explicit conversion test before
+   bumping `SYNC_SCHEMA_VERSION`).
    Optional desktop rolling backups live under
    `<app data>/backups/ularis-auto-YYYY-MM-DD.json` (not committed; plain JSON
    containing personal data, so keep private).
@@ -78,12 +86,13 @@ installer bundle.
 ## Releases (maintainer)
 
 See [`docs/release.md`](docs/release.md) for the full checklist. In short:
-update all version manifests + lockfiles + `CHANGELOG.md`, run
-`npm run version:check` and `npm run check`, rebuild Windows portable/NSIS and
-Linux `.deb`/AppImage artifacts, verify `SHA256SUMS.txt`/Desktop shortcut,
-smoke-test the built app, and record evidence in `docs/HANDOFF.md` plus a
-dated review note. The local-only workflows can be wired manually if desired;
-do not assume remote CI/CD exists.
+run `npm run version:bump -- <version>` (then fill in the prepended
+`CHANGELOG.md` section), run `npm run version:check` and `npm run check`,
+rebuild Windows portable/NSIS and Linux `.deb`/AppImage artifacts, run
+`npm run release:verify` (and inspect Linux checksums when built), smoke-test
+the built app, and record evidence in `docs/HANDOFF.md` plus a dated review
+note. The local-only workflows can be wired manually if desired; do not assume
+remote CI/CD exists.
 
 ## Reporting issues / security
 

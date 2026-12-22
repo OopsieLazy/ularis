@@ -29,6 +29,43 @@ compositor (frameless/transparent window + resize), clean Linux VM
 package-manager install, optional separate clean Windows VM/interactive wizard
 visual, install-guide owner sign-off, release tag/publish decision.
 
+**v0.26.0 Maintenance hardening (2026-12-22):** added checked-in
+`crates/core/tests/fixtures/backup-v4.json` + `crates/core/tests/backup_compat.rs`
+(2 integration tests: active + tombstone coverage for all four snapshot tables,
+exact restore round-trip, explicit `SYNC_SCHEMA_VERSION = 4` guard) and
+`docs/backup-compatibility.md` policy (keep fixtures, conversion or clear
+rejection, tested upgrade path, two-bump deprecation window, sync-peer
+guidance). Added dependency-free scripts: `scripts/check-bundle-budget.mjs`
+(`npm run check:bundle`, wired into `check:ui`), `scripts/audit-deps.mjs`
+(`npm run audit:deps`), `scripts/bump-version.mjs` (`npm run version:bump -- <ver>`
+with `--date`/`--dry-run`; used live for 0.25.0 -> 0.26.0 updating 8 files +
+CHANGELOG), and `scripts/verify-release-artifacts.mjs`
+(`npm run release:verify`: portable hashes/README/exe version/shortcut, NSIS,
+Linux manifest when present; `--allow-missing-installer`/`--require-linux`).
+`scripts/check-version.mjs` now validates Cargo.lock workspace crate versions.
+Full `npm run check` exit 0 on Windows at **0.26.0**: version check + **146 UI
+tests/15 files** + `check:bundle` PASS (entry JS 321.29 KB raw / **95.94 KB
+gzip** by zlib level-9, 4.06 KB headroom; CSS 7.88 KB; Vite report 97.07 KB /
+7.96 KB / HTML 0.50 KB) + **75 core unit + 2 core `backup_compat` integration
++ 14 desktop + 18 server lib + 1 server main + 3 doctests**. `npm run
+audit:deps`: 0 npm production vulnerabilities; RustSec `cargo audit` loaded
+1683 advisories and reported 1 allowed warning (`chrono` 0.4.46 unmaintained,
+RUSTSEC-2026-0543). Rebuilt Windows artifacts + shortcut: portable
+`release/Ularis/Ularis.exe` **16,917,504 bytes** SHA-256
+`05152eeec3c5d16639fc32d0369875cde2f95dcc9319ae983ceed605eaae907e`
+(FileVersion/ProductVersion 0.26.0, `SHA256SUMS.txt` **18/18 verified**);
+NSIS `Ularis_0.26.0_x64-setup.exe` **6,539,556 bytes** SHA-256
+`e02b88ab6df1c0db6741d5912e82a338c1ee7dda0463e7a52d94a57f0ade4855`
+(unsigned; old 0.25 removed). `npm run release:verify` failed pre-rebuild as
+expected (stale 0.25 exe/README, missing 0.26 NSIS) then passed all checks
+post-rebuild (Linux manifest 2/2 verified with expected "no v0.26.0 Linux
+artifacts" note; `release/linux/` retains v0.24.0 because WSL removed).
+Runtime CDP on v0.26 portable: title + Settings -> Backup automatic-backup
+status `Automatic backups: 1 of 7 daily copies saved (latest 2026-12-22)` +
+folder, zero exceptions; final clean app **PID 20376** left running with
+61,440-byte schema-v4 DB + 89-byte auto backup. Review
+`docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`.
+
 **v0.25.0 Automatic rolling backups + debug cleanup (2026-12-22):** desktop
 setup now saves/refreshes `<app data>/backups/ularis-auto-YYYY-MM-DD.json`
 after DB open/migrate on each launch using the same schema-v4 `SyncSnapshot` as
@@ -194,7 +231,7 @@ and commercial-friendly; GitHub Releases for binaries; browser IndexedDB backend
 + JSON backup/import would make Ularis a real static PWA). Not yet approved/
 implemented; roadmap unchanged.
 
-**Last updated:** 2026-12-22 (**v0.25.0 Automatic rolling desktop backups + debug cleanup** — launch-time `backups/ularis-auto-YYYY-MM-DD.json`, newest 7 daily copies, same-day refresh, private Unix perms, status/folder in Settings -> Backup, 14 desktop tests + 146 UI tests/15 files, initial JS 97.07 KB gzip (~2.93 KB headroom), `npm run clean:debug` + maintenance note added for build/debug cache growth, portable/NSIS rebuilt + Desktop shortcut updated to 0.25.0, CDP end-to-end auto-backup verified, clean release left running PID 26612, Linux artifacts still v0.24.0 since WSL removed; review `docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`. On top of **v0.24.0 Keyboard shortcuts + maintenance audit** — — global `N`/`T`/`1`/`2`/`?` shortcuts + lazy sheet, 145 UI tests/15 files, initial JS 97.03 KB gzip (~2.97 KB headroom), portable rebuilt + Desktop shortcut updated to 0.24.0, CDP shortcuts verified, clean release left running PID 30564; `docs/maintenance-audit.md` + `CONTRIBUTING.md` added; review `docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`. On top of **v0.23.0 Portable JSON backup & restore** — `Settings -> Backup` desktop/server with exact validated restore, lazy `BackupDialog` 1.46 KB, 144 UI tests/15 files, initial JS 96.71 KB gzip (~3.29 KB headroom), portable rebuilt + Desktop shortcut updated to 0.23.0, CDP end-to-end backup/restore verified; review `docs/reviews/2026-12-22-backup-restore-v0.23-review.md`. On top of **v0.22.0 Task notes editor + lazy export builders** — inline title+notes form on Today one-off tasks, lazy builders chunk cuts initial JS to 96.46 KB gzip (~3.54 KB headroom), 142 UI tests/15 files, artifacts rebuilt; review `docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md`. On top of **v0.21.0 Share progress card + future backlog** — lazy `Settings -> Share card` SVG/standalone HTML progress card in original widget layout with optional privacy-safe fields, 141 UI tests/15 files, initial JS 99.73 KB gzip, review `docs/reviews/2026-12-21-share-card-v0.21-review.md`; roadmap future backlog adds OpenCode agent integration plan/simple improvements/static hub, `docs/product-research.md` adds Todoist drawbacks/wedge + launch playbook. On top of **v0.20.0 MIT license + completed NSIS installer
+**Last updated:** 2026-12-22 (**v0.26.0 Maintenance hardening** — v4 backup/sync compatibility fixture + policy, automated `check:bundle` budget gate in `check:ui`, `audit:deps`, `version:bump`, `release:verify`, Cargo.lock version check, 146 UI/15 + 2 new core integration tests, `release:verify` + CDP runtime verified, Windows portable/NSIS rebuilt + Desktop shortcut updated to 0.26.0, clean release left running PID 20376, Linux artifacts still v0.24.0 since WSL removed; review `docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`. On top of **v0.25.0 Automatic rolling desktop backups + debug cleanup** — — launch-time `backups/ularis-auto-YYYY-MM-DD.json`, newest 7 daily copies, same-day refresh, private Unix perms, status/folder in Settings -> Backup, 14 desktop tests + 146 UI tests/15 files, initial JS 97.07 KB gzip (~2.93 KB headroom), `npm run clean:debug` + maintenance note added for build/debug cache growth, portable/NSIS rebuilt + Desktop shortcut updated to 0.25.0, CDP end-to-end auto-backup verified, clean release left running PID 26612, Linux artifacts still v0.24.0 since WSL removed; review `docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`. On top of **v0.24.0 Keyboard shortcuts + maintenance audit** — — global `N`/`T`/`1`/`2`/`?` shortcuts + lazy sheet, 145 UI tests/15 files, initial JS 97.03 KB gzip (~2.97 KB headroom), portable rebuilt + Desktop shortcut updated to 0.24.0, CDP shortcuts verified, clean release left running PID 30564; `docs/maintenance-audit.md` + `CONTRIBUTING.md` added; review `docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`. On top of **v0.23.0 Portable JSON backup & restore** — `Settings -> Backup` desktop/server with exact validated restore, lazy `BackupDialog` 1.46 KB, 144 UI tests/15 files, initial JS 96.71 KB gzip (~3.29 KB headroom), portable rebuilt + Desktop shortcut updated to 0.23.0, CDP end-to-end backup/restore verified; review `docs/reviews/2026-12-22-backup-restore-v0.23-review.md`. On top of **v0.22.0 Task notes editor + lazy export builders** — inline title+notes form on Today one-off tasks, lazy builders chunk cuts initial JS to 96.46 KB gzip (~3.54 KB headroom), 142 UI tests/15 files, artifacts rebuilt; review `docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md`. On top of **v0.21.0 Share progress card + future backlog** — lazy `Settings -> Share card` SVG/standalone HTML progress card in original widget layout with optional privacy-safe fields, 141 UI tests/15 files, initial JS 99.73 KB gzip, review `docs/reviews/2026-12-21-share-card-v0.21-review.md`; roadmap future backlog adds OpenCode agent integration plan/simple improvements/static hub, `docs/product-research.md` adds Todoist drawbacks/wedge + launch playbook. On top of **v0.20.0 MIT license + completed NSIS installer
 config/verification + GitHub remote/CI green:** root MIT `LICENSE` with
 license/repository/homepage metadata in package/Cargo/Tauri manifests and
 `version:check` MIT/LICENSE assertions; explicit NSIS config (`currentUser`,
@@ -250,44 +287,45 @@ installer wizard check, end-user install guide sign-off), **M6 hardening & v1**
 Security audit done with fixes; CI runs on GitHub `main` and dependency-audit
 job passed on first run (npm production audit + RustSec `cargo audit` success);
 MIT license adopted (v0.20.0).
-**Running app / artifact state:** **v0.25.0 Ularis** release portable was last
-verified during CDP runtime testing as **PID 26612** (**left running** for owner
+**Running app / artifact state:** **v0.26.0 Ularis** release portable was last
+verified during CDP runtime testing as **PID 20376** (**left running** for owner
 playtest at last check 2026-12-22), window title `Ularis`, responding, CDP title
 `Ularis - daily consistency tracker`, using the clean empty schema-v4 DB
 `%APPDATA%\com.ularis.desktop\ularis.db` (61,440 bytes; no sync
-settings/phone token/tag base) and WebView2 profile. Its launch created
+settings/phone token/tag base) and WebView2 profile. Its launch refreshed
 `%APPDATA%\com.ularis.desktop\backups\ularis-auto-2026-12-22.json` (89 bytes,
-empty clean snapshot). Runtime test seeded a task, closed, relaunched and
-confirmed the refreshed 417-byte backup contained the task plus Settings ->
-Backup status/folder, then restored clean app data. Legacy
+empty clean snapshot). Runtime CDP opened Settings -> Backup and confirmed
+`Automatic backups: 1 of 7 daily copies saved (latest 2026-12-22)` + backup
+folder with zero exceptions. Legacy
 `%APPDATA%\com.tabular.desktop\tabular.db` (61,440 bytes) remains untouched;
 safe legacy migration was verified at v0.19.0 and again when new DB was absent.
-Portable folder contains `Ularis.exe` **16,916,480 bytes** (FileVersion/
-ProductVersion **0.25.0**, ProductName/CompanyName `Ularis`, SHA-256
-`db9eb26ab4a42e3e76cc95f1bf4e64a0429d262c1c44855030c0adb158761eec`), `web/`
-PWA assets, `README.txt` (Version 0.25.0; automatic backups/Settings/Phone/
+Portable folder contains `Ularis.exe` **16,917,504 bytes** (FileVersion/
+ProductVersion **0.26.0**, ProductName/CompanyName `Ularis`, SHA-256
+`05152eeec3c5d16639fc32d0369875cde2f95dcc9319ae983ceed605eaae907e`), `web/`
+PWA assets, `README.txt` (Version 0.26.0; automatic backups/Settings/Phone/
 Sync/day tags, Backup, Share card, Shortcuts, task notes, Move tasks,
 Integrity, deferred hardware, legacy-upgrade notes), `SHA256SUMS.txt` (**18
 files, all 18 verified**; excludes itself), and `Create Desktop Shortcut.cmd`;
 only `release/Ularis` remains. Desktop shortcut is
 `%USERPROFILE%\Desktop\Ularis.lnk` -> `C:\...\Ularis\release\Ularis\Ularis.exe`
-(verified after v0.25.0 package: target `...\release\Ularis\Ularis.exe`, icon
-from exe); old `Tabular.lnk` removed/absent; uninstaller test removed Start Menu
-shortcut and `%LOCALAPPDATA%\Ularis` install dir (absent now). NSIS installer
-built at `target/release/bundle/nsis/Ularis_0.25.0_x64-setup.exe` (**6,536,349
-bytes** / 6.23 MiB, SHA-256
-`8ca469ee440c26309aab264f19d506ce27c4b42a81026e538a89827d613c7800`, unsigned;
+(verified after v0.26.0 package: `npm run release:verify` passed target
+`...\release\Ularis\Ularis.exe`, icon from exe); old `Tabular.lnk`
+removed/absent; uninstaller test removed Start Menu shortcut and
+`%LOCALAPPDATA%\Ularis` install dir (absent now). NSIS installer built at
+`target/release/bundle/nsis/Ularis_0.26.0_x64-setup.exe` (**6,539,556 bytes**
+/ 6.24 MiB, SHA-256
+`e02b88ab6df1c0db6741d5912e82a338c1ee7dda0463e7a52d94a57f0ade4855`, unsigned;
 current-user install mode, embedded WebView2 bootstrapper, license page;
-silent install/upgrade/uninstall verified at v0.20.0; v0.25.0 rebuilt locally
-but not re-installed; old `Ularis_0.24.0_x64-setup.exe` removed). Embedded UI
-hashes: `index-rECaZ3_K.css` / `index-Dpi9QTpF.js` + lazy
-`builders-Dp73U1xx.js`, `BackupDialog-Dsi9XoPm.js`,
+silent install/upgrade/uninstall verified at v0.20.0; v0.26.0 rebuilt locally
+but not re-installed; old `Ularis_0.25.0_x64-setup.exe` removed). Embedded UI
+hashes are unchanged from v0.25.0: `index-rECaZ3_K.css` / `index-Dpi9QTpF.js`
++ lazy `builders-Dp73U1xx.js`, `BackupDialog-Dsi9XoPm.js`,
 `MoveTaskDialog-C5fKDNZb.js`, `TagsDialog-rWw-BAhV.js`,
-`ShareCardDialog-YK3PxmjR.js`, and `ShortcutsDialog-H_z5DmA2.js`. Local DB path is
-`%APPDATA%\com.ularis.desktop\ularis.db` (schema v4; legacy
+`ShareCardDialog-YK3PxmjR.js`, and `ShortcutsDialog-H_z5DmA2.js`. Local DB
+path is `%APPDATA%\com.ularis.desktop\ularis.db` (schema v4; legacy
 `%APPDATA%\com.tabular.desktop\tabular.db` copied once if new DB absent);
-automatic backups live in `%APPDATA%\com.ularis.desktop\backups\` (7 daily JSON
-copies, plain personal data, not encrypted, no tokens/settings); layout
+automatic backups live in `%APPDATA%\com.ularis.desktop\backups\` (7 daily
+JSON copies, plain personal data, not encrypted, no tokens/settings); layout
 preference in WebView2 localStorage `ularis.layout` (legacy `tabular.layout`
 read/migrated), tag URL base in `ularis.tagBaseUrl` (legacy
 `tabular.tagBaseUrl` migrated), auth token in `ularis.authToken` (legacy
@@ -296,17 +334,19 @@ read/migrated), tag URL base in `ularis.tagBaseUrl` (legacy
 it; Unix mode 600; not synced); Phone host token is `phone-host-token.txt` in
 the new folder (legacy copy includes it); day tags live in DB `day_tags`
 (schema v4) and sync. `release/` is git-ignored (local `release/linux/` holds
-the v0.24.0 `.deb`, AppImage, and `SHA256SUMS.txt`; v0.25.0 Linux artifacts were
-not rebuilt because the WSL Ubuntu distro was removed during disk cleanup).
-Target debug/release build caches were also trimmed; use `npm run clean:debug`
-when they grow again. Source repository/public origin:
-`https://github.com/OopsieLazy/ularis` (`main` pushed; MIT licensed).
+the v0.24.0 `.deb`, AppImage, and `SHA256SUMS.txt`; v0.26.0 Linux artifacts
+were not rebuilt because the WSL Ubuntu distro was removed during disk
+cleanup). `npm run release:verify` passed after the v0.26 rebuild (portable
+18/18 hashes, README version, exe metadata, shortcut, NSIS, Linux v0.24
+manifest 2/2 with expected no-v0.26 note). Target debug/release build caches
+are trimmed with `npm run clean:debug` when they grow. Source repository/public
+origin: `https://github.com/OopsieLazy/ularis` (`main` pushed; MIT licensed).
 **Blocking questions / owner decisions resolved:** Rename to **Ularis** (safe
 migration + folder refactor, v0.19.0) done; **MIT License** adopted (v0.20.0);
 owner will **not pursue trademark registration** and may host project pages
 under **nottco** on Cloudflare; GitHub repo
 `https://github.com/OopsieLazy/ularis` pushed and CI green on `main`. No owner
-blocking question for v0.25.0 code; remaining optional/next items: (1) **M4.5
+blocking question for v0.26.0 code; remaining optional/next items: (1) **M4.5
 hardware** — purchase funds/timing for the approved recommended NFC/QR tag +
 scanner station setup; implementation resumes then. (2) **M5/M6** — real Linux
 desktop compositor/frameless check, clean Linux VM package-manager install,
@@ -315,9 +355,10 @@ install-guide owner sign-off, release tag/publish decision; M6 hardening/v1 and
 owner-approved future backlog (browser-local IndexedDB/static app hub,
 reminders/tray/hotkey, QR pairing, waiting-on/delegated-to, keyboard shortcuts,
 offline phone writes, routine editing, server scheduled backups + corrupt-DB
-guidance, CSV backup, maintenance scripts (schema fixture, budget/audit,
-version/artifact verifier, Node 22), a11y/perf; automatic rolling desktop
-backups done v0.25.0; OpenCode agent integration plan future). Owner playtest sign-off requested on
+guidance, CSV backup, Node 22 LTS, clean-VM/real-Linux checks, signing/
+auto-update decisions, a11y/perf; automatic rolling desktop backups done
+v0.25.0; maintenance fixture/bundle-budget/audit/version-bump/release-verify
+scripts done v0.26.0; OpenCode agent integration plan future). Owner playtest sign-off requested on
 header Settings menu (Phone access/Day tags/Sync/Year overview/Share card/
 Backup/Shortcuts), keyboard shortcuts + shortcut sheet, Backup JSON
 download/restore, Share card SVG/HTML downloads, inline task notes editing, Tags
@@ -384,6 +425,7 @@ RustSec `cargo audit` passed before workflows were untracked/git-ignored).
 | M4 phase 2 docs commit | ADR 0014 updated to implemented phase 1+2 with owner reqwest/token decisions/limits/verification; senior review `2026-12-20-desktop-sync-client-review.md`; roadmap v0.14/M4 Done/M5/M6 next; README/ARCHITECTURE/UX/development/hosting/skill/HANDOFF updated; refreshed Large/Compact screenshots with Sync footer button; final clean release PID 23564 left running | **M4 Sync Done; remaining M5 Linux/CI/versioning + M6 hardening/v1** |
 | `2babd15` | `feat(sync): add physical day tag mappings, sync schema v4, and authenticated day-tag routes` (M4.5 phase 1 + security hardening): migration 0004 `day_tags`, core DayTag repo/validation/sync `SyncDayTag` LWW/tombstones + schemaVersion 4, server day-tag CRUD/resolve routes + tests, CSP `object-src 'none'` + COOP/CORP header hardening + assertions |
 | `1eb438f` | `feat(desktop): add physical day tag QR/NFC station, scanned-day completion, lazy Tags dialog, and sync/security hardening` (M4.5 + audit): desktop tag/QR commands (`tags.rs` local qrcode), sync redirect rejection test, private-file creation perms, Tauri CSP hardening, UI `?tag=` deep links, past-day completion checkboxes/heatmap refresh, lazy desktop Tags dialog/QR sheet, tag tests, Cargo qrcode/reqwest deps, portable README tag/hardware section |
+| v0.26.0 maintenance hardening commit | `chore(maintenance): add backup compatibility fixture, budget/audit/version/release checks (v0.26.0)`: v4 fixture + `backup_compat.rs` + `docs/backup-compatibility.md`; `check-bundle-budget`, `audit-deps`, `bump-version`, `verify-release-artifacts` scripts; `check:ui` bundle gate; `check-version` Cargo.lock validation; `package.json` scripts; version 0.26.0 manifests/Cargo/Tauri/locks/CHANGELOG; docs/tests follow-up | **v0.26.0 maintenance hardening done; 146 UI/15 + 2 core integration tests; check:bundle/audit:deps/release:verify passed; portable/NSIS rebuilt; clean app left running PID 20376; Linux artifacts still v0.24.0** |
 | v0.25.0 auto backups/cleanup commit | `feat(desktop): add automatic rolling backups and debug cleanup (v0.25.0)`: desktop `create_rolling_backup`/`backup_status`/`get_backup_status` (launch JSON snapshots, newest 7 canonical files, private perms, same-day refresh, best-effort), `TaskBackend.getBackupStatus` Tauri/HTTP/demo, lazy `BackupDialog` auto status/folder, CSS, desktop helper + App status tests; version 0.25.0 manifests/Cargo/Tauri/locks/CHANGELOG; `scripts/clean-debug.mjs` + `npm run clean:debug`; docs/tests follow-up | **v0.25.0 rolling desktop backups + clean:debug done; 146 UI/15 files + 14 desktop tests; initial JS 97.07 KB gzip; portable/NSIS rebuilt; clean app left running PID 26612; Linux artifacts still v0.24.0** |
 | v0.24.0 shortcuts/audit commit | `feat(ui): add keyboard shortcuts and lazy shortcut sheet (v0.24.0)`: App global keydown handler (`N` Today+focus quick-add, `T` Today, `1`/`2` tabs, `?` sheet, `Esc` close; guards inputs/dialogs/menu), lazy `ShortcutsDialog`, Settings -> Shortcuts, CSS, App shortcut test; version 0.24.0; `docs/maintenance-audit.md` + `CONTRIBUTING.md`; docs/artifacts follow-up | **v0.24.0 shortcuts + maintenance audit done; 145 UI/15 files; initial JS 97.03 KB gzip; portable/shortcut rebuilt; clean app left running PID 30564** |
 | v0.23.0 backup restore commit | `feat: add portable JSON backup and restore (v0.23.0)`: core `Database::restore_sync_snapshot` + test, server `GET`/`PUT /api/v1/backup` + test, desktop `export_backup`/`import_backup`, `TaskBackend.exportBackup`/`importBackup` (Tauri/HTTP/demo), lazy `BackupDialog` (`Settings -> Backup`) + App refresh, `httpBackend` backup test + App dialog test; version 0.23.0 manifests/Cargo/Tauri/locks/CHANGELOG; artifacts/docs follow-up | **v0.23.0 backup/restore done; 144 UI/15 files + 75 core + 18 server lib; initial JS 96.71 KB gzip; portable + desktop shortcut updated; backlog remaining/static hub/OpenCode future** |
@@ -882,6 +924,7 @@ dates. Schema version is 4; package version is 0.19.0.
 | Owner playtest launch | Seeded screenshot DB deleted; final **v0.19.0 Ularis** release portable `C:\path\to\Ularis\release\Ularis\Ularis.exe` launched from clean empty schema-v4 local DB at 1164 × 444 Large/panel-open (**PID 23000**; 61,440-byte empty schema v4 DB copied once from legacy empty `com.tabular.desktop/tabular.db`, legacy folder left untouched, sync-settings/phone token absent) and **left running** (no demo badge; window title `Ularis`); Desktop `Ularis.lnk` points to it (old `Tabular.lnk` removed). |
 | v0.20.0 MIT license / NSIS / GitHub release final check | `0e27bd1` + v0.20 docs commit. Full `npm run check` exit 0 in renamed root: version check **0.20.0** (workspaces/Cargo/Tauri/package-lock names+versions/CHANGELOG + `license: MIT` + root `LICENSE`) + **136 UI/14 files + 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests**; lint/typecheck/fmt/clippy clean; UI build hashes unchanged from v0.19 (`index-DvCVP5RG.css` / `index-DPxIVI1W.js`; initial 99.60 KB gzip JS, ~0.40 KB headroom; lazy `MoveTaskDialog-5Gcog_el.js` 1.02 KB / `TagsDialog-DDNJeKqT.js` 3.16 KB; CSS 7.52 KB; HTML 0.50 KB). Rebuilt portable `release/Ularis/Ularis.exe` **16,790,016 bytes** FileVersion/ProductVersion 0.20.0 ProductName/CompanyName Ularis SHA-256 `8e4c7e40c5a8ead4d33f7d0b9a2402e835b68495b86948783b787775396950da`; `SHA256SUMS.txt` 14/14 verified; README version 0.20.0 + legacy upgrade notes. Rebuilt NSIS `Ularis_0.20.0_x64-setup.exe` **6,503,681 bytes** (6.20 MiB) SHA-256 `5f5b19226e079353e1bf650ad7767f11638682ffb4c4fb9404cc6ac12deb75b4` (unsigned, explicit currentUser/English/icon/embedBootstrapper licenseFile config); old 0.19 installer removed. NSIS end-to-end on current Windows 11 profile: silent `/S` install 0.19.0 -> `%LOCALAPPDATA%\Ularis\ularis-desktop.exe` + Desktop/Start Menu `Ularis.lnk` + registry `Ularis` 0.19.0 -> launched installed app (title `Ularis`) -> CDP added task `NSIS upgrade check 2026-12-21` (DB hash `4d5c9920...6263`) -> installed 0.20.0 over it exit 0 (registry DisplayVersion 0.20.0, Publisher `Ularis`, CompanyName `Ularis`, URLInfoAbout GitHub, exe FileVersion/ProductVersion 0.20.0; DB hash unchanged) -> launched installed 0.20.0 and task preserved -> `uninstall.exe /S` removed install dir/registry/Desktop+Start Menu shortcuts while preserving app-data DB hash and legacy `com.tabular.desktop` folder -> restored clean 61,440-byte DB backup + removed seeded WebView2 profile -> relaunched final clean portable release **PID 22976** (title `Ularis`, window 1164x444 Large/panel open, responding; clean empty schema-v4 DB 61,440 bytes; no sync settings/phone token; Desktop `Ularis.lnk` -> portable exe; install dir/Start Menu shortcut/old `Tabular.lnk` absent). Review `docs/reviews/2026-12-21-nsis-license-release-review.md`. Remaining limits: unsigned, interactive wizard visual + separate clean OS VM not tested, no MSI/WiX/auto-update/signing, Linux `.deb`/AppImage + `release.yml` tag run pending. |
 | v0.20.0 Linux bundles (WSL Ubuntu 24.04) | Full `npm run check` exit 0 on Linux (version 0.20.0; 136 UI/14 files; 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests; same UI build hashes). Built `Ularis_0.20.0_amd64.deb` 7,396,918 bytes SHA-256 `483f835a9f37438d9347ff4e839e9ac976f501acf729d15f0fa1fe38015eede3` (Depends `libwebkit2gtk-4.1-0, libgtk-3-0`) and `Ularis_0.20.0_amd64.AppImage` 85,445,112 bytes SHA-256 `6a9475bfbd2a13c8e9d8cc4540f4af359c5d47854c5a633d5685c8316276d8d2`; only first AppImage attempt failed because WSL inherited Windows PATH into `linuxdeploy` (clean Linux PATH fixed; recorded in install/development docs); copies + `SHA256SUMS.txt` in git-ignored `release/linux/`. Extracted `.deb` binary under Xvfb+openbox: process alive, window id/class `ularis-desktop`/`Ularis` title `Ularis` 1164x444, WebKitNetworkProcess/WebKitWebProcess running, created 61,440-byte empty schema-v4 `~/.local/share/com.ularis.desktop/ularis.db`. AppImage with `APPIMAGE_EXTRACT_AND_RUN=1` under Xvfb+openbox: same `Ularis` 1164x444 window and 61,440-byte DB. Linux release server (`cargo build --release -p ularis-server`): health `{"status":"ok","service":"ularis-server","version":"0.20.0","authRequired":true}`, `/` 200, unauth tasks 401, bearer tasks `[]`, DB 61,440 bytes. Not verified: real Linux compositor frameless/transparency/resize, clean-VM `apt` install, visual screenshot/task-creation on Linux (window is under Xvfb/openbox only). Added `docs/install.md`. |
+| v0.26.0 maintenance hardening | `npm run check` exit 0 at version 0.26.0 on Windows: version check incl. Cargo.lock + 146 UI/15 + `check:bundle` PASS (entry JS 321.29 KB raw / 95.94 KB gzip level-9, 4.06 KB headroom; CSS 7.88 KB; Vite report 97.07/7.96 KB, HTML 0.50 KB) + 75 core unit + **2 `backup_compat` integration** + 14 desktop + 18 server lib + 1 server main + 3 doctests. Fixture test parses `backup-v4.json`, restores exactly (active + tombstones for all four tables), checks active/deleted repository behavior, and asserts `SYNC_SCHEMA_VERSION == 4`. `version:bump` dry-run/live 0.25->0.26 updated 8 files + CHANGELOG; same-version refused. `audit:deps`: npm 0 vulns; RustSec `cargo audit` 1 allowed warning (`chrono` unmaintained RUSTSEC-2026-0543). `release:verify` failed pre-rebuild (stale 0.25 exe/README + missing 0.26 NSIS) then passed post-rebuild (portable 18/18, exe 0.26.0, shortcut target, NSIS SHA-256, Linux manifest 2/2 + no-v0.26 note). Release portable CDP verified title + Backup auto status, zero exceptions; clean PID **20376** left running with 61,440-byte DB + 89-byte auto backup. Portable exe **16,917,504 bytes** SHA-256 `05152eee...907e`; NSIS `Ularis_0.26.0_x64-setup.exe` 6,539,556 bytes SHA-256 `e02b88ab...4855` (unsigned; old 0.25 removed); Desktop `Ularis.lnk` verified. Review `docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`. |
 | v0.25.0 automatic rolling backups + debug cleanup | `npm run check` exit 0 at version 0.25.0 on Windows (Linux WSL no longer installed): **146 UI tests/15 files** (new backup status App test) + **75 core + 14 desktop + 18 server lib + 1 server main + 3 doctests**; lint/typecheck/fmt/clippy clean. New desktop test seeds 9 old auto backups + manual/malformed/unrelated files, creates task, verifies `ularis-auto-2026-12-22.json` schemaVersion 4/title/notes/0600 Unix perms, keeps newest 7 auto files (13-18 + 22), preserves other files, same-day refresh has 2 tasks, status count 7/latest/folder, rejects bad dates. Build: initial JS **97.07 KB gzip** (`index-Dpi9QTpF.js`, raw 321.29 KB, ~2.93 KB headroom), lazy `BackupDialog-Dsi9XoPm.js` 1.70 KB, `ShortcutsDialog-H_z5DmA2.js` 0.80 KB, `MoveTaskDialog-C5fKDNZb.js` 1.02 KB, `TagsDialog-rWw-BAhV.js` 3.18 KB, `ShareCardDialog-YK3PxmjR.js` 3.87 KB, `builders-Dp73U1xx.js` 4.40 KB; CSS `index-rECaZ3_K.css` 7.96 KB gzip, HTML 0.50 KB. Runtime CDP on release portable: clean appdata backed up; PID 4844 seeded `Auto backup test task` (zero exceptions); relaunch PID 10384 refreshed 417-byte `backups\ularis-auto-2026-12-22.json` containing task/schemaVersion 4; Settings -> Backup showed `Automatic backups: 1 of 7 daily copies saved (latest 2026-12-22)` + folder, zero exceptions; clean appdata restored; final clean PID **26612** left running (Ularis, responding, 61,440-byte schema-v4 DB + 89-byte empty auto backup). Rebuilt portable `release/Ularis/Ularis.exe` **16,916,480 bytes** SHA-256 `db9eb26ab4a42e3e76cc95f1bf4e64a0429d262c1c44855030c0adb158761eec` (SHA256SUMS 18/18 verified, FileVersion/ProductVersion 0.25.0), Desktop `Ularis.lnk` -> `...\release\Ularis\Ularis.exe` verified; NSIS `Ularis_0.25.0_x64-setup.exe` 6,536,349 bytes SHA-256 `8ca469ee440c26309aab264f19d506ce27c4b42a81026e538a89827d613c7800` (unsigned; old 0.24 removed). Linux v0.25.0 artifacts not rebuilt (WSL Ubuntu removed); `release/linux/` keeps v0.24.0 `.deb`/AppImage/SHA256SUMS. `npm run clean:debug` added; earlier owner cleanup cut repo ~42.4 GB -> ~323 MB. Review `docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`. |
 | v0.24.0 keyboard shortcuts + maintenance audit | `npm run check` exit 0 at version 0.24.0 on Windows and Linux WSL: **145 UI tests/15 files** (new shortcut test: hide panel -> `2` Tasks -> `N` opens Today/focuses quick-add -> `?` sheet -> Escape -> input ignores keys -> Settings item/Close) + 75 core + 13 desktop + 18 server lib + 1 server main + 3 doctests. Build: initial JS **97.03 KB gzip** (`index-D8-KQiUh.js`, raw 321.17 KB, ~2.97 KB headroom), lazy `ShortcutsDialog-CWADrD6K.js` 0.80 KB, `BackupDialog-DEWEe_E7.js` 1.47 KB, `MoveTaskDialog-TPUAtDJN.js` 1.02 KB, `TagsDialog-DiucF0ho.js` 3.18 KB, `ShareCardDialog-B3ZD4XJz.js` 3.87 KB, `builders-BORzhhUa.js` 4.40 KB, CSS `index-DfAAH2rj.css` 7.90 KB gzip, HTML 0.49 KB. Release portable CDP runtime (PID **30564**, left running clean 61,440-byte schema-v4 DB, title `Ularis`, responding): panel hidden -> key `2` Tasks -> `N` opened panel/overview and focused `.quick-add-input`; `?` opened `Keyboard shortcuts` dialog with N description; Escape closed; Settings -> Shortcuts opened and Close closed; zero exceptions. Rebuilt artifacts: portable exe **16,849,920 bytes** SHA-256 `af54c00b...40a7` (SHA256SUMS 18/18 verified, FileVersion 0.24.0), Desktop `Ularis.lnk` -> `...\release\Ularis\Ularis.exe` verified; NSIS `Ularis_0.24.0_x64-setup.exe` 6,524,190 bytes SHA-256 `b8f243f9...2297` (unsigned; old 0.23 removed); Linux `Ularis_0.24.0_amd64.deb` 7,449,200 bytes SHA-256 `468a016c...f9a8` + AppImage 85,502,456 bytes SHA-256 `1379f927...5491` in `release/linux/` with SHA256SUMS, `.deb` Xvfb+openbox launch smoke `Ularis` 1164x444 + 61,440-byte DB. Review `docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`; maintenance audit `docs/maintenance-audit.md` + public `CONTRIBUTING.md`. |
 | v0.23.0 JSON backup & restore | `npm run check` exit 0 at version 0.23.0 on Windows and Linux WSL: **144 UI tests/15 files** (HTTP backup mapping + App backup dialog export/confirm/restore/invalid JSON) + **75 core** (restore exact/atomic/invalid/schema/empty wipe) + 13 desktop + **18 server lib** (backup route auth/export/restore/validation/atomicity) + 1 server main + 3 doctests. Build: initial JS **96.71 KB gzip** (`index-hbENe9ki.js`, raw 319.90 KB, ~3.29 KB headroom), lazy `BackupDialog-DOf3Xg-m.js` 1.46 KB, `builders-Df6tU1G_.js` 4.40 KB, `ShareCardDialog-DN9-JTux.js` 3.87 KB, `TagsDialog-CloVfSqO.js` 3.18 KB, `MoveTaskDialog-BYe2bfrE.js` 1.02 KB, CSS `index-BuHvllx3.css` 7.80 KB gzip, HTML 0.49 KB. Release portable CDP end-to-end: add `Backup smoke task` -> Settings -> Backup -> Download backup JSON (413 bytes, task + schemaVersion 4) -> add `Should vanish task` -> select backup file via CDP file input -> confirm `Restore backup` -> status `Backup restored.` -> restored task present/extra gone, zero exceptions (PID 30740 stopped; app-data DB backed up/restored 61,440 bytes; test download removed). Rebuilt artifacts: portable exe 16,850,432 bytes SHA-256 `7e42f76f...56f3` (SHA256SUMS 17/17 verified, FileVersion 0.23.0), Desktop `Ularis.lnk` -> `...\release\Ularis\Ularis.exe`; NSIS `Ularis_0.23.0_x64-setup.exe` 6,519,256 bytes SHA-256 `4557c7cd...6563` (unsigned; old 0.22 removed); Linux `Ularis_0.23.0_amd64.deb` 7,447,378 bytes SHA-256 `b14b8e70...d802` + AppImage 85,506,552 bytes SHA-256 `634245f8...7c4fb3` in `release/linux/` with SHA256SUMS, `.deb` Xvfb+openbox launch smoke `Ularis` 1164x444 + 61,440-byte DB. Review `docs/reviews/2026-12-22-backup-restore-v0.23-review.md`. |
@@ -1185,13 +1228,19 @@ touching server/PWA, `docs/release.md` for packaging/versioning/releases,
 
 ## 5. Next step — M4.5 hardware on hold (owner funds) + remaining M5/M6
 
-**Current state:** **v0.25.0 automatic rolling desktop backups + debug cleanup
-(2026-12-22) is complete** on `main`, on top of v0.24.0 keyboard shortcuts +
+**Current state:** **v0.26.0 maintenance hardening (2026-12-22) is
+complete** on `main`, on top of v0.25.0 automatic rolling desktop backups +
+`npm run clean:debug`, v0.24.0 keyboard shortcuts +
 maintenance audit (`f626db1`/`1e0407c`, review
 `docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`), v0.20.0 MIT/NSIS
 + GitHub CI, v0.19.0 Ularis rename/folder refactor, v0.18 release engineering,
 M4 Sync, M4.5 phase 1 + one-off task transfer, v0.16 Settings menu; schema v4,
-package version **0.25.0**. v0.25.0 (2026-12-22) adds
+package version **0.26.0**. v0.26.0 (2026-12-22) adds **v4 backup/sync
+compatibility fixture + policy**, automated **`check:bundle`** (in `check:ui`),
+**`audit:deps`**, **`version:bump`**, **`release:verify`**, Cargo.lock version
+validation, and 2 core `backup_compat` integration tests; Node 22/clean-VM/
+server scheduled backups/remaining UI backlog stay open. v0.25.0 (2026-12-22)
+adds
 **automatic rolling desktop backups** (each launch refreshes
 `backups/ularis-auto-YYYY-MM-DD.json`, newest 7 daily JSON copies, private
 perms, same schema as manual backup, status/folder in Settings -> Backup,
@@ -1289,7 +1338,10 @@ MoveTaskDialog 1.02 KB + ShortcutsDialog 0.80 KB) - keep UI split/lean.
 Maintenance audit risks/calendar/streamlining are in
 `docs/maintenance-audit.md`; public contributor guide `CONTRIBUTING.md`.
 Automatic backups live in `<app data>/backups/`; run `npm run clean:debug`
-when `target/` grows (see `docs/development.md`). Owner-approved simple improvements backlog + OpenCode agent
+when `target/` grows (see `docs/development.md`). Maintenance gates:
+`npm run check:bundle` (in `check:ui`), `npm run audit:deps`,
+`npm run version:bump -- <ver>`, `npm run release:verify`; schema changes must
+follow `docs/backup-compatibility.md` + the checked-in v4 fixture. Owner-approved simple improvements backlog + OpenCode agent
 integration future plan are in the roadmap future section
 (`docs/product-research.md` has the GTM playbook); task notes editor done
 v0.22.0.
@@ -1324,7 +1376,8 @@ migration verification complete; review in
    import portable JSON **done v0.23.0** and automatic rolling desktop backups
    **done v0.25.0** (server scheduled backups + corrupt-DB recovery guidance
    still open) plus optional CSV; export/wipe/import verification;
-   accessibility audit (keyboard+screen reader+contrast); security threat model
+   maintenance fixture/scripts **done v0.26.0**; accessibility audit
+   (keyboard+screen reader+contrast); security threat model
    follow-ups (per-IP rate limit, per-device tokens, log redaction, corrupt DB,
    backup encryption/guidance); native mobile wrapper vs PWA decision;
    ~~SPDX license + LICENSE~~ **done v0.20.0: MIT**; public name decision/rename
@@ -1336,13 +1389,14 @@ migration verification complete; review in
    v0.22.0; portable JSON backup/restore done v0.23.0; keyboard shortcuts +
    shortcut sheet and maintenance audit/CONTRIBUTING done v0.24.0; automatic
    rolling desktop backups + status and `npm run clean:debug`/debug-cleanup note
-   done v0.25.0; next approved ideas are browser-local IndexedDB backend +
-   static app hub, maintenance-audit follow-ups (server scheduled backups,
-   corrupt-DB guidance, schema/backup fixture + policy, bundle-budget/audit
-   scripts, version/artifact scripts, Node 22 LTS), reminders/tray/quick-add
-   hotkey, QR pairing, waiting-on/delegated-to field, offline phone writes,
-   routine schedule editing, CSV backup, performance/a11y pass. OpenCode agent
-   integration is a future item
+   done v0.25.0; backup/sync v4 fixture + policy, `check:bundle`, `audit:deps`,
+   `version:bump`, `release:verify` and Cargo.lock version check done v0.26.0;
+   next approved ideas are browser-local IndexedDB backend + static app hub,
+   maintenance-audit follow-ups (server scheduled backups, corrupt-DB guidance,
+   Node 22 LTS, clean-VM/real-Linux checks, signing decisions),
+   reminders/tray/quick-add hotkey, QR pairing, waiting-on/delegated-to field,
+   offline phone writes, routine schedule editing, CSV backup,
+   performance/a11y pass. OpenCode agent integration is a future item
    with Phase 0 recipe /
    Phase 1 tiny local MCP adapter / Phase 2 optional task flags + review/audit
    (see roadmap future section). M4.5 hardware remains deferred until owner
@@ -1632,5 +1686,6 @@ set up git remote shortly (CI/release still never run on GitHub).
 | 2026-12-21 | **v0.21.0 Share progress card + future backlog:** Owner approved all simple improvements (#11 shareable progress card/business card prioritized), requested OpenCode agent integration plan as future roadmap item, and asked for Todoist competition/drawbacks, recommended model, and getting-the-word-out procedure. Implemented lazy `ShareCardDialog` + pure `shareCard.ts` (original widget-layout SVG + standalone HTML page, optional name/tagline/http(s) link, privacy-safe stats/heatmap only, escaped output, no scripts; Settings -> Share card desktop + browser/PWA); added 5 builder tests + App dialog/download test (**141 UI/15 files**); version bumped to **0.21.0** (manifests/Cargo/Tauri/locks/CHANGELOG). Build initial JS **99.73 KB gzip** (~0.27 KB headroom), lazy MoveTaskDialog 1.02 KB + TagsDialog 3.16 KB + ShareCardDialog 3.86 KB, CSS 7.64 KB, HTML 0.50 KB; full `npm run check` exit 0 (74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests). Roadmap future section adds OpenCode agent integration small plan (Phase 0 local API recipe, Phase 1 tiny local MCP adapter, Phase 2 optional flags/review/audit; no hosted LLM/keys or arbitrary execution), approved simple-improvements backlog, static app hub/browser-local PWA plan; `docs/product-research.md` adds Todoist competitiveness/drawbacks/threats + free MIT/donations recommendation + launch/get-the-word-out playbook; README/ARCHITECTURE/development/review/HANDOFF updated. Artifacts rebuilt for 0.21.0: portable exe 16,794,112 bytes SHA-256 `ffcecbc7...5f82` (SHA256SUMS 15/15 verified), NSIS `Ularis_0.21.0_x64-setup.exe` 6,507,810 bytes SHA-256 `e184761f...c218` (unsigned; old 0.20 removed), Linux `Ularis_0.21.0_amd64.deb` 7,403,138 bytes SHA-256 `dcd61149...c4b3` + AppImage 85,461,496 bytes SHA-256 `d7c1b550...9d36` in `release/linux/`, `.deb` Xvfb+openbox launch smoke passed + full Linux check 141/15; release portable CDP runtime verified Settings -> Share card/preview/name update/Close zero exceptions + screenshot reviewed; actions moved above preview for compact windows (commit `6ff20dc`). | Owner (2026-12-21 "GO/continue", simple improvements approved, OpenCode agent plan future); share card + docs implemented/verified by agent; remaining simple improvements/static hub/OpenCode integration future; M5 real-display/clean-VM + M6 next |
 | 2026-12-22 | **v0.22.0 Task notes editor + lazy export builders:** Owner said "continue with improvements". Implemented inline `Task notes` textarea in Today one-off task edit form (title + notes saved/cleared together via `useTaskData.updateTaskDetails`, 4,000-char limit, Escape cancels, notes reopen prefilled/export/sync) and moved export builders to dynamic import (`builders-DrDLT4OI.js` 4.40 KB gzip; initial JS 99.73 -> **96.46 KB gzip**, ~3.54 KB headroom; MoveTaskDialog 1.02 + TagsDialog 3.18 + ShareCardDialog 3.88; CSS 7.72 KB; HTML 0.49 KB). New App notes test => **142 UI/15 files**; full `npm run check` exit 0 on Windows + Linux WSL (74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests). Rebuilt artifacts: portable exe 16,794,112 bytes SHA-256 `22b7c331...c610a` (SHA256SUMS 16/16 verified), NSIS `Ularis_0.22.0_x64-setup.exe` 6,510,376 bytes SHA-256 `bc21f2b1...5315` (unsigned; old 0.21 removed), Linux `Ularis_0.22.0_amd64.deb` 7,405,466 bytes SHA-256 `fd4b5d1a...27e0` + AppImage 85,469,688 bytes SHA-256 `d6306b04...6257` in `release/linux/`; `.deb` Xvfb+openbox launch smoke `Ularis` 1164x444 + 61,440-byte DB; release portable CDP runtime verified notes save/reopen/Escape-cancel zero exceptions (DB backup/restored). Review `docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md`; README/ARCHITECTURE/development/roadmap/product-research/install/release/CHANGELOG updated (task notes item checked off in backlog). | Owner (2026-12-22 "continue with improvements"); task notes + lazy exports implemented/verified by agent; remaining approved improvements/static hub/OpenCode integration future; M5 real-display/clean-VM + M6 next |
 | 2026-12-22 | **v0.23.0 Portable JSON backup & restore:** Owner said "Alright continue, after rebuild portable and update desktop shortcut." Implemented core `Database::restore_sync_snapshot` (schema/row validation + atomic replace) + test; server `GET`/`PUT /api/v1/backup` (Bearer auth, 4 MiB limit) + test; desktop `export_backup`/`import_backup` Tauri commands; `TaskBackend.exportBackup`/`importBackup` in Tauri/HTTP/demo; lazy `BackupDialog` (`Settings -> Backup`; hidden in demo) downloads `ularis-backup-YYYY-MM-DD.json`, reads selected `.json`, explicit replace confirmation, status/error; App refreshes tasks/heatmap/routines/past day/note after restore. Tests: **144 UI/15 files** + **75 core + 13 desktop + 18 server lib + 1 server main + 3 doctests**; `npm run check` exit 0 Windows + Linux WSL. Build initial JS 96.71 KB gzip (`index-hbENe9ki.js`, ~3.29 KB headroom), lazy BackupDialog 1.46 KB, builders 4.40, ShareCard 3.87, Tags 3.18, MoveTask 1.02; CSS 7.80 KB (`index-BuHvllx3.css`), HTML 0.49 KB. Rebuilt portable `release/Ularis/Ularis.exe` **16,850,432 bytes** SHA-256 `7e42f76f...56f3` (SHA256SUMS 17/17 verified, FileVersion 0.23.0) + Desktop `Ularis.lnk` verified -> `releaseUlarisUlaris.exe`; NSIS `Ularis_0.23.0_x64-setup.exe` 6,519,256 bytes SHA-256 `4557c7cd...6563` (unsigned; old 0.22 removed); Linux `Ularis_0.23.0_amd64.deb` 7,447,378 bytes SHA-256 `b14b8e70...d802` + AppImage 85,506,552 bytes SHA-256 `634245f8...7c4fb3` in `release/linux/` with SHA256SUMS, `.deb` Xvfb+openbox launch smoke `Ularis` 1164x444 + 61,440-byte DB. Release portable CDP end-to-end verified backup download -> add extra task -> restore from file -> restored task present/extra gone, zero exceptions (DB backup/restored; test download removed). Review `docs/reviews/2026-12-22-backup-restore-v0.23-review.md`; README/ARCHITECTURE/development/roadmap/product-research/install/release/CHANGELOG updated (backup backlog checked; M6 backup note). | Owner (2026-12-22 "Alright continue, after rebuild portable and update desktop shortcut"); backup/restore + artifacts/desktop shortcut implemented/verified by agent; remaining approved improvements/static hub/OpenCode integration future; M5 real-display/clean-VM + M6 next |
+| 2026-12-22 | **v0.26.0 Maintenance hardening:** Owner said "Continue with next" after roadmap/current-position review. Added checked-in v4 backup/sync fixture `crates/core/tests/fixtures/backup-v4.json` + integration tests `crates/core/tests/backup_compat.rs` (2 tests; exact restore + active/tombstone coverage + explicit `SYNC_SCHEMA_VERSION = 4` guard) + policy `docs/backup-compatibility.md`. Added dependency-free scripts: `check-bundle-budget.mjs` (`check:bundle`, wired into `check:ui`; PASS entry JS 95.94 KB/CSS 7.88 KB gzip by zlib level-9; Vite 97.07/7.96 KB), `audit-deps.mjs` (`audit:deps`: npm 0 vulns; RustSec 1 allowed warning chrono unmaintained RUSTSEC-2026-0543), `bump-version.mjs` (`version:bump`, used for 0.25->0.26 across 8 files + CHANGELOG; dry-run + same-version refusal tested), `verify-release-artifacts.mjs` (`release:verify`, pre-rebuild failure + post-rebuild pass). `check-version.mjs` now checks Cargo.lock workspace versions. Full `npm run check` exit 0 Windows: 146 UI/15 + 75 core unit + 2 core integration + 14 desktop + 18 server lib + 1 server main + 3 doctests. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **16,917,504 bytes** SHA-256 `05152eeec3c5d16639fc32d0369875cde2f95dcc9319ae983ceed605eaae907e` (SHA256SUMS 18/18 verified, FileVersion/ProductVersion 0.26.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.26.0_x64-setup.exe` 6,539,556 bytes SHA-256 `e02b88ab6df1c0db6741d5912e82a338c1ee7dda0463e7a52d94a57f0ade4855` (unsigned; old 0.25 removed); Linux v0.26 not rebuilt (WSL removed; release/linux v0.24 manifest verified). Release portable CDP verified title + Settings -> Backup auto status, zero exceptions; clean PID **20376** left running (61,440-byte DB + 89-byte auto backup). Review `docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`; README/CONTRIBUTING/development/release/install/architecture/maintenance-audit/roadmap updated. | Owner (2026-12-22 "Continue with next"); maintenance scripts + fixture/policy + Windows artifacts/runtime verified by agent; Node 22/clean-VM/server backups/remaining backlog + M6/v1 next |
 | 2026-12-22 | **v0.25.0 Automatic rolling backups + debug cleanup:** Owner said "continue, making note to remove debugs as they pile up." Implemented desktop automatic rolling backups (`create_rolling_backup`/`backup_status`, launch refresh of `backups/ularis-auto-YYYY-MM-DD.json`, newest 7 canonical files, same-day overwrite, private 0600 Unix perms, failures logged non-blocking; manual/unrelated/malformed files preserved), Tauri `get_backup_status` + `TaskBackend.getBackupStatus` (HTTP/demo null), Settings -> Backup status/folder + restore hint, lazy `BackupDialog` 1.70 KB; desktop helper test + App status test (**146 UI/15 files**, **14 desktop tests**). Full `npm run check` exit 0 Windows (75 core + 18 server lib + 1 server main + 3 doctests); initial JS **97.07 KB gzip** (`index-Dpi9QTpF.js`, ~2.93 KB headroom), CSS 7.96 KB (`index-rECaZ3_K.css`). Runtime CDP verified seed task PID 4844 -> relaunch PID 10384 417-byte backup with task -> Settings -> Backup status `Automatic backups: 1 of 7 daily copies saved (latest 2026-12-22)` + folder, zero exceptions; clean appdata restored; final clean PID **26612** left running (61,440-byte DB + 89-byte empty auto backup). Rebuilt portable `release/Ularis/Ularis.exe` **16,916,480 bytes** SHA-256 `db9eb26a...1eec` (SHA256SUMS 18/18 verified, FileVersion 0.25.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.25.0_x64-setup.exe` 6,536,349 bytes SHA-256 `8ca469ee...7800` (unsigned; old 0.24 removed); Linux v0.25 artifacts not rebuilt (WSL removed; `release/linux/` remains v0.24.0). Added `npm run clean:debug` (`scripts/clean-debug.mjs`, removes target debug/release build caches/PDBs/stale tabular files, preserves deliverables) + cleanup notes in README/CONTRIBUTING/development/maintenance-audit/release/roadmap; owner cleanup earlier removed 42.4 GB build artifacts + 21.68 GB WSL Ubuntu distro (confirmed Ularis-only). Review `docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`. | Owner (2026-12-22 "continue, making note to remove debugs as they pile up"); rolling backups + cleanup script/docs + Windows artifacts/runtime verified by agent; server scheduled backups/corrupt-DB recovery + remaining backlog/M5 real-display/clean-VM + M6 next |
 | 2026-12-22 | **v0.24.0 Keyboard shortcuts + maintenance audit:** Owner said "continue, run program for test when done. We will also do a maintenance audit, trying to streamline and improve human intervention maintenance on the software, what problems may arise? etc." Implemented App global shortcuts (`N` Today/focus quick-add, `T` Today, `1`/`2` tabs, `?` lazy shortcut sheet, `Esc` closes; guards inputs/textareas/select/contentEditable, dialogs, Settings menu, modifiers/repeat), lazy `ShortcutsDialog` (0.80 KB gzip), Settings -> Shortcuts item, CSS, App shortcut test (**145 UI/15 files**). Added `docs/maintenance-audit.md` (maintenance surfaces, risk/problem matrix, recurring calendar, streamlining recommendations) and public `CONTRIBUTING.md`; README/docs/roadmap/product-research/architecture/development updated. Full `npm run check` exit 0 Windows + Linux WSL (75 core + 13 desktop + 18 server lib + 1 server main + 3 doctests); build initial JS 97.03 KB gzip (`index-D8-KQiUh.js`, ~2.97 KB headroom), CSS 7.90 KB (`index-DfAAH2rj.css`). Rebuilt artifacts: portable exe **16,849,920 bytes** SHA-256 `af54c00b...40a7` (SHA256SUMS 18/18 verified, FileVersion 0.24.0), Desktop `Ularis.lnk` -> `releaseUlarisUlaris.exe` verified; NSIS `Ularis_0.24.0_x64-setup.exe` 6,524,190 bytes SHA-256 `b8f243f9...2297` (unsigned; old 0.23 removed); Linux `Ularis_0.24.0_amd64.deb` 7,449,200 bytes SHA-256 `468a016c...f9a8` + AppImage 85,502,456 bytes SHA-256 `1379f927...5491` in `release/linux/` with SHA256SUMS; `.deb` Xvfb+openbox launch smoke passed. Release portable CDP verified shortcuts and left clean app running **PID 30564** (`Ularis`, responding, 61,440-byte schema-v4 DB); zero exceptions. Review `docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`. | Owner (2026-12-22 "continue, run program for test when done... maintenance audit..."); shortcuts + audit/CONTRIBUTING + artifacts/runtime verified by agent; audit follow-ups/remaining improvements/static hub/OpenCode integration future; M5 real-display/clean-VM + M6 next |

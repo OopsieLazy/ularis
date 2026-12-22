@@ -48,11 +48,15 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run package:windows:installer` | NSIS installer under `target/release/bundle/nsis/` |
 | `npm run package:linux` | Linux `.deb`/AppImage bundles (Linux host/WSL) |
 | `npm run clean:debug` | Trim `target/debug`, release build caches, PDBs, old `tabular-*` files; keeps `release/`, release executables, and NSIS bundle (`-- --dry-run` preview) |
-| `npm run version:check` | Verify single-source version across manifests/Cargo/Tauri/lockfile/CHANGELOG |
+| `npm run version:check` | Verify single-source version across manifests/Cargo/Cargo.lock/Tauri/lockfile/CHANGELOG |
+| `npm run version:bump -- <version>` | Update all version manifests/locks/Cargo/Tauri and prepend a CHANGELOG heading (`--date`, `--dry-run` supported); fill notes then run checks |
+| `npm run check:bundle` | After `build:ui`, fail if entry JS >100 KB or CSS >20 KB gzip (uses built `dist/index.html`) |
+| `npm run audit:deps` | npm production audit + RustSec `cargo audit` if installed (prints install guidance otherwise) |
+| `npm run release:verify` | Verify portable SHA-256 manifest/README/exe version/shortcut + NSIS (+Linux manifest if present); `--allow-missing-installer`, `--require-linux` options |
 | `npm run server` | Builds and starts Axum server on `127.0.0.1:4173` (debug) serving `apps/ui/dist` |
 | `npm run server:release` | Same server, optimized release binary |
 | `npm run lint` / `typecheck` / `test:ui` | Individual UI checks |
-| `npm run check:ui` | Lint → typecheck → tests → production build |
+| `npm run check:ui` | Lint, typecheck, tests, production build, then `check:bundle` gzip budget check |
 | `npm run check:rust` | `cargo fmt --check` → clippy `-D warnings` → tests |
 | `npm run check` | Version check + both suites (the full gate) |
 
@@ -84,6 +88,15 @@ executables, `target/release/bundle/` (NSIS installer), source, docs, and
 Rust build will recompile dependencies. If a WSL Linux distro is only installed
 for Linux packages, remove it afterward (`wsl --unregister Ubuntu`) to reclaim
 the VM disk image too.
+
+### Backup/sync schema changes
+
+Before changing fields covered by `SyncSnapshot` (tasks/notes/routines/day tags),
+follow [`docs/backup-compatibility.md`](backup-compatibility.md). The checked-in
+fixture `crates/core/tests/fixtures/backup-v4.json` is exercised by
+`crates/core/tests/backup_compat.rs`; a schema bump must add explicit conversion
+or rejection tests and preserve old-backup guidance rather than silently
+changing the fixture.
 
 ### Server smoke test (M3 API + PWA)
 
@@ -183,15 +196,29 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 ## 5. Verification expectations
 
 Before claiming a code task is done, run `npm run check` (version check + UI
-lint/typecheck/tests/build + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.25.0 automatic rolling backups + debug
-cleanup + v0.24.0 keyboard shortcuts + maintenance audit + v0.23.0 JSON
-backup/restore + v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0
-MIT/NSIS/Linux; version `0.25.0` single-source metadata incl. MIT/LICENSE
-checks; 2026-12-22): `npm run check` exit 0 on Windows - **146 UI tests**
-across 15 files, **75 core + 14 desktop + 18 server lib + 1 server main**
-tests, **3 doctests**. Additional evidence:
+lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
+`docs/HANDOFF.md`. Latest full run (v0.26.0 maintenance hardening + v0.25.0
+automatic rolling backups/debug cleanup + v0.24.0 keyboard shortcuts +
+maintenance audit + v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy
+exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux; version `0.26.0`
+single-source metadata incl. MIT/LICENSE and Cargo.lock checks; 2026-12-22):
+`npm run check` exit 0 on Windows - **146 UI tests** across 15 files, **75 core
+unit + 2 core backup-compat integration + 14 desktop + 18 server lib + 1 server
+main** tests, **3 doctests**; `check:bundle` passes (entry JS 95.94 KB / CSS
+7.88 KB gzip by its zlib level-9 metric; Vite prints 97.07 KB / 7.96 KB).
+Additional evidence:
 
+- **v0.26.0 maintenance hardening:** checked-in
+  `crates/core/tests/fixtures/backup-v4.json` + integration tests
+  (`v4_backup_fixture_parses_and_restores_exactly`,
+  `v4_fixture_covers_active_and_tombstone_rows_for_every_table`) + policy
+  `docs/backup-compatibility.md`; `scripts/check-bundle-budget.mjs` wired into
+  `check:ui`; `scripts/audit-deps.mjs` (`npm audit --omit=dev` 0 vulns, RustSec
+  `cargo audit` loaded 1683 advisories, 1 allowed warning: chrono
+  unmaintained RUSTSEC-2026-0543); `scripts/bump-version.mjs` used to bump
+  0.25.0 -> 0.26.0 across 8 files + CHANGELOG; `scripts/verify-release-artifacts.mjs`
+  added; `check-version.mjs` now checks Cargo.lock workspace versions; docs
+  updated. Windows artifacts/cmd evidence recorded below after rebuild.
 - **v0.25.0 automatic rolling backups + debug cleanup:** desktop writes
   `<app data>/backups/ularis-auto-YYYY-MM-DD.json` after DB open/migrate on
   each launch, refreshes same-day file, keeps newest 7 auto files (manual/
@@ -347,16 +374,17 @@ tests, **3 doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.25.0): initial **97.07 KB gzip JS** (raw
-  321.29 KB, `index-Dpi9QTpF.js`) + lazy **builders 4.40 KB gzip**
+- UI production bundle sizes (v0.26.0 UI unchanged from v0.25.0): initial
+  **97.07 KB gzip JS** (raw 321.29 KB, `index-Dpi9QTpF.js`; `check:bundle`
+  level-9 metric **95.94 KB**) + lazy **builders 4.40 KB gzip**
   (`builders-Dp73U1xx.js`), **ShareCardDialog 3.87 KB**
   (`ShareCardDialog-YK3PxmjR.js`), **TagsDialog 3.18 KB**
   (`TagsDialog-rWw-BAhV.js`), **BackupDialog 1.70 KB**
   (`BackupDialog-Dsi9XoPm.js`), **MoveTaskDialog 1.02 KB**
   (`MoveTaskDialog-C5fKDNZb.js`), **ShortcutsDialog 0.80 KB**
-  (`ShortcutsDialog-H_z5DmA2.js`) / **7.96 KB gzip CSS** (`index-rECaZ3_K.css`)
-  / **0.50 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met;
-  ~2.93 KB initial JS headroom.
+  (`ShortcutsDialog-H_z5DmA2.js`) / **7.96 KB gzip CSS** (`index-rECaZ3_K.css`;
+  check 7.88 KB) / **0.50 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB
+  CSS met; ~2.93 KB Vite-report headroom (4.06 KB check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link

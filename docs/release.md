@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.25.0`). Every
+The app version lives in **root `package.json`** (currently `0.26.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -39,20 +39,25 @@ version does not match root `package.json`.
 
 To bump a release:
 
-1. Edit root `package.json` to the new version.
-2. Update the three workspace/tauri manifests and `Cargo.toml`.
-3. Run `npm install --package-lock-only --ignore-scripts` to sync
-   `package-lock.json`; a Cargo build/test updates `Cargo.lock` workspace crate
-   versions.
-4. Add the new `## [<version>]` section to `CHANGELOG.md`.
-5. Run `npm run version:check` and the full `npm run check`.
+1. Run `npm run version:bump -- <version>` (optionally `--date YYYY-MM-DD`;
+   supports `--dry-run`). It updates root/workspace/Tauri/Cargo manifests,
+   `package-lock.json`, `Cargo.lock` workspace crate entries, and prepends the
+   `## [<version>] - <date>` heading in `CHANGELOG.md`.
+2. Fill in the new `CHANGELOG.md` section with user-facing notes.
+3. Run `npm run version:check` and the full `npm run check`.
+4. Rebuild Windows artifacts, run `npm run release:verify`, smoke-test the
+   built app, and record hashes/evidence in HANDOFF/release/review docs.
+
+`version:bump` leaves review/docs evidence to a human on purpose; it does not
+run packaging or publish anything.
 
 ## Local Windows builds
 
 ```bash
-npm run check                      # version + UI + Rust checks
+npm run check                      # version + UI + bundle budget + Rust checks
 npm run package:windows            # portable folder: release/Ularis/
 npm run package:windows:installer  # NSIS installer: target/release/bundle/nsis/
+npm run release:verify             # hashes, README/exe version, shortcut, NSIS (+Linux if present)
 ```
 
 - **Portable folder** (`scripts/package-windows-portable.mjs`): builds the Tauri
@@ -113,6 +118,31 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.26.0 maintenance hardening (2026-12-22):** version bumped with
+`npm run version:bump -- 0.26.0`; added v4 backup fixture/policy and
+`check:bundle`, `audit:deps`, `version:bump`, `release:verify` scripts.
+Windows artifacts rebuilt: portable `release/Ularis/Ularis.exe` **16,917,504
+bytes** SHA-256
+`05152eeec3c5d16639fc32d0369875cde2f95dcc9319ae983ceed605eaae907e`
+(`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.26.0), Desktop
+`Ularis.lnk` verified, NSIS `Ularis_0.26.0_x64-setup.exe` **6,539,556 bytes**
+SHA-256
+`e02b88ab6df1c0db6741d5912e82a338c1ee7dda0463e7a52d94a57f0ade4855`
+(unsigned; old 0.25 removed). `npm run release:verify` passed (including
+portable hashes/README/exe metadata/shortcut, NSIS, Linux v0.24 manifest,
+Linux missing-v0.26 note). Linux v0.26.0 artifacts not rebuilt because WSL
+Ubuntu was removed during cleanup (`release/linux/` keeps v0.24.0 packages).
+Full `npm run check` passed on Windows: version/`Cargo.lock` check + 146 UI/15 +
+`check:bundle` (entry JS 95.94 KB / CSS 7.88 KB gzip by script metric; Vite
+97.07 KB / 7.96 KB) + 75 core unit + 2 `backup_compat` integration + 14
+desktop + 18 server lib + 1 server main + 3 doctests. `npm run audit:deps`: 0
+npm production vulnerabilities; RustSec `cargo audit` loaded 1683 advisories
+and reported 1 allowed warning (chrono unmaintained RUSTSEC-2026-0543). Runtime
+CDP on v0.26 release portable showed title + Settings -> Backup automatic
+status, zero exceptions; clean app left running PID 20376 with 61,440-byte
+schema-v4 DB + 89-byte auto backup. Review
+`docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`.
 
 **v0.25.0 rebuild (2026-12-22):** Windows portable
 `release/Ularis/Ularis.exe` **16,916,480 bytes** SHA-256

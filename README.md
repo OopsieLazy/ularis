@@ -83,17 +83,21 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.25.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.26.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.25.0 adds **automatic rolling desktop backups** (launch-time
+> release v0.26.0 adds **maintenance hardening**: a checked-in v4
+> backup/sync compatibility fixture + policy, automated bundle-budget check
+> (`check:bundle`), dependency audit helper (`audit:deps`), version-bump
+> helper (`version:bump`), and release-artifact verifier (`release:verify`).
+> On top of v0.25.0 automatic rolling desktop backups (launch-time
 > `backups/ularis-auto-YYYY-MM-DD.json`, newest 7 daily copies, status/folder
-> in Settings -> Backup) and a `npm run clean:debug` build-cache cleanup, on
-> top of v0.24.0 keyboard shortcuts (`N` quick-add Today, `T` Today, `1`/`2`
-> tabs, `?` sheet, Settings -> Shortcuts), v0.23.0 portable JSON **backup &
-> restore**, v0.22.0 task notes editor + lazy export builders, v0.21.0
-> privacy-safe **Share card**, the v0.20.0 MIT license/NSIS config, verified
-> Windows install/upgrade/uninstall behavior, and Linux `.deb`/AppImage
-> launch-smoke checks (unsigned; details in `docs/release.md`).
+> in Settings -> Backup) and `npm run clean:debug`, v0.24.0 keyboard shortcuts
+> (`N` quick-add Today, `T` Today, `1`/`2` tabs, `?` sheet, Settings ->
+> Shortcuts), v0.23.0 portable JSON **backup & restore**, v0.22.0 task notes
+> editor + lazy export builders, v0.21.0 privacy-safe **Share card**, the
+> v0.20.0 MIT license/NSIS config, verified Windows install/upgrade/uninstall
+> behavior, and Linux `.deb`/AppImage launch-smoke checks (unsigned; details
+> in `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -463,13 +467,22 @@ npm run host:pwa
 
 # Trim debug/build caches when they pile up (keeps release/ and NSIS bundle)
 npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
+
+# Maintenance helpers
+npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
+npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
+npm run version:bump -- 0.27.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
 Disk note: repeated Tauri/Rust builds can leave many GB under `target/`;
 `npm run clean:debug` removes `target/debug`, `target/release/build`, PDBs,
 and stale `tabular-*` files while preserving release deliverables.
+Backup/sync schema changes must follow
+[`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
+v4 fixture (`crates/core/tests/fixtures/backup-v4.json`).
 
-Current version: **0.25.0**. Release process, artifact checksums, and the
+Current version: **0.26.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -477,9 +490,10 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check + UI lint + typecheck + Vitest (146 tests across 15 files; includes 4 axe-core scans) + production build
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (146 tests across 15 files; includes 4 axe-core scans)
+#   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (75 core + 14 desktop + 19 server unit tests, 3 doctests)
+#   (75 core + 2 core backup-compat + 14 desktop + 19 server unit tests, 3 doctests)
 ```
 
 Current production UI build: **97.07 KB gzip initial JS** (`index-Dpi9QTpF.js`)
@@ -516,15 +530,16 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync (`sync.rs` reqwest client)/physical tag + local QR (`tags.rs` qrcode) commands, window config, CSP, icons |
 | `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0004 + task/note/routine/day_tag repos + M4 sync snapshot schema v4/merge engine |
 | `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
-| `scripts/`, `deploy/` | Portable Windows packaging script with SHA-256 manifest (`npm run package:windows`), version check (`npm run version:check`), debug/build cache cleanup (`npm run clean:debug`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
+| `scripts/`, `deploy/` | Portable Windows packaging (`npm run package:windows`), version check/bump (`version:check`/`version:bump`), bundle-budget check (`check:bundle`), dependency audit (`audit:deps`), release artifact verifier (`release:verify`), debug cleanup (`clean:debug`), standalone PWA host (`host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, ADRs, handoff, reviews |
 
 ## Documentation
 
 - [`docs/install.md`](docs/install.md) — end-user install guide: Windows portable/NSIS, Linux `.deb`/AppImage, phone/server, data/backup notes
 - [`docs/product-research.md`](docs/product-research.md) — task delegation research, simple improvement ideas, full-web-app/static-hosting options (GitHub Pages vs Cloudflare), market/SaaS/donations notes
-- [`docs/maintenance-audit.md`](docs/maintenance-audit.md) — human maintenance burden, failure risks (schema/backup compatibility, toolchain, CI absence, backups, tests, bundle, platforms, docs), recurring maintenance calendar, and streamlining recommendations
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — public contributor guide: local checks, commit/docs rules, release basics, issue/security reporting
+- [`docs/maintenance-audit.md`](docs/maintenance-audit.md) - human maintenance burden, failure risks (schema/backup compatibility, toolchain, CI absence, backups, tests, bundle, platforms, docs), recurring maintenance calendar, and streamlining recommendations
+- [`docs/backup-compatibility.md`](docs/backup-compatibility.md) - backup/sync schemaVersion policy, checked-in v4 fixture, migration/deprecation rules, and sync-peer guidance
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) - public contributor guide: local checks, commit/docs rules, release basics, issue/security reporting
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
 - [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + Linux `.deb`/AppImage built/launch-smoke verified + versioning done; real-desktop/clean-VM checks remaining); M6 hardening/v1 remaining
 - [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums
@@ -566,6 +581,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-22-backup-restore-v0.23-review.md`](docs/reviews/2026-12-22-backup-restore-v0.23-review.md) - senior review of v0.23.0 portable JSON backup & restore (core/server/desktop/UI), end-to-end CDP test, artifacts, and limits
 - [`docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`](docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md) - senior review of v0.24.0 keyboard shortcuts + lazy sheet, maintenance audit/contributing, runtime/CDP verification, and artifact evidence
 - [`docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`](docs/reviews/2026-12-22-rolling-backups-v0.25-review.md) - senior review of v0.25.0 automatic rolling desktop backups + status, debug cleanup script, runtime/CDP verification, artifacts, and limits
+- [`docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`](docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md) - senior review of v0.26.0 backup fixture/policy, bundle-budget/audit/version/release scripts, verification, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

@@ -1,9 +1,11 @@
 # Architecture
 
-> **Status:** Current through **v0.25.0 automatic rolling desktop backups +
-> `npm run clean:debug` cleanup (2026-12-22)**, **v0.24.0 global keyboard
-> shortcuts + lazy shortcut sheet and maintenance audit/contributing guide
-> (2026-12-22)** and **v0.23.0 portable JSON backup & restore
+> **Status:** Current through **v0.26.0 maintenance hardening (v4 backup/sync
+> compatibility fixture + policy, bundle-budget/dependency/version/release
+> verification scripts, 2026-12-22)**, **v0.25.0 automatic rolling desktop
+> backups + `npm run clean:debug` cleanup (2026-12-22)**, **v0.24.0 global
+> keyboard shortcuts + lazy shortcut sheet and maintenance audit/contributing
+> guide (2026-12-22)** and **v0.23.0 portable JSON backup & restore
 > (`Settings -> Backup`; core restore, `/api/v1/backup`, desktop commands,
 > lazy dialog; 2026-12-22)** and
 > **v0.22.0 task notes editor + lazy-loaded export
@@ -224,6 +226,13 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   and focuses `.quick-add-input`; `T` returns to Today; `1`/`2` switch
   Overview/Tasks; `?` opens `features/help/ShortcutsDialog` (lazy 0.80 KB
   chunk); `Esc` closes that sheet. Settings -> Shortcuts also opens it.
+- **Backup/sync compatibility fixture & policy (v0.26.0):** the portable
+  snapshot format (`SYNC_SCHEMA_VERSION = 4`) has a checked-in fixture at
+  `crates/core/tests/fixtures/backup-v4.json` exercised by
+  `crates/core/tests/backup_compat.rs` (exact restore round-trip + active and
+  tombstone coverage for all four tables). `docs/backup-compatibility.md`
+  records required migration/rejection tests and deprecation rules before any
+  future schema bump.
 - **Automatic rolling local backups (v0.25.0, desktop):** after `Database::open`
   succeeds in Tauri `setup`, `create_rolling_backup` writes/refreshes
   `<app data>/backups/ularis-auto-YYYY-MM-DD.json` using
@@ -324,7 +333,7 @@ Key files:
 | `src/features/share/shareCard.ts`, `ShareCardDialog.tsx` | v0.21.0 lazy share progress card: privacy-safe SVG/standalone HTML builder in original widget layout (optional name/tagline/link, http/https link sanitization) and Settings → Share card dialog |
 | `src/features/backup/BackupDialog.tsx` | v0.23.0 lazy portable JSON backup/restore dialog (`Settings -> Backup`); downloads full backup, reads/validates selected JSON file, explicit restore confirmation, error/status messaging; hidden in demo. v0.25.0 calls `getBackupStatus` and shows automatic backup folder/latest/count when desktop |
 | `src/features/help/ShortcutsDialog.tsx` | v0.24.0 lazy **Keyboard shortcuts** sheet opened by `?` or Settings -> Shortcuts; lists global keys + heatmap grid keys; Escape/backdrop/Close closes |
-| `apps/desktop/src-tauri/src/lib.rs` automatic backup helpers | v0.25.0 `create_rolling_backup`/`backup_status`/`get_backup_status` (7 daily JSON copies, same safe snapshot schema, canonical-name pruning, 0600 Unix permissions, launch best-effort); local scripts `clean-debug.mjs` preserve release deliverables |
+| `apps/desktop/src-tauri/src/lib.rs` automatic backup helpers | v0.25.0 `create_rolling_backup`/`backup_status`/`get_backup_status` (7 daily JSON copies, same safe snapshot schema, canonical-name pruning, 0600 Unix permissions, launch best-effort); local scripts `clean-debug.mjs`, `check-bundle-budget.mjs`, `audit-deps.mjs`, `bump-version.mjs`, `verify-release-artifacts.mjs` preserve release deliverables and enforce maintenance gates (v0.25.0-v0.26.0) |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
 | `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |

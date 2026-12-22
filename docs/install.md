@@ -4,7 +4,7 @@ Ularis runs as a desktop app on Windows and Linux, and as a self-hosted
 web/PWA for phone use. Everything is local-first: the desktop app stores its
 SQLite database in your user profile and never needs an account or network.
 
-## Windows (v0.25.0)
+## Windows (v0.26.0)
 
 ### Portable folder (no installer)
 
@@ -29,13 +29,13 @@ portable folder to uninstall the app.
 - Build with `npm run package:windows:installer`; the installer is written to
   `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned, so
   Windows SmartScreen may warn).
-- v0.25.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
+- v0.26.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
   with no language selector, embeds the WebView2 bootstrapper for offline
   runtime setup, publisher `Ularis`, GitHub homepage, MIT license page.
 - Verified silently on a Windows 11 profile at v0.20.0: install 0.19.0 ->
   launch/create a task -> upgrade to 0.20.0 -> data preserved -> uninstall
   removes app files/shortcuts/registry while preserving app-data database and
-  legacy `com.tabular.desktop` folder. The v0.25.0 installer was rebuilt and is
+  legacy `com.tabular.desktop` folder. The v0.26.0 installer was rebuilt and is
   unsigned; a separate clean Windows VM and visual interactive-wizard/
   license-page check are still recommended before v1.
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
@@ -46,7 +46,8 @@ portable folder to uninstall the app.
 
 Local `release/linux/` artifacts remain at **v0.24.0** because the temporary
 WSL Ubuntu build environment was removed during the 2026-12-22 disk cleanup.
-Rebuild on Linux/WSL to produce v0.25.0 `.deb`/AppImage packages.
+Rebuild on Linux/WSL to produce current `.deb`/AppImage packages (v0.25.0 and
+v0.26.0 were Windows-only rebuilds).
 
 Build on a Linux host (or WSL) with Tauri's WebKitGTK build dependencies; see
 [`development.md`](development.md#1-toolchain). Then run:
