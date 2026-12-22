@@ -29,6 +29,17 @@ compositor (frameless/transparent window + resize), clean Linux VM
 package-manager install, optional separate clean Windows VM/interactive wizard
 visual, install-guide owner sign-off, release tag/publish decision.
 
+**Product research added (2026-12-21, no product code changed):**
+`docs/product-research.md` covers task delegation (human/team vs AI/agentic
+trends), simple high-value Ularis improvements, whether Ularis is a full web app
+(desktop + self-hosted PWA yes; pure static build currently demo-only), market/
+pricing context, SaaS vs free+donations recommendation, and a static app-hub
+plan for GitHub Pages vs Cloudflare Pages (GitHub Pages bans commercial SaaS/
+e-commerce but allows donation links; Cloudflare Pages static is free/unlimited
+and commercial-friendly; GitHub Releases for binaries; browser IndexedDB backend
++ JSON backup/import would make Ularis a real static PWA). Not yet approved/
+implemented; roadmap unchanged.
+
 **Last updated:** 2026-12-21 (**v0.20.0 MIT license + completed NSIS installer
 config/verification + GitHub remote/CI green:** root MIT `LICENSE` with
 license/repository/homepage metadata in package/Cargo/Tauri manifests and

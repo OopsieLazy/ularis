@@ -473,6 +473,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 ## Documentation
 
 - [`docs/install.md`](docs/install.md) — end-user install guide: Windows portable/NSIS, Linux `.deb`/AppImage, phone/server, data/backup notes
+- [`docs/product-research.md`](docs/product-research.md) — task delegation research, simple improvement ideas, full-web-app/static-hosting options (GitHub Pages vs Cloudflare), market/SaaS/donations notes
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
 - [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + Linux `.deb`/AppImage built/launch-smoke verified + versioning done; real-desktop/clean-VM checks remaining); M6 hardening/v1 remaining
 - [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums

@@ -1,0 +1,329 @@
+# Product, delegation, market, and static-hosting research
+
+- **Date:** 2026-12-21 (research notes; no product code changed)
+- **Question:** research task delegation and simple Ularis improvements, assess
+  whether Ularis is a full web app and whether there is a market/SaaS/donation
+  model, and plan for hosting all apps from a simple static GitHub Pages /
+  Cloudflare website.
+- **Bottom line:** Ularis is already a complete **desktop app** and a complete
+  **self-hosted web/PWA** when paired with its Rust server, but it is **not yet
+  a static-host-only web app**. Static hosting is a great fit for a hub/landing
+  page, docs, download links, and a demo; making the real browser app fully
+  static needs a local browser-storage backend (IndexedDB) plus JSON
+  backup/import. For business model, stay **free MIT + donations** first,
+  optionally add a paid hosted-sync convenience later; use **Cloudflare Pages**
+  for the hub if commercial/SaaS ambitions exist, because GitHub Pages terms
+  prohibit commercial SaaS/e-commerce while permitting donation links. Task
+  delegation is a real but crowded market (Todoist/Asana/ClickUp and AI agents);
+  Ularis should add **lightweight "waiting on / delegated to" metadata and
+  share/export** rather than pivot to team workspaces, and optionally expose an
+  **MCP/local API** for user-controlled AI delegation later.
+
+## 1. What Ularis is today (is it a full web app?)
+
+| Runtime | Storage / data | Works without a server? | Status |
+| --- | --- | --- | --- |
+| **Tauri desktop app** (Windows/Linux) | Local SQLite (`%APPDATA%\com.ularis.desktop\ularis.db` or `~/.local/share/com.ularis.desktop/ularis.db`) | Yes, fully offline | Complete v0.20.0; Windows portable/NSIS verified, Linux `.deb`/AppImage built + launch-smoke verified |
+| **Self-hosted browser/PWA** | Same core Rust Axum server + SQLite; Bearer token auth; PWA shell | No for data (needs the server); PWA shell is installable, online-only for writes | Complete v0.20.0 self-hosted mode; desktop can also start the embedded phone server |
+| **Pure static browser build** (e.g., GitHub Pages / Cloudflare Pages) | None for real data: production build calls same-origin `/api/v1/health` and shows "could not reach server"; `?demo=1` uses an in-memory demo backend that resets on reload | Only the demo, not persistent tasks | **Not a full static web app yet** |
+
+Evidence in code:
+- `apps/ui/src/data/backend.ts`: Tauri -> `tauriBackend`; Vite dev or
+  `?demo=1` -> in-memory `demoBackend`; production browser -> `httpBackend`
+  (same-origin API).
+- `apps/ui/src/Root.tsx`: probes `/api/v1/health`; if unreachable shows a retry
+  gate; if protected shows token gate.
+- `apps/ui/vite.config.ts` already builds relative assets for subpath hosting,
+  and the server supports unique `/ularis/` path deployment, so the **static
+  shell itself** is deploy-friendly.
+
+**Implication:** If the goal is "all my apps run from a static site", Ularis can
+immediately have a static **landing page + demo + downloads** site, but the real
+web version is either:
+1. **Static local-first PWA:** add a browser storage backend (IndexedDB, or
+   SQLite-WASM/OPFS if larger data/queries are needed) implementing
+   `TaskBackend`, make it the production browser default, add JSON
+   export/import, and keep PWA/service-worker offline support; or
+2. **Self-hosted backend** (current model): host the Rust server + SQLite
+   somewhere (home PC/Tailscale/VPS/Cloudflare Tunnel) and point the static UI
+   at it; or
+3. **Cloudflare Workers + D1** backend later (new TypeScript API or WASM
+   rewrite; not a drop-in for the Rust Axum/rusqlite server).
+
+## 2. Static hosting goal: GitHub Pages + Cloudflare
+
+### Platform constraints (checked 2026-12-21)
+
+| | GitHub Pages (free) | Cloudflare Pages / Workers static assets (free) |
+| --- | --- | --- |
+| Server-side code | **None** (static files only) | Static assets only; optional Pages Functions/Workers (separate Workers quota) |
+| Bandwidth / requests | Soft **100 GB/month**; rate limits possible (429) | Static assets **free and unlimited** requests/bandwidth |
+| Builds / limits | Soft 10 builds/hour (except custom Actions workflow), 10-min timeout; published site **1 GB**; one user/org site + one site per repo | **500 builds/month**, 20-minute build timeout, **20,000 files/site**, **25 MiB/file**, 100 projects/account |
+| Custom domain / HTTPS | Yes (commonly DNS via Cloudflare) | Yes (custom domains + HTTPS; Cloudflare DNS or external for Pages) |
+| Terms | Showcase for personal/organizational projects; **not allowed** as free hosting for online business, e-commerce, or commercial SaaS; **donation buttons/crowdfunding links are permitted** | Commercial use allowed; static requests free/unlimited; Workers Free: 100,000 dynamic requests/day, 10 ms CPU/request; D1 Free: 5M rows read/day, 100k rows written/day, 5 GB storage, 10 DBs |
+| Best for | Open-source project showcase, docs, demo, donations; no sensitive transactions | Hub/landing for all apps, commercial app if needed, static + optional serverless API |
+
+Practical notes:
+- **Binaries do not belong on Pages**: the v0.20.0 AppImage is ~85 MB (over
+  Cloudflare Pages' 25 MiB/file limit) and GitHub Pages has site/repo limits and
+  no LFS serving. Use **GitHub Releases** (or Cloudflare R2/object storage) for
+  Windows/Linux downloads and point the static hub at those links.
+- GitHub Pages `nottco.github.io` / `github.io` is fine for open-source project
+  pages with a donation link; if any app becomes a paid SaaS or storefront, move
+  that app to **Cloudflare Pages/Workers** (or self-hosted billing) rather than
+  violating GitHub's terms.
+- Cloudflare recommends **Workers with static assets** for new projects; Pages
+  still works and has simpler Git-connected static deployment. Either way, a
+  pure static hub can be one small site at e.g. `apps.nottco.com` with
+  `/ularis/` paths (Ularis UI already supports relative subpath builds).
+- GitHub Pages + Cloudflare DNS/proxy works for a custom domain and TLS/CDN,
+  but Cloudflare's proxy does not change GitHub's acceptable-use terms.
+- Ularis's `npm run build:ui` output is tiny (~100 KB gzip JS + ~7.5 KB CSS +
+  PWA assets), easily within static limits; the current blockers are **data
+  persistence** and **binary downloads**, not size.
+
+### Recommended static-app hub strategy
+
+1. **Hub site (static):** one landing page listing apps with cards, screenshots,
+   status, docs, Download links (GitHub Releases), demo links, and donation
+   links. Put it on **Cloudflare Pages** (commercial-safe, unlimited static
+   requests) and optionally mirror/marketing on GitHub Pages. Use subdomains or
+   unique paths per app; keep each app's built assets relative so `/ularis/`
+   works behind a path or stripped proxy.
+2. **Per-app static demos:** deploy `apps/ui/dist` with `?demo=1` links as a
+   live preview; label it "Demo - not saved" clearly. Do not present the
+   in-memory demo as a full web app.
+3. **Make Ularis a real static PWA (if desired):**
+   - Add `BrowserLocalBackend` implementing the existing `TaskBackend`
+     (tasks, notes, routines, day tags, transfer, sync snapshot export/merge
+     only if sync is offered). Start with **IndexedDB** (small, native, easy
+     backup); revisit SQLite-WASM/OPFS only if query/data volume needs it.
+   - Load it lazily / keep the initial JS under the 100 KB gzip budget (only
+     ~0.40 KB headroom at v0.20.0; browser-local mode is a good candidate for
+     dynamic import or budget re-approval with measurements).
+   - Add **Download JSON backup / Import JSON** in Settings (also an M6
+     requirement) and optionally "open in this browser" local data; make
+     export schema-versioned and validated.
+   - Enable full PWA offline shell + offline writes against IndexedDB; keep
+     optional server sync as a "connect to self-hosted server" setting rather
+     than a hard requirement.
+4. **Optional hosted sync/SaaS (only after validation):** Cloudflare Workers +
+   D1 (or Durable Objects for per-user SQLite/sync) + real accounts (email/OAuth
+   /passkeys) + Stripe; this is a separate product/infra step, not needed for a
+   static app. Keep the Rust server/self-host option as the privacy-first path.
+5. **App releases:** publish Windows portable zips/NSIS and Linux `.deb`/
+   AppImage as **GitHub Release assets**; link from the static hub; add SHA-256
+   checksums alongside (hashes already generated locally).
+
+## 3. Task delegation research
+
+"Task delegation" splits into two different markets in 2026:
+
+### A. Human delegation (teams/family)
+
+Common feature set in mature tools:
+- **Assignee on a task/project**, shared projects/workspaces, invites/guests,
+  roles and permissions, comments + file attachments, activity/audit views,
+  notifications (email/push), due dates/deadlines, workload/people views.
+- **Todoist** is the clearest benchmark: shared projects allow task assignment;
+  team projects/Business add team workspace, roles/permissions, project
+  folders, activity, people tab; one assignee per task ("directly responsible
+  individual" design), workaround is sub-tasks/duplicates; a free team exists
+  with lower limits; Business is **$8/user/month billed yearly** ($10 monthly),
+  Pro $5/mo yearly ($7 monthly). Shared projects are available on free plans
+  with limits, while team collaboration is built for Business.
+- **Asana / ClickUp / Trello / Microsoft Planner** occupy full team project
+  management with boards, timelines, dependencies, automations, AI teammates/
+  agents; **Motion/Sunsama/Akiflow/Reclaim** focus on personal calendar/task
+  scheduling ($12–34/mo, mostly no free tier).
+- **Family/spouse delegation** is usually simpler: shared list, "assigned to",
+  comment/nudge, recurring chores; privacy/local-first apps often stop at
+  export/share because invites and notifications require accounts + hosting.
+
+For Ularis, full multi-user delegation would require a major product pivot:
+accounts/identity, shared workspaces/permissions, notification delivery,
+conflict handling, abuse/moderation, and a hosted backend. That is a different
+market from local-first single-user momentum and would compete head-on with
+Todoist/Asana. **Not recommended for v1.**
+
+### B. AI delegation / agentic task handoff (2026 trend)
+
+- Surveys in 2026 report growing delegation of work to AI: Epoch AI (Aug 2026)
+  found **1 in 5 employed adults** delegates at least one task previously
+  handed to a coworker/contractor to AI; Cominty (Sep 2026) observed the share
+  of sessions with end-to-end AI-completed tasks rise from **4.6% (Jul 2025)
+  to 29% (Jul 2026)**; Asana/G2 describe "AI teammates"/agents and note tool
+  switching/coordination as a bottleneck; commentary on to-do apps argues the
+  list splits into "things only I can do" vs an "agent queue" and that MCP
+  (Model Context Protocol) lets external assistants read/act on task data.
+- Product patterns: AI capture/breakdown (Todoist Ramble/AI capture, Goblin
+  Tools task breakdown), AI scheduling (Motion/Reclaim/Akiflow), AI teammates
+  inside workspaces (Asana, ClickUp, Notion), voice/Siri integration (Things),
+  MCP integrations (Fantastical/Raindrop/Drafts and others).
+- Risks: privacy (tasks/notes are sensitive), cost/API keys, reliability,
+  prompt-injection/tool-permission risk, maintenance burden, and hard-to-test
+  output. A local-first app should keep AI **optional, user-configured, and
+  out-of-band** rather than embedding a vendor model.
+
+### Recommended delegation features for Ularis (incremental)
+
+1. **Delegation-lite metadata (no backend):** add optional task fields for
+   `delegatedTo` (free-text name/contact) and `waitingSince`/`waitingOn`
+   status; show a small "Waiting on..." chip in Today/past day rows, a filter
+   section ("Waiting on others"), and include it in exports/backups. It fits
+   the existing task schema/sync (schema migration + sync schemaVersion bump +
+   sync/API/desktop tests) and requires no accounts. Could be named
+   "Delegated / Waiting on" rather than team assignment.
+2. **Share/export handoff packet:** one-click copy/export of a task/day or a
+   chosen list as Markdown/text ("Handoff for Alex") from the existing export
+   builders; optionally a `mailto:`/clipboard button. For physical workflows, a
+   day-tag QR can already open a day on the owner's server; add a read-only
+   "today handoff" print view if useful.
+3. **Local API / MCP for user-controlled agents (later, optional):** expose the
+   existing token-protected `/api/v1` (already has tasks/notes/routines/day
+   tags/sync) through a small documented MCP server or CLI wrapper so a user's
+   own AI assistant can read/create/complete tasks with explicit scopes/approval.
+   This is a differentiator for technical/local-first users without building a
+   hosted AI service or touching the UI bundle budget. Add a "Done by agent"
+   provenance note/field if agent writes are enabled; never ship API keys.
+4. **Only if validated: team sharing.** If real users repeatedly ask for
+   multi-person assignment, consider a minimal shared-list mode backed by a
+   hosted server (invite link + per-list token, no full team admin) rather than
+   building a Todoist clone. Keep self-host + MIT free; hosted collaboration
+   could be the paid tier later.
+
+## 4. Simple ways to improve the app (high value, low/medium effort)
+
+Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
+
+| Priority | Idea | Why it helps | Effort/notes |
+| --- | --- | --- | --- |
+| 1 | **Browser-local static PWA backend + JSON backup/import** | Unlocks GitHub Pages/Cloudflare static hosting as a real full web app; protects data; enables static demo -> usable app | Medium; IndexedDB adapter + Settings UI + schema validation; watch 100 KB JS budget (lazy-load); also satisfies M6 backup/import |
+| 2 | **Task notes editor UI** | Notes already exist in core/schema/export but have no editing UI (documented gap) | Small-medium; reuse note editor patterns; adds sync-able data |
+| 3 | **Daily reminder / local notification + tray/always-on-top/quick-add hotkey** | ADHD momentum depends on showing up; a compact always-visible widget + reminder increases daily retention; Tauri-side (Rust), low JS budget impact | Medium; Tauri notification/tray/global-shortcut plugins or commands; respect reduced-motion/quiet defaults; user opt-in |
+| 4 | **Undo delete / restore toast + clearer empty/first-run hints** | Delete safety and onboarding clarity; small UX confidence wins | Small; existing restore functions exist in core/API (`restore_task`/soft delete) |
+| 5 | **QR pairing for Sync/Phone**: scan a server QR containing URL + pairing code/token or copy button | Typing URL+64-char token on a phone is the biggest setup friction; QR code renderer already exists | Small-medium; security: token in QR must be opt-in/one-time/short-lived; don't leak in logs/history |
+| 6 | **"Waiting on / delegated to" chip + filter** | Adds delegation-lite value without a backend; natural for household/freelance/school tasks | Small-medium; schema v5 + sync + API + UI tests |
+| 7 | **Keyboard shortcuts/help** (`N` focus quick-add, `T` today, `1/2` views, `Esc` close, `?` shortcut sheet) | Power-user speed; tiny code | Small; ensure no conflict with text inputs; bundle impact small |
+| 8 | **Offline phone writes / local-first PWA** | Phone PWA is currently online-only; local queue or local backend makes it reliable on flaky networks | Medium-large; depends on browser-local backend/IDB; sync merge already LWW |
+| 9 | **Recurring-routine schedule editing/moving** | Common request; currently weekdays fixed at creation, routine occurrences can't be moved | Medium; core/server/desktop tests + UI |
+| 10 | **Rolling local backups + corrupt-DB guidance** | Desktop/server data safety; automatic daily copy or JSON snapshot on launch/exit with retention | Small-medium; keep files local/private; document restore steps |
+| 11 | **Shareable progress card (year heatmap image/SVG)** | Low-cost organic growth for ADHD/productivity communities; no server needed | Small; export existing heatmap/stat summary as SVG/PNG; privacy opt-in (no task titles by default) |
+| 12 | **Performance + accessibility evidence pass** | M6 budgets (cold/warm start, idle memory, server RSS), screen-reader/keyboard run, contrast; honest numbers build trust | Medium; mostly measurement + fixes |
+
+Other small polish ideas: clearer "Add task" placeholder for today vs future
+date, task-note preview in day panel, bulk-complete on past days, local
+theme/density options (only if budget allows), copy-day-as-Markdown, and a
+proper first-run welcome/explanation of the heatmap + Settings menu.
+
+## 5. Market and business model
+
+### Market signals (with caveats)
+
+- Public estimates for "task management software" vary widely due to scope:
+  ~**$4.5B in 2026** (Grand View, via SelfManager summary), ~**$5.87B**
+  (Business Research Company), ~**$6.5B** (CompareMarketResearch) and
+  ~**$1.44B** (Mordor). Treat as context, not a TAM promise.
+- "ADHD apps" estimates also vary by definition: Grand View says ~**$1.9B in
+  2025 -> $2.2B in 2026**; Clarivant says ~**$235.7M in 2025**; Dataintelo/
+  GrowthMarketReports give ~**$0.5–1.05B** for ADHD time-management apps.
+  Definitions include clinical/digital therapeutics, coaching, and broad
+  productivity; consumer task/habit apps are a subset.
+- Consumer pricing snapshot (checked Dec 2026): Todoist free/Pro $5-7/mo/
+  Business $8-10/user/mo; TickTick ~$49.99/yr; Sunsama $17-22/mo; Akiflow
+  $19-34/mo; Motion $19+/seat/mo; Reclaim from $12/seat/mo; Amazing Marvin
+  ~$96/yr; Lunatask ~$8/mo; Things paid on Apple platforms. Free alternatives
+  (Apple Reminders, Google Tasks, Microsoft To Do, open-source projects) are
+  strong.
+- What this means: **there is a market, but it is crowded and
+  price-sensitive**. Winning as a solo open-source project comes from a sharp
+  niche + distribution/community, not matching Todoist features. Ularis's
+  credible differentiators: calm/ADHD-friendly contribution heatmap tied to
+  routines, tiny fast local-first desktop widget, privacy/no account/self-host,
+  MIT source, physical QR/NFC day tags (tactile/fridge/desk workflow), and
+  one-off task transfer. Its weakness as a business: single-player scope
+  (no collaboration/accounts), limited integrations/reminders, and no built-in
+  growth loop yet.
+
+### Business model options
+
+| Option | Pros | Cons / risks | Fit for Ularis |
+| --- | --- | --- | --- |
+| **Free MIT + donations** (GitHub Sponsors, Ko-fi, Open Collective, Liberapay; optional Polar) | Aligns with owner's open-source goal; zero billing/support obligations; GitHub Pages permits donation buttons/crowdfunding links; low risk | Likely small, unpredictable revenue; requires audience/community; no funding for hosting/signing unless sponsored | **Recommended first** |
+| **Paid convenience / hosted sync** (open-core: free desktop/self-host; optional hosted sync/backups/accounts, e.g. $3–5/mo or $30–40/yr) | Recurring revenue; sync is the natural paid service; MIT permits charging for hosted service; Cloudflare Workers/D1 keeps infra cheap at small scale | Auth/security/billing/privacy/GDPR/support/uptime; competes with cheap/free sync; requires backend rewrite or hosted Rust; do not run commercial SaaS on GitHub Pages | Later, only after retention/demand validation |
+| **One-time purchase / paid binaries / store listings** (source stays MIT, sell signed builds/auto-update/installers or App Store convenience) | Familiar desktop app model; no subscription fatigue | Users can build free from source; signing/store fees; support/updates; harder to enforce with MIT | Optional secondary |
+| **Sponsorships/grants/consulting** | Could fund specific features or accessibility/ADHD pilots | Not scalable/predictable; needs outreach | Possible alongside donations |
+
+**Recommendation:** launch as **free MIT + donation links** with an honest
+"support development" link; keep all core features free and local-first; do not
+build a SaaS until there is evidence people want hosted sync/accounts. If a
+paid hosted tier is ever added, keep self-hosting free and separate the hosted
+service/terms clearly; host it on **Cloudflare Workers + D1/DO** (not GitHub
+Pages) and consider Stripe/Paddle/Lemon Squeezy for billing. Use a static hub
+on Cloudflare Pages (commercial-friendly) and mirror docs/project showcase on
+GitHub Pages if desired.
+
+## 6. Suggested next steps (small, shippable chunks)
+
+1. **Static hub skeleton (Cloudflare Pages):** landing page with app list,
+   Ularis screenshots, `?demo=1` live demo link, GitHub Release download links,
+   docs, license, donation links. No backend; test custom domain + `/ularis/`
+   subpath. (Can be a separate repo or `site/` folder; keep out of app bundle.)
+2. **Browser-local PWA spike:** implement an IndexedDB-backed `TaskBackend`
+   behind a feature flag/static-mode build, lazy-loaded to protect the JS
+   budget; verify create/toggle/note/routine/heatmap/export persist across
+   reloads in a static build. Add JSON export/import in Settings (also M6).
+3. **Delegation-lite + polish batch:** `waitingOn`/`delegatedTo` field + chip/
+   filter; undo delete toast; task notes UI; keyboard shortcuts; QR sync
+   pairing (opt-in/one-time).
+4. **M6 measurement/audit pass:** record desktop cold/warm start, idle memory,
+   server RSS, bundle sizes on reference hardware; screen-reader/keyboard/
+   contrast audit; corrupt-DB/backup guidance.
+5. **Promotion/growth loop:** shareable year progress card (privacy-safe) +
+   README/GitHub Pages/Cloudflare hub; collect feedback before considering any
+   hosted SaaS tier. M4.5 physical hardware remains deferred until owner funds.
+
+## Sources (accessed 2026-12-21 / 2026-12-22 UTC)
+
+- Todoist help, "Work with others in Todoist" and "Teams FAQ":
+  <https://www.todoist.com/help/account-and-billing/teams/work-with-others-in-todoist-WOpFVjup7>,
+  <https://www.todoist.com/help/account-and-billing/teams/teams-faq-lQhBHo0y6>;
+  pricing: <https://www.todoist.com/pricing>
+- Grand View Research, ADHD Apps Market Report 2026-2033:
+  <https://www.grandviewresearch.com/industry-analysis/adhd-apps-market-report>
+- SelfManager.ai, "AI Task Manager App Market (2026)" (summarizes Grand View,
+  Business Research Company, Mordor estimates):
+  <https://selfmanager.ai/articles/ai-task-manager-app-market>
+- CompareMarketResearch, Task Management Software Market 2026-2036:
+  <https://www.comparemarketresearch.com/markets/task-management-software-market>
+- Bitsapp, "Sunsama, Motion and Akiflow pricing in 2026" (checked 2026-12-17):
+  <https://bitsapp.co/guides/sunsama-motion-akiflow-pricing>
+- Toki, "Best ADHD apps in 2026" (pricing snapshot, checked 2026-12-02):
+  <https://toki.com/guides/best-adhd-apps>
+- Epoch AI, "One in five workers delegate work to AI" (2026-08-06):
+  <https://epoch.ai/publications/one-in-five-workers-delegate-work-to-ai>
+- Cominty, "Agentic AI at work: observations from 500 professionals"
+  (2026-09-29): <https://www.cominty.ai/blog/agentic-ai-becomes-part-of-everyday-work>
+- SelfManager.ai, "Where Is the Productivity App Space Going After Years of
+  ChatGPT and AI Tools?" (2026-04-08):
+  <https://selfmanager.ai/articles/where-is-the-productivity-app-space-going-after-years-of-chatgpt-and-ai-tools>
+- G2, "AI Productivity Bots in 2026" (2026-10-30):
+  <https://research.g2.com/insights/ai-productivity-bots>
+- Asana, "2026 AI agents at work" / Claude "2026 state of AI agents" report:
+  <https://asana.com/inside-asana/ai-agents-at-work-2026-builder-shifts>,
+  <https://claude.com/resources/guides/the-2026-state-of-ai-agents-report/research-insights-part-i-the-current-landscape>
+- 0xkomy, "The Future of To-Do Apps in the Age of AI" (2026-11-10; commentary):
+  <https://0xkomy.com/the-future-of-to-do-apps-in-the-age-of-ai/>
+- GitHub Docs, "GitHub Terms for Additional Products and Features - Pages",
+  "GitHub Pages limits":
+  <https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features>,
+  <https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits>
+- Cloudflare docs, Pages pricing/Functions, Pages limits, Workers pricing, D1
+  pricing/limits:
+  <https://developers.cloudflare.com/pages/platform/functions/pricing>,
+  <https://developers.cloudflare.com/pages/platform/limits/>,
+  <https://developers.cloudflare.com/workers/platform/pricing/>,
+  <https://developers.cloudflare.com/d1/platform/limits/>,
+  <https://developers.cloudflare.com/d1/platform/pricing/>
+- Free VPS Lab, "Free static hosting compared 2026" (secondary comparison):
+  <http://freevpslab.com/posts/free-static-hosting-compared-2026/>
