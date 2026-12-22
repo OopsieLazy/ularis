@@ -198,7 +198,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 
 | Priority | Idea | Why it helps | Effort/notes |
 | --- | --- | --- | --- |
-| 1 | **Browser-local static PWA backend + JSON backup/import** | Unlocks GitHub Pages/Cloudflare static hosting as a real full web app; protects data; enables static demo -> usable app | Medium; IndexedDB adapter + Settings UI + schema validation; watch 100 KB JS budget (lazy-load); also satisfies M6 backup/import |
+| 1 | **Browser-local static PWA backend + JSON backup/import** — JSON backup/restore done v0.23.0 (desktop/server); IndexedDB still future | Unlocks GitHub Pages/Cloudflare static hosting as a real full web app; protects data; enables static demo -> usable app | Medium; IndexedDB adapter + static-mode UI wiring still future; backup/restore dialog/core/server/desktop already done v0.23.0 |
 | 2 | **Task notes editor UI** — **done v0.22.0** | Notes already exist in core/schema/export; inline title+notes form closes the gap | Done: Today one-off edit form now has title + optional multi-line Task notes (4,000 chars), saved/cleared with title, tests added |
 | 3 | **Daily reminder / local notification + tray/always-on-top/quick-add hotkey** | ADHD momentum depends on showing up; a compact always-visible widget + reminder increases daily retention; Tauri-side (Rust), low JS budget impact | Medium; Tauri notification/tray/global-shortcut plugins or commands; respect reduced-motion/quiet defaults; user opt-in |
 | 4 | **Undo delete / restore toast + clearer empty/first-run hints** | Delete safety and onboarding clarity; small UX confidence wins | Small; existing restore functions exist in core/API (`restore_task`/soft delete) |

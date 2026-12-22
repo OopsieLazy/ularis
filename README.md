@@ -83,15 +83,16 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.22.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.23.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.22.0 adds the inline **task notes editor** (title + notes saved
-> together) and lazy-loads export builders (initial JS down to 96.46 KB gzip),
-> on top of v0.21.0's privacy-safe **Share card** (`Settings -> Share card`:
-> original widget-layout progress card as SVG or standalone HTML page), the
-> v0.20.0 MIT license/NSIS config, verified Windows install/upgrade/uninstall
-> behavior, and Linux `.deb`/AppImage launch-smoke checks (unsigned; details in
-> `docs/release.md`).
+> release v0.23.0 adds **portable JSON backup & restore** (`Settings -> Backup`
+> in desktop + hosted server: download full snapshot, restore a file with
+> confirmation and full refresh) and task notes editor + lazy export builders
+> from v0.22.0, on top of v0.21.0's privacy-safe **Share card** (`Settings ->
+> Share card`: original widget-layout progress card as SVG or standalone HTML
+> page), the v0.20.0 MIT license/NSIS config, verified Windows
+> install/upgrade/uninstall behavior, and Linux `.deb`/AppImage launch-smoke
+> checks (unsigned; details in `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -179,6 +180,15 @@ in [`docs/assets/`](docs/assets/)._
     textarea (4,000-character limit); Enter in the title saves, Escape cancels,
     notes are saved with the title/cleared when emptied, and they reopen
     prefilled plus appear in task/day/year exports and sync.
+  - **Portable JSON backup & restore (v0.23.0):** `Settings -> Backup`
+    (desktop + hosted server; hidden in the non-persistent demo) downloads a
+    complete JSON snapshot (`ularis-backup-YYYY-MM-DD.json`: tasks, task notes,
+    daily notes, routines, day tags incl. tombstones) and restores from a chosen
+    `.json` file after explicit confirmation, replacing all data exactly and
+    reloading tasks/heatmap/routines/day/note. Backups contain personal data
+    (plain JSON, not encrypted; no tokens/settings) so keep them private.
+    Server routes `GET`/`PUT /api/v1/backup` are Bearer-protected with the 4 MiB
+    sync limit.
   - **Keyboard accessible:** the grid is one tab stop; ArrowLeft/Right move by
     week, ArrowUp/Down by day, Home/End jump to Jan 1/Dec 31, Enter/Space opens
     the focused day. Year boundaries clamp without scrolling the page.
@@ -437,7 +447,7 @@ npm run package:linux
 npm run host:pwa
 ```
 
-Current version: **0.22.0**. Release process, artifact checksums, and the
+Current version: **0.23.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -445,17 +455,17 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check + UI lint + typecheck + Vitest (142 tests across 15 files; includes 4 axe-core scans) + production build
+# = version check + UI lint + typecheck + Vitest (144 tests across 15 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (74 core + 13 desktop + 18 server unit tests, 3 doctests)
+#   (75 core + 13 desktop + 19 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **96.46 KB gzip initial JS** (`index-BS3tkrqh.js`)
-+ lazy **4.40 KB gzip** `builders-DrDLT4OI.js`, **1.02 KB** `MoveTaskDialog-DAc9NDQQ.js`,
-**3.18 KB** `TagsDialog-3plKis_W.js`, and **3.88 KB** `ShareCardDialog-DtiMEEKb.js`,
-**7.72 KB gzip CSS** (`index-CY9_baj3.css`), **0.49 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~3.54 KB initial JS headroom remains thanks to lazy
-export builders). The header brand is just the
+Current production UI build: **96.71 KB gzip initial JS** (`index-hbENe9ki.js`)
++ lazy **4.40 KB gzip** `builders-Df6tU1G_.js`, **3.87 KB** `ShareCardDialog-DN9-JTux.js`,
+**3.18 KB** `TagsDialog-CloVfSqO.js`, **1.46 KB** `BackupDialog-DOf3Xg-m.js`, and
+**1.02 KB** `MoveTaskDialog-BYe2bfrE.js`, **7.80 KB gzip CSS** (`index-BuHvllx3.css`),
+**0.49 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~3.29 KB initial JS
+headroom remains thanks to lazy export/share/backup dialogs). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -528,6 +538,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-21-nsis-license-release-review.md`](docs/reviews/2026-12-21-nsis-license-release-review.md) - senior review of v0.20.0 MIT license, completed NSIS installer config + install/upgrade/uninstall verification, GitHub remote/CI first run, rebuilt artifacts, and remaining limits
 - [`docs/reviews/2026-12-21-share-card-v0.21-review.md`](docs/reviews/2026-12-21-share-card-v0.21-review.md) - senior review of v0.21.0 privacy-safe lazy Share progress card (original widget layout, SVG/standalone HTML, optional fields), bundle/tests, and future roadmap additions
 - [`docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md`](docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md) - senior review of v0.22.0 inline task notes editor, lazy-loaded export builders, bundle/runtime/artifact evidence
+- [`docs/reviews/2026-12-22-backup-restore-v0.23-review.md`](docs/reviews/2026-12-22-backup-restore-v0.23-review.md) - senior review of v0.23.0 portable JSON backup & restore (core/server/desktop/UI), end-to-end CDP test, artifacts, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

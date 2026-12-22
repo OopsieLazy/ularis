@@ -155,16 +155,27 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.22.0 task notes editor + lazy export
-builders + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux + v0.19.0 rename:
-version `0.22.0` single-source metadata incl. MIT/LICENSE checks; on top of
-v0.18 release engineering, v0.17 transfer, M4.5 phase 1, security audit fixes,
-M4 Sync, M3.9 Phone host, M3.8 exports, unique HTTPS path support, portable
-Windows folder, 2026-12-22): `npm run check` exit 0 on Windows and Linux WSL
-— **142 UI tests** across 15 files, **74 core + 13 desktop + 18 server** unit
-tests (17 server integration + 1 server config test), **3 doctests**.
-Additional evidence:
+`docs/HANDOFF.md`. Latest full run (v0.23.0 portable JSON backup/restore +
+v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux
++ v0.19.0 rename: version `0.23.0` single-source metadata incl. MIT/LICENSE
+checks; 2026-12-22): `npm run check` exit 0 on Windows and Linux WSL — **144 UI
+tests** across 15 files, **75 core + 13 desktop + 18 server lib + 1 server
+main** tests (17 server integration + 1 backup route + 1 server config),
+**3 doctests**. Additional evidence:
 
+- **v0.23.0 portable JSON backup & restore:** `Database::restore_sync_snapshot`
+  validates schema/rows and atomically replaces all tables; `GET`/`PUT
+  `/api/v1/backup` protected by auth + 4 MiB route limit; Tauri
+  `export_backup`/`import_backup`; `TaskBackend.exportBackup`/`importBackup` in
+  Tauri/HTTP/demo (demo rejects, menu hidden); lazy `BackupDialog`
+  (`Settings -> Backup`) downloads `ularis-backup-YYYY-MM-DD.json`, reads a
+  selected `.json`, confirms replace, shows errors/status; App refreshes tasks/
+  heatmap/routines/past day/note after restore. Tests: core restore + server
+  backup route + HTTP mapping + App dialog (144 UI/15 files; 75 core + 13
+  desktop + 18 server lib + 1 server main + 3 doctests). Release portable CDP
+  verified export -> add extra task -> restore from file -> restored task present/
+  extra gone, zero exceptions (DB backup/restored). Backups are plain JSON user
+  data, not encrypted, excluding tokens/settings.
 - **v0.22.0 task notes editor + lazy export builders:** Today one-off task
   inline edit form now has title + optional multi-line `Task notes`
   (`TASK_NOTES_MAX_CHARS = 4000`), saved/cleared together with title through
@@ -280,15 +291,15 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.22.0): initial **96.46 KB gzip JS** (raw
-  318.88 KB, `index-BS3tkrqh.js`) + lazy **builders 4.40 KB gzip**
-  (`builders-DrDLT4OI.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-DAc9NDQQ.js`), **TagsDialog 3.18 KB**
-  (`TagsDialog-3plKis_W.js`), and **ShareCardDialog 3.88 KB**
-  (`ShareCardDialog-DtiMEEKb.js`) / **7.72 KB gzip CSS** (`index-CY9_baj3.css`)
+- UI production bundle sizes (v0.23.0): initial **96.71 KB gzip JS** (raw
+  319.90 KB, `index-hbENe9ki.js`) + lazy **builders 4.40 KB gzip**
+  (`builders-Df6tU1G_.js`), **ShareCardDialog 3.87 KB**
+  (`ShareCardDialog-DN9-JTux.js`), **TagsDialog 3.18 KB**
+  (`TagsDialog-CloVfSqO.js`), **BackupDialog 1.46 KB**
+  (`BackupDialog-DOf3Xg-m.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-BYe2bfrE.js`) / **7.80 KB gzip CSS** (`index-BuHvllx3.css`)
   / **0.49 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met;
-  ~3.54 KB initial JS headroom (lazy export builders freed budget for task
-  notes UI and future improvements).
+  ~3.29 KB initial JS headroom.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link

@@ -1,6 +1,9 @@
 # Architecture
 
-> **Status:** Current through **v0.22.0 task notes editor + lazy-loaded export
+> **Status:** Current through **v0.23.0 portable JSON backup & restore
+> (`Settings -> Backup`; core restore, `/api/v1/backup`, desktop commands,
+> lazy dialog; 2026-12-22)** and
+> **v0.22.0 task notes editor + lazy-loaded export
 > builders (initial JS 96.46 KB gzip, 2026-12-22)** and
 > **v0.21.0 privacy-safe Share progress card
 > (Settings -> Share card; original widget-layout SVG + standalone HTML,
@@ -211,6 +214,16 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   `builders-*.js`, also used by `features/share/shareCard.ts`), keeping its
   templates out of the initial JS bundle. No drag-out plugin or bundled PDF
   dependency; HTML overview prints/Saves as PDF.
+- **Portable JSON backup & restore (v0.23.0, lazy):** `features/backup/BackupDialog.tsx`
+  uses `TaskBackend.exportBackup`/`importBackup` to download/restore the core
+  `SyncSnapshot` JSON (schemaVersion 4: tasks incl. notes/tombstones, daily
+  notes, routines, day tags). Core `Database::restore_sync_snapshot` validates
+  rows + schema version then atomically replaces all four tables (invalid/
+  mismatched backups leave data untouched). Server exposes protected
+  `GET`/`PUT /api/v1/backup` (Bearer auth + 4 MiB limit); desktop Tauri exposes
+  `export_backup`/`import_backup`; demo backend rejects backup (menu hidden).
+  After restore App refreshes today's tasks/heatmap, routines, past day, and
+  the day note. Backups are plain JSON user data (no tokens/sync settings).
 - **Share progress card (v0.21.0, lazy):** `features/share/shareCard.ts` builds
   a privacy-safe SVG and standalone HTML page in Ularis's rounded widget layout
   (brand, year heatmap with schedule dots, completed tasks, active days,
@@ -289,6 +302,7 @@ Key files:
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
 | `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
 | `src/features/share/shareCard.ts`, `ShareCardDialog.tsx` | v0.21.0 lazy share progress card: privacy-safe SVG/standalone HTML builder in original widget layout (optional name/tagline/link, http/https link sanitization) and Settings → Share card dialog |
+| `src/features/backup/BackupDialog.tsx` | v0.23.0 lazy portable JSON backup/restore dialog (`Settings -> Backup`); downloads full backup, reads/validates selected JSON file, explicit restore confirmation, error/status messaging; hidden in demo |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
 | `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
@@ -653,6 +667,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       │   ├── features/tasks/    DayPanel, task hooks, useDayNote, past-day task loader
 │       │   ├── features/notes/    Collapsible DayNoteEditor
 │       │   ├── features/share/    ShareCardDialog + privacy-safe progress card SVG/HTML builder
+│       │   ├── features/backup/   BackupDialog (lazy JSON backup/restore)
 │       │   ├── features/time/     Midnight rollover helpers + useToday
 │       │   └── styles.css       Design tokens + layout, desktop widget card frame/header controls, tabs/board, token gate, phone rules
 │       ├── index.html
@@ -661,7 +676,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │   ├── core/                    Domain + SQLite
 │   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask, 0004 day_tags (forward-only)
 │   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine/day_tag/sync), error
-│   └── server/                  Axum API (/api/v1 tasks/notes/days/routines/day-tags/sync/export + auth) + static/PWA host
+│   └── server/                  Axum API (/api/v1 tasks/notes/days/routines/day-tags/sync/backup/export + auth) + static/PWA host
 ├── scripts/                     Portable Windows packaging (+ SHA256SUMS), version check, standalone PWA host
 ├── deploy/                      Caddy/nginx unique-URL HTTPS templates + HSTS examples
 ├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, release, name research, handoff, reviews
