@@ -29,6 +29,22 @@ local development dates (UTC offsets may differ on release).
   `ShareCardDialog-DtiMEEKb.js` 3.88 KB, `TagsDialog-3plKis_W.js` 3.18 KB,
   `MoveTaskDialog-DAc9NDQQ.js` 1.02 KB, CSS **7.72 KB gzip**
   (`index-CY9_baj3.css`), HTML 0.49 KB.
+- Rebuilt v0.22.0 local release artifacts: portable `release/Ularis/Ularis.exe`
+  **16,794,112 bytes** (FileVersion/ProductVersion 0.22.0, SHA-256
+  `22b7c331fdb567e7d0e84ca8f1cabb4bf21a13839724c4398b2a037f961c610a`,
+  `SHA256SUMS.txt` 16/16 verified); NSIS `Ularis_0.22.0_x64-setup.exe`
+  **6,510,376 bytes** (SHA-256
+  `bc21f2b1fdb7e1b5ed4705ee42b30c93c34001a769852afac3561168a11b5315`,
+  unsigned; old 0.21 installer removed). Linux Ubuntu 24.04 WSL2 full
+  `npm run check` exit 0 (142 UI/15 files), built `Ularis_0.22.0_amd64.deb`
+  **7,405,466 bytes** SHA-256
+  `fd4b5d1a8e0b8692d702d6094a323e19a72d8d4255591396a2b6bd69b2b427e0` and
+  `Ularis_0.22.0_amd64.AppImage` **85,469,688 bytes** SHA-256
+  `d6306b0461c3d675169984e8959e9bacece40939b0265d7d65972e4585986257`, copied
+  with `SHA256SUMS.txt` to git-ignored `release/linux/`; `.deb` launch smoke
+  under Xvfb+openbox opened `Ularis` 1164x444 and created the 61,440-byte
+  schema-v4 DB. Release portable CDP runtime verified inline task notes
+  save/reopen/Escape-cancel with zero exceptions (clean DB backed up/restored).
 
 ## [0.21.0] - 2026-12-21
 

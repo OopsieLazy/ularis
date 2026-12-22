@@ -83,13 +83,15 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.21.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.22.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.21.0 adds the privacy-safe **Share card** (`Settings -> Share card`:
-> original widget-layout progress card as SVG or standalone HTML page) and
-> includes the v0.20.0 MIT license, completed NSIS installer config, verified
-> Windows install/upgrade/uninstall behavior, and Linux `.deb`/AppImage
-> launch-smoke checks (unsigned; details in `docs/release.md`).
+> release v0.22.0 adds the inline **task notes editor** (title + notes saved
+> together) and lazy-loads export builders (initial JS down to 96.46 KB gzip),
+> on top of v0.21.0's privacy-safe **Share card** (`Settings -> Share card`:
+> original widget-layout progress card as SVG or standalone HTML page), the
+> v0.20.0 MIT license/NSIS config, verified Windows install/upgrade/uninstall
+> behavior, and Linux `.deb`/AppImage launch-smoke checks (unsigned; details in
+> `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -170,7 +172,13 @@ in [`docs/assets/`](docs/assets/)._
     inline SVG heatmap with schedule dots, recurring-task consistency cards,
     chronological day log of tasks/task notes/daily notes; all user text
     HTML-escaped). Use the browser/OS Print → Save as PDF dialog for a PDF copy;
-    no native drag-out or bundled PDF library.
+    no native drag-out or bundled PDF library. Export builders are lazy-loaded
+    (v0.22.0) so they stay out of the initial JS bundle.
+  - **Task notes editor (v0.22.0):** clicking a Today one-off task title opens
+    an inline form with the title plus an optional multi-line **Task notes**
+    textarea (4,000-character limit); Enter in the title saves, Escape cancels,
+    notes are saved with the title/cleared when emptied, and they reopen
+    prefilled plus appear in task/day/year exports and sync.
   - **Keyboard accessible:** the grid is one tab stop; ArrowLeft/Right move by
     week, ArrowUp/Down by day, Home/End jump to Jan 1/Dec 31, Enter/Space opens
     the focused day. Year boundaries clamp without scrolling the page.
@@ -429,7 +437,7 @@ npm run package:linux
 npm run host:pwa
 ```
 
-Current version: **0.21.0**. Release process, artifact checksums, and the
+Current version: **0.22.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -437,17 +445,17 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check + UI lint + typecheck + Vitest (141 tests across 15 files; includes 4 axe-core scans) + production build
+# = version check + UI lint + typecheck + Vitest (142 tests across 15 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (74 core + 13 desktop + 18 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.73 KB gzip initial JS** (`index-BO6C75hN.js`)
-+ lazy **1.02 KB gzip** `MoveTaskDialog-D7t00QNT.js`, **3.16 KB gzip**
-`TagsDialog-C14Ecjhe.js`, and **3.86 KB gzip** `ShareCardDialog-DCZuFsJx.js`,
-**7.64 KB gzip CSS** (`index-CWXdQu1I.css`), **0.50 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~0.27 KB initial JS headroom remains — lazy-load/trim
-future UI or revisit budget). The header brand is just the
+Current production UI build: **96.46 KB gzip initial JS** (`index-BS3tkrqh.js`)
++ lazy **4.40 KB gzip** `builders-DrDLT4OI.js`, **1.02 KB** `MoveTaskDialog-DAc9NDQQ.js`,
+**3.18 KB** `TagsDialog-3plKis_W.js`, and **3.88 KB** `ShareCardDialog-DtiMEEKb.js`,
+**7.72 KB gzip CSS** (`index-CY9_baj3.css`), **0.49 KB gzip HTML** (budgets:
+100 KB JS / 20 KB CSS; ~3.54 KB initial JS headroom remains thanks to lazy
+export builders). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -519,6 +527,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`](docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md) - senior review of v0.19.0 Tabular -> Ularis rename, safe legacy data/env/DB/localStorage migrations, repository folder refactor, rebuilt release/checksums/NSIS, refreshed screenshots, and remaining M5/pre-release limits
 - [`docs/reviews/2026-12-21-nsis-license-release-review.md`](docs/reviews/2026-12-21-nsis-license-release-review.md) - senior review of v0.20.0 MIT license, completed NSIS installer config + install/upgrade/uninstall verification, GitHub remote/CI first run, rebuilt artifacts, and remaining limits
 - [`docs/reviews/2026-12-21-share-card-v0.21-review.md`](docs/reviews/2026-12-21-share-card-v0.21-review.md) - senior review of v0.21.0 privacy-safe lazy Share progress card (original widget layout, SVG/standalone HTML, optional fields), bundle/tests, and future roadmap additions
+- [`docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md`](docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md) - senior review of v0.22.0 inline task notes editor, lazy-loaded export builders, bundle/runtime/artifact evidence
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

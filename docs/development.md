@@ -155,15 +155,25 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.21.0 shareable progress card + v0.20.0
-MIT license/NSIS + Linux bundles + v0.19.0 Ularis rename: version `0.21.0`
-single-source metadata incl. MIT/LICENSE checks; on top of v0.18 release
-engineering, v0.17 one-off task transfer, M4.5 phase 1, security audit fixes,
+`docs/HANDOFF.md`. Latest full run (v0.22.0 task notes editor + lazy export
+builders + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux + v0.19.0 rename:
+version `0.22.0` single-source metadata incl. MIT/LICENSE checks; on top of
+v0.18 release engineering, v0.17 transfer, M4.5 phase 1, security audit fixes,
 M4 Sync, M3.9 Phone host, M3.8 exports, unique HTTPS path support, portable
-Windows folder, 2026-12-21): `npm run check` exit 0 — **141 UI tests** across
-15 files, **74 core + 13 desktop + 18 server** unit tests (17 server
-integration + 1 server config test), **3 doctests**. Additional evidence:
+Windows folder, 2026-12-22): `npm run check` exit 0 on Windows and Linux WSL
+— **142 UI tests** across 15 files, **74 core + 13 desktop + 18 server** unit
+tests (17 server integration + 1 server config test), **3 doctests**.
+Additional evidence:
 
+- **v0.22.0 task notes editor + lazy export builders:** Today one-off task
+  inline edit form now has title + optional multi-line `Task notes`
+  (`TASK_NOTES_MAX_CHARS = 4000`), saved/cleared together with title through
+  `useTaskData.updateTaskDetails` (optimistic update, rollback on error,
+  Escape cancels; notes reopen prefilled). Export builders
+  (`features/export/builders.ts`) are now loaded on demand via dynamic import
+  (`builders-DrDLT4OI.js` 4.40 KB gzip), cutting initial JS from 99.73 to
+  **96.46 KB gzip** (~3.54 KB headroom); release portable CDP runtime verified
+  notes save/reopen/cancel with zero exceptions; tests 142 UI/15 files.
 - **v0.21.0 share progress card:** lazy `ShareCardDialog` + pure
   `features/share/shareCard.ts` build a privacy-safe SVG/standalone HTML card
   in the original widget layout (year heatmap, completed tasks, active days,
@@ -270,14 +280,15 @@ integration + 1 server config test), **3 doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.21.0): initial **99.73 KB gzip JS** (raw
-  328.26 KB, `index-BO6C75hN.js`) + lazy **MoveTaskDialog 1.02 KB gzip**
-  (`MoveTaskDialog-D7t00QNT.js`), **TagsDialog 3.16 KB gzip**
-  (`TagsDialog-C14Ecjhe.js`), and **ShareCardDialog 3.86 KB gzip**
-  (`ShareCardDialog-DCZuFsJx.js`) / **7.64 KB gzip CSS** (`index-CWXdQu1I.css`)
-  / **0.50 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met; only
-  ~0.27 KB initial JS headroom remains — lazy-load/trim future UI or revisit
-  budget with owner before adding UI.
+- UI production bundle sizes (v0.22.0): initial **96.46 KB gzip JS** (raw
+  318.88 KB, `index-BS3tkrqh.js`) + lazy **builders 4.40 KB gzip**
+  (`builders-DrDLT4OI.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-DAc9NDQQ.js`), **TagsDialog 3.18 KB**
+  (`TagsDialog-3plKis_W.js`), and **ShareCardDialog 3.88 KB**
+  (`ShareCardDialog-DtiMEEKb.js`) / **7.72 KB gzip CSS** (`index-CY9_baj3.css`)
+  / **0.49 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met;
+  ~3.54 KB initial JS headroom (lazy export builders freed budget for task
+  notes UI and future improvements).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link

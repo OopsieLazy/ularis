@@ -1,6 +1,8 @@
 # Architecture
 
-> **Status:** Current through **v0.21.0 privacy-safe Share progress card
+> **Status:** Current through **v0.22.0 task notes editor + lazy-loaded export
+> builders (initial JS 96.46 KB gzip, 2026-12-22)** and
+> **v0.21.0 privacy-safe Share progress card
 > (Settings -> Share card; original widget-layout SVG + standalone HTML,
 > optional name/tagline/link; lazy 3.86 KB gzip chunk, 2026-12-21)**,
 > **v0.20.0 MIT license + completed NSIS installer
@@ -204,8 +206,11 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   text HTML-escaped, safe filenames). `features/export/download.ts` triggers
   Blob/anchor downloads; App wires task-row export, day-header export (flushes
   note draft), Settings → Year overview (fetches `getYearExport(year)` +
-  `listRoutineHeatmaps`). No drag-out plugin or bundled PDF dependency; HTML
-  overview prints/Saves as PDF.
+  `listRoutineHeatmaps`). Since v0.22.0 the builders module is loaded on demand
+  via dynamic `import('./features/export/builders')` (shared lazy chunk
+  `builders-*.js`, also used by `features/share/shareCard.ts`), keeping its
+  templates out of the initial JS bundle. No drag-out plugin or bundled PDF
+  dependency; HTML overview prints/Saves as PDF.
 - **Share progress card (v0.21.0, lazy):** `features/share/shareCard.ts` builds
   a privacy-safe SVG and standalone HTML page in Ularis's rounded widget layout
   (brand, year heatmap with schedule dots, completed tasks, active days,
@@ -282,17 +287,17 @@ Key files:
 | `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + weekday picker, schedule meta cards, rename, two-step archive confirm |
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
-| `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames) and Blob/anchor download helper (ADR 0010) |
+| `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
 | `src/features/share/shareCard.ts`, `ShareCardDialog.tsx` | v0.21.0 lazy share progress card: privacy-safe SVG/standalone HTML builder in original widget layout (optional name/tagline/link, http/https link sanitization) and Settings → Share card dialog |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
-| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, edit, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
+| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
 | `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
 | `src/features/tasks/usePastDayTasks.ts` | Keyed read-only task fetch for a selected non-today day |
 | `src/features/tasks/useDayNote.ts` | Note load/autosave (500 ms debounce), serialized saves, flush/retry/clear |
 | `src/features/notes/DayNoteEditor.tsx` | Collapsible "Daily note" row, textarea, status/retry, collapsed preview |
 | `src/features/time/dayRollover.ts`, `useToday.ts` | DST-safe midnight helpers and focus/visibility-aware day tracking |
-| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `YearExport`, `TaskBackend` (incl. `getYearExport`, `transferTask`, day-tag resolution), `DAY_NOTE_MAX_CHARS` |
+| `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `YearExport`, `TaskBackend` (incl. `getYearExport`, `transferTask`, day-tag resolution), `DAY_NOTE_MAX_CHARS`, `TASK_NOTES_MAX_CHARS` |
 | `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks incl. `transferTask`, summaries, notes, routines, panel toggle) + runtime detection |
 | `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/ularis/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
 | `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries |
