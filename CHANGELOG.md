@@ -6,6 +6,59 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.26.0] - 2026-12-22
+
+### Added
+
+- **Backup/sync compatibility fixture + policy:** checked-in
+  `crates/core/tests/fixtures/backup-v4.json` covers active rows, a routine
+  occurrence, and tombstones for every snapshot table; new integration test
+  `crates/core/tests/backup_compat.rs` parses/restores it exactly and asserts
+  the current `SYNC_SCHEMA_VERSION = 4` so a future schema bump must add
+  explicit conversion/migration coverage. `docs/backup-compatibility.md`
+  records the schema-snapshot policy (keep fixtures, old-version conversion or
+  clear rejection, tested upgrade path, deprecation window, sync guidance).
+- **Maintenance automation scripts:**
+  - `npm run check:bundle` (`scripts/check-bundle-budget.mjs`) measures the
+    built entry JS/CSS referenced by `apps/ui/dist/index.html` with gzip and
+    fails over the 100 KB JS / 20 KB CSS budgets; now part of
+    `npm run check:ui`.
+  - `npm run audit:deps` (`scripts/audit-deps.mjs`) runs npm production audit
+    and RustSec `cargo audit` when installed, otherwise prints install guidance.
+  - `npm run version:bump -- <version>` (`scripts/bump-version.mjs`) updates
+    package/workspace/Tauri/Cargo/Cargo.lock/package-lock versions and prepends
+    a CHANGELOG heading; supports `--date` and `--dry-run`.
+  - `npm run release:verify` (`scripts/verify-release-artifacts.mjs`) verifies
+    portable `SHA256SUMS.txt`, README version, Windows exe
+    FileVersion/ProductVersion + shortcut target, current NSIS installer, and
+    local Linux manifest when present; flags stale installers.
+
+### Changed
+
+- `npm run check:ui` now ends with `npm run check:bundle`; `version:check` now
+  also validates `Cargo.lock` versions for `ularis-core`, `ularis-server`, and
+  `ularis-desktop`.
+- Tests: **2 new core integration tests** (`backup_compat.rs`), UI remains
+  **146 tests / 15 files**; total Rust suite: 75 core unit + 2 core
+  backup-compat integration + 14 desktop + 18 server lib + 1 server main + 3
+  doctests.
+- Rebuilt v0.26.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,917,504 bytes** SHA-256
+  `05152eeec3c5d16639fc32d0369875cde2f95dcc9319ae983ceed605eaae907e`
+  (FileVersion/ProductVersion 0.26.0, `SHA256SUMS.txt` **18/18 verified**);
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.26.0_x64-setup.exe`
+  **6,539,556 bytes** SHA-256
+  `e02b88ab6df1c0db6741d5912e82a338c1ee7dda0463e7a52d94a57f0ade4855`
+  (unsigned; old 0.25 removed). `npm run release:verify` passed all checks.
+  Linux v0.26.0 artifacts not rebuilt (WSL Ubuntu removed; `release/linux/`
+  retains v0.24.0 `.deb`/AppImage). Runtime CDP on the v0.26.0 release portable
+  verified title + Settings -> Backup automatic-backup status with zero
+  exceptions; clean app left running PID 20376. `npm run audit:deps` found 0 npm
+  production vulnerabilities and RustSec reported 1 allowed warning (chrono
+  unmaintained, RUSTSEC-2026-0543). Documentation adds
+  `docs/backup-compatibility.md` and updates README/CONTRIBUTING/development/
+  release/maintenance-audit.
+
 ## [0.25.0] - 2026-12-22
 
 ### Added

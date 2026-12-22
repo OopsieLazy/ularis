@@ -86,6 +86,14 @@ for (const memberManifest of [
   }
 }
 
+// Cargo.lock records the resolved workspace member versions too; catch drift
+// before a release build silently rewrites the lock file.
+const cargoLock = read('Cargo.lock');
+for (const crateName of ['ularis-core', 'ularis-server', 'ularis-desktop']) {
+  const pattern = new RegExp(`name = "${crateName}"\\r?\\nversion = "([^"]+)"`);
+  expectVersion(`Cargo.lock ${crateName} version`, cargoLock.match(pattern)?.[1]);
+}
+
 // package-lock mirrors the npm workspaces; keep top-level, root package, and
 // workspace entries aligned so `npm ci` and release scripts read the same value.
 const lock = readJson('package-lock.json');
@@ -133,5 +141,5 @@ if (mismatches.length > 0) {
 }
 
 console.log(
-  `[version] ${expected} matches package workspaces, Cargo workspace, Tauri config, package-lock, and CHANGELOG.md`,
+  `[version] ${expected} matches package workspaces, Cargo workspace, Cargo.lock, Tauri config, package-lock, and CHANGELOG.md`,
 );
