@@ -34,14 +34,6 @@ import {
   type TaskBackend,
 } from './data/backend';
 import type { Task } from './data/types';
-import {
-  buildDayExport,
-  buildTaskExport,
-  buildYearOverviewHtml,
-  dayFilename,
-  taskFilename,
-  yearFilename,
-} from './features/export/builders';
 import { downloadTextFile } from './features/export/download';
 import {
   closeDesktopWindow,
@@ -323,7 +315,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     reportError,
     addTask,
     toggleTask,
-    updateTaskTitle,
+    updateTaskDetails,
     deleteTask,
     undoDelete,
     refreshTasks,
@@ -616,18 +608,32 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   );
 
   const handleExportTask = useCallback((task: Task) => {
-    downloadTextFile(
-      taskFilename(task),
-      buildTaskExport(task),
-      'text/markdown;charset=utf-8',
-    );
-  }, []);
+    void (async () => {
+      try {
+        // Lazy-load all export builders so their templates stay out of the
+        // initial JS bundle; downloads still work in desktop and browser.
+        const { buildTaskExport, taskFilename } = await import(
+          './features/export/builders'
+        );
+        downloadTextFile(
+          taskFilename(task),
+          buildTaskExport(task),
+          'text/markdown;charset=utf-8',
+        );
+      } catch (exportError: unknown) {
+        reportError(toUserMessage(exportError, 'Could not export that task.'));
+      }
+    })();
+  }, [reportError]);
 
   const handleExportDay = useCallback(async () => {
     try {
       // Flush any debounced note draft before building the Markdown snapshot;
       // the local `note.body` already holds the latest draft text.
       await flushNote();
+      const { buildDayExport, dayFilename } = await import(
+        './features/export/builders'
+      );
       const dayTasks = activeDate === todayIso ? tasks : pastDay.tasks;
       downloadTextFile(
         dayFilename(activeDate),
@@ -645,6 +651,9 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
         backend.getYearExport(year),
         backend.listRoutineHeatmaps({ year, today: todayIso }),
       ]);
+      const { buildYearOverviewHtml, yearFilename } = await import(
+        './features/export/builders'
+      );
       const html = buildYearOverviewHtml({
         year,
         todayIso,
@@ -1487,7 +1496,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               onToggleTask={(task) => {
                 void handleToggleTask(task);
               }}
-              onRenameTask={updateTaskTitle}
+              onUpdateTask={updateTaskDetails}
               onDeleteTask={(task) => {
                 void deleteTask(task);
               }}

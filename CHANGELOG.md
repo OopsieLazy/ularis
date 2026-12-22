@@ -6,6 +6,30 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.22.0] - 2026-12-22
+
+### Added
+
+- **Task notes editor UI:** clicking a Today one-off task title now opens an
+  inline form with the title input plus a `Task notes` textarea (optional,
+  4,000-character limit, multi-line, `Enter` in the title saves, `Escape`
+  cancels). Saving updates title + notes together; clearing notes is saved as
+  empty; notes are included in task/day/year exports and sync. Added an App
+  test covering multiline notes save, reopen prefill, rename + clear notes
+  (**142 UI tests across 15 files**).
+- **Lazy-loaded export builders:** task/day/year export builders and their
+  filename helpers now load on demand (`features/export/builders` becomes a
+  shared lazy chunk `builders-*.js`), freeing initial JS budget for UI work.
+
+### Changed
+
+- UI production build: initial JS **96.46 KB gzip** (`index-BS3tkrqh.js`, raw
+  318.88 KB, ~3.54 KB headroom vs the 100 KB budget — down from 99.73 KB at
+  v0.21.0), lazy `builders-DrDLT4OI.js` 4.40 KB gzip,
+  `ShareCardDialog-DtiMEEKb.js` 3.88 KB, `TagsDialog-3plKis_W.js` 3.18 KB,
+  `MoveTaskDialog-DAc9NDQQ.js` 1.02 KB, CSS **7.72 KB gzip**
+  (`index-CY9_baj3.css`), HTML 0.49 KB.
+
 ## [0.21.0] - 2026-12-21
 
 ### Added

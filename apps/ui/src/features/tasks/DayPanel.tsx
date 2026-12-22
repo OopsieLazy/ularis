@@ -14,7 +14,7 @@
  * rather than an overlay so it can never cover the note editor.
  */
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import type { Task } from '../../data/types';
+import { TASK_NOTES_MAX_CHARS, type Task } from '../../data/types';
 import { formatReadableDate, weekdayNameOf } from '../heatmap/heatmap';
 import { DayNoteEditor } from '../notes/DayNoteEditor';
 import type { DayNoteController } from './useDayNote';
@@ -32,7 +32,7 @@ interface DayPanelProps {
   /** Add a task for `taskDate` (today by default, or a future day). */
   onAddTask: (title: string, taskDate: string) => Promise<boolean>;
   onToggleTask: (task: Task) => void;
-  onRenameTask: (id: string, title: string) => Promise<boolean>;
+  onUpdateTask: (id: string, title: string, notes: string) => Promise<boolean>;
   onDeleteTask: (task: Task) => void;
   onMoveTask: (task: Task) => void;
   onUndoDelete: () => void;
@@ -151,8 +151,10 @@ interface TaskRowProps {
   task: Task;
   isEditing: boolean;
   editTitle: string;
+  editNotes: string;
   isPending: boolean;
   onEditTitleChange: (value: string) => void;
+  onEditNotesChange: (value: string) => void;
   onStartEdit: (task: Task) => void;
   onSaveEdit: (event: FormEvent<HTMLFormElement>) => void;
   onCancelEdit: () => void;
@@ -166,8 +168,10 @@ function TaskRow({
   task,
   isEditing,
   editTitle,
+  editNotes,
   isPending,
   onEditTitleChange,
+  onEditNotesChange,
   onStartEdit,
   onSaveEdit,
   onCancelEdit,
@@ -181,7 +185,7 @@ function TaskRow({
   // user checks them off, but cannot rename/delete an individual day's copy.
   const isRoutine = task.routineId !== null;
 
-  function handleEditKeys(event: KeyboardEvent<HTMLInputElement>) {
+  function handleEditKeys(event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();
       onCancelEdit();
@@ -189,7 +193,7 @@ function TaskRow({
   }
 
   return (
-    <li className={`task-row${isComplete ? ' is-complete' : ''}`}>
+    <li className={`task-row${isComplete ? ' is-complete' : ''}${isEditing ? ' is-editing' : ''}`}>
       <input
         type="checkbox"
         className="task-checkbox"
@@ -205,21 +209,34 @@ function TaskRow({
 
       {isEditing && !isRoutine ? (
         <form className="task-edit-form" onSubmit={onSaveEdit}>
-          <input
-            type="text"
-            className="task-edit-input"
-            value={editTitle}
-            onChange={(event) => onEditTitleChange(event.target.value)}
+          <div className="task-edit-title-row">
+            <input
+              type="text"
+              className="task-edit-input"
+              value={editTitle}
+              onChange={(event) => onEditTitleChange(event.target.value)}
+              onKeyDown={handleEditKeys}
+              onFocus={(event) => event.currentTarget.select()}
+              maxLength={200}
+              autoFocus
+              aria-label="Edit task title"
+              title="Press Enter to save, Escape to cancel"
+            />
+            <button type="submit" className="edit-save" aria-label="Save task">
+              <CheckIcon />
+            </button>
+          </div>
+          <textarea
+            className="task-edit-notes"
+            value={editNotes}
+            onChange={(event) => onEditNotesChange(event.target.value)}
             onKeyDown={handleEditKeys}
-            onFocus={(event) => event.currentTarget.select()}
-            maxLength={200}
-            autoFocus
-            aria-label="Edit task title"
-            title="Press Enter to save, Escape to cancel"
+            maxLength={TASK_NOTES_MAX_CHARS}
+            rows={2}
+            placeholder="Add notes for this task (optional)"
+            aria-label="Task notes"
+            title="Task notes are saved with the task title"
           />
-          <button type="submit" className="edit-save" aria-label="Save title">
-            <CheckIcon />
-          </button>
         </form>
       ) : isRoutine ? (
         <span
@@ -234,14 +251,14 @@ function TaskRow({
           type="button"
           className="task-title"
           onClick={() => onStartEdit(task)}
-          title="Click to edit"
+          title={task.notes.trim() ? 'Click to edit (has notes)' : 'Click to edit'}
           aria-label={`Edit "${task.title}"`}
         >
           {task.title}
         </button>
       )}
 
-      {!isRoutine ? (
+      {!isEditing && !isRoutine ? (
         <button
           type="button"
           className="task-move"
@@ -253,17 +270,19 @@ function TaskRow({
         </button>
       ) : null}
 
-      <button
-        type="button"
-        className="task-export"
-        onClick={() => onExport(task)}
-        aria-label={`Export task "${task.title}"`}
-        title="Download task notes as Markdown"
-      >
-        <DownloadIcon />
-      </button>
+      {!isEditing ? (
+        <button
+          type="button"
+          className="task-export"
+          onClick={() => onExport(task)}
+          aria-label={`Export task "${task.title}"`}
+          title="Download task notes as Markdown"
+        >
+          <DownloadIcon />
+        </button>
+      ) : null}
 
-      {!isRoutine ? (
+      {!isEditing && !isRoutine ? (
         <button
           type="button"
           className="task-delete"
@@ -363,7 +382,7 @@ export function DayPanel({
   undoTarget,
   onAddTask,
   onToggleTask,
-  onRenameTask,
+  onUpdateTask,
   onDeleteTask,
   onMoveTask,
   onUndoDelete,
@@ -386,6 +405,7 @@ export function DayPanel({
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [editNotes, setEditNotes] = useState('');
   // Null follows today (so a midnight rollover keeps the default current).
   const taskDateDraft = scheduleDate ?? todayIso;
 
@@ -443,11 +463,13 @@ export function DayPanel({
   function startEditing(task: Task) {
     setEditingId(task.id);
     setEditTitle(task.title);
+    setEditNotes(task.notes);
   }
 
   function cancelEditing() {
     setEditingId(null);
     setEditTitle('');
+    setEditNotes('');
   }
 
   async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
@@ -455,7 +477,7 @@ export function DayPanel({
     if (!editingId) {
       return;
     }
-    const saved = await onRenameTask(editingId, editTitle);
+    const saved = await onUpdateTask(editingId, editTitle, editNotes);
     if (saved) {
       cancelEditing();
     }
@@ -592,8 +614,10 @@ export function DayPanel({
                     task={task}
                     isEditing={editingId === task.id}
                     editTitle={editTitle}
+                    editNotes={editNotes}
                     isPending={pendingIds.has(task.id)}
                     onEditTitleChange={setEditTitle}
+                    onEditNotesChange={setEditNotes}
                     onStartEdit={startEditing}
                     onSaveEdit={handleSaveEdit}
                     onCancelEdit={cancelEditing}

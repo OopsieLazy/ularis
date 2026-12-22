@@ -176,10 +176,12 @@ describe('<App /> exports (M3.8)', () => {
         name: 'Export task "Export me"',
       }),
     );
-    expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
-      `ularis-task-${todayIso}-Export-me.md`,
-      expect.stringContaining('Task note line'),
-      'text/markdown;charset=utf-8',
+    await waitFor(() =>
+      expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
+        `ularis-task-${todayIso}-Export-me.md`,
+        expect.stringContaining('Task note line'),
+        'text/markdown;charset=utf-8',
+      ),
     );
     const content = vi.mocked(downloadTextFile).mock.calls[0]?.[1] as string;
     expect(content).toContain('Status: Completed');
@@ -490,6 +492,52 @@ describe('<App /> daily loop', () => {
     expect(screen.queryByLabelText('Edit task title')).toBeNull();
     // Renaming does not complete the task, so the panel still shows 0 of 1 done.
     expect(screen.getByText(/0 of 1 done/i)).toBeTruthy();
+  });
+
+  it('edits task notes in the inline task form and clears them on save', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const backend = await seedToday(['Notes task']);
+    render(<App backend={backend} />);
+    await panelQueries().findByRole('button', { name: 'Edit "Notes task"' });
+
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Edit "Notes task"' }));
+    const titleInput = screen.getByLabelText('Edit task title');
+    const notesInput = screen.getByLabelText('Task notes') as HTMLTextAreaElement;
+    expect(notesInput.value).toBe('');
+    fireEvent.change(notesInput, {
+      target: { value: 'Bring the folder\nAsk about parking' },
+    });
+    fireEvent.submit(titleInput.closest('form') as HTMLFormElement);
+
+    await waitFor(async () => {
+      const [stored] = await backend.listTasks(todayIso);
+      expect(stored?.notes).toBe('Bring the folder\nAsk about parking');
+    });
+
+    fireEvent.click(
+      await panelQueries().findByRole('button', { name: 'Edit "Notes task"' }),
+    );
+    expect((screen.getByLabelText('Task notes') as HTMLTextAreaElement).value).toBe(
+      'Bring the folder\nAsk about parking',
+    );
+    fireEvent.change(screen.getByLabelText('Edit task title'), {
+      target: { value: 'Renamed with notes' },
+    });
+    fireEvent.change(screen.getByLabelText('Task notes'), {
+      target: { value: '' },
+    });
+    fireEvent.submit(
+      screen.getByLabelText('Edit task title').closest('form') as HTMLFormElement,
+    );
+
+    await waitFor(async () => {
+      const tasks = await backend.listTasks(todayIso);
+      expect(tasks[0]?.title).toBe('Renamed with notes');
+      expect(tasks[0]?.notes).toBe('');
+    });
+    expect(
+      await panelQueries().findByRole('button', { name: 'Edit "Renamed with notes"' }),
+    ).toBeTruthy();
   });
 
   it('deletes a task, shows Undo, and restores it with its completion state', async () => {

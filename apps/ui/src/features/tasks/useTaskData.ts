@@ -46,7 +46,7 @@ export interface TaskData {
   /** Add a task for `taskDate` (defaults to today). Future dates stay off Today's list. */
   addTask: (title: string, taskDate?: string) => Promise<boolean>;
   toggleTask: (task: Task) => Promise<void>;
-  updateTaskTitle: (id: string, title: string) => Promise<boolean>;
+  updateTaskDetails: (id: string, title: string, notes: string) => Promise<boolean>;
   deleteTask: (task: Task) => Promise<void>;
   undoDelete: () => Promise<void>;
   /**
@@ -307,8 +307,8 @@ export function useTaskData(
     [backend, markPending, updateTasks],
   );
 
-  const updateTaskTitle = useCallback(
-    async (id: string, rawTitle: string): Promise<boolean> => {
+  const updateTaskDetails = useCallback(
+    async (id: string, rawTitle: string, rawNotes: string): Promise<boolean> => {
       const trimmed = rawTitle.trim();
       if (!trimmed) {
         setError('Task title cannot be empty.');
@@ -320,7 +320,7 @@ export function useTaskData(
         setError('That task no longer exists.');
         return false;
       }
-      if (trimmed === existing.title) {
+      if (trimmed === existing.title && rawNotes === existing.notes) {
         return true;
       }
 
@@ -328,17 +328,21 @@ export function useTaskData(
       updateTasks((previous) =>
         previous.map((item) =>
           item.id === id
-            ? { ...item, title: trimmed, updatedAt: new Date().toISOString() }
+            ? {
+                ...item,
+                title: trimmed,
+                notes: rawNotes,
+                updatedAt: new Date().toISOString(),
+              }
             : item,
         ),
       );
 
       try {
-        // Send the existing notes so a title-only edit can never clear them.
         const updated = await backend.updateTask({
           id,
           title: trimmed,
-          notes: existing.notes,
+          notes: rawNotes,
         });
         updateTasks((previous) =>
           previous.map((item) => (item.id === id ? updated : item)),
@@ -349,7 +353,7 @@ export function useTaskData(
         updateTasks((previous) =>
           previous.map((item) => (item.id === id ? snapshot : item)),
         );
-        setError(toUserMessage(updateError, 'Could not rename that task.'));
+        setError(toUserMessage(updateError, 'Could not save that task.'));
         return false;
       }
     },
@@ -438,7 +442,7 @@ export function useTaskData(
     reportError,
     addTask,
     toggleTask,
-    updateTaskTitle,
+    updateTaskDetails,
     deleteTask,
     undoDelete,
     refreshTasks,

@@ -46,6 +46,9 @@ export interface DayNote {
 /** Maximum daily-note length, mirroring `DAY_NOTE_MAX_CHARS` in core. */
 export const DAY_NOTE_MAX_CHARS = 10_000;
 
+/** Maximum task-note length, mirroring `NOTES_MAX_CHARS` in core. */
+export const TASK_NOTES_MAX_CHARS = 4_000;
+
 /** A recurring task definition. Mirrors `Routine` in core. */
 export interface Routine {
   id: string;
