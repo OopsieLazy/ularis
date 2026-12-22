@@ -19,7 +19,7 @@ people with ADHD.
 > full-snapshot deterministic merge engine + authenticated `POST /api/v1/sync`,
 > schema-version guard, and desktop `reqwest` client/settings/Sync dialog/
 > manual+auto sync/offline status/live refresh; ADR 0014); v0.16 **header
-> Settings menu** consolidates Phone access, Day tags, Sync, and Year overview
+> Settings menu** consolidates Phone access, Day tags, Sync, Year overview, and Share card
 > while the heatmap footer returns to plain legends; **M4.5
 > Physical day tags phase 1 in v0.15 + one-off task transfer in v0.17**
 > (reusable unique-ID QR/NFC day tags linked to days, sync schema v4, scan
@@ -83,10 +83,13 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.20.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.21.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.20.0 includes completed NSIS installer configuration and verified
-> install/upgrade/uninstall behavior (unsigned; details in `docs/release.md`).
+> release v0.21.0 adds the privacy-safe **Share card** (`Settings -> Share card`:
+> original widget-layout progress card as SVG or standalone HTML page) and
+> includes the v0.20.0 MIT license, completed NSIS installer config, verified
+> Windows install/upgrade/uninstall behavior, and Linux `.deb`/AppImage
+> launch-smoke checks (unsigned; details in `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -158,9 +161,12 @@ in [`docs/assets/`](docs/assets/)._
   - **Click-to-export (M3.8, ADR 0010):** each task row has a download action
     (Markdown/plain text with title, date, status, routine/one-off type, task
     notes); the day panel header exports the active day's tasks + daily note
-    (flushing pending autosave draft first); **Settings → Year overview**
-    (desktop header; browser/PWA Settings menu) downloads a self-contained
-    printable HTML year overview (annual stats,
+    (flushing pending autosave draft first); **Settings → Share card** opens a
+    lazy-loaded dialog that builds a privacy-safe progress card in the original
+    widget layout (heatmap + totals + optional name/tagline/link; no task titles,
+    notes, or routine names) and downloads SVG or a self-contained HTML page;
+    **Settings → Year overview** (desktop header; browser/PWA Settings menu)
+    downloads a self-contained printable HTML year overview (annual stats,
     inline SVG heatmap with schedule dots, recurring-task consistency cards,
     chronological day log of tasks/task notes/daily notes; all user text
     HTML-escaped). Use the browser/OS Print → Save as PDF dialog for a PDF copy;
@@ -230,8 +236,8 @@ in [`docs/assets/`](docs/assets/)._
     rejection). `POST /api/v1/sync` (Bearer-protected, 4 MiB route limit)
     transactionally merges a snapshot with the server DB and returns the
     canonical merged snapshot. The header **Settings** menu contains the
-    desktop-only **Sync** item (browser/PWA only shows Year overview) with an
-    accessible settings/status dialog:
+    desktop-only **Sync** item plus Year overview and Share card in both desktop
+    and browser/PWA, with an accessible settings/status dialog:
     server URL + reused server access token + device name stored only in local
     `sync-settings.json`; manual **Sync now**, automatic sync after local
     changes/focus/online/30 s retry when pending (FNV-1a last-synced
@@ -329,9 +335,10 @@ apps/ui (React + TS + Vite)
   token gate, auto-fit adaptive heatmap with Large/Compact toggle + persisted
   layout preference, schedule markers, Tauri-only header window-control
   pill/resize handles, accessible header **Settings** dropdown (desktop: Phone
-  access/Day tags/Sync/Year overview; browser/PWA: Year overview) + modal
-  dialogs, recurring tasks with weekday picker, future-dated one-off quick-add,
-  task/day/year exports, daily notes, keyboard accessibility, PWA assets.
+  access/Day tags/Sync/Year overview/Share card; browser/PWA: Year overview/
+  Share card) + modal dialogs, recurring tasks with weekday picker, future-dated
+  one-off quick-add, task/day/year exports, share progress card SVG/HTML,
+  daily notes, keyboard accessibility, PWA assets.
 - **Desktop Sync (M4, ADR 0014):** click **Settings → Sync** to pair with a
   Ularis server (URL including optional unique path prefix, server
   access token, device name); Save/Sync now/Close; status never blocks local
@@ -422,7 +429,7 @@ npm run package:linux
 npm run host:pwa
 ```
 
-Current version: **0.20.0**. Release process, artifact checksums, and the
+Current version: **0.21.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -430,16 +437,17 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check + UI lint + typecheck + Vitest (136 tests across 14 files; includes 4 axe-core scans) + production build
+# = version check + UI lint + typecheck + Vitest (141 tests across 15 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (74 core + 13 desktop + 18 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.60 KB gzip initial JS** (`index-DPxIVI1W.js`)
-+ lazy **1.02 KB gzip** `MoveTaskDialog-5Gcog_el.js` and **3.16 KB gzip**
-`TagsDialog-DDNJeKqT.js`, **7.52 KB gzip CSS** (`index-DvCVP5RG.css`), **0.50 KB
-gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~0.40 KB initial JS headroom
-remains — lazy-load/trim future UI or revisit budget). The header brand is just the
+Current production UI build: **99.74 KB gzip initial JS** (`index-DcxAQQyY.js`)
++ lazy **1.02 KB gzip** `MoveTaskDialog-CR-WOY82.js`, **3.16 KB gzip**
+`TagsDialog-VwZvQzRq.js`, and **3.86 KB gzip** `ShareCardDialog-D_k6BneQ.js`,
+**7.64 KB gzip CSS** (`index--nFnmEIH.css`), **0.50 KB gzip HTML** (budgets:
+100 KB JS / 20 KB CSS; ~0.26 KB initial JS headroom remains — lazy-load/trim
+future UI or revisit budget). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -510,6 +518,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-20-release-versioning-review.md`](docs/reviews/2026-12-20-release-versioning-review.md) - senior review of v0.18 release engineering (version 0.18.0 single-source check, portable checksums, NSIS/Linux scripts, CI audits/release workflow, M4.5 hardware deferral, name research, limits)
 - [`docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`](docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md) - senior review of v0.19.0 Tabular -> Ularis rename, safe legacy data/env/DB/localStorage migrations, repository folder refactor, rebuilt release/checksums/NSIS, refreshed screenshots, and remaining M5/pre-release limits
 - [`docs/reviews/2026-12-21-nsis-license-release-review.md`](docs/reviews/2026-12-21-nsis-license-release-review.md) - senior review of v0.20.0 MIT license, completed NSIS installer config + install/upgrade/uninstall verification, GitHub remote/CI first run, rebuilt artifacts, and remaining limits
+- [`docs/reviews/2026-12-21-share-card-v0.21-review.md`](docs/reviews/2026-12-21-share-card-v0.21-review.md) - senior review of v0.21.0 privacy-safe lazy Share progress card (original widget layout, SVG/standalone HTML, optional fields), bundle/tests, and future roadmap additions
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

@@ -208,7 +208,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | 8 | **Offline phone writes / local-first PWA** | Phone PWA is currently online-only; local queue or local backend makes it reliable on flaky networks | Medium-large; depends on browser-local backend/IDB; sync merge already LWW |
 | 9 | **Recurring-routine schedule editing/moving** | Common request; currently weekdays fixed at creation, routine occurrences can't be moved | Medium; core/server/desktop tests + UI |
 | 10 | **Rolling local backups + corrupt-DB guidance** | Desktop/server data safety; automatic daily copy or JSON snapshot on launch/exit with retention | Small-medium; keep files local/private; document restore steps |
-| 11 | **Shareable progress card (year heatmap image/SVG)** | Low-cost organic growth for ADHD/productivity communities; no server needed | Small; export existing heatmap/stat summary as SVG/PNG; privacy opt-in (no task titles by default) |
+| 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
 | 12 | **Performance + accessibility evidence pass** | M6 budgets (cold/warm start, idle memory, server RSS), screen-reader/keyboard run, contrast; honest numbers build trust | Medium; mostly measurement + fixes |
 
 Other small polish ideas: clearer "Add task" placeholder for today vs future
@@ -282,6 +282,121 @@ GitHub Pages if desired.
 5. **Promotion/growth loop:** shareable year progress card (privacy-safe) +
    README/GitHub Pages/Cloudflare hub; collect feedback before considering any
    hosted SaaS tier. M4.5 physical hardware remains deferred until owner funds.
+
+## 7. Can Ularis compete with Todoist? Drawbacks and realistic wedge
+
+**Short answer:** not head-on as a full Todoist replacement today, but yes as a
+focused alternative for a specific kind of user. Todoist has 10+ years of
+distribution, native apps, teams, reminders, integrations, calendar/AI features,
+instant multi-device sync, localization, support, and a generous free tier. A
+solo open-source app cannot match that checklist quickly, and trying to clone it
+usually produces a worse Todoist.
+
+**Current Ularis draw-backs vs Todoist (honest list):**
+- **No accounts/multiplayer:** single-user only; no shared projects, assignees,
+  comments, notifications, roles, or team admin. Sync uses a shared token and a
+  self-hosted server (Tailscale/VPN/HTTPS recommended), not a one-click cloud
+  login.
+- **No native iOS/Android apps:** phone use is an installable PWA served by your
+  server; PWA is online-only for writes today (no offline queue or browser-local
+  store).
+- **Task features are intentionally small:** no priorities, labels/tags
+  (beyond physical day tags), subtasks, dependencies, custom filters, search
+  UI, calendar/time-blocking, deadlines, or natural-language quick-add yet.
+- **Few reminders/notifications:** no push/local reminders or daily planning
+  notifications yet; Todoist has reminders, calendar layouts, and AI capture.
+- **No import/backup restore yet:** exports are Markdown/HTML; JSON backup/import
+  is an M6 gap; Todoist has templates, integrations, and account sync.
+- **Onboarding/distribution/support:** no brand, docs site, community, support
+  team, localization, app-store presence, signed auto-updating builds, or
+  marketing budget; docs currently assume building/running locally or
+  self-hosting.
+- **Static web gap:** not yet a full static-host web app; needs browser-local
+  storage (IndexedDB) + JSON backup/import for that.
+- **Review/QA surface:** fewer devices/OS versions tested; Linux real-compositor
+  and clean-VM checks still pending; Windows NSIS is unsigned.
+
+**Where Ularis can win (the wedge):**
+1. **Calm, ADHD-friendly daily consistency** — the heatmap is the hero, one
+   obvious quick-add, gentle gamification, no project-management clutter.
+2. **Local-first + privacy + open source (MIT)** — no account, no telemetry,
+   works offline, self-host or use desktop only, data is a SQLite file you own.
+3. **Tiny desktop widget experience** — frameless rounded widget, Large/Compact
+   modes, remembered layout; Todoist is a full app/web service, not a calm
+   always-there widget.
+4. **Physical day tags (QR/NFC) + transferable one-off tasks** — fridge/desk
+   calendar workflow that no mainstream to-do app does well; great demo hook.
+5. **Transparently funded/no lock-in** — free MIT + self-host, optional hosted
+   sync later instead of required subscription.
+
+**Strategy:** don't chase Todoist feature parity. Nail the daily loop, add
+switching-cost reducers (Todoist/CSV import, JSON backup/restore, reminders,
+fast quick capture), own the physical/ADHD/local-first story, and make the web
+version static-hostable. Compete only for users who value calm/privacy/tactile
+workflows over team collaboration and integrations.
+
+| Dimension | Todoist today | Ularis today | What to close first |
+| --- | --- | --- | --- |
+| Capture + lists | Excellent, mature, cross-platform | Good, calm, desktop-first | Notes editor, reminders, keyboard shortcuts, import |
+| Sync/accounts | Cloud, instant, teams | Self-hosted token sync, single-user | Static PWA local mode + easy backup/restore; optional hosted sync later |
+| Mobile | Native iOS/Android apps | Installable PWA (online-only writes) | Offline phone writes / local browser store |
+| Planning | Dates, priorities, labels, filters, calendar, AI capture | Dates/routines/heatmap, no priorities/labels/subtasks/search UI | Lightweight labels/priorities only if users ask; avoid clutter |
+| Teams | Shared projects, assignees, comments, Business plan | None (delegation-lite backlog only) | Do not build until validated; keep individual wedge |
+| Pricing | Free; Pro $5-7/mo; Business $8-10/user/mo | Free MIT + donations | Stay free/donation-funded first |
+
+## 8. Recommended model to begin + getting the word out
+
+**Recommended model to begin:** **free MIT desktop/self-host + donations**
+(GitHub Sponsors, Ko-fi, Open Collective/Liberapay; optional Polar). Keep all core
+features free, no telemetry, no paywalled local data. Add a small static hub with
+download links, demo card, and donation button. Do not start a SaaS: validate
+demand first (issues, downloads, donations, retention, people asking for
+accounts/sync). If hosted sync becomes a paid convenience later, keep desktop +
+self-host + export free and host the paid service on Cloudflare Workers/D1 (not
+GitHub Pages), with clear privacy/terms, real auth, and billing.
+
+**Getting the word out — step-by-step procedure:**
+1. **Prepare the assets (1 week):** clean README with 3 screenshots + short
+   60-90s demo video/GIF; static hub page on Cloudflare Pages with app cards,
+   `?demo=1` link, GitHub Releases downloads, docs, MIT license, and donation
+   link; downloadable Windows portable/NSIS + Linux `.deb`/AppImage with SHA-256
+   checksums; GitHub Issues/Discussions + `CONTRIBUTING`/security note; 2-3 short
+   user stories ("fridge QR opens today's tasks, no account", "tiny desktop
+   widget for ADHD momentum", "own your SQLite data").
+2. **Seed the open-source project:** add GitHub topics (`adhd`, `productivity`,
+   `local-first`, `habit-tracker`, `tauri`, `self-hosted`, `privacy`),
+   pinned README, release page, and clear screenshots; submit to relevant
+   awesome lists/self-hosted directories and product directories (e.g.,
+   awesome-selfhosted, PrivacyTools/Local-first lists, AlternativeTo) following
+   each community's rules.
+3. **Soft launch in friendly communities:** share the build + story (not
+   spam) in ADHD/productivity/self-hosted/open-source spaces — e.g. Reddit
+   r/ADHD, r/productivity, r/selfhosted, r/opensource, r/ADHD_Programmers,
+   local-first/Indie Hackers communities, Tauri Discord/showcase, Rust/React
+   communities; ask for specific feedback and answer every comment. Use a
+   personal demo video showing the physical QR/NFC workflow and share card as
+   the hook.
+4. **Launch wider (after feedback fixes):** Show HN (Hacker News Show HN),
+   Product Hunt, Lobsters, Indie Hackers, Mastodon/Bluesky/X threads, relevant
+   Discord/Matrix groups, and short-form video (TikTok/YouTube Shorts/Reels)
+   showing the fridge/desk QR workflow + calm score card. Post once per channel
+   and avoid vote solicitation/spam; disclose it is open source + donation
+   funded.
+5. **Sustain with content/feedback loops:** publish short devlogs/comparisons
+   ("local-first ADHD task tracker", "why physical day tags", "Ularis vs Todoist
+   for a calm single-user workflow", "self-host Ularis on Tailscale"), add the
+   shareable progress card CTA so users post their cards with a link; monthly
+   release notes; ask ADHD creators/reviewers for honest demos; keep a public
+   roadmap and issue triage.
+6. **Measure and iterate:** track static-hub visits, demo opens, GitHub stars,
+   release downloads, issues/feedback themes, retention/return use, and donation
+   conversions; double down on the channel that brings engaged users; only
+   consider a paid hosted sync tier if repeated demand is visible.
+
+**OpenCode agent integration plan:** recorded as a future roadmap item in
+`docs/roadmap.md` (Phase 0 local `/api/v1` recipe, Phase 1 tiny local MCP
+adapter with allowlisted `#agent` tasks/notes/complete only, Phase 2 optional
+task flags/approval/audit; no hosted LLM keys or arbitrary execution in Ularis).
 
 ## Sources (accessed 2026-12-21 / 2026-12-22 UTC)
 

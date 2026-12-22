@@ -1233,6 +1233,80 @@ release sign-off/go decision.
 
 ---
 
+## Future / owner-approved backlog (post-v1 direction, 2026-12-21)
+
+Owner direction (2026-12-21): all simple improvements from
+`docs/product-research.md` are approved in principle; **#11 shareable progress
+card** was prioritized and implemented in **v0.21.0**; OpenCode agent
+integration is recorded here as a future item; market/Todoist drawbacks and the
+launch/get-the-word-out procedure live in `docs/product-research.md`.
+
+### OpenCode agent integration — small plan (future, not started)
+
+**Goal:** let the owner's own OpenCode agent (any model/provider, including free
+or Go tiers; no Ularis-hosted AI service and no API keys stored in Ularis)
+complete tasks that are possible with computer tools, while Ularis stays
+local-first and user-approved.
+
+- **Eligible tasks:** opt-in only — e.g., `#agent` in the task title first, then
+  an explicit `agentEligible` task flag when schema v5 lands. Start with one-off
+  tasks; skip routines, physical/hardware, private/sensitive, ambiguous, or
+  irreversible work. Good examples: research with sources, draft/write text,
+  summarize notes, make a plan/checklist, produce a file/link, code/doc edits in
+  the user's workspace.
+- **Phase 0 — recipe (no app code, smallest):** run the local Ularis server on
+  loopback with a token (`ULARIS_BIND=127.0.0.1:4173 ULARIS_AUTH_TOKEN=...`
+  or `npm run host:pwa` / desktop Phone access localhost URL), document an
+  OpenCode custom command/agent prompt that lists `#agent` tasks via existing
+  `/api/v1` routes (`GET /api/v1/tasks?date=`, `PATCH /api/v1/tasks/{id}` for
+  notes/title, `POST /api/v1/tasks/{id}/toggle`), completes one task, appends a
+  concise result to its task note, and marks it done. No new runtime deps.
+- **Phase 1 — tiny local MCP adapter:** add a small script/package
+  (`scripts/ularis-mcp.mjs` or separate) over stdio using the token-protected
+  local `/api/v1` API, exposing `list_tasks`, `get_task`, `update_task_note`,
+  `complete_task` only (no delete/bulk/secret access); OpenCode config snippet in
+  docs; allowlist `#agent` tasks only when enabled; tests for validation/auth.
+  No UI bundle growth.
+- **Phase 2 — optional UI/audit:** `agentEligible`/`agentStatus` task fields
+  (migration + sync schema bump + server/API tests), desktop "Agent access"
+  toggle that explicitly enables the loopback server/MCP scope, result review
+  (approve/reopen), and an audit trail. Ularis never executes shell/external
+  actions itself; OpenCode uses its own tools/permissions; user reviews outputs.
+  No cloud agent execution or hosted LLM keys in Ularis.
+- **Limits:** model quality/cost/rate limits depend on OpenCode's provider; only
+  tool-doable tasks; no physical/real-world tasks; offline needs a local model;
+  agent off by default.
+
+### Simple improvements backlog (all approved 2026-12-21)
+
+- [x] **#11 Shareable progress card / business card** (v0.21.0, Settings ->
+  Share card; original widget layout, SVG + standalone HTML page, optional
+  name/tagline/link, privacy-safe totals + heatmap only).
+- [ ] Browser-local IndexedDB backend + JSON backup/import (static PWA enabler;
+  also M6 backup/export/import).
+- [ ] Task notes editor UI; daily reminder/notification + tray/always-on-top/
+  quick-add hotkey; undo delete toast + first-run/empty hints; QR pairing for
+  Sync/Phone; "waiting on / delegated to" chip/filter; keyboard shortcut sheet;
+  offline phone writes; recurring routine schedule editing/moving; rolling local
+  backups + corrupt-DB guidance; shareable card refinements; performance + a11y
+  evidence pass (M6).
+- [ ] Static app hub on Cloudflare Pages (commercial-friendly) with app cards,
+  `?demo=1` links, docs, GitHub Releases downloads, and donation links; GitHub
+  Pages optional for open-source showcase (no commercial SaaS/e-commerce).
+- [ ] Optional todoist-style imports/reminders/backup before attempting broader
+  horizontal competition; keep the calm/local-first/physical-tag/ADHD wedge.
+
+### Static app hub / browser-local PWA (future)
+
+- Hub landing page (Cloudflare Pages recommended; GitHub Pages allowed for
+  non-commercial open-source showcase with donation links) listing apps/demos/
+  downloads/donations; binaries served from GitHub Releases.
+- Browser-local PWA: lazy IndexedDB `TaskBackend` + JSON backup/import + offline
+  PWA writes; optional self-hosted sync URL/token; Cloudflare Workers + D1 only
+  if a paid hosted sync tier is validated later.
+
+---
+
 ## Approval log
 
 | Date | Change | Approved by |
@@ -1257,3 +1331,4 @@ release sign-off/go decision.
 | 2026-12-20 | **v0.18:** Owner asked to defer remaining M4.5 physical hardware work in the roadmap until funds are available, confirming the recommended physical scanner/NFC path will be implemented then; also asked to verify the "Ularis" name and suggest fitting alternatives, then continue. Recorded M4.5 hardware deferral/remaining recommended path in roadmap/ADR 0015; public name research (`docs/name-research.md`) found "Tabular" (working name) in active use by multiple products/stores/registries (Databricks Tabular, tabular.email, Tabular Editor, tablature app, App Store CSV scanner, npm/crates `tabular`, registered domains/GitHub handle) and listed preliminary-checked candidates **Fernwins / Plotfern / Yeargrove / Tallyear** (plus Heatfern caveat) pending owner decision (no rename performed). Continued M5 release engineering: aligned single-source version **0.18.0** across npm workspaces/Cargo/Tauri/package-lock + `scripts/check-version.mjs` (`npm run version:check` in `npm run check`), `CHANGELOG.md`, `docs/release.md`; updated portable script with version/README/hardware deferral/integrity + `release/Ularis/SHA256SUMS.txt` (14 files verified, exe SHA-256 `914b4ca4...de8f`); added `package:windows:installer` (NSIS built `Ularis_0.18.0_x64-setup.exe` 4,599,566 bytes, SHA-256 `45736a06...b479`) and `package:linux` scripts; CI added version check + npm prod/RustSec audit job; added tag release workflow `.github/workflows/release.yml` (not yet run on GitHub). Verified `npm run check` exit 0 (133 UI/14 files + 74 core + 12 desktop + 17 server + 3 doctests, version 0.18.0, lint/typecheck/fmt/clippy clean; UI build hashes unchanged), exe FileVersion/ProductVersion 0.18.0, clean final release PID 33560 running from empty 61,440-byte schema-v4 DB. M5 remains In progress (Linux/CI runs + installer clean-profile verification pending); M6 pending. | Owner (2026-12-20 deferral + name check + "Continue"); name research/release engineering implemented and verified by agent; hardware deferred pending funds; rename decision requested before public release |
 | 2026-12-21 | **v0.19.0 Ularis rename (executed content):** Owner selected **Ularis** (derived from Tabularis), asked for additional names based on that derivation, and chose **safe migration** + **root-folder rename after content commits**. Public checks in `docs/name-research.md`: "Tabularis" is taken by active Tauri+React desktop SQL client `tabularis.dev`; **Ularis** has no active task-tracker product match (npm/crates free; `.app`/`.io` no DNS; `.com` registered/active by Ualaris LLC email-domain use; GitHub handle taken; music track "Ularis" by KoRs and solo dev alias Ularis Badler, no active task-tracker product found); derived candidates **Tularion** (cleanest namespace), **Ularisio**, **Ularion** (agency caveat), **Ularity** (publishing caveat), Ularisly/Ularisian caveat. `docs/rename-plan.md` records resolved decisions, inventory, staged commits, verification, rollback. Content rename commit `9a679bb`: UI/PWA strings/titles/manifest/export+QR filenames, `@ularis/*` npm workspaces, `ularis-*` crates/lib/binary, Tauri identifier `com.ularis.desktop`, release folder `release/Ularis`/`Ularis.exe`, release/CI/deploy artifacts/templates (`nginx-ularis.conf.example`, `/ularis/` examples), docs/skill `verify-ularis`, version `0.19.0` + CHANGELOG; safe migrations: desktop one-time copy legacy `com.tabular.desktop/tabular.db`+sync settings+phone token to new `com.ularis.desktop/ularis.db` when absent (legacy untouched, existing new DB never overwritten; desktop test added), server `ULARIS_*`/`ularis.db` with legacy `TABULAR_*`/existing working-dir `tabular.db` fallbacks (server main config test added), host:pwa legacy env/data copy, UI `ularis.authToken`/`ularis.layout`/`ularis.tagBaseUrl` legacy `tabular.*` read/migration tests; restored CSS `tabular-nums`. Verified `npm run check` exit 0: version check 0.19.0 + 136 UI/14 files + 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests; lint/typecheck/fmt/clippy clean; build initial 99.60 KB gzip JS (`index-DPxIVI1W.js`, ~0.40 KB headroom) + lazy MoveTaskDialog 1.02 KB (`MoveTaskDialog-5Gcog_el.js`) + TagsDialog 3.16 KB (`TagsDialog-DDNJeKqT.js`) / 7.52 KB CSS (`index-DvCVP5RG.css`) / 0.50 KB HTML. Root folder moved `C:\path\to\Tabular` -> `C:\path\to\Ularis` (old folder removed; old release/Tabular + Tabular NSIS artifact removed); rebuilt `release/Ularis/Ularis.exe` 16,789,504 bytes FileVersion/ProductVersion 0.19.0 SHA-256 `b91f6e39b4fe6cdaf14228b219f23493993d914ac6723b2015bc6841998b2582`, `SHA256SUMS.txt` 14/14 verified, `Ularis.lnk` verified/old `Tabular.lnk` removed; NSIS `Ularis_0.19.0_x64-setup.exe` 4,604,548 bytes SHA-256 `ec5b1e8c4de855e458e43fedc8354b1e4cc40b0431f944d058015b86969f84a5` (unsigned, not installed); release server health `ularis-server` 0.19.0 authRequired true; seeded Tauri CDP title/brand Ularis Large 1164x444/Compact 844x328; hosted m3-visual service-worker/offline green; all 7 screenshots recaptured with Ularis branding; legacy migration runtime verified (new 61,440-byte `ularis.db` copied from legacy empty `com.tabular.desktop/tabular.db`, legacy untouched); final clean release launched from renamed folder PID **23000**, title Ularis, empty schema-v4 DB 61,440 bytes. Review `docs/reviews/2026-12-21-tabular-to-ularis-rename-review.md`; `docs/rename-plan.md` final checklist marked executed. Remaining M5 Linux/CI runs + clean-profile NSIS install/upgrade/uninstall + formal Ularis trademark/domain/store clearance + license; M4.5 hardware deferred pending owner funds; M6 pending. | Owner (2026-12-21 name Ularis + derived recommendations + safe migration + root-folder rename after content commits); content rename + migrations + folder refactor + release rebuild/verification completed by agent; M5 remaining/M6 next |
 | 2026-12-21 | **v0.20.0:** Owner supplied GitHub remote `https://github.com/OopsieLazy/ularis.git`, asked how complete NSIS was, and decided not to pursue trademark registration (site can live under nottco on Cloudflare; open-source license acceptable). Added MIT `LICENSE` (Copyright (c) 2026 Ularis contributors) + license/repository/homepage/bugs metadata in root/workspace package manifests, Cargo workspace/member crates, and Tauri bundle (publisher Ularis, GitHub homepage, licenseFile license page); `version:check` verifies MIT/LICENSE. Completed NSIS config: currentUser install, English/no selector, installer icon, silent embedBootstrapper WebView2, license page, metadata; version 0.20.0. Verified NSIS silently on current Windows profile: install 0.19.0 -> launch installed app -> add task via CDP (DB SHA 4d5c99...) -> upgrade 0.20.0 exit 0 (registry 0.20.0/Publisher Ularis/URLInfoAbout GitHub, exe FileVersion/ProductVersion 0.20.0, DB hash unchanged) -> launch installed 0.20.0 task marker present -> silent uninstall removed install dir/registry/Desktop+Start Menu shortcuts while preserving app-data DB hash and legacy com.tabular.desktop folder; restored clean DB/WebView2 profile. Rebuilt portable `Ularis.exe` 16,790,016 bytes 0.20.0 SHA-256 `8e4c7e40...50da` SHA256SUMS 14/14; NSIS `Ularis_0.20.0_x64-setup.exe` 6,503,681 bytes SHA-256 `5f5b1922...75b4` (unsigned; removed old 0.19 installer); final clean portable PID **22976** window 1164x444 Large title Ularis from clean empty 61,440-byte DB; Desktop Ularis.lnk -> portable exe, old Tabular.lnk absent, install dir absent. Full `npm run check` exit 0 (version 0.20.0 + 136 UI/14 files + 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests; build initial 99.60 KB gzip JS ~0.40 KB headroom). GitHub repo public `main` pushed; first CI run `50737516433` (ff98f26) success for UI/Rust/Dependency audits; v0.20 code-only commit `0e27bd1` CI failed Verify version metadata because CHANGELOG 0.20.0 heading was in docs commit—docs commit includes CHANGELOG and follow-up CI run recorded in HANDOFF. Review `docs/reviews/2026-12-21-nsis-license-release-review.md`. Later 2026-12-21: Linux `.deb`/AppImage built in WSL Ubuntu 24.04 (deb 7,396,918 bytes SHA-256 `483f835a...5eede3`; AppImage 85,445,112 bytes SHA-256 `6a9475bf...76d8d2`; local `release/linux/SHA256SUMS.txt`), full `npm run check` passed on Linux, `.deb`/AppImage launched under Xvfb+openbox (`Ularis` 1164x444 + empty 61,440-byte schema-v4 DB), Linux release server health/auth smoke passed, `docs/install.md` added; workflows/AI tooling untracked+git-ignored and owner personal paths/private IPs sanitized in commit `43915e5`. Remaining: real Linux compositor/frameless check + clean-VM package install, optional separate clean Windows VM/interactive installer check, install-guide owner sign-off, code signing/MSI/auto-update/GitHub Release out of scope, M4.5 hardware deferred until owner funds, M6 hardening/v1. | Owner (2026-12-21 GitHub remote + complete NSIS + no trademark/nottco/Cloudflare + open-source license); license/NSIS/Linux build/GitHub/CI work implemented and verified by agent; M5 real-desktop/clean-VM sign-off + M6 next |
+| 2026-12-21 | **v0.21.0:** Owner approved all simple improvements (prioritizing #11 shareable progress card/business card in original UI layout), asked for OpenCode agent integration plan as a future roadmap item, and asked for Todoist competitiveness/drawbacks, recommended model, and getting-the-word-out procedure. Implemented lazy **Share progress card** dialog (`Settings -> Share card`): SVG + standalone HTML card in original widget layout with year heatmap/stats + optional name/tagline/link, privacy-safe (no task titles/notes/routine names), lazy chunk 3.86 KB gzip, initial JS 99.74 KB gzip (~0.26 KB headroom), 141 UI/15 files tests. Added future backlog section (OpenCode Phase 0 recipe / Phase 1 local MCP adapter / Phase 2 optional UI audit; simple improvements; static hub/PWA) and updated `docs/product-research.md` with Todoist competition/drawbacks + launch playbook. | Owner (2026-12-21 "GO/continue", all simple improvements good, roadmap future OpenCode plan); share card + docs implemented/verified by agent; remaining simple improvements/static hub/OpenCode integration future, M6 next |

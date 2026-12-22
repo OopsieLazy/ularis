@@ -155,15 +155,28 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.20.0 MIT license + completed
-NSIS config + GitHub CI green + v0.19.0 Ularis rename: version `0.20.0`
-single-source metadata incl. MIT/LICENSE checks + safe legacy migrations; on
-top of v0.18 release engineering, v0.17 one-off task transfer, M4.5 phase 1,
-security audit fixes, M4 Sync, M3.9 Phone host, M3.8 exports, unique HTTPS path
-support, portable Windows folder, 2026-12-21): `npm run check` exit 0 — **136
-UI tests** across 14 files, **74 core + 13 desktop + 18 server** unit tests
-(17 server integration + 1 server config test), **3 doctests**. Additional
-evidence:
+`docs/HANDOFF.md`. Latest full run (v0.21.0 shareable progress card + v0.20.0
+MIT license/NSIS + Linux bundles + v0.19.0 Ularis rename: version `0.21.0`
+single-source metadata incl. MIT/LICENSE checks; on top of v0.18 release
+engineering, v0.17 one-off task transfer, M4.5 phase 1, security audit fixes,
+M4 Sync, M3.9 Phone host, M3.8 exports, unique HTTPS path support, portable
+Windows folder, 2026-12-21): `npm run check` exit 0 — **141 UI tests** across
+15 files, **74 core + 13 desktop + 18 server** unit tests (17 server
+integration + 1 server config test), **3 doctests**. Additional evidence:
+
+- **v0.21.0 share progress card:** lazy `ShareCardDialog` + pure
+  `features/share/shareCard.ts` build a privacy-safe SVG/standalone HTML card
+  in the original widget layout (year heatmap, completed tasks, active days,
+  longest streak, routine count; optional display name/tagline/http(s) link;
+  no task titles/notes/routine names, escaped user text). Settings menu has
+  `Share card` in desktop + browser/PWA; tests cover stats/escaping/link
+  sanitization and App dialog SVG/HTML downloads (141 UI/15 files); no Rust
+  changes beyond version/lockfile.
+- **Roadmap/docs:** future backlog adds OpenCode agent integration plan (Phase
+  0 local API recipe / Phase 1 tiny local MCP adapter / Phase 2 optional task
+  flags + review/audit) and approved simple improvements; `docs/product-research.md`
+  adds Todoist draw-backs/wedge + recommended model/launch playbook; static hub
+  + browser-local PWA remains future.
 
 - UI tests include 4 `axe-core` scans (Today + note editor + Large/Compact; day
   detail + note; Tasks consistency board with routine cards; desktop widget
@@ -257,13 +270,14 @@ evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes: initial **99.60 KB gzip JS** (raw 327.70 KB,
-  `index-DPxIVI1W.js`) + lazy **MoveTaskDialog 1.02 KB gzip** (`MoveTaskDialog-5Gcog_el.js`)
-  and **TagsDialog 3.16 KB gzip** (`TagsDialog-DDNJeKqT.js`) / **7.52 KB gzip
-  CSS** (`index-DvCVP5RG.css`) / **0.50 KB gzip HTML**; budgets: 100 KB initial
-  JS / 20 KB CSS met; only ~0.40 KB initial JS headroom
-  remains — lazy-load/trim future UI or revisit budget with owner before adding
-  UI.
+- UI production bundle sizes (v0.21.0): initial **99.74 KB gzip JS** (raw
+  328.26 KB, `index-DcxAQQyY.js`) + lazy **MoveTaskDialog 1.02 KB gzip**
+  (`MoveTaskDialog-CR-WOY82.js`), **TagsDialog 3.16 KB gzip**
+  (`TagsDialog-VwZvQzRq.js`), and **ShareCardDialog 3.86 KB gzip**
+  (`ShareCardDialog-D_k6BneQ.js`) / **7.64 KB gzip CSS** (`index--nFnmEIH.css`)
+  / **0.50 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met; only
+  ~0.26 KB initial JS headroom remains — lazy-load/trim future UI or revisit
+  budget with owner before adding UI.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link

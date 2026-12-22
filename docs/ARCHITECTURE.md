@@ -1,6 +1,9 @@
 # Architecture
 
-> **Status:** Current through **v0.20.0 MIT license + completed NSIS installer
+> **Status:** Current through **v0.21.0 privacy-safe Share progress card
+> (Settings -> Share card; original widget-layout SVG + standalone HTML,
+> optional name/tagline/link; lazy 3.86 KB gzip chunk, 2026-12-21)**,
+> **v0.20.0 MIT license + completed NSIS installer
 > config/verification + GitHub remote/CI first green run (2026-12-21)** and
 > **v0.19.0 Ularis rename (2026-12-21): app,
 > packages, crates, binary, UI/PWA, identifier `com.ularis.desktop`, release/
@@ -203,6 +206,15 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   note draft), Settings → Year overview (fetches `getYearExport(year)` +
   `listRoutineHeatmaps`). No drag-out plugin or bundled PDF dependency; HTML
   overview prints/Saves as PDF.
+- **Share progress card (v0.21.0, lazy):** `features/share/shareCard.ts` builds
+  a privacy-safe SVG and standalone HTML page in Ularis's rounded widget layout
+  (brand, year heatmap with schedule dots, completed tasks, active days,
+  longest streak, routine count; optional escaped display name/tagline/link;
+  no task titles/notes/routine names; http/https links only).
+  `ShareCardDialog.tsx` is lazy-loaded from `App.tsx` via the Settings menu
+  (`Settings -> Share card` in desktop + browser/PWA), fetches the year export
+  + routine heatmaps, previews the SVG, and downloads `ularis-YYYY-progress-card.svg`
+  or `.html` through `downloadTextFile`.
 - **Built-in desktop Phone host (ADR 0013, Tauri only):** desktop header has a
   desktop-only **Phone** pill (disabled while busy, `aria-pressed`) that starts
   an embedded token-protected Axum PWA/API server (`ularis-server` router) on
@@ -213,7 +225,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   route then LAN, then localhost. The modal dialog shows URLs/token (select-all
   + Copy), Stop phone access (graceful shutdown/port close), and Close.
   Browser/PWA never renders Phone access/Day tags/Sync menu items or the Phone/
-Tags/Sync dialogs (its Settings menu only offers Year overview); standalone
+Tags/Sync dialogs (its Settings menu offers Year overview and Share card); standalone
   `npm run host:pwa` builds UI + release server and hosts on Windows/Linux with
   the same paths.
 - **Relative-base hosting (ADR 0011):** Vite `base:'./'`, relative
@@ -271,6 +283,7 @@ Key files:
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
 | `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames) and Blob/anchor download helper (ADR 0010) |
+| `src/features/share/shareCard.ts`, `ShareCardDialog.tsx` | v0.21.0 lazy share progress card: privacy-safe SVG/standalone HTML builder in original widget layout (optional name/tagline/link, http/https link sanitization) and Settings → Share card dialog |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
 | `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, edit, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
@@ -634,6 +647,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       │   ├── features/routines/ ConsistencyBoard, RoutineHeatmap, useRoutineData, schedule.ts
 │       │   ├── features/tasks/    DayPanel, task hooks, useDayNote, past-day task loader
 │       │   ├── features/notes/    Collapsible DayNoteEditor
+│       │   ├── features/share/    ShareCardDialog + privacy-safe progress card SVG/HTML builder
 │       │   ├── features/time/     Midnight rollover helpers + useToday
 │       │   └── styles.css       Design tokens + layout, desktop widget card frame/header controls, tabs/board, token gate, phone rules
 │       ├── index.html
