@@ -33,7 +33,23 @@
   3.16 KB, `ShareCardDialog-DCZuFsJx.js` 3.86 KB, CSS `index-CWXdQu1I.css`
   7.64 KB gzip, HTML 0.50 KB.
 - Rust unchanged functionally; version bump only (74 core + 13 desktop + 17
-  server lib + 1 server main + 3 doctests green).
+  server lib + 1 server main + 3 doctests green); full `npm run check` exit 0
+  on Windows and Linux WSL Ubuntu 24.04 (141 UI/15 files each).
+- Release portable CDP runtime verification (PID 35584, stopped after test):
+  Settings menu listed Phone access/Day tags/Sync/Download year overview/Share
+  progress card; clicking Share card opened dialog `Share progress card` with
+  SVG preview containing 2026; filling display name `Alex` updated the preview;
+  Close removed the dialog; zero page exceptions. Screenshot visually reviewed;
+  action buttons were moved above the preview after first screenshot showed
+  them below the fold in the 444 px-high window.
+- Rebuilt release artifacts: portable `release/Ularis/Ularis.exe` 16,794,112
+  bytes SHA-256 `ffcecbc7...5f82` (SHA256SUMS 15/15 verified, FileVersion
+  0.21.0); NSIS `Ularis_0.21.0_x64-setup.exe` 6,507,810 bytes SHA-256
+  `e184761f...c218` (unsigned, old 0.20 removed); Linux WSL
+  `Ularis_0.21.0_amd64.deb` 7,403,138 bytes SHA-256 `dcd61149...c4b3`,
+  `Ularis_0.21.0_amd64.AppImage` 85,461,496 bytes SHA-256 `d7c1b550...9d36`
+  in git-ignored `release/linux/` with SHA256SUMS; `.deb` launch smoke under
+  Xvfb+openbox `Ularis` 1164x444 + 61,440-byte schema-v4 DB.
 - No secrets/personal paths added; research/roadmap docs reference generic
   examples and sources only.
 
@@ -42,10 +58,10 @@
 - Share card is a downloadable SVG/standalone HTML page; there is no hosted
   public-card URL/accounts/static hub yet (future static app hub/browser-local
   PWA work).
-- Generated SVG/HTML has not been pixel-reviewed in a browser or real desktop
-  screenshot in this chunk; visual QA and optional PNG/social-OG sharing could
-  follow.
-- Local Windows/Linux release artifacts are rebuilt separately after the
-  version bump; see HANDOFF for artifact state.
+- Visual QA was done in the release WebView2 window screenshot only; other
+  browsers/responsive sizes and optional PNG/social-OG sharing could follow.
+- v0.21.0 NSIS installer was rebuilt but not re-installed (silent
+  install/upgrade/uninstall verified at v0.20.0); Linux real-compositor
+  frameless/resize and clean-VM package install remain manual checks.
 - OpenCode agent integration, other simple improvements (notes UI, reminders,
   IndexedDB/backup, etc.), static hub, and M6 remain future/approved work.
