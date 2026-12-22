@@ -43,8 +43,10 @@ silent uninstall preserving app data/legacy folder verified on current Windows
 SHA-256 `5f5b1922...75b4`, unsigned; old 0.19 installer removed); public GitHub
 remote `https://github.com/OopsieLazy/ularis` pushed, first CI run `50737516433`
 on v0.19 rename commit succeeded for UI/Rust/Dependency audits; final clean
-release **PID 22976** running Large 1164x444 from clean empty schema-v4 DB
-61,440 bytes. Commits `0e27bd1` (v0.20.0 code/config) + v0.20 docs evidence
+release was last verified running as **PID 22976** in Large 1164x444 from clean
+empty schema-v4 DB 61,440 bytes (not running at last check 2026-12-21 after the
+Linux build chunk; relaunch `release/Ularis/Ularis.exe` for playtest).
+Commits `0e27bd1` (v0.20.0 code/config) + v0.20 docs evidence
 commit (CHANGELOG included to fix a code-only commit CI version-metadata
 failure). Review `docs/reviews/2026-12-21-nsis-license-release-review.md`.
 On top of v0.19.0 Ularis rename/folder refactor (`6e30050`/`9a679bb`/`6b6e292`/
@@ -83,9 +85,10 @@ installer wizard check, end-user install guide sign-off), **M6 hardening & v1**
 Security audit done with fixes; CI runs on GitHub `main` and dependency-audit
 job passed on first run (npm production audit + RustSec `cargo audit` success);
 MIT license adopted (v0.20.0).
-**Running app / artifact state:** Final clean **v0.20.0 Ularis** release app is
-running from `C:\path\to\Ularis` as
-`release/Ularis/Ularis.exe` — **PID 22976**, window title `Ularis`, responding,
+**Running app / artifact state:** Final clean **v0.20.0 Ularis** release app
+was last verified running from `C:\path\to\Ularis` as
+`release/Ularis/Ularis.exe` — **PID 22976** (not running at last check
+2026-12-21; relaunch the exe to playtest), window title `Ularis`, responding,
 window rect **1164x444** (Large + Today panel open), using restored clean empty
 schema-v4 DB `%APPDATA%\com.ularis.desktop\ularis.db` (61,440 bytes, from temp
 backup of empty migrated DB after NSIS tests; no sync settings/phone token/tag
@@ -1037,9 +1040,10 @@ unchanged from v0.19 (`index-DvCVP5RG.css` / `index-DPxIVI1W.js`; initial
 1.02 KB / `TagsDialog-DDNJeKqT.js` 3.16 KB; CSS 7.52 KB; HTML 0.50 KB).
 All 7 docs screenshots remain Ularis-branded from v0.19 (`today-panel`
 1164x444, `compact-heatmap` 844x328, hosted 1140x459, phone 360x780).
-Final clean release running as **PID 22976** from clean empty schema-v4 local
-DB 61,440 bytes (legacy folder untouched; no sync settings/phone token/tag
-base; clean WebView2 profile -> Large 1164x444 panel open, title `Ularis`).
+Final clean release was last verified as **PID 22976** (not running at last
+check after the Linux build chunk) from clean empty schema-v4 local DB 61,440
+bytes (legacy folder untouched; no sync settings/phone token/tag base; clean
+WebView2 profile -> Large 1164x444 panel open, title `Ularis`).
 Safe v0.19 legacy migrations remain in place (desktop data copy
 `com.tabular.desktop` -> `com.ularis.desktop`, server `ULARIS_*`/`ularis.db`
 with `TABULAR_*`/`tabular.db` fallbacks, UI `ularis.*` keys migrating
