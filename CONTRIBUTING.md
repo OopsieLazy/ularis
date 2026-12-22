@@ -1,0 +1,90 @@
+# Contributing to Ularis
+
+Thanks for helping improve Ularis. It is a local-first daily task tracker
+(Windows/Linux desktop via Tauri, plus a self-hosted web/PWA server) released
+under the [MIT License](LICENSE).
+
+## Ground rules
+
+- Keep the app **local-first and privacy-respecting**: no telemetry, no
+  third-party analytics, no accounts required, no secrets committed.
+- Keep it small: avoid new runtime dependencies unless clearly justified; lazy
+  load new UI so the initial JS stays under the **100 KB gzip** budget (20 KB
+  CSS). Current sizes are printed by `npm run build:ui`.
+- Preserve existing data: database migrations are forward-only
+  (`crates/core/migrations/`), and backup/sync schema changes need
+  compatibility tests. Never commit databases, `.env` files, tokens, build
+  output, or release artifacts (`release/`, `target/`, `dist/` are ignored).
+- Keep the public repository clean: CI workflow files and AI/agent tooling are
+  intentionally local-only and git-ignored. **No GitHub Actions run
+  automatically**; run the local gate before every commit.
+
+## Local setup
+
+Prerequisites and platform packages are in
+[`docs/development.md`](docs/development.md). Quick version:
+
+- Node.js ≥ 20.19 (Node 22 LTS recommended), npm ≥ 10
+- Rust ≥ 1.92 (stable), Cargo
+- Windows: Visual Studio Build Tools C++ workload + WebView2 Runtime
+- Linux: WebKitGTK 4.1/GTK3 dev packages (see `docs/development.md`)
+
+```bash
+npm ci
+npm run check          # version check + UI lint/typecheck/tests/build + Rust fmt/clippy/tests
+npm run dev:desktop    # Tauri dev window (Windows/Linux)
+npm run dev:ui         # browser demo at http://localhost:1420
+```
+
+Common focused commands:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test:ui
+npm run build:ui
+npm run check:rust
+npm run version:check
+```
+
+## Making a change
+
+1. **Small, focused commits** using Conventional Commits (`feat(ui): ...`,
+   `fix(core): ...`, `docs: ...`, `test: ...`, `chore: ...`).
+2. **Add/update tests** for behavior changes. UI tests live beside source
+   under `apps/ui/src/**/*.test.tsx`; Rust tests live in each crate/module.
+3. **Run `npm run check`** and report what actually passed. Do not claim a
+   check passed if it was not run. For UI changes, smoke-test the built app or
+   browser demo; for backup/sync/storage changes, verify both successful and
+   invalid inputs.
+4. **Update docs** when behavior, setup, or release steps change:
+   `README.md`, `CHANGELOG.md` (single-source version must match
+   `package.json`), `docs/development.md`, `docs/release.md`,
+   `docs/HANDOFF.md`, and the relevant ADR/review. Keep current-state facts
+   consistent; old historical notes should be clearly dated.
+5. **Review** the diff for correctness, privacy/security, bundle size,
+   accessibility (labels, keyboard, contrast), and maintainability. Avoid
+   committing generated files or machine-specific paths/IPs.
+
+## Releases (maintainer)
+
+See [`docs/release.md`](docs/release.md) for the full checklist. In short:
+update all version manifests + lockfiles + `CHANGELOG.md`, run
+`npm run version:check` and `npm run check`, rebuild Windows portable/NSIS and
+Linux `.deb`/AppImage artifacts, verify `SHA256SUMS.txt`/Desktop shortcut,
+smoke-test the built app, and record evidence in `docs/HANDOFF.md` plus a
+dated review note. The local-only workflows can be wired manually if desired;
+do not assume remote CI/CD exists.
+
+## Reporting issues / security
+
+- Use GitHub Issues for bugs and feature requests; include OS, app version
+  (Settings or release file), steps to reproduce, and sanitized logs. Never
+  paste access tokens, sync settings, or private task/note contents.
+- Security or privacy issues: contact the repository owner privately before
+  public disclosure. Do not attach real databases or backup JSON files.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the
+MIT License included in this repository.

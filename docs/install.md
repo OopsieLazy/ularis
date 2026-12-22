@@ -4,7 +4,7 @@ Ularis runs as a desktop app on Windows and Linux, and as a self-hosted
 web/PWA for phone use. Everything is local-first: the desktop app stores its
 SQLite database in your user profile and never needs an account or network.
 
-## Windows (v0.23.0)
+## Windows (v0.24.0)
 
 ### Portable folder (no installer)
 
@@ -27,20 +27,20 @@ portable folder to uninstall the app.
 - Build with `npm run package:windows:installer`; the installer is written to
   `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned, so
   Windows SmartScreen may warn).
-- v0.23.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
+- v0.24.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
   with no language selector, embeds the WebView2 bootstrapper for offline
   runtime setup, publisher `Ularis`, GitHub homepage, MIT license page.
 - Verified silently on a Windows 11 profile at v0.20.0: install 0.19.0 ->
   launch/create a task -> upgrade to 0.20.0 -> data preserved -> uninstall
   removes app files/shortcuts/registry while preserving app-data database and
-  legacy `com.tabular.desktop` folder. The v0.23.0 installer was rebuilt and is
+  legacy `com.tabular.desktop` folder. The v0.24.0 installer was rebuilt and is
   unsigned; a separate clean Windows VM and visual interactive-wizard/
   license-page check are still recommended before v1.
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
   install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
   you delete it yourself.
 
-## Linux (v0.23.0)
+## Linux (v0.24.0)
 
 Build on a Linux host (or WSL) with Tauri's WebKitGTK build dependencies; see
 [`development.md`](development.md#1-toolchain). Then run:
@@ -56,16 +56,16 @@ Outputs:
 - `target/release/bundle/deb/Ularis_<version>_amd64.deb`
 - `target/release/bundle/appimage/Ularis_<version>_amd64.AppImage`
 
-v0.23.0 local build evidence (Ubuntu 24.04 under WSL2):
+v0.24.0 local build evidence (Ubuntu 24.04 under WSL2):
 
 | Artifact | Size | SHA-256 |
 | --- | --- | --- |
-| `Ularis_0.23.0_amd64.deb` | 7,447,378 bytes | `b14b8e70b9a5b0fecf1580aab183bfb23bf9ff28d80e9065f9fb479fef94d802` |
-| `Ularis_0.23.0_amd64.AppImage` | 85,506,552 bytes | `634245f8bf9ac3c20229334fb05bfaeb088b25a4d727cdac4a89b9c9bb7c4fb3` |
+| `Ularis_0.24.0_amd64.deb` | 7,449,200 bytes | `468a016cdfdbd38583d4943320c85b3f4980d3624e8731da9c44753ce279f9a8` |
+| `Ularis_0.24.0_amd64.AppImage` | 85,502,456 bytes | `1379f92773f43b3ffa9626541ffeee9abe1938d003c8e7e7d0dc2a4da54e5491` |
 
 - `.deb` runtime dependencies: `libwebkit2gtk-4.1-0`, `libgtk-3-0`
   (installed automatically by `apt`/`dpkg` resolution). Install with:
-  `sudo apt install ./Ularis_0.23.0_amd64.deb`.
+  `sudo apt install ./Ularis_0.24.0_amd64.deb`.
 - AppImage: make executable (`chmod +x`) and run. In environments without a
   FUSE mount (such as WSL), run with `APPIMAGE_EXTRACT_AND_RUN=1`.
 - Local build copies/checksums are in git-ignored `release/linux/`
@@ -82,7 +82,7 @@ v0.23.0 local build evidence (Ubuntu 24.04 under WSL2):
 Desktop data lives in `~/.local/share/com.ularis.desktop/ularis.db`. The
 self-hosted server release binary reported `ularis-server` version 0.20.0 with
 health/401/200 auth checks passing on Linux; the v0.21.0 desktop artifact
-launch smoke passed (`Ularis` 1164x444 + 61,440-byte DB); the v0.23.0 desktop
+launch smoke passed (`Ularis` 1164x444 + 61,440-byte DB); the v0.24.0 desktop
 artifact launch smoke passed the same way.
 
 ## Phone / self-hosted server

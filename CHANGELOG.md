@@ -33,6 +33,24 @@ local development dates (UTC offsets may differ on release).
   `TagsDialog-DiucF0ho.js` 3.18 KB, `ShareCardDialog-B3ZD4XJz.js` 3.87 KB,
   `builders-BORzhhUa.js` 4.40 KB, CSS **7.90 KB gzip** (`index-DfAAH2rj.css`),
   HTML 0.49 KB.
+- Rebuilt v0.24.0 release artifacts + Desktop shortcut: portable
+  `release/Ularis/Ularis.exe` **16,849,920 bytes** (FileVersion/ProductVersion
+  0.24.0, SHA-256
+  `af54c00bd2b451725af2f81213fdcea431011d49f6d9ff4c29257af4c58c40a7`,
+  `SHA256SUMS.txt` **18/18 verified**); `Ularis.lnk` -> `release\Ularis\Ularis.exe`
+  verified; NSIS `Ularis_0.24.0_x64-setup.exe` **6,524,190 bytes** SHA-256
+  `b8f243f91a255273748dc7a00f9b66f1b08d8003e9f88d5aefe586c54e202297`
+  (unsigned; old 0.23 installer removed). Linux WSL Ubuntu 24.04 full
+  `npm run check` exit 0 (145 UI/15 files), `Ularis_0.24.0_amd64.deb`
+  **7,449,200 bytes** SHA-256
+  `468a016cdfdbd38583d4943320c85b3f4980d3624e8731da9c44753ce279f9a8` and
+  `Ularis_0.24.0_amd64.AppImage` **85,502,456 bytes** SHA-256
+  `1379f92773f43b3ffa9626541ffeee9abe1938d003c8e7e7d0dc2a4da54e5491` in
+  `release/linux/` with SHA256SUMS.txt; `.deb` Xvfb+openbox launch smoke
+  `Ularis` 1164x444 + 61,440-byte DB. Release portable CDP verified shortcuts
+  (hidden panel -> `2` Tasks -> `N` opens Today + focuses quick-add -> `?`
+  opens shortcut sheet -> Escape closes -> Settings item opens/Close closes;
+  zero exceptions) and left the clean release app running as PID 30564.
 
 ## [0.23.0] - 2026-12-22
 

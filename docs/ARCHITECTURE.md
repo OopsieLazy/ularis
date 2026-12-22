@@ -1,6 +1,8 @@
 # Architecture
 
-> **Status:** Current through **v0.23.0 portable JSON backup & restore
+> **Status:** Current through **v0.24.0 global keyboard shortcuts + lazy
+> shortcut sheet and maintenance audit/contributing guide (2026-12-22)** and
+> **v0.23.0 portable JSON backup & restore
 > (`Settings -> Backup`; core restore, `/api/v1/backup`, desktop commands,
 > lazy dialog; 2026-12-22)** and
 > **v0.22.0 task notes editor + lazy-loaded export
@@ -214,6 +216,13 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   `builders-*.js`, also used by `features/share/shareCard.ts`), keeping its
   templates out of the initial JS bundle. No drag-out plugin or bundled PDF
   dependency; HTML overview prints/Saves as PDF.
+- **Global keyboard shortcuts (v0.24.0, lazy sheet):** App registers one
+  `document` keydown listener that ignores modifier/repeat keys, input/
+  textarea/select/contentEditable targets, open dialogs, and the open Settings
+  menu. `N` switches to Overview, resets to Today, opens the panel when hidden,
+  and focuses `.quick-add-input`; `T` returns to Today; `1`/`2` switch
+  Overview/Tasks; `?` opens `features/help/ShortcutsDialog` (lazy 0.80 KB
+  chunk); `Esc` closes that sheet. Settings -> Shortcuts also opens it.
 - **Portable JSON backup & restore (v0.23.0, lazy):** `features/backup/BackupDialog.tsx`
   uses `TaskBackend.exportBackup`/`importBackup` to download/restore the core
   `SyncSnapshot` JSON (schemaVersion 4: tasks incl. notes/tombstones, daily
@@ -303,6 +312,7 @@ Key files:
 | `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
 | `src/features/share/shareCard.ts`, `ShareCardDialog.tsx` | v0.21.0 lazy share progress card: privacy-safe SVG/standalone HTML builder in original widget layout (optional name/tagline/link, http/https link sanitization) and Settings → Share card dialog |
 | `src/features/backup/BackupDialog.tsx` | v0.23.0 lazy portable JSON backup/restore dialog (`Settings -> Backup`); downloads full backup, reads/validates selected JSON file, explicit restore confirmation, error/status messaging; hidden in demo |
+| `src/features/help/ShortcutsDialog.tsx` | v0.24.0 lazy **Keyboard shortcuts** sheet opened by `?` or Settings -> Shortcuts; lists global keys + heatmap grid keys; Escape/backdrop/Close closes |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
 | `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
@@ -668,6 +678,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       │   ├── features/notes/    Collapsible DayNoteEditor
 │       │   ├── features/share/    ShareCardDialog + privacy-safe progress card SVG/HTML builder
 │       │   ├── features/backup/   BackupDialog (lazy JSON backup/restore)
+│       │   ├── features/help/     ShortcutsDialog (lazy keyboard shortcut sheet)
 │       │   ├── features/time/     Midnight rollover helpers + useToday
 │       │   └── styles.css       Design tokens + layout, desktop widget card frame/header controls, tabs/board, token gate, phone rules
 │       ├── index.html

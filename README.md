@@ -83,16 +83,16 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.23.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.24.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.23.0 adds **portable JSON backup & restore** (`Settings -> Backup`
-> in desktop + hosted server: download full snapshot, restore a file with
-> confirmation and full refresh) and task notes editor + lazy export builders
-> from v0.22.0, on top of v0.21.0's privacy-safe **Share card** (`Settings ->
-> Share card`: original widget-layout progress card as SVG or standalone HTML
-> page), the v0.20.0 MIT license/NSIS config, verified Windows
-> install/upgrade/uninstall behavior, and Linux `.deb`/AppImage launch-smoke
-> checks (unsigned; details in `docs/release.md`).
+> release v0.24.0 adds **global keyboard shortcuts + lazy shortcut sheet**
+> (`N` quick-add Today, `T` Today, `1`/`2` tabs, `?` shortcuts, Settings ->
+> Shortcuts) and a maintenance audit/contributor guide, on top of v0.23.0
+> portable JSON **backup & restore** (`Settings -> Backup`), v0.22.0 task notes
+> editor + lazy export builders, v0.21.0 privacy-safe **Share card**
+> (`Settings -> Share card`), the v0.20.0 MIT license/NSIS config, verified
+> Windows install/upgrade/uninstall behavior, and Linux `.deb`/AppImage
+> launch-smoke checks (unsigned; details in `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -180,6 +180,11 @@ in [`docs/assets/`](docs/assets/)._
     textarea (4,000-character limit); Enter in the title saves, Escape cancels,
     notes are saved with the title/cleared when emptied, and they reopen
     prefilled plus appear in task/day/year exports and sync.
+  - **Keyboard shortcuts (v0.24.0):** outside text fields/dialogs, `N` opens
+    Today and focuses quick-add, `T` returns to Today, `1`/`2` switch
+    Overview/Tasks tabs, and `?` opens the **Keyboard shortcuts** sheet
+    (Settings -> Shortcuts also opens it; `Esc` closes). Typing in inputs never
+    triggers global shortcuts; heatmap arrows/Home/End/Enter/Space still work.
   - **Portable JSON backup & restore (v0.23.0):** `Settings -> Backup`
     (desktop + hosted server; hidden in the non-persistent demo) downloads a
     complete JSON snapshot (`ularis-backup-YYYY-MM-DD.json`: tasks, task notes,
@@ -447,7 +452,7 @@ npm run package:linux
 npm run host:pwa
 ```
 
-Current version: **0.23.0**. Release process, artifact checksums, and the
+Current version: **0.24.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -455,17 +460,18 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check + UI lint + typecheck + Vitest (144 tests across 15 files; includes 4 axe-core scans) + production build
+# = version check + UI lint + typecheck + Vitest (145 tests across 15 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (75 core + 13 desktop + 19 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **96.71 KB gzip initial JS** (`index-hbENe9ki.js`)
-+ lazy **4.40 KB gzip** `builders-Df6tU1G_.js`, **3.87 KB** `ShareCardDialog-DN9-JTux.js`,
-**3.18 KB** `TagsDialog-CloVfSqO.js`, **1.46 KB** `BackupDialog-DOf3Xg-m.js`, and
-**1.02 KB** `MoveTaskDialog-BYe2bfrE.js`, **7.80 KB gzip CSS** (`index-BuHvllx3.css`),
-**0.49 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~3.29 KB initial JS
-headroom remains thanks to lazy export/share/backup dialogs). The header brand is just the
+Current production UI build: **97.03 KB gzip initial JS** (`index-D8-KQiUh.js`)
++ lazy **4.40 KB gzip** `builders-BORzhhUa.js`, **3.87 KB** `ShareCardDialog-B3ZD4XJz.js`,
+**3.18 KB** `TagsDialog-DiucF0ho.js`, **1.47 KB** `BackupDialog-DEWEe_E7.js`,
+**1.02 KB** `MoveTaskDialog-TPUAtDJN.js`, and **0.80 KB** `ShortcutsDialog-CWADrD6K.js`,
+**7.90 KB gzip CSS** (`index-DfAAH2rj.css`), **0.49 KB gzip HTML** (budgets:
+100 KB JS / 20 KB CSS; ~2.97 KB initial JS headroom remains thanks to lazy
+dialogs/builders). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -500,6 +506,8 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 
 - [`docs/install.md`](docs/install.md) — end-user install guide: Windows portable/NSIS, Linux `.deb`/AppImage, phone/server, data/backup notes
 - [`docs/product-research.md`](docs/product-research.md) — task delegation research, simple improvement ideas, full-web-app/static-hosting options (GitHub Pages vs Cloudflare), market/SaaS/donations notes
+- [`docs/maintenance-audit.md`](docs/maintenance-audit.md) — human maintenance burden, failure risks (schema/backup compatibility, toolchain, CI absence, backups, tests, bundle, platforms, docs), recurring maintenance calendar, and streamlining recommendations
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — public contributor guide: local checks, commit/docs rules, release basics, issue/security reporting
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
 - [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + Linux `.deb`/AppImage built/launch-smoke verified + versioning done; real-desktop/clean-VM checks remaining); M6 hardening/v1 remaining
 - [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums
@@ -539,6 +547,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-21-share-card-v0.21-review.md`](docs/reviews/2026-12-21-share-card-v0.21-review.md) - senior review of v0.21.0 privacy-safe lazy Share progress card (original widget layout, SVG/standalone HTML, optional fields), bundle/tests, and future roadmap additions
 - [`docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md`](docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md) - senior review of v0.22.0 inline task notes editor, lazy-loaded export builders, bundle/runtime/artifact evidence
 - [`docs/reviews/2026-12-22-backup-restore-v0.23-review.md`](docs/reviews/2026-12-22-backup-restore-v0.23-review.md) - senior review of v0.23.0 portable JSON backup & restore (core/server/desktop/UI), end-to-end CDP test, artifacts, and limits
+- [`docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`](docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md) - senior review of v0.24.0 keyboard shortcuts + lazy sheet, maintenance audit/contributing, runtime/CDP verification, and artifact evidence
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

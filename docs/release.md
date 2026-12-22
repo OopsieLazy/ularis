@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.23.0`). Every
+The app version lives in **root `package.json`** (currently `0.24.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -108,6 +108,22 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.24.0 rebuild (2026-12-22):** Windows portable
+`release/Ularis/Ularis.exe` 16,849,920 bytes SHA-256
+`af54c00bd2b451725af2f81213fdcea431011d49f6d9ff4c29257af4c58c40a7`
+(`SHA256SUMS.txt` 18/18 verified, FileVersion 0.24.0); Desktop `Ularis.lnk`
+verified -> `release\Ularis\Ularis.exe`; NSIS `Ularis_0.24.0_x64-setup.exe`
+6,524,190 bytes SHA-256
+`b8f243f91a255273748dc7a00f9b66f1b08d8003e9f88d5aefe586c54e202297`
+(unsigned; old 0.23 installer removed). Linux Ubuntu 24.04 WSL2:
+`Ularis_0.24.0_amd64.deb` 7,449,200 bytes SHA-256
+`468a016cdfdbd38583d4943320c85b3f4980d3624e8731da9c44753ce279f9a8`,
+`Ularis_0.24.0_amd64.AppImage` 85,502,456 bytes SHA-256
+`1379f92773f43b3ffa9626541ffeee9abe1938d003c8e7e7d0dc2a4da54e5491` in
+`release/linux/` (`SHA256SUMS.txt`); full Linux `npm run check` passed
+(145 UI/15 files); `.deb` Xvfb+openbox launch smoke passed; release portable
+CDP verified keyboard shortcuts and left the clean app running as PID 30564.
 
 **v0.23.0 rebuild (2026-12-22):** Windows portable
 `release/Ularis/Ularis.exe` 16,850,432 bytes SHA-256

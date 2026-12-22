@@ -155,14 +155,22 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.23.0 portable JSON backup/restore +
-v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux
-+ v0.19.0 rename: version `0.23.0` single-source metadata incl. MIT/LICENSE
-checks; 2026-12-22): `npm run check` exit 0 on Windows and Linux WSL — **144 UI
-tests** across 15 files, **75 core + 13 desktop + 18 server lib + 1 server
-main** tests (17 server integration + 1 backup route + 1 server config),
-**3 doctests**. Additional evidence:
+`docs/HANDOFF.md`. Latest full run (v0.24.0 keyboard shortcuts + maintenance
+audit + v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy exports + v0.21.0
+share card + v0.20.0 MIT/NSIS/Linux: version `0.24.0` single-source metadata
+incl. MIT/LICENSE checks; 2026-12-22): `npm run check` exit 0 on Windows and
+Linux WSL — **145 UI tests** across 15 files, **75 core + 13 desktop + 18
+server lib + 1 server main** tests, **3 doctests**. Additional evidence:
 
+- **v0.24.0 keyboard shortcuts + maintenance audit:** global `N`/`T`/`1`/`2`/`?`
+  shortcuts with input/dialog/menu guards; lazy `ShortcutsDialog` 0.80 KB;
+  Settings -> Shortcuts item; App shortcut test (145 UI/15 files); release
+  portable CDP verified panel hidden -> `2` Tasks -> `N` opens Today/focuses
+  quick-add -> `?` sheet -> Escape closes -> Settings item/Close, zero
+  exceptions, final clean app left running PID 30564. Added
+  `docs/maintenance-audit.md` (risks/calendar/streamlining) and
+  `CONTRIBUTING.md`. Build initial JS 97.03 KB gzip (~2.97 KB headroom), CSS
+  7.90 KB; artifacts rebuilt (18/18 checksums) + Desktop shortcut verified.
 - **v0.23.0 portable JSON backup & restore:** `Database::restore_sync_snapshot`
   validates schema/rows and atomically replaces all tables; `GET`/`PUT
   `/api/v1/backup` protected by auth + 4 MiB route limit; Tauri
@@ -291,15 +299,16 @@ main** tests (17 server integration + 1 backup route + 1 server config),
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.23.0): initial **96.71 KB gzip JS** (raw
-  319.90 KB, `index-hbENe9ki.js`) + lazy **builders 4.40 KB gzip**
-  (`builders-Df6tU1G_.js`), **ShareCardDialog 3.87 KB**
-  (`ShareCardDialog-DN9-JTux.js`), **TagsDialog 3.18 KB**
-  (`TagsDialog-CloVfSqO.js`), **BackupDialog 1.46 KB**
-  (`BackupDialog-DOf3Xg-m.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-BYe2bfrE.js`) / **7.80 KB gzip CSS** (`index-BuHvllx3.css`)
+- UI production bundle sizes (v0.24.0): initial **97.03 KB gzip JS** (raw
+  321.17 KB, `index-D8-KQiUh.js`) + lazy **builders 4.40 KB gzip**
+  (`builders-BORzhhUa.js`), **ShareCardDialog 3.87 KB**
+  (`ShareCardDialog-B3ZD4XJz.js`), **TagsDialog 3.18 KB**
+  (`TagsDialog-DiucF0ho.js`), **BackupDialog 1.47 KB**
+  (`BackupDialog-DEWEe_E7.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-TPUAtDJN.js`), **ShortcutsDialog 0.80 KB**
+  (`ShortcutsDialog-CWADrD6K.js`) / **7.90 KB gzip CSS** (`index-DfAAH2rj.css`)
   / **0.49 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met;
-  ~3.29 KB initial JS headroom.
+  ~2.97 KB initial JS headroom.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link
