@@ -45,7 +45,13 @@ npm run test:ui
 npm run build:ui
 npm run check:rust
 npm run version:check
+npm run clean:debug   # dry-run: node scripts/clean-debug.mjs --dry-run
 ```
+
+Tauri/Rust builds can leave multiple GB of debug/release build caches and
+symbols under `target/`. Run `npm run clean:debug` after heavy builds or when
+the directory grows; it preserves `release/`, release executables, and the NSIS
+installer bundle.
 
 ## Making a change
 
@@ -62,6 +68,9 @@ npm run version:check
    `package.json`), `docs/development.md`, `docs/release.md`,
    `docs/HANDOFF.md`, and the relevant ADR/review. Keep current-state facts
    consistent; old historical notes should be clearly dated.
+   Optional desktop rolling backups live under
+   `<app data>/backups/ularis-auto-YYYY-MM-DD.json` (not committed; plain JSON
+   containing personal data, so keep private).
 5. **Review** the diff for correctness, privacy/security, bundle size,
    accessibility (labels, keyboard, contrast), and maintainability. Avoid
    committing generated files or machine-specific paths/IPs.

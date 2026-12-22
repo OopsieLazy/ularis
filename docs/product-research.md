@@ -207,7 +207,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | 7 | **Keyboard shortcuts/help** (`N` focus quick-add, `T` today, `1/2` views, `Esc` close, `?` shortcut sheet) — **done v0.24.0** | Power-user speed; tiny code | Done: global shortcuts + lazy sheet (0.80 KB), input/dialog guards, Settings item; tested + CDP verified |
 | 8 | **Offline phone writes / local-first PWA** | Phone PWA is currently online-only; local queue or local backend makes it reliable on flaky networks | Medium-large; depends on browser-local backend/IDB; sync merge already LWW |
 | 9 | **Recurring-routine schedule editing/moving** | Common request; currently weekdays fixed at creation, routine occurrences can't be moved | Medium; core/server/desktop tests + UI |
-| 10 | **Rolling local backups + corrupt-DB guidance** | Desktop/server data safety; automatic daily copy or JSON snapshot on launch/exit with retention | Small-medium; keep files local/private; document restore steps |
+| 10 | **Rolling local backups + corrupt-DB guidance** - desktop rolling backups **done v0.25.0** | Desktop/server data safety; automatic daily copy or JSON snapshot on launch/exit with retention | Desktop: launch writes `backups/ularis-auto-YYYY-MM-DD.json`, 7 daily copies, same-day refresh, status/folder in Settings -> Backup, tests/CDP verified. Remaining: server scheduled backups + corrupt-DB recovery guidance |
 | 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
 | 12 | **Performance + accessibility evidence pass** | M6 budgets (cold/warm start, idle memory, server RSS), screen-reader/keyboard run, contrast; honest numbers build trust | Medium; mostly measurement + fixes |
 
@@ -305,8 +305,10 @@ usually produces a worse Todoist.
   UI, calendar/time-blocking, deadlines, or natural-language quick-add yet.
 - **Few reminders/notifications:** no push/local reminders or daily planning
   notifications yet; Todoist has reminders, calendar layouts, and AI capture.
-- **No import/backup restore yet:** exports are Markdown/HTML; JSON backup/import
-  is an M6 gap; Todoist has templates, integrations, and account sync.
+- **No Todoist/CSV import yet; backup/restore now exists:** exports include
+  Markdown/HTML; JSON backup/restore exists since v0.23.0 and automatic rolling
+  desktop backups since v0.25.0, but Todoist/CSV import, templates, integrations,
+  and account sync are still absent compared with Todoist.
 - **Onboarding/distribution/support:** no brand, docs site, community, support
   team, localization, app-store presence, signed auto-updating builds, or
   marketing budget; docs currently assume building/running locally or

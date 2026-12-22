@@ -1,8 +1,9 @@
 # Architecture
 
-> **Status:** Current through **v0.24.0 global keyboard shortcuts + lazy
-> shortcut sheet and maintenance audit/contributing guide (2026-12-22)** and
-> **v0.23.0 portable JSON backup & restore
+> **Status:** Current through **v0.25.0 automatic rolling desktop backups +
+> `npm run clean:debug` cleanup (2026-12-22)**, **v0.24.0 global keyboard
+> shortcuts + lazy shortcut sheet and maintenance audit/contributing guide
+> (2026-12-22)** and **v0.23.0 portable JSON backup & restore
 > (`Settings -> Backup`; core restore, `/api/v1/backup`, desktop commands,
 > lazy dialog; 2026-12-22)** and
 > **v0.22.0 task notes editor + lazy-loaded export
@@ -223,6 +224,16 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   and focuses `.quick-add-input`; `T` returns to Today; `1`/`2` switch
   Overview/Tasks; `?` opens `features/help/ShortcutsDialog` (lazy 0.80 KB
   chunk); `Esc` closes that sheet. Settings -> Shortcuts also opens it.
+- **Automatic rolling local backups (v0.25.0, desktop):** after `Database::open`
+  succeeds in Tauri `setup`, `create_rolling_backup` writes/refreshes
+  `<app data>/backups/ularis-auto-YYYY-MM-DD.json` using
+  `Database::export_sync_snapshot` (same schema v4 as manual backup). It uses
+  `write_private_file` (0600 Unix), logs failures without blocking startup, and
+  prunes only canonical automatic files to the newest 7 days; manual/unrelated
+  files are never touched. `get_backup_status` scans metadata for
+  `TaskBackend.getBackupStatus` (HTTP/demo return `null`); `BackupDialog`
+  shows latest date/count/folder and can restore an automatic file via the
+  existing file picker. A non-canonical date is rejected.
 - **Portable JSON backup & restore (v0.23.0, lazy):** `features/backup/BackupDialog.tsx`
   uses `TaskBackend.exportBackup`/`importBackup` to download/restore the core
   `SyncSnapshot` JSON (schemaVersion 4: tasks incl. notes/tombstones, daily
@@ -311,8 +322,9 @@ Key files:
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
 | `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
 | `src/features/share/shareCard.ts`, `ShareCardDialog.tsx` | v0.21.0 lazy share progress card: privacy-safe SVG/standalone HTML builder in original widget layout (optional name/tagline/link, http/https link sanitization) and Settings → Share card dialog |
-| `src/features/backup/BackupDialog.tsx` | v0.23.0 lazy portable JSON backup/restore dialog (`Settings -> Backup`); downloads full backup, reads/validates selected JSON file, explicit restore confirmation, error/status messaging; hidden in demo |
+| `src/features/backup/BackupDialog.tsx` | v0.23.0 lazy portable JSON backup/restore dialog (`Settings -> Backup`); downloads full backup, reads/validates selected JSON file, explicit restore confirmation, error/status messaging; hidden in demo. v0.25.0 calls `getBackupStatus` and shows automatic backup folder/latest/count when desktop |
 | `src/features/help/ShortcutsDialog.tsx` | v0.24.0 lazy **Keyboard shortcuts** sheet opened by `?` or Settings -> Shortcuts; lists global keys + heatmap grid keys; Escape/backdrop/Close closes |
+| `apps/desktop/src-tauri/src/lib.rs` automatic backup helpers | v0.25.0 `create_rolling_backup`/`backup_status`/`get_backup_status` (7 daily JSON copies, same safe snapshot schema, canonical-name pruning, 0600 Unix permissions, launch best-effort); local scripts `clean-debug.mjs` preserve release deliverables |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
 | `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |

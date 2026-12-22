@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.24.0`). Every
+The app version lives in **root `package.json`** (currently `0.25.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -85,6 +85,11 @@ npm run package:windows:installer  # NSIS installer: target/release/bundle/nsis/
   Windows user profile; interactive wizard pages (license page visual/etc.) not
   clicked in silent mode; installer unsigned (SmartScreen possible); MSI/WiX,
   auto-update, GitHub Release publishing, and code signing are not implemented.
+- After packaging, safely trim build/debug caches with `npm run clean:debug`
+  (or `-- --dry-run` first): removes `target/debug`, `target/release/build`,
+  incremental cache, `*.pdb`, old `tabular-*` files while preserving `release/`,
+  top-level release executables, and `target/release/bundle` NSIS installer.
+  Repeated Tauri builds can otherwise grow `target/` by many GB.
 - Verify checksums from the portable folder with `certutil -hashfile
   Ularis.exe SHA256`, PowerShell `Get-FileHash .\Ularis.exe -Algorithm
   SHA256`, or Git Bash `sha256sum -c SHA256SUMS.txt`.
@@ -108,6 +113,25 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.25.0 rebuild (2026-12-22):** Windows portable
+`release/Ularis/Ularis.exe` **16,916,480 bytes** SHA-256
+`db9eb26ab4a42e3e76cc95f1bf4e64a0429d262c1c44855030c0adb158761eec`
+(`SHA256SUMS.txt` **18/18 verified**, FileVersion/ProductVersion 0.25.0);
+Desktop `Ularis.lnk` verified -> `release\Ularis\Ularis.exe`; NSIS
+`Ularis_0.25.0_x64-setup.exe` **6,536,349 bytes** SHA-256
+`8ca469ee440c26309aab264f19d506ce27c4b42a81026e538a89827d613c7800`
+(unsigned; old 0.24 installer removed). Linux v0.25.0 artifacts were **not**
+rebuilt: the WSL Ubuntu 24.04 distro was removed during disk cleanup;
+`release/linux/` still holds v0.24.0 `.deb`/AppImage with SHA256SUMS. Windows
+CDP verified automatic backups end-to-end (seed task -> relaunch refreshed
+`backups/ularis-auto-2026-12-22.json` with task -> Settings -> Backup showed
+`Automatic backups: 1 of 7 daily copies saved (latest 2026-12-22)` + folder,
+zero exceptions; clean app data restored) and left the clean app running as
+PID 26612. Full `npm run check` passed on Windows: 146 UI/15 files, 75 core +
+14 desktop + 18 server lib + 1 server main + 3 doctests; initial JS 97.07 KB
+gzip (~2.93 KB headroom), CSS 7.96 KB. `npm run clean:debug` added to trim
+`target/` debug/build caches + PDBs while keeping `release/` and NSIS bundle.
 
 **v0.24.0 rebuild (2026-12-22):** Windows portable
 `release/Ularis/Ularis.exe` 16,849,920 bytes SHA-256

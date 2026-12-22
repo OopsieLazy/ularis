@@ -47,6 +47,7 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run package:windows` | Release portable folder `release/Ularis/` (+ `SHA256SUMS.txt`, Desktop shortcut) |
 | `npm run package:windows:installer` | NSIS installer under `target/release/bundle/nsis/` |
 | `npm run package:linux` | Linux `.deb`/AppImage bundles (Linux host/WSL) |
+| `npm run clean:debug` | Trim `target/debug`, release build caches, PDBs, old `tabular-*` files; keeps `release/`, release executables, and NSIS bundle (`-- --dry-run` preview) |
 | `npm run version:check` | Verify single-source version across manifests/Cargo/Tauri/lockfile/CHANGELOG |
 | `npm run server` | Builds and starts Axum server on `127.0.0.1:4173` (debug) serving `apps/ui/dist` |
 | `npm run server:release` | Same server, optimized release binary |
@@ -64,6 +65,25 @@ npm run tauri --workspace @ularis/desktop -- build --debug --no-bundle
 
 This runs the UI production build, embeds `apps/ui/dist`, compiles the Tauri
 shell, and writes the executable without invoking installer tooling.
+
+### Disk cleanup / debug files
+
+Rust/Tauri builds are large. Each `target/debug` tree and repeated hashed
+`target/release/build` build-script cache can accumulate many GB (on
+2026-12-22 `target/` reached ~42.4 GB). Remove safe build/debug artifacts
+without deleting deliverables:
+
+```bash
+npm run clean:debug -- --dry-run   # show what would be removed and reclaimable size
+npm run clean:debug                # trims target/debug, target/release/build, *.pdb, stale tabular-* files
+```
+
+It preserves `release/` (portable app, Linux packages), top-level release
+executables, `target/release/bundle/` (NSIS installer), source, docs, and
+`node_modules/`. Run it after heavy builds or when disk usage grows; the next
+Rust build will recompile dependencies. If a WSL Linux distro is only installed
+for Linux packages, remove it afterward (`wsl --unregister Ubuntu`) to reclaim
+the VM disk image too.
 
 ### Server smoke test (M3 API + PWA)
 
@@ -131,6 +151,15 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
   `com.ularis.desktop`:
   - Windows: `%APPDATA%\com.ularis.desktop\ularis.db`
   - Linux: `~/.local/share/com.ularis.desktop/ularis.db`
+  - **Automatic rolling backups (desktop, v0.25.0):** on each launch Ularis
+    writes/refreshes `<app data>/backups/ularis-auto-YYYY-MM-DD.json` (plain
+    JSON `SyncSnapshot` schema v4, private 0600 perms on Unix) and keeps the
+    newest **7 daily** auto files. Only `ularis-auto-YYYY-MM-DD.json` names are
+    pruned; manual backups/unrelated files are untouched. Settings -> Backup
+    shows the folder/latest date/retained count; select a file from that folder
+    to restore. These files contain personal tasks/notes (not encrypted, no
+    tokens/settings), so keep them private and include manual downloads for
+    off-machine backups.
   - **Legacy upgrade:** on first launch, if `ularis.db` is absent and the old
     working-name folder (`%APPDATA%\com.tabular.desktop\tabular.db` or
     `~/.local/share/com.tabular.desktop/tabular.db`) exists, Ularis copies the
@@ -155,13 +184,32 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.24.0 keyboard shortcuts + maintenance
-audit + v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy exports + v0.21.0
-share card + v0.20.0 MIT/NSIS/Linux: version `0.24.0` single-source metadata
-incl. MIT/LICENSE checks; 2026-12-22): `npm run check` exit 0 on Windows and
-Linux WSL — **145 UI tests** across 15 files, **75 core + 13 desktop + 18
-server lib + 1 server main** tests, **3 doctests**. Additional evidence:
+`docs/HANDOFF.md`. Latest full run (v0.25.0 automatic rolling backups + debug
+cleanup + v0.24.0 keyboard shortcuts + maintenance audit + v0.23.0 JSON
+backup/restore + v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0
+MIT/NSIS/Linux; version `0.25.0` single-source metadata incl. MIT/LICENSE
+checks; 2026-12-22): `npm run check` exit 0 on Windows - **146 UI tests**
+across 15 files, **75 core + 14 desktop + 18 server lib + 1 server main**
+tests, **3 doctests**. Additional evidence:
 
+- **v0.25.0 automatic rolling backups + debug cleanup:** desktop writes
+  `<app data>/backups/ularis-auto-YYYY-MM-DD.json` after DB open/migrate on
+  each launch, refreshes same-day file, keeps newest 7 auto files (manual/
+  unrelated untouched), 0600 Unix perms, logs failures without blocking;
+  `get_backup_status` Tauri command + `TaskBackend.getBackupStatus` (null for
+  HTTP/demo) + Settings -> Backup status/folder; desktop helper test covers
+  schema/title/notes, pruning, malformed/manual preservation, same-day refresh,
+  invalid dates; App status test (**146 UI/15 files**). Runtime CDP: seed task
+  -> close -> relaunch refreshed 417-byte backup with task -> Settings ->
+  Backup showed `Automatic backups: 1 of 7 daily copies saved (latest
+  2026-12-22)` + folder, zero exceptions; clean data restored, final clean app
+  PID 26612 left running with 89-byte empty auto backup + 61,440-byte DB.
+  `npm run clean:debug` script + docs added. Build initial JS **97.07 KB gzip**
+  (`index-Dpi9QTpF.js`, ~2.93 KB headroom), lazy BackupDialog 1.70 KB
+  (`BackupDialog-Dsi9XoPm.js`), ShortcutsDialog 0.80, MoveTaskDialog 1.02,
+  TagsDialog 3.18, ShareCardDialog 3.87, builders 4.40; CSS 7.96 KB
+  (`index-rECaZ3_K.css`), HTML 0.50 KB; portable/NSIS rebuilt (18/18 checksums,
+  Desktop shortcut verified). Linux v0.25 artifacts not rebuilt (WSL removed).
 - **v0.24.0 keyboard shortcuts + maintenance audit:** global `N`/`T`/`1`/`2`/`?`
   shortcuts with input/dialog/menu guards; lazy `ShortcutsDialog` 0.80 KB;
   Settings -> Shortcuts item; App shortcut test (145 UI/15 files); release
@@ -299,16 +347,16 @@ server lib + 1 server main** tests, **3 doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.24.0): initial **97.03 KB gzip JS** (raw
-  321.17 KB, `index-D8-KQiUh.js`) + lazy **builders 4.40 KB gzip**
-  (`builders-BORzhhUa.js`), **ShareCardDialog 3.87 KB**
-  (`ShareCardDialog-B3ZD4XJz.js`), **TagsDialog 3.18 KB**
-  (`TagsDialog-DiucF0ho.js`), **BackupDialog 1.47 KB**
-  (`BackupDialog-DEWEe_E7.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-TPUAtDJN.js`), **ShortcutsDialog 0.80 KB**
-  (`ShortcutsDialog-CWADrD6K.js`) / **7.90 KB gzip CSS** (`index-DfAAH2rj.css`)
-  / **0.49 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met;
-  ~2.97 KB initial JS headroom.
+- UI production bundle sizes (v0.25.0): initial **97.07 KB gzip JS** (raw
+  321.29 KB, `index-Dpi9QTpF.js`) + lazy **builders 4.40 KB gzip**
+  (`builders-Dp73U1xx.js`), **ShareCardDialog 3.87 KB**
+  (`ShareCardDialog-YK3PxmjR.js`), **TagsDialog 3.18 KB**
+  (`TagsDialog-rWw-BAhV.js`), **BackupDialog 1.70 KB**
+  (`BackupDialog-Dsi9XoPm.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-C5fKDNZb.js`), **ShortcutsDialog 0.80 KB**
+  (`ShortcutsDialog-H_z5DmA2.js`) / **7.96 KB gzip CSS** (`index-rECaZ3_K.css`)
+  / **0.50 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met;
+  ~2.93 KB initial JS headroom.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link

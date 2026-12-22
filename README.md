@@ -83,14 +83,15 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.24.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.25.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.24.0 adds **global keyboard shortcuts + lazy shortcut sheet**
-> (`N` quick-add Today, `T` Today, `1`/`2` tabs, `?` shortcuts, Settings ->
-> Shortcuts) and a maintenance audit/contributor guide, on top of v0.23.0
-> portable JSON **backup & restore** (`Settings -> Backup`), v0.22.0 task notes
-> editor + lazy export builders, v0.21.0 privacy-safe **Share card**
-> (`Settings -> Share card`), the v0.20.0 MIT license/NSIS config, verified
+> release v0.25.0 adds **automatic rolling desktop backups** (launch-time
+> `backups/ularis-auto-YYYY-MM-DD.json`, newest 7 daily copies, status/folder
+> in Settings -> Backup) and a `npm run clean:debug` build-cache cleanup, on
+> top of v0.24.0 keyboard shortcuts (`N` quick-add Today, `T` Today, `1`/`2`
+> tabs, `?` sheet, Settings -> Shortcuts), v0.23.0 portable JSON **backup &
+> restore**, v0.22.0 task notes editor + lazy export builders, v0.21.0
+> privacy-safe **Share card**, the v0.20.0 MIT license/NSIS config, verified
 > Windows install/upgrade/uninstall behavior, and Linux `.deb`/AppImage
 > launch-smoke checks (unsigned; details in `docs/release.md`).
 
@@ -185,6 +186,15 @@ in [`docs/assets/`](docs/assets/)._
     Overview/Tasks tabs, and `?` opens the **Keyboard shortcuts** sheet
     (Settings -> Shortcuts also opens it; `Esc` closes). Typing in inputs never
     triggers global shortcuts; heatmap arrows/Home/End/Enter/Space still work.
+  - **Automatic rolling local backups (v0.25.0, desktop):** each launch writes
+    or refreshes `<app data>/backups/ularis-auto-YYYY-MM-DD.json` (complete
+    schema-v4 JSON snapshot, private permissions on Unix) and keeps the newest
+    **7 daily** copies. Only automatic backup files are pruned; manual/
+    unrelated files are untouched. **Settings -> Backup** shows the folder,
+    latest date, and count, and you can restore an automatic copy by selecting
+    its JSON file there. Failures log without blocking startup; backups contain
+    personal task/note data (plain JSON, not encrypted; no tokens/settings), so
+    keep them private and also download manual copies for off-machine backup.
   - **Portable JSON backup & restore (v0.23.0):** `Settings -> Backup`
     (desktop + hosted server; hidden in the non-persistent demo) downloads a
     complete JSON snapshot (`ularis-backup-YYYY-MM-DD.json`: tasks, task notes,
@@ -450,9 +460,16 @@ npm run package:linux
 
 # Standalone cross-platform host: builds UI + release server and prints URLs/token
 npm run host:pwa
+
+# Trim debug/build caches when they pile up (keeps release/ and NSIS bundle)
+npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 ```
 
-Current version: **0.24.0**. Release process, artifact checksums, and the
+Disk note: repeated Tauri/Rust builds can leave many GB under `target/`;
+`npm run clean:debug` removes `target/debug`, `target/release/build`, PDBs,
+and stale `tabular-*` files while preserving release deliverables.
+
+Current version: **0.25.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -460,17 +477,17 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check + UI lint + typecheck + Vitest (145 tests across 15 files; includes 4 axe-core scans) + production build
+# = version check + UI lint + typecheck + Vitest (146 tests across 15 files; includes 4 axe-core scans) + production build
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (75 core + 13 desktop + 19 server unit tests, 3 doctests)
+#   (75 core + 14 desktop + 19 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.03 KB gzip initial JS** (`index-D8-KQiUh.js`)
-+ lazy **4.40 KB gzip** `builders-BORzhhUa.js`, **3.87 KB** `ShareCardDialog-B3ZD4XJz.js`,
-**3.18 KB** `TagsDialog-DiucF0ho.js`, **1.47 KB** `BackupDialog-DEWEe_E7.js`,
-**1.02 KB** `MoveTaskDialog-TPUAtDJN.js`, and **0.80 KB** `ShortcutsDialog-CWADrD6K.js`,
-**7.90 KB gzip CSS** (`index-DfAAH2rj.css`), **0.49 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~2.97 KB initial JS headroom remains thanks to lazy
+Current production UI build: **97.07 KB gzip initial JS** (`index-Dpi9QTpF.js`)
++ lazy **4.40 KB gzip** `builders-Dp73U1xx.js`, **3.87 KB** `ShareCardDialog-YK3PxmjR.js`,
+**3.18 KB** `TagsDialog-rWw-BAhV.js`, **1.70 KB** `BackupDialog-Dsi9XoPm.js`,
+**1.02 KB** `MoveTaskDialog-C5fKDNZb.js`, and **0.80 KB** `ShortcutsDialog-H_z5DmA2.js`,
+**7.96 KB gzip CSS** (`index-rECaZ3_K.css`), **0.50 KB gzip HTML** (budgets:
+100 KB JS / 20 KB CSS; ~2.93 KB initial JS headroom remains thanks to lazy
 dialogs/builders). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -499,7 +516,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync (`sync.rs` reqwest client)/physical tag + local QR (`tags.rs` qrcode) commands, window config, CSP, icons |
 | `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0004 + task/note/routine/day_tag repos + M4 sync snapshot schema v4/merge engine |
 | `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
-| `scripts/`, `deploy/` | Portable Windows packaging script with SHA-256 manifest (`npm run package:windows`), version check (`npm run version:check`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
+| `scripts/`, `deploy/` | Portable Windows packaging script with SHA-256 manifest (`npm run package:windows`), version check (`npm run version:check`), debug/build cache cleanup (`npm run clean:debug`), standalone cross-platform PWA host (`npm run host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, ADRs, handoff, reviews |
 
 ## Documentation
@@ -548,6 +565,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md`](docs/reviews/2026-12-22-task-notes-lazy-exports-v0.22-review.md) - senior review of v0.22.0 inline task notes editor, lazy-loaded export builders, bundle/runtime/artifact evidence
 - [`docs/reviews/2026-12-22-backup-restore-v0.23-review.md`](docs/reviews/2026-12-22-backup-restore-v0.23-review.md) - senior review of v0.23.0 portable JSON backup & restore (core/server/desktop/UI), end-to-end CDP test, artifacts, and limits
 - [`docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`](docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md) - senior review of v0.24.0 keyboard shortcuts + lazy sheet, maintenance audit/contributing, runtime/CDP verification, and artifact evidence
+- [`docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`](docs/reviews/2026-12-22-rolling-backups-v0.25-review.md) - senior review of v0.25.0 automatic rolling desktop backups + status, debug cleanup script, runtime/CDP verification, artifacts, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

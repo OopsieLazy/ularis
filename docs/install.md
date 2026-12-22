@@ -4,7 +4,7 @@ Ularis runs as a desktop app on Windows and Linux, and as a self-hosted
 web/PWA for phone use. Everything is local-first: the desktop app stores its
 SQLite database in your user profile and never needs an account or network.
 
-## Windows (v0.24.0)
+## Windows (v0.25.0)
 
 ### Portable folder (no installer)
 
@@ -19,7 +19,9 @@ SQLite database in your user profile and never needs an account or network.
    `sha256sum -c SHA256SUMS.txt`).
 
 Requires Windows 10/11 with the WebView2 Runtime (preinstalled on current
-Windows). Data lives in `%APPDATA%\com.ularis.desktop\ularis.db`; remove the
+Windows). Data lives in `%APPDATA%\com.ularis.desktop\ularis.db`; automatic
+rolling JSON backups are saved in `%APPDATA%\com.ularis.desktop\backups\`
+(newest 7 daily copies, refreshed each launch). Remove the
 portable folder to uninstall the app.
 
 ### NSIS installer
@@ -27,20 +29,24 @@ portable folder to uninstall the app.
 - Build with `npm run package:windows:installer`; the installer is written to
   `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned, so
   Windows SmartScreen may warn).
-- v0.24.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
+- v0.25.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
   with no language selector, embeds the WebView2 bootstrapper for offline
   runtime setup, publisher `Ularis`, GitHub homepage, MIT license page.
 - Verified silently on a Windows 11 profile at v0.20.0: install 0.19.0 ->
   launch/create a task -> upgrade to 0.20.0 -> data preserved -> uninstall
   removes app files/shortcuts/registry while preserving app-data database and
-  legacy `com.tabular.desktop` folder. The v0.24.0 installer was rebuilt and is
+  legacy `com.tabular.desktop` folder. The v0.25.0 installer was rebuilt and is
   unsigned; a separate clean Windows VM and visual interactive-wizard/
   license-page check are still recommended before v1.
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
   install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
   you delete it yourself.
 
-## Linux (v0.24.0)
+## Linux (v0.24.0 artifacts; v0.25.0 source not packaged locally)
+
+Local `release/linux/` artifacts remain at **v0.24.0** because the temporary
+WSL Ubuntu build environment was removed during the 2026-12-22 disk cleanup.
+Rebuild on Linux/WSL to produce v0.25.0 `.deb`/AppImage packages.
 
 Build on a Linux host (or WSL) with Tauri's WebKitGTK build dependencies; see
 [`development.md`](development.md#1-toolchain). Then run:
@@ -102,6 +108,12 @@ commands, and `npm run check`. Release steps and the checklist live in
 
 - Desktop database: `%APPDATA%\com.ularis.desktop\ularis.db` (Windows) or
   `~/.local/share/com.ularis.desktop/ularis.db` (Linux); schema v4.
+- Automatic desktop rolling backups: `backups/ularis-auto-YYYY-MM-DD.json`
+  beside the database (newest 7 daily copies, refreshed each launch; private
+  permissions on Unix). They are plain JSON containing personal task/note data
+  (not encrypted; no tokens/sync settings), so keep them private and use
+  Settings -> Backup for manual off-machine copies. Manual backup files are
+  never pruned automatically.
 - Server database: `ULARIS_DB_PATH` (default `ularis.db`), with legacy
   `TABULAR_*`/`tabular.db` fallbacks.
 - On first launch with no new database, Ularis copies legacy
