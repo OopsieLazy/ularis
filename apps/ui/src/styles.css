@@ -1680,6 +1680,48 @@ html.desktop-shell .app.app--desktop .brand:active {
   width: min(460px, 100%);
 }
 
+.shortcuts-dialog {
+  width: min(420px, 100%);
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.shortcuts-row dt {
+  flex: none;
+  min-width: 42px;
+}
+
+.shortcuts-row dd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.shortcuts-row kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 2px 6px;
+  border: 1px solid #cfdcd2;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #fafcfa;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-align: center;
+}
+
 .backup-section {
   display: flex;
   flex-direction: column;

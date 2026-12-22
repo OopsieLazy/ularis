@@ -601,6 +601,60 @@ describe('<App /> daily loop', () => {
     ).toBeTruthy();
   });
 
+  it('supports keyboard shortcuts and opens the lazy shortcut sheet outside inputs', async () => {
+    const backend = await seedToday(['Shortcut task']);
+    render(<App backend={backend} />);
+    await panelQueries().findByRole('button', { name: 'Edit "Shortcut task"' });
+
+    // Hide the panel, switch to Tasks, then N opens Today and focuses quick-add.
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Today' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('complementary', { name: 'Today' })).toBeNull(),
+    );
+    fireEvent.keyDown(document.body, { key: '2' });
+    await waitFor(() =>
+      expect(
+        headerQueries().getByRole('tab', { name: 'Tasks' }).getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
+    fireEvent.keyDown(document.body, { key: 'n' });
+    await waitFor(() =>
+      expect(panelQueries().getByLabelText('New task title')).toBe(document.activeElement),
+    );
+    expect(
+      headerQueries().getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected'),
+    ).toBe('true');
+
+    // Shortcut sheet opens from `?`, lists shortcuts, and closes with Escape.
+    const quickAdd = panelQueries().getByLabelText('New task title');
+    quickAdd.blur();
+    fireEvent.keyDown(document.body, { key: '?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(dialog).getByText('Open Today and focus quick-add')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull(),
+    );
+
+    // Typing in a text field never triggers global shortcuts.
+    fireEvent.keyDown(quickAdd, { key: '2' });
+    fireEvent.keyDown(quickAdd, { key: 't' });
+    expect(
+      headerQueries().getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected'),
+    ).toBe('true');
+
+    // The Settings menu item opens the same sheet; the Close button closes it.
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Keyboard shortcuts' }),
+    );
+    const dialog2 = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    fireEvent.click(within(dialog2).getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull(),
+    );
+  });
+
   it('deletes a task, shows Undo, and restores it with its completion state', async () => {
     const backend = await seedToday(['Keep me']);
     const { container } = render(<App backend={backend} />);

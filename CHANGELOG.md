@@ -6,6 +6,34 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.24.0] - 2026-12-22
+
+### Added
+
+- **Global keyboard shortcuts + lazy shortcut sheet:** outside text fields and
+  when no dialog/Settings menu is open, `N` opens Today and focuses quick-add,
+  `T` returns to Today, `1`/`2` switch Overview/Tasks tabs, and `?` opens a
+  lazy-loaded **Keyboard shortcuts** dialog; `Esc` closes the sheet. The
+  Settings menu also has a `Shortcuts` item. Typing in inputs/textareas never
+  triggers global shortcuts; heatmap arrow/Home/End/Enter/Space behavior is
+  unchanged. New App shortcut test covers tab switching, Today reopen/focus,
+  sheet open/Escape/menu open, and input ignore (**145 UI tests / 15 files**).
+- **Maintenance audit + contributor guide:** `docs/maintenance-audit.md`
+  inventories maintenance surfaces, failure scenarios, recurring upkeep and
+  streamlining recommendations (schema/backup compatibility, dependency/Node
+  lifecycle, local-only CI, release automation, backups, test determinism,
+  bundle/platform/docs/security risks); `CONTRIBUTING.md` gives public-repo
+  contributor commands/review lanes.
+
+### Changed
+
+- UI production build: initial JS **97.03 KB gzip** (`index-D8-KQiUh.js`, raw
+  321.17 KB, ~2.97 KB headroom), lazy `ShortcutsDialog-CWADrD6K.js` 0.80 KB,
+  `BackupDialog-DEWEe_E7.js` 1.47 KB, `MoveTaskDialog-TPUAtDJN.js` 1.02 KB,
+  `TagsDialog-DiucF0ho.js` 3.18 KB, `ShareCardDialog-B3ZD4XJz.js` 3.87 KB,
+  `builders-BORzhhUa.js` 4.40 KB, CSS **7.90 KB gzip** (`index-DfAAH2rj.css`),
+  HTML 0.49 KB.
+
 ## [0.23.0] - 2026-12-22
 
 ### Added

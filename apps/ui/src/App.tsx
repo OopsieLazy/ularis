@@ -101,6 +101,7 @@ const TagsDialog = lazy(() => import('./features/tags/TagsDialog'));
 const MoveTaskDialog = lazy(() => import('./features/tasks/MoveTaskDialog'));
 const ShareCardDialog = lazy(() => import('./features/share/ShareCardDialog'));
 const BackupDialog = lazy(() => import('./features/backup/BackupDialog'));
+const ShortcutsDialog = lazy(() => import('./features/help/ShortcutsDialog'));
 
 /**
  * Brand mark: a tiny 3×3 contribution grid using the same green palette as
@@ -290,6 +291,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const isBackupAvailable = backend.mode !== 'demo';
   // Desktop-only physical day tag provisioning + scan/tag deep-link state.
   const [tagsOpen, setTagsOpen] = useState(false);
@@ -1132,6 +1134,71 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     [activeTab, backend, flushNote, heatmapSize, panelOpen],
   );
 
+  // Global single-key shortcuts (ignored while typing or when a dialog/menu is
+  // open). N opens Today + focuses quick-add; T returns to Today; 1/2 switch
+  // tabs; ? opens the lazy shortcut sheet; Esc closes the shortcut sheet.
+  useEffect(() => {
+    function onShortcutKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.key === 'Escape' && shortcutsOpen) {
+        event.preventDefault();
+        setShortcutsOpen(false);
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]') || settingsOpen) {
+        return;
+      }
+      if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(true);
+      } else if (event.key === 'n' || event.key === 'N') {
+        event.preventDefault();
+        handleTabChange('overview');
+        handleBackToToday();
+        if (!panelVisible) {
+          openPanel();
+        }
+        window.setTimeout(() => {
+          document.querySelector<HTMLInputElement>('.quick-add-input')?.focus();
+        }, 0);
+      } else if (event.key === 't' || event.key === 'T') {
+        event.preventDefault();
+        handleTabChange('overview');
+        handleBackToToday();
+        if (!panelVisible) {
+          openPanel();
+        }
+      } else if (event.key === '1') {
+        event.preventDefault();
+        handleTabChange('overview');
+      } else if (event.key === '2') {
+        event.preventDefault();
+        handleTabChange('tasks');
+      }
+    }
+    document.addEventListener('keydown', onShortcutKeyDown);
+    return () => document.removeEventListener('keydown', onShortcutKeyDown);
+  }, [
+    handleBackToToday,
+    handleTabChange,
+    openPanel,
+    panelVisible,
+    settingsOpen,
+    shortcutsOpen,
+  ]);
+
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (
       event.key !== 'ArrowLeft' &&
@@ -1422,6 +1489,20 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                     <span className="settings-menu-meta">JSON</span>
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="settings-menu-item"
+                  aria-label="Keyboard shortcuts"
+                  title="Show keyboard shortcuts"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setShortcutsOpen(true);
+                  }}
+                >
+                  <span>Shortcuts</span>
+                  <span className="settings-menu-meta">?</span>
+                </button>
               </div>
             ) : null}
           </div>
@@ -1703,6 +1784,12 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             onClose={() => setBackupOpen(false)}
             onRestored={handleBackupRestored}
           />
+        </Suspense>
+      ) : null}
+
+      {shortcutsOpen ? (
+        <Suspense fallback={null}>
+          <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
         </Suspense>
       ) : null}
 
