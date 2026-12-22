@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | Privacy | A share card could leak task titles, task notes, daily notes, or routine names. | Builder uses only yearly stats, heatmap counts/schedule dots, routine count, and explicit optional display fields. Tests assert task title/notes/routine name strings are absent from SVG/HTML. |
 | Injection / links | User text/links in SVG/HTML could inject markup or `javascript:` links. | All fields are single-line cleaned, length-bounded, and `escapeHtml`-escaped (including quotes). `sanitizeShareLink` allows only http/https (schemeless domains get `https://`); SVG shows link text without an anchor, HTML contains no scripts. Tests cover `<script>`, `&`, and `javascript:` rejection. |
-| Bundle budget | Adding a dialog/builder could push initial JS over the 100 KB gzip budget (only ~0.40 KB headroom at v0.20). | Dialog + builder are a lazy chunk (`ShareCardDialog-D_k6BneQ.js` 3.86 KB gzip); initial JS is 99.74 KB gzip (~0.26 KB headroom); CSS 7.64 KB gzip / 20 KB. |
+| Bundle budget | Adding a dialog/builder could push initial JS over the 100 KB gzip budget (only ~0.40 KB headroom at v0.20). | Dialog + builder are a lazy chunk (`ShareCardDialog-DCZuFsJx.js` 3.86 KB gzip); initial JS is 99.73 KB gzip (~0.27 KB headroom); CSS 7.64 KB gzip / 20 KB. |
 | UX / accessibility | New menu item/dialog must be keyboard/close friendly and consistent with other dialogs. | `Settings -> Share card` uses existing menu/menuitem pattern; dialog has `role=dialog`, `aria-modal`, labelled title, close button, preview `aria-label`, labelled inputs, existing backdrop/close behavior; App test opens/downloads/closes. |
 | Correctness | Year filtering / streak math could diverge from heatmap semantics. | Stats filter to the viewed year's completed tasks; longest streak iterates `yearDates(year)` with completed-by-date; empty year returns zeroes; tests cover year filtering, 2-day streak, and empty year. |
 | Packaging/versioning | Version/lockfile/CHANGELOG drift. | Root/workspace/Tauri/Cargo versions bumped to 0.21.0, package-lock/Cargo.lock synced, CHANGELOG 0.21.0 added; `npm run version:check` passes. |
@@ -28,9 +28,9 @@
 - `npm run check:ui` (run before version bump docs; version check + Rust full
   `npm run check` run after bump — see HANDOFF): lint/typecheck clean; **141 UI
   tests across 15 files** (5 share-card builder tests + App share dialog test;
-  includes 4 axe scans); build: initial JS **99.74 KB gzip** (`index-DcxAQQyY.js`,
-  raw 328.26 KB), lazy `MoveTaskDialog-CR-WOY82.js` 1.02 KB, `TagsDialog-VwZvQzRq.js`
-  3.16 KB, `ShareCardDialog-D_k6BneQ.js` 3.86 KB, CSS `index--nFnmEIH.css`
+  includes 4 axe scans); build: initial JS **99.73 KB gzip** (`index-BO6C75hN.js`,
+  raw 328.26 KB), lazy `MoveTaskDialog-D7t00QNT.js` 1.02 KB, `TagsDialog-C14Ecjhe.js`
+  3.16 KB, `ShareCardDialog-DCZuFsJx.js` 3.86 KB, CSS `index-CWXdQu1I.css`
   7.64 KB gzip, HTML 0.50 KB.
 - Rust unchanged functionally; version bump only (74 core + 13 desktop + 17
   server lib + 1 server main + 3 doctests green).

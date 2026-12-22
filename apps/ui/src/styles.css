@@ -1710,7 +1710,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 }
 
 .share-card-tip {
-  margin: 8px 0 0;
+  margin: 8px 0 4px;
 }
 
 @media (max-width: 560px) {

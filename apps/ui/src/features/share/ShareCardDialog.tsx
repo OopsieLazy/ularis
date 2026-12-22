@@ -205,11 +205,6 @@ export default function ShareCardDialog({
                 />
               </div>
             </div>
-            <div
-              className="share-card-preview"
-              aria-label="Progress card preview"
-              dangerouslySetInnerHTML={{ __html: svg }}
-            />
             <div className="phone-host-actions share-card-actions">
               <button
                 type="button"
@@ -237,6 +232,11 @@ export default function ShareCardDialog({
               Upload the downloaded HTML page to any static site to give people
               a link, or share the SVG as an image.
             </p>
+            <div
+              className="share-card-preview"
+              aria-label="Progress card preview"
+              dangerouslySetInnerHTML={{ __html: svg }}
+            />
           </>
         ) : null}
       </section>

@@ -270,13 +270,13 @@ integration + 1 server config test), **3 doctests**. Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.21.0): initial **99.74 KB gzip JS** (raw
-  328.26 KB, `index-DcxAQQyY.js`) + lazy **MoveTaskDialog 1.02 KB gzip**
-  (`MoveTaskDialog-CR-WOY82.js`), **TagsDialog 3.16 KB gzip**
-  (`TagsDialog-VwZvQzRq.js`), and **ShareCardDialog 3.86 KB gzip**
-  (`ShareCardDialog-D_k6BneQ.js`) / **7.64 KB gzip CSS** (`index--nFnmEIH.css`)
+- UI production bundle sizes (v0.21.0): initial **99.73 KB gzip JS** (raw
+  328.26 KB, `index-BO6C75hN.js`) + lazy **MoveTaskDialog 1.02 KB gzip**
+  (`MoveTaskDialog-D7t00QNT.js`), **TagsDialog 3.16 KB gzip**
+  (`TagsDialog-C14Ecjhe.js`), and **ShareCardDialog 3.86 KB gzip**
+  (`ShareCardDialog-DCZuFsJx.js`) / **7.64 KB gzip CSS** (`index-CWXdQu1I.css`)
   / **0.50 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB CSS met; only
-  ~0.26 KB initial JS headroom remains — lazy-load/trim future UI or revisit
+  ~0.27 KB initial JS headroom remains — lazy-load/trim future UI or revisit
   budget with owner before adding UI.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag

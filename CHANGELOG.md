@@ -30,10 +30,10 @@ local development dates (UTC offsets may differ on release).
 
 ### Changed
 
-- UI production build: initial JS **99.74 KB gzip** (`index-DcxAQQyY.js`,
-  ~0.26 KB headroom), lazy `ShareCardDialog` **3.86 KB gzip**
-  (`ShareCardDialog-D_k6BneQ.js`), lazy MoveTaskDialog 1.02 KB + TagsDialog
-  3.16 KB, CSS **7.64 KB gzip** (`index--nFnmEIH.css`), HTML 0.50 KB.
+- UI production build: initial JS **99.73 KB gzip** (`index-BO6C75hN.js`,
+  ~0.27 KB headroom), lazy `ShareCardDialog` **3.86 KB gzip**
+  (`ShareCardDialog-DCZuFsJx.js`), lazy MoveTaskDialog 1.02 KB + TagsDialog
+  3.16 KB, CSS **7.64 KB gzip** (`index-CWXdQu1I.css`), HTML 0.50 KB.
 
 ## [0.20.0] - 2026-12-21
 

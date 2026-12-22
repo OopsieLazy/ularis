@@ -442,11 +442,11 @@ npm run check
 #   (74 core + 13 desktop + 18 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.74 KB gzip initial JS** (`index-DcxAQQyY.js`)
-+ lazy **1.02 KB gzip** `MoveTaskDialog-CR-WOY82.js`, **3.16 KB gzip**
-`TagsDialog-VwZvQzRq.js`, and **3.86 KB gzip** `ShareCardDialog-D_k6BneQ.js`,
-**7.64 KB gzip CSS** (`index--nFnmEIH.css`), **0.50 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~0.26 KB initial JS headroom remains — lazy-load/trim
+Current production UI build: **99.73 KB gzip initial JS** (`index-BO6C75hN.js`)
++ lazy **1.02 KB gzip** `MoveTaskDialog-D7t00QNT.js`, **3.16 KB gzip**
+`TagsDialog-C14Ecjhe.js`, and **3.86 KB gzip** `ShareCardDialog-DCZuFsJx.js`,
+**7.64 KB gzip CSS** (`index-CWXdQu1I.css`), **0.50 KB gzip HTML** (budgets:
+100 KB JS / 20 KB CSS; ~0.27 KB initial JS headroom remains — lazy-load/trim
 future UI or revisit budget). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
