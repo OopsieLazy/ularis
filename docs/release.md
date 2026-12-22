@@ -1,8 +1,9 @@
 # Releasing Ularis
 
 This is the working release procedure for Ularis (M5). It covers the current
-versioning scheme, local Windows builds, Linux CI bundles, checksums, and the
-owner sign-off steps still required before a public release.
+versioning scheme, local Windows and Linux builds, checksums, and the owner
+sign-off steps still required before a public release. End-user steps live in
+[`docs/install.md`](install.md).
 
 > **Naming note:** The app is now named **Ularis** (v0.19.0, 2026-12-21; derived
 > from Tabularis, formerly developed under the working name Tabular). See
@@ -32,9 +33,9 @@ Run:
 npm run version:check
 ```
 
-`npm run check` runs this check first, and CI/release workflows run it too.
-The release workflow also refuses a `vX.Y.Z` tag whose version does not match
-root `package.json`.
+`npm run check` runs this check first. The local-only release workflow
+(`.github/workflows/release.yml`, git-ignored) also refuses a `vX.Y.Z` tag whose
+version does not match root `package.json`.
 
 To bump a release:
 
@@ -93,18 +94,44 @@ npm run package:windows:installer  # NSIS installer: target/release/bundle/nsis/
 
 ## Local Linux builds
 
-On a Linux host with the Tauri WebKitGTK dependencies installed:
+On a Linux host (or WSL) with the Tauri WebKitGTK dependencies installed
+(`libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+libssl-dev libgtk-3-dev patchelf file`; Node 20.19+ and Rust stable):
 
 ```bash
+npm ci
+npm run check
 npm run package:linux   # tauri build --bundles deb,appimage
 ```
 
 Artifacts are written under `target/release/bundle/deb/` and
-`target/release/bundle/appimage/`. The CI release workflow performs this on an
-Ubuntu runner and writes checksums; **Linux `.deb`/AppImage builds and runtime
-launch have not yet been verified locally or in CI** (as of v0.19.0). Record
-runtime smoke results (launch, create task, frameless window/resize) before
-marking M5 done.
+`target/release/bundle/appimage/`. When building from WSL, use a clean Linux
+`PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
+Windows PATH directories.
+
+**v0.20.0 build/launch smoke evidence (2026-12-21, Ubuntu 24.04 WSL2):**
+- `npm run check` exit 0 on Linux: version 0.20.0 + 136 UI tests/14 files +
+  74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests (build hashes
+  unchanged from Windows).
+- `Ularis_0.20.0_amd64.deb` **7,396,918 bytes** SHA-256
+  `483f835a9f37438d9347ff4e839e9ac976f501acf729d15f0fa1fe38015eede3`;
+  depends `libwebkit2gtk-4.1-0, libgtk-3-0`.
+- `Ularis_0.20.0_amd64.AppImage` **85,445,112 bytes** (81.5 MiB) SHA-256
+  `6a9475bfbd2a13c8e9d8cc4540f4af359c5d47854c5a633d5685c8316276d8d2`.
+- Local copies + `SHA256SUMS.txt` are in git-ignored `release/linux/`.
+- Launch smoke under Xvfb + openbox: extracted `.deb` binary and AppImage
+  (`APPIMAGE_EXTRACT_AND_RUN=1`) both opened a `Ularis` window at 1164x444,
+  spawned WebKit processes, created
+  `~/.local/share/com.ularis.desktop/ularis.db` (61,440 bytes empty schema v4),
+  and stayed alive; logs showed only Xvfb/Mesa EGL warnings.
+- Release server (`cargo build --release -p ularis-server`, Linux): health
+  `{"status":"ok","service":"ularis-server","version":"0.20.0","authRequired":true}`,
+  `/` 200, unauthenticated `/api/v1/tasks` 401, bearer tasks `[]`, DB 61,440
+  bytes.
+- Still manual/open before marking M5 Done: real Linux desktop compositor
+  (frameless/transparent window, resize handles), package-manager install in a
+  clean Linux VM, a clean separate Windows VM/interactive installer-wizard
+  visual check, install-guide owner sign-off, and release tag/publish decision.
 
 ## Legacy working-name migration (v0.19.0 Ularis rename)
 
@@ -146,7 +173,10 @@ marking M5 done.
     `release/linux/`, uploads as a workflow artifact.
 
 **Status:** GitHub remote is configured (`origin` =
-`https://github.com/OopsieLazy/ularis`). First CI run on `main`
+`https://github.com/OopsieLazy/ularis`). The workflow files were later
+untracked/git-ignored on 2026-12-21 to keep the public repo pure, so GitHub
+Actions no longer runs them automatically; the historical CI runs below are
+kept as evidence from before that cleanup. First CI run on `main`
 (`https://github.com/OopsieLazy/ularis/actions/runs/50737516433`, commit
 `ff98f26`) completed **success**: UI checks, Rust checks (Linux deps/fmt/clippy/
 tests), and Dependency audits (`npm audit --omit=dev` + RustSec `cargo audit`)
@@ -185,14 +215,18 @@ completed **success** (UI checks, Rust checks, Dependency audits).
       preserving app data verified on current Windows profile (v0.20.0
       installer 6,503,681 bytes SHA-256 `5f5b1922...75b4`, unsigned; separate
       clean VM/interactive wizard visual not done).
-- [ ] Linux `.deb`/AppImage built via release workflow/CI or Linux host; launch
-      smoke verified; checksums recorded (still pending — release workflow not
-      run on a tag yet).
+- [x] Linux `.deb` + AppImage built on Ubuntu 24.04 WSL2; launch smoke verified
+      under Xvfb + openbox (Xvfb/openbox display only, not a real compositor or
+      package-manager clean VM); checksums recorded in git-ignored
+      `release/linux/SHA256SUMS.txt` (deb `483f835a...5eede3`, AppImage
+      `6a9475bf...76d8d2`).
 - [x] GitHub CI runs on `main`: first run `50737516433` success for UI/Rust
       checks + `security` job (`npm audit --omit=dev` 0 vulns + RustSec
       `cargo audit` success).
-- [ ] No databases, secrets, `release/`, `dist/`, or build output committed;
-      `git status` clean; `release/` ignored.
+- [x] No databases, secrets, `release/`, `dist/`, or build output committed;
+      `git status` clean; `release/` ignored (2026-12-21 repo hygiene pass;
+      workflows/AI tooling untracked+ignored, personal paths/private IPs
+      sanitized).
 - [ ] Commit the release changes (`docs: release vX.Y.Z ...` or the documented
       release commit); if using the local-only ignored release workflow, create
       annotated tag `vX.Y.Z` on the verified commit and push it where that

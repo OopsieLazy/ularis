@@ -50,6 +50,19 @@ local development dates (UTC offsets may differ on release).
   old 0.19 installer removed; final clean portable release running as PID 22976
   in Large 1164x444 layout from clean empty schema-v4 DB 61,440 bytes.
 
+- **Linux bundles built and launch-smoke verified (2026-12-21, Ubuntu 24.04
+  WSL2):** `Ularis_0.20.0_amd64.deb` **7,396,918 bytes** SHA-256
+  `483f835a9f37438d9347ff4e839e9ac976f501acf729d15f0fa1fe38015eede3`
+  (depends `libwebkit2gtk-4.1-0, libgtk-3-0`) and
+  `Ularis_0.20.0_amd64.AppImage` **85,445,112 bytes** SHA-256
+  `6a9475bfbd2a13c8e9d8cc4540f4af359c5d47854c5a633d5685c8316276d8d2`;
+  local checksums in git-ignored `release/linux/SHA256SUMS.txt`. Full
+  `npm run check` passed on Linux; `.deb` binary and AppImage launched under
+  Xvfb + openbox (`Ularis` window 1164x444, empty 61,440-byte schema-v4 DB),
+  and the Linux release server passed health/401/auth smoke checks. Real
+  compositor/frameless behavior and clean-VM package install remain manual
+  checks. Added end-user `docs/install.md`.
+
 ### Fixed
 
 - Stabilized the Move-task UI test (`apps/ui/src/App.test.tsx`): it now waits for

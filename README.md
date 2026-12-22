@@ -29,8 +29,9 @@ people with ADHD.
 > **v0.18 release engineering started M5 packaging cleanup:** single-source
 > version `0.19.0` + `npm run version:check`, changelog, release checklist,
 > Windows portable folder with `SHA256SUMS.txt`, NSIS installer script, and
-> Linux `.deb`/AppImage script (Linux bundle runs and clean-profile installer
-> verification still pending). **v0.19 renames the app
+> Linux `.deb`/AppImage bundles (built and launch-smoke verified in WSL Ubuntu
+> 24.04 under Xvfb/openbox; real-desktop/clean-VM checks still pending).
+> **v0.19 renames the app
 > and repository from working name Tabular to Ularis** (derived from Tabularis):
 > UI/PWA, packages (`@ularis/*`), crates (`ularis-*`), binary/folder
 > (`Ularis.exe`/`release/Ularis`), Tauri identifier `com.ularis.desktop`,
@@ -66,8 +67,9 @@ people with ADHD.
 > Roadmap: M0–M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 done; M4 Sync done
 > (desktop↔server, limits documented); M4.5 In progress (phase 1 + task
 > transfer done; hardware deferred pending owner funds); M5 in progress
-> (Windows portable/NSIS + versioning done; Linux bundle runs pending); M6
-> approved. See [`docs/roadmap.md`](docs/roadmap.md).
+> (Windows portable/NSIS + versioning + Linux `.deb`/AppImage launch-smoke
+> done; real-desktop/clean-VM checks pending); M6 approved. See
+> [`docs/roadmap.md`](docs/roadmap.md).
 >
 > **Name, license & source:** Ularis (v0.19.0, 2026-12-21) was formerly developed
 > under the working name "Tabular" — public checks found "Tabular" and
@@ -413,7 +415,7 @@ npm run version:check
 npm run package:windows
 # NSIS installer only (target/release/bundle/nsis/Ularis_<version>_x64-setup.exe)
 npm run package:windows:installer
-# Linux .deb + AppImage bundles (Linux host / CI)
+# Linux .deb + AppImage bundles (Linux host/WSL; outputs under target/release/bundle/)
 npm run package:linux
 
 # Standalone cross-platform host: builds UI + release server and prints URLs/token
@@ -470,8 +472,9 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 
 ## Documentation
 
+- [`docs/install.md`](docs/install.md) — end-user install guide: Windows portable/NSIS, Linux `.deb`/AppImage, phone/server, data/backup notes
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
-- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + versioning done, Linux bundle runs + installer clean-profile verification remaining); M6 hardening/v1 remaining
+- [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + Linux `.deb`/AppImage built/launch-smoke verified + versioning done; real-desktop/clean-VM checks remaining); M6 hardening/v1 remaining
 - [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums
 - [`CHANGELOG.md`](CHANGELOG.md) - milestone history and v0.19.0 Ularis rename release notes
 - [`docs/name-research.md`](docs/name-research.md) - public availability checks: "Tabular"/"Tabularis" already in use, owner-selected **Ularis** (from Tabularis) check, and additional Ularis-derived candidates (Tularion, Ularisio, Ularion, Ularity)

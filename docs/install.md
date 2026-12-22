@@ -1,0 +1,108 @@
+# Installing Ularis
+
+Ularis runs as a desktop app on Windows and Linux, and as a self-hosted
+web/PWA for phone use. Everything is local-first: the desktop app stores its
+SQLite database in your user profile and never needs an account or network.
+
+## Windows (v0.20.0)
+
+### Portable folder (no installer)
+
+1. Build/download the portable folder (`npm run package:windows` creates the
+   git-ignored `release/Ularis/` folder).
+2. Keep `Ularis.exe` and the `web/` folder together; `web/` holds the PWA assets
+   used by the built-in Phone access feature.
+3. Run `Ularis.exe`. The included `Create Desktop Shortcut.cmd` recreates a
+   Desktop `Ularis.lnk` shortcut after moving the folder.
+4. Verify files with `SHA256SUMS.txt` and `certutil -hashfile Ularis.exe SHA256`
+   (or PowerShell `Get-FileHash .\Ularis.exe -Algorithm SHA256`, or Git Bash
+   `sha256sum -c SHA256SUMS.txt`).
+
+Requires Windows 10/11 with the WebView2 Runtime (preinstalled on current
+Windows). Data lives in `%APPDATA%\com.ularis.desktop\ularis.db`; remove the
+portable folder to uninstall the app.
+
+### NSIS installer
+
+- Build with `npm run package:windows:installer`; the installer is written to
+  `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned, so
+  Windows SmartScreen may warn).
+- v0.20.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
+  with no language selector, embeds the WebView2 bootstrapper for offline
+  runtime setup, publisher `Ularis`, GitHub homepage, MIT license page.
+- Verified silently on a Windows 11 profile: install 0.19.0 -> launch/create a
+  task -> upgrade to 0.20.0 -> data preserved -> uninstall removes app
+  files/shortcuts/registry while preserving app-data database and legacy
+  `com.tabular.desktop` folder. A separate clean Windows VM and visual
+  interactive-wizard/license-page check are still recommended before v1.
+- Uninstall through Windows Settings -> Apps, or run the uninstaller in the
+  install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
+  you delete it yourself.
+
+## Linux (v0.20.0)
+
+Build on a Linux host (or WSL) with Tauri's WebKitGTK build dependencies; see
+[`development.md`](development.md#1-toolchain). Then run:
+
+```bash
+npm ci
+npm run check
+npm run package:linux   # .deb + AppImage
+```
+
+Outputs:
+
+- `target/release/bundle/deb/Ularis_<version>_amd64.deb`
+- `target/release/bundle/appimage/Ularis_<version>_amd64.AppImage`
+
+v0.20.0 local build evidence (Ubuntu 24.04 under WSL2):
+
+| Artifact | Size | SHA-256 |
+| --- | --- | --- |
+| `Ularis_0.20.0_amd64.deb` | 7,396,918 bytes | `483f835a9f37438d9347ff4e839e9ac976f501acf729d15f0fa1fe38015eede3` |
+| `Ularis_0.20.0_amd64.AppImage` | 85,445,112 bytes | `6a9475bfbd2a13c8e9d8cc4540f4af359c5d47854c5a633d5685c8316276d8d2` |
+
+- `.deb` runtime dependencies: `libwebkit2gtk-4.1-0`, `libgtk-3-0`
+  (installed automatically by `apt`/`dpkg` resolution). Install with:
+  `sudo apt install ./Ularis_0.20.0_amd64.deb`.
+- AppImage: make executable (`chmod +x`) and run. In environments without a
+  FUSE mount (such as WSL), run with `APPIMAGE_EXTRACT_AND_RUN=1`.
+- Local build copies/checksums are in git-ignored `release/linux/`
+  (`SHA256SUMS.txt`); artifacts are not published as a GitHub Release yet.
+- Launch smoke verified under Xvfb + openbox (no real compositor): both the
+  extracted `.deb` binary and AppImage opened a `Ularis` window at 1164x444 and
+  created `~/.local/share/com.ularis.desktop/ularis.db` (61,440 bytes, empty
+  schema v4). A real Linux desktop compositor (frameless/transparent window,
+  resize handles) and package-manager install in a clean VM remain manual checks.
+- On WSL, run the bundle command with a clean Linux `PATH` (excluding
+  `/mnt/c/...` entries); otherwise `linuxdeploy` can fail scanning Windows PATH
+  directories.
+
+Desktop data lives in `~/.local/share/com.ularis.desktop/ularis.db`. The
+self-hosted server release binary reports `ularis-server` version 0.20.0 with
+health/401/200 auth checks passing on Linux.
+
+## Phone / self-hosted server
+
+See [`hosting.md`](hosting.md) for token-protected server setup (Tailscale,
+HTTPS reverse proxy, systemd/Task Scheduler), PWA install steps, backups, and
+the desktop **Settings -> Phone access** host. Use HTTPS or a trusted VPN such
+as Tailscale whenever the server is reachable beyond loopback.
+
+## Build from source
+
+See [`development.md`](development.md) for prerequisites, `npm ci`, everyday
+commands, and `npm run check`. Release steps and the checklist live in
+[`release.md`](release.md).
+
+## Data, backups, and migration notes
+
+- Desktop database: `%APPDATA%\com.ularis.desktop\ularis.db` (Windows) or
+  `~/.local/share/com.ularis.desktop/ularis.db` (Linux); schema v4.
+- Server database: `ULARIS_DB_PATH` (default `ularis.db`), with legacy
+  `TABULAR_*`/`tabular.db` fallbacks.
+- On first launch with no new database, Ularis copies legacy
+  `com.tabular.desktop/tabular.db` plus `sync-settings.json` and
+  `phone-host-token.txt` once and leaves the legacy folder untouched.
+- Databases, `.env` files, tokens, and sync settings are local and git-ignored;
+  never commit them.

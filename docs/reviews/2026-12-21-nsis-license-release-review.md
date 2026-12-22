@@ -65,11 +65,27 @@
   `right Some(2026-12-21)` at `sync_repo.rs:540`), fixed in `40e7459`; final CI
   run `50742027430` on `40e7459` completed **success** (UI checks, Rust checks,
   Dependency audits).
+- Linux follow-up (same day, Ubuntu 24.04 WSL2): full `npm run check` exit 0 on
+  Linux; `Ularis_0.20.0_amd64.deb` 7,396,918 bytes SHA-256
+  `483f835a...5eede3` and `Ularis_0.20.0_amd64.AppImage` 85,445,112 bytes
+  SHA-256 `6a9475bf...76d8d2` built and copied with `SHA256SUMS.txt` to
+  git-ignored `release/linux/`. Extracted `.deb` binary and AppImage
+  (`APPIMAGE_EXTRACT_AND_RUN=1`) launched under Xvfb+openbox: `Ularis` window
+  1164x444, WebKit processes alive, empty 61,440-byte schema-v4 DB created;
+  Linux release server health 0.20.0 `authRequired:true`, `/` 200, unauth tasks
+  401, bearer `[]`. `docs/install.md` added. Repo hygiene (commit `43915e5`):
+  `.github/workflows/`, `.opencode/`, `AGENTS.md`, `deepseek.md`, and
+  `docs/skills.md` untracked+git-ignored; owner paths/private Tailscale+LAN IPs
+  replaced with placeholders in tracked files; history not rewritten per owner
+  choice; secret scan clean.
 
 ## Remaining limits / next steps
 
-- Linux `.deb`/AppImage + `.github/workflows/release.yml` tag build still not
-  run (push `v0.20.0` tag or run workflow manual when owner wants artifacts).
+- Linux artifacts were launch-smoke verified only under Xvfb+openbox on WSL;
+  real desktop compositor frameless/transparency/resize and clean-VM
+  `apt install` remain manual checks. Workflows are now local-only/git-ignored,
+  so `.github/workflows/release.yml` tag builds do not run automatically;
+  artifacts are local (not a GitHub Release) and no `v0.20.0` tag is pushed.
 - NSIS remains unsigned (SmartScreen warning possible); code signing, MSI/WiX,
   auto-update, GitHub Release publishing, and interactive wizard visual check
   are out of scope for now.
@@ -79,5 +95,5 @@
   redistribution with copyright + license notice and no warranty.
 - M4.5 physical hardware remainder (recommended NFC/QR tags/scanner station
   helper, optional in-app NFC write, physical tests) deferred until owner funds;
-  M5 Linux/release-workflow, M6 hardening/v1 (budgets, backup/import, a11y)
-  remain.
+  M5 real-display/clean-VM + install-guide sign-off, M6 hardening/v1 (budgets,
+  backup/import, a11y, security follow-ups) remain.

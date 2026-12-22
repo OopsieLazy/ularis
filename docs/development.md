@@ -46,7 +46,7 @@ npm install          # installs UI + Tauri CLI and links workspaces
 | `npm run build:desktop` | Full Tauri build including installers |
 | `npm run package:windows` | Release portable folder `release/Ularis/` (+ `SHA256SUMS.txt`, Desktop shortcut) |
 | `npm run package:windows:installer` | NSIS installer under `target/release/bundle/nsis/` |
-| `npm run package:linux` | Linux `.deb`/AppImage bundles (Linux host/CI) |
+| `npm run package:linux` | Linux `.deb`/AppImage bundles (Linux host/WSL) |
 | `npm run version:check` | Verify single-source version across manifests/Cargo/Tauri/lockfile/CHANGELOG |
 | `npm run server` | Builds and starts Axum server on `127.0.0.1:4173` (debug) serving `apps/ui/dist` |
 | `npm run server:release` | Same server, optimized release binary |
@@ -425,8 +425,10 @@ evidence:
   removed seeded WebView2 profile, then rebuilt/relaunched portable release.
   Remaining limits: unsigned installer (SmartScreen possible), interactive
   wizard pages not visually clicked, separate clean OS VM/user profile not used,
-  MSI/WiX/auto-update/GitHub Release publishing/code signing out of scope;
-  Linux `.deb`/AppImage + `release.yml` tag workflow still to run.
+  MSI/WiX/auto-update/GitHub Release publishing/code signing out of scope.
+  Linux `.deb`/AppImage were built and launch-smoke verified separately on
+  Ubuntu 24.04 WSL2 (see below; `release/linux/`); real Linux compositor and
+  clean-VM install checks remain, and workflows are local-only/git-ignored.
   `npm run check` exit 0: version check 0.20.0 + **136 UI/14 files + 74 core +
   13 desktop + 17 server lib + 1 server main + 3 doctests**; build initial
   99.60 KB gzip JS (`index-DPxIVI1W.js`, ~0.40 KB headroom) + MoveTaskDialog
@@ -495,9 +497,21 @@ full release steps/checklist: [`docs/release.md`](release.md).
   `sha256sum -c SHA256SUMS.txt`.
 - **NSIS installer:** `npm run package:windows:installer` writes
   `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned;
-  code signing out of scope). Clean-profile install/upgrade/uninstall
-  verification is still required before M5 Done. Linux bundles:
-  `npm run package:linux` on Linux (CI workflow configured; not yet run).
+  code signing out of scope). Silent current-profile install 0.19 -> create
+  task -> upgrade 0.20 preserving DB -> uninstall preserving app data verified
+  at v0.20.0; a separate clean OS VM/interactive wizard visual check remains
+  optional before v1.
+- **Linux bundles (v0.20.0, Ubuntu 24.04 WSL2):** `npm run package:linux` built
+  `Ularis_0.20.0_amd64.deb` (7,396,918 bytes, SHA-256 `483f835a...5eede3`,
+  depends `libwebkit2gtk-4.1-0, libgtk-3-0`) and
+  `Ularis_0.20.0_amd64.AppImage` (85,445,112 bytes, SHA-256
+  `6a9475bf...76d8d2`); full `npm run check` passed on Linux; extracted `.deb`
+  binary and AppImage launched under Xvfb+openbox (`Ularis` window 1164x444,
+  empty 61,440-byte schema-v4 DB in `~/.local/share/com.ularis.desktop/`), and
+  the Linux release server passed health/auth checks. Real compositor
+  frameless/transparency/resize, package-manager clean-VM install, and end-user
+  install guide sign-off remain manual checks. On WSL use a clean Linux `PATH`
+  when bundling (see `docs/install.md`).
 - **Unique HTTPS URL:** behind Caddy/nginx use a unique hostname
   (`https://ularis.example.com`) or a stripped unique path
   (`https://apps.example.com/ularis/`). Templates:
@@ -859,7 +873,8 @@ not planned yet). Remember XML comments cannot contain `--`.
 | Header window controls/resize handles missing | Expected in browser/PWA/demo modes — the frame renders only when `backend.mode === 'local'` (Tauri) under `html.desktop-shell`. If missing in Tauri, check `main.tsx`/App class toggle and rebuilt embedded UI. |
 | Window controls or resize handles do nothing in Tauri | Check `capabilities/default.json` still grants `core:window:allow-minimize`, `allow-toggle-maximize`, `allow-close`, `allow-start-dragging`, `allow-start-resize-dragging`; wrappers swallow errors, so inspect WebView2 devtools/console or test via CDP. Ensure handles aren't hidden by maximized state (`data-maximized=true`). |
 | PrintWindow screenshot shows black corners around the widget | GDI PrintWindow cannot capture window transparency; transparent margins render black. Use actual desktop capture or composite the rounded 22 px clip over a neutral background for docs (see ADR 0008 verification). |
-| Linux transparency/frame looks wrong around corners | Frameless transparent windows depend on compositor support; Linux runtime/frame behavior is unverified (M5/M6). Revert frame commits `4b356d7` + `b35e7b6` or try an opaque fallback if needed. |
+| Linux transparency/frame looks wrong around corners | Frameless transparent windows depend on compositor support; Linux launch was smoke-verified under Xvfb+openbox only, not a real compositor, so frameless transparency/resize remain unverified. Revert frame commits `4b356d7` + `b35e7b6` or try an opaque fallback if needed. |
+| WSL `linuxdeploy` fails with "Permission denied" scanning `/mnt/c/WINDOWS/...` | The Windows PATH is inherited into WSL; prepend/use a clean Linux PATH (`PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$HOME/.cargo/bin`) when running `npm run package:linux`. |
 | Cargo warns about a newer schema version | Open the DB with a newer Ularis build or restore a backup; the core refuses to read unknown future schemas by design. |
 | Fonts/colours look different | Only system fonts are used; rendering varies slightly by OS. Palette tokens live in `apps/ui/src/styles.css`. |
 | `npm install` fails resolving a version | Check `package.json` against `npm view <pkg> versions`; versions were pinned to the tested set on 2026-12-18. Use the committed `package-lock.json`. |
