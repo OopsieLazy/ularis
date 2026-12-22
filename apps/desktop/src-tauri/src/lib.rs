@@ -19,7 +19,8 @@ use serde::Serialize;
 use tauri::{Manager, State};
 use tokio::sync::oneshot;
 use ularis_core::{
-    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, Task, YearExport,
+    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, SyncSnapshot, Task,
+    YearExport,
 };
 use ularis_server::{app as server_app, AppState as ServerState};
 use uuid::Uuid;
@@ -504,6 +505,27 @@ fn get_year_export(state: State<'_, AppState>, year: i32) -> Result<YearExport, 
     Ok(db.get_year_export(year)?)
 }
 
+/// Export a complete portable JSON backup snapshot (all rows incl. tombstones).
+#[tauri::command]
+fn export_backup(state: State<'_, AppState>) -> Result<SyncSnapshot, CommandError> {
+    let db = state.lock()?;
+    Ok(db.export_sync_snapshot()?)
+}
+
+/// Replace all local rows with a validated portable backup snapshot.
+#[tauri::command]
+fn import_backup(
+    state: State<'_, AppState>,
+    backup: serde_json::Value,
+) -> Result<SyncSnapshot, CommandError> {
+    let snapshot: SyncSnapshot = serde_json::from_value(backup).map_err(|error| {
+        eprintln!("[ularis] rejected invalid backup JSON: {error}");
+        CommandError::validation("That file is not a valid Ularis backup.")
+    })?;
+    let mut db = state.lock()?;
+    Ok(db.restore_sync_snapshot(&snapshot)?)
+}
+
 /// Resize the main window to fit the approved Today panel layout (ADR 0002).
 ///
 /// Called by the header toggle. Window sizing is cosmetic: if it fails, the
@@ -756,6 +778,8 @@ pub fn run() {
             rename_routine,
             archive_routine,
             get_year_export,
+            export_backup,
+            import_backup,
             set_task_panel_open,
             get_phone_host_status,
             start_phone_host,

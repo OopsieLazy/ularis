@@ -830,6 +830,21 @@ async fn sync_snapshot(
     Ok(Json(merged))
 }
 
+/// Export a complete portable JSON backup snapshot (all rows incl. tombstones).
+async fn export_backup(State(state): State<AppState>) -> Result<Json<SyncSnapshot>, ApiError> {
+    let snapshot = with_db(&state, |db| db.export_sync_snapshot()).await?;
+    Ok(Json(snapshot))
+}
+
+/// Replace all server rows with a validated portable backup snapshot.
+async fn import_backup(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<SyncSnapshot>,
+) -> Result<Json<SyncSnapshot>, ApiError> {
+    let restored = with_db(&state, move |db| db.restore_sync_snapshot(&body)).await?;
+    Ok(Json(restored))
+}
+
 /// JSON 404 for unknown API routes so clients never try to parse HTML as JSON.
 async fn api_not_found() -> impl IntoResponse {
     ApiError::new(
@@ -878,6 +893,7 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     let sync_api = Router::new()
         .route("/v1/sync", post(sync_snapshot))
+        .route("/v1/backup", get(export_backup).put(import_backup))
         .layer(DefaultBodyLimit::max(SYNC_MAX_BODY_BYTES));
     let api = standard_api
         .merge(sync_api)
@@ -2061,5 +2077,186 @@ mod tests {
             .as_str()
             .expect("message")
             .contains("schema version"));
+    }
+
+    #[tokio::test]
+    async fn backup_endpoint_exports_and_restores_snapshot_atomically() {
+        let token = "correct-horse-battery-staple";
+        let router = test_app_with(Some(token));
+
+        // Auth is required for both backup routes.
+        let (status, _, _) = send(&router, Method::GET, "/api/v1/backup", None, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, _, _) = send(
+            &router,
+            Method::PUT,
+            "/api/v1/backup",
+            Some(json!({ "schemaVersion": 4, "tasks": [], "notes": [], "routines": [] })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        // Seed task + daily note + routine occurrence + day tag.
+        let (status, _, created_task) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(
+                json!({ "title": "Backup task", "notes": "Keep notes", "taskDate": "2026-12-20" }),
+            ),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let task_id = created_task["id"].as_str().expect("task id").to_owned();
+        let (status, _, _) = send(
+            &router,
+            Method::PUT,
+            "/api/v1/notes/2026-12-20",
+            Some(json!({ "body": "Backup daily note" })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _, created_tag) = send(
+            &router,
+            Method::POST,
+            "/api/v1/day-tags",
+            Some(json!({ "label": "Backup tag", "assignedDate": "2026-12-20" })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(created_tag["label"], "Backup tag");
+
+        let (status, _, backup) =
+            send(&router, Method::GET, "/api/v1/backup", None, Some(token)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(backup["schemaVersion"], 4);
+        assert_eq!(backup["tasks"][0]["title"], "Backup task");
+        assert_eq!(backup["notes"][0]["body"], "Backup daily note");
+        assert_eq!(backup["dayTags"][0]["label"], "Backup tag");
+
+        // Mutate server data after the backup: delete the task, add another,
+        // and change the note.
+        let (status, _, _) = send(
+            &router,
+            Method::DELETE,
+            &format!("/api/v1/tasks/{task_id}"),
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _, _) = send(
+            &router,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({ "title": "Extra task", "notes": "", "taskDate": "2026-12-19" })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let (status, _, _) = send(
+            &router,
+            Method::PUT,
+            "/api/v1/notes/2026-12-20",
+            Some(json!({ "body": "Changed note" })),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+
+        // PUT backup restores the exported snapshot exactly.
+        let (status, _, restored) = send(
+            &router,
+            Method::PUT,
+            "/api/v1/backup",
+            Some(backup.clone()),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(restored, backup);
+
+        let (status, _, notes) = send(
+            &router,
+            Method::GET,
+            "/api/v1/notes/2026-12-20",
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(notes["body"], "Backup daily note");
+
+        let (status, _, tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-20",
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let tasks = tasks.as_array().expect("tasks");
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0]["title"], "Backup task");
+        assert_eq!(tasks[0]["notes"], "Keep notes");
+
+        let (status, _, extra_tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-19",
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(extra_tasks.as_array().expect("extra tasks").is_empty());
+
+        let (status, _, tag) = send(
+            &router,
+            Method::GET,
+            &format!(
+                "/api/v1/day-tags/{}",
+                created_tag["id"].as_str().expect("tag id")
+            ),
+            None,
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(tag["label"], "Backup tag");
+
+        // Invalid rows and mismatched schemas return validation errors and
+        // leave the restored database unchanged.
+        let mut invalid = backup.clone();
+        invalid["tasks"][0]["title"] = json!("   ");
+        let (status, _, error) = send(
+            &router,
+            Method::PUT,
+            "/api/v1/backup",
+            Some(invalid),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&error, "validation");
+        let mut mismatch = backup.clone();
+        mismatch["schemaVersion"] = json!(999);
+        let (status, _, error) = send(
+            &router,
+            Method::PUT,
+            "/api/v1/backup",
+            Some(mismatch),
+            Some(token),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_error(&error, "validation");
+        let (_, _, after) = send(&router, Method::GET, "/api/v1/backup", None, Some(token)).await;
+        assert_eq!(after, backup);
     }
 }

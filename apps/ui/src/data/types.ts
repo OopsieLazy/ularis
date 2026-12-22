@@ -180,6 +180,10 @@ export interface TaskBackend {
   archiveRoutine(input: { id: string; onDate: string }): Promise<Routine>;
   /** Active tasks + daily notes for a calendar year, for export (M3.8). */
   getYearExport(year: number): Promise<YearExport>;
+  /** Complete portable JSON backup snapshot (all rows incl. tombstones). */
+  exportBackup(): Promise<unknown>;
+  /** Replace all data with a validated backup snapshot (exact restore). */
+  importBackup(snapshot: unknown): Promise<unknown>;
   /** Resolve a scanned physical day tag ID to its linked tag/day (M4.5). */
   resolveDayTag(id: string): Promise<DayTag | null>;
   /**

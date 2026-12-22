@@ -397,23 +397,44 @@ impl Database {
         Ok(load_snapshot(&self.conn)?.sorted())
     }
 
-    /// Merge an incoming snapshot with the local database using deterministic
-    /// last-write-wins rules and return the resulting canonical snapshot.
-    pub fn merge_sync_snapshot(
-        &mut self,
-        incoming: &SyncSnapshot,
-    ) -> Result<SyncSnapshot, CoreError> {
+    /// Reject snapshots from another wire/schema version before touching rows.
+    fn ensure_supported_sync_schema(incoming: &SyncSnapshot) -> Result<(), CoreError> {
         if incoming.schema_version != SYNC_SCHEMA_VERSION {
             return Err(CoreError::Validation(format!(
                 "Unsupported sync schema version {} (this app supports {}). Update Ularis on both devices.",
                 incoming.schema_version, SYNC_SCHEMA_VERSION
             )));
         }
+        Ok(())
+    }
+
+    /// Merge an incoming snapshot with the local database using deterministic
+    /// last-write-wins rules and return the resulting canonical snapshot.
+    pub fn merge_sync_snapshot(
+        &mut self,
+        incoming: &SyncSnapshot,
+    ) -> Result<SyncSnapshot, CoreError> {
+        Self::ensure_supported_sync_schema(incoming)?;
         let incoming = sanitize_incoming(incoming)?;
         let existing = load_snapshot(&self.conn)?;
         let merged = merge_snapshots(&existing, &incoming);
         replace_snapshot(&mut self.conn, &merged)?;
         Ok(merged)
+    }
+
+    /// Replace all local rows with a validated backup snapshot (exact restore).
+    ///
+    /// Used by the portable JSON backup import in desktop and server modes.
+    /// Every incoming row is validated first; an invalid or mismatched backup
+    /// leaves the existing database untouched.
+    pub fn restore_sync_snapshot(
+        &mut self,
+        incoming: &SyncSnapshot,
+    ) -> Result<SyncSnapshot, CoreError> {
+        Self::ensure_supported_sync_schema(incoming)?;
+        let restored = sanitize_incoming(incoming)?.sorted();
+        replace_snapshot(&mut self.conn, &restored)?;
+        Ok(restored)
     }
 }
 
@@ -623,5 +644,102 @@ mod tests {
             db.export_sync_snapshot().expect("after mismatch"),
             before_mismatch
         );
+    }
+
+    #[test]
+    fn restore_sync_snapshot_replaces_database_exactly_and_rejects_invalid() {
+        let mut source = empty_db();
+        source
+            .create_task("Backup task", "Backup notes", day(2026, 12, 20))
+            .expect("source task");
+        source
+            .save_day_note(day(2026, 12, 20), "Backup daily note")
+            .expect("source note");
+        source
+            .create_routine("Backup routine", day(2026, 12, 20))
+            .expect("source routine");
+        let tag = source
+            .create_day_tag("Backup tag", Some(day(2026, 12, 20)))
+            .expect("source tag");
+        let snapshot = source.export_sync_snapshot().expect("source snapshot");
+        assert_eq!(snapshot.tasks.len(), 2, "one task + one routine occurrence");
+        assert_eq!(snapshot.routines.len(), 1);
+        assert_eq!(snapshot.day_tags.len(), 1);
+
+        let mut target = empty_db();
+        target
+            .create_task("Old target task", "", day(2026, 12, 21))
+            .expect("old task");
+        target
+            .save_day_note(day(2026, 12, 21), "Old note")
+            .expect("old note");
+
+        let restored = target
+            .restore_sync_snapshot(&snapshot)
+            .expect("restore snapshot");
+        assert_eq!(restored, snapshot);
+        assert_eq!(
+            target.export_sync_snapshot().expect("target export"),
+            snapshot
+        );
+        assert!(target
+            .list_tasks(day(2026, 12, 21))
+            .expect("old day")
+            .is_empty());
+        assert_eq!(
+            target
+                .get_day_note(day(2026, 12, 20))
+                .expect("restored note")
+                .expect("note exists")
+                .body,
+            "Backup daily note"
+        );
+        assert!(target
+            .get_day_note(day(2026, 12, 21))
+            .expect("old note")
+            .is_none());
+        assert_eq!(
+            target
+                .get_day_tag(tag.id)
+                .expect("restored tag")
+                .expect("tag exists")
+                .assigned_date,
+            Some(day(2026, 12, 20))
+        );
+
+        // Invalid rows and mismatched schemas fail atomically.
+        let before = target.export_sync_snapshot().expect("before invalid");
+        let mut invalid = snapshot.clone();
+        invalid.tasks[0].title = "   ".into();
+        assert!(matches!(
+            target.restore_sync_snapshot(&invalid),
+            Err(CoreError::Validation(_))
+        ));
+        assert_eq!(
+            target.export_sync_snapshot().expect("after invalid"),
+            before
+        );
+        let mut wrong_version = snapshot.clone();
+        wrong_version.schema_version = SYNC_SCHEMA_VERSION + 1;
+        assert!(matches!(
+            target.restore_sync_snapshot(&wrong_version),
+            Err(CoreError::Validation(_))
+        ));
+        assert_eq!(
+            target.export_sync_snapshot().expect("after mismatch"),
+            before
+        );
+
+        // Restoring an empty snapshot wipes every row (including the routine).
+        let empty = SyncSnapshot::current(vec![], vec![], vec![], vec![]);
+        target
+            .restore_sync_snapshot(&empty)
+            .expect("restore empty snapshot");
+        assert_eq!(target.export_sync_snapshot().expect("empty export"), empty);
+        assert!(target
+            .list_tasks(day(2026, 12, 20))
+            .expect("wiped")
+            .is_empty());
+        assert_eq!(target.get_day_tag(tag.id).expect("wiped tag"), None);
     }
 }

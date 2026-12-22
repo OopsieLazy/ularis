@@ -297,6 +297,14 @@ export function createHttpBackend(): TaskBackend {
     getYearExport: (year: number): Promise<YearExport> =>
       request(`/export?year=${encodeURIComponent(String(year))}`),
 
+    exportBackup: (): Promise<unknown> => request('/backup'),
+
+    importBackup: (snapshot: unknown): Promise<unknown> =>
+      request('/backup', {
+        method: 'PUT',
+        body: jsonBody(snapshot),
+      }),
+
     resolveDayTag: (id: string): Promise<DayTag | null> =>
       request(`/day-tags/${encodeURIComponent(id)}`),
 

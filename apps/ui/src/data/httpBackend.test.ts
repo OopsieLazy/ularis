@@ -244,6 +244,33 @@ describe('httpBackend task, note, and routine mapping', () => {
   });
 });
 
+describe('httpBackend backup mapping', () => {
+  it('exports and restores whole-data JSON backups with bearer auth', async () => {
+    const backend = createHttpBackend();
+    storeToken('valid-token');
+    const backup = {
+      schemaVersion: 4,
+      tasks: [sampleTask],
+      notes: [],
+      routines: [],
+      dayTags: [],
+    };
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(backup));
+    expect(await backend.exportBackup()).toEqual(backup);
+    expect(lastCall().url).toBe('/api/v1/backup');
+    expect(lastCall().init.method).toBeUndefined();
+    expect(lastCall().headers.get('Authorization')).toBe('Bearer valid-token');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(backup));
+    expect(await backend.importBackup(backup)).toEqual(backup);
+    expect(lastCall().url).toBe('/api/v1/backup');
+    expect(lastCall().init.method).toBe('PUT');
+    expect(lastCall().headers.get('Authorization')).toBe('Bearer valid-token');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual(backup);
+  });
+});
+
 describe('httpBackend base path resolution', () => {
   it('keeps /api/v1 at the origin root and supports a unique subpath deployment', () => {
     expect(apiBaseForBaseUri('http://localhost:3000/')).toBe('/api/v1');

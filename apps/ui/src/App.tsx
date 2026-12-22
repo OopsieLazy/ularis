@@ -100,6 +100,7 @@ const defaultBackend = createBackend();
 const TagsDialog = lazy(() => import('./features/tags/TagsDialog'));
 const MoveTaskDialog = lazy(() => import('./features/tasks/MoveTaskDialog'));
 const ShareCardDialog = lazy(() => import('./features/share/ShareCardDialog'));
+const BackupDialog = lazy(() => import('./features/backup/BackupDialog'));
 
 /**
  * Brand mark: a tiny 3×3 contribution grid using the same green palette as
@@ -288,6 +289,8 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const isBackupAvailable = backend.mode !== 'demo';
   // Desktop-only physical day tag provisioning + scan/tag deep-link state.
   const [tagsOpen, setTagsOpen] = useState(false);
   // One-off task transfer dialog (M4.5 phase 2; works in desktop + browser/PWA).
@@ -606,6 +609,22 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       syncToken,
     ],
   );
+
+  const handleBackupRestored = useCallback(() => {
+    // A restore replaces every row: reload today's tasks/heatmap, routines,
+    // the selected day, and the day note editor from the restored snapshot.
+    void refreshTasks();
+    refreshSummaries();
+    void refreshRoutineData();
+    refreshPastDay();
+    reloadNote();
+  }, [
+    refreshPastDay,
+    refreshRoutineData,
+    refreshSummaries,
+    refreshTasks,
+    reloadNote,
+  ]);
 
   const handleExportTask = useCallback((task: Task) => {
     void (async () => {
@@ -1387,6 +1406,22 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                   <span>Share card</span>
                   <span className="settings-menu-meta">SVG / HTML</span>
                 </button>
+                {isBackupAvailable ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="settings-menu-item"
+                    aria-label="Backup and restore"
+                    title="Download a full JSON backup or restore a backup file"
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      setBackupOpen(true);
+                    }}
+                  >
+                    <span>Backup</span>
+                    <span className="settings-menu-meta">JSON</span>
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1656,6 +1691,17 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             year={year}
             todayIso={todayIso}
             onClose={() => setShareCardOpen(false)}
+          />
+        </Suspense>
+      ) : null}
+
+      {backupOpen ? (
+        <Suspense fallback={null}>
+          <BackupDialog
+            backend={backend}
+            todayIso={todayIso}
+            onClose={() => setBackupOpen(false)}
+            onRestored={handleBackupRestored}
           />
         </Suspense>
       ) : null}

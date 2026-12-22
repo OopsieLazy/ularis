@@ -628,6 +628,20 @@ export function createDemoBackend(): TaskBackend {
       return { year, tasks: yearTasks, notes: yearNotes };
     },
 
+    async exportBackup(): Promise<unknown> {
+      throw new BackendError(
+        'validation',
+        'Backup is available in the desktop app and hosted server.',
+      );
+    },
+
+    async importBackup(): Promise<unknown> {
+      throw new BackendError(
+        'validation',
+        'Backup is available in the desktop app and hosted server.',
+      );
+    },
+
     async resolveDayTag(): Promise<null> {
       return null;
     },

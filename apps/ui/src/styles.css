@@ -1676,6 +1676,48 @@ html.desktop-shell .app.app--desktop .brand:active {
   width: min(760px, 100%);
 }
 
+.backup-dialog {
+  width: min(460px, 100%);
+}
+
+.backup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.backup-file-input {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid #cfdcd2;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.backup-confirm {
+  margin-top: 6px;
+  padding: 8px 9px;
+  border: 1px solid #efc9c4;
+  border-radius: 9px;
+  background: #fdf7f6;
+}
+
+.backup-confirm .phone-host-copy {
+  margin-bottom: 4px;
+}
+
+.backup-actions {
+  justify-content: flex-start;
+}
+
+.backup-actions .phone-host-close {
+  margin-left: 0;
+}
+
 .share-card-fields {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

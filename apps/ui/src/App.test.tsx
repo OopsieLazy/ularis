@@ -272,6 +272,67 @@ describe('<App /> exports (M3.8)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Share progress card' })).toBeNull();
   });
+
+  it('exports and restores a JSON backup from Settings with confirmation and refresh', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const backup = {
+      schemaVersion: 4,
+      tasks: [],
+      notes: [],
+      routines: [],
+      dayTags: [],
+    };
+    const exportBackup = vi.fn(async () => backup);
+    const importBackup = vi.fn(async () => backup);
+    const base = createDemoBackend();
+    await base.createTask({ title: 'Before restore', taskDate: todayIso });
+    const listTasksSpy = vi.spyOn(base, 'listTasks');
+    const backend = wrapBackend({ mode: 'local', exportBackup, importBackup }, base);
+    render(<App backend={backend} />);
+    await panelQueries().findByRole('button', { name: 'Edit "Before restore"' });
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Backup and restore' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Backup & restore' });
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Download backup JSON' }),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(downloadTextFile)).toHaveBeenCalledWith(
+        `ularis-backup-${todayIso}.json`,
+        JSON.stringify(backup, null, 2),
+        'application/json;charset=utf-8',
+      ),
+    );
+    expect(exportBackup).toHaveBeenCalledTimes(1);
+
+    const input = within(dialog).getByLabelText('Choose backup file') as HTMLInputElement;
+    const file = {
+      name: 'my-backup.json',
+      text: async () => JSON.stringify(backup),
+    } as unknown as File;
+    fireEvent.change(input, { target: { files: [file] } });
+    await within(dialog).findByText(/my-backup\.json/);
+    expect(importBackup).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore backup' }));
+    await waitFor(() => expect(importBackup).toHaveBeenCalledWith(backup));
+    await within(dialog).findByText('Backup restored. Data reloaded from the backup.');
+    await waitFor(() => expect(listTasksSpy.mock.calls.length).toBeGreaterThan(1));
+
+    const badFile = {
+      name: 'bad.json',
+      text: async () => 'not json',
+    } as unknown as File;
+    fireEvent.change(input, { target: { files: [badFile] } });
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain('not valid JSON');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Backup & restore' })).toBeNull();
+  });
 });
 
 describe('<App /> daily loop', () => {

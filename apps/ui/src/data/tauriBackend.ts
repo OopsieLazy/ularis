@@ -103,6 +103,11 @@ export function createTauriBackend(): TaskBackend {
     getYearExport: (year: number): Promise<YearExport> =>
       call('get_year_export', { year }),
 
+    exportBackup: (): Promise<unknown> => call('export_backup'),
+
+    importBackup: (snapshot: unknown): Promise<unknown> =>
+      call('import_backup', { backup: snapshot }),
+
     resolveDayTag: (id: string): Promise<DayTag | null> =>
       call('get_day_tag', { id }),
 

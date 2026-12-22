@@ -6,6 +6,36 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.23.0] - 2026-12-22
+
+### Added
+
+- **Portable JSON backup & restore (`Settings -> Backup`):** downloads a
+  complete JSON snapshot of all tasks, task notes, daily notes, routines, and
+  day tags (including tombstones) as `ularis-backup-YYYY-MM-DD.json`; restores
+  from a chosen `.json` file with explicit confirmation and replaces all current
+  data exactly. Available in desktop (Tauri `export_backup`/`import_backup`
+  commands) and self-hosted web/server (`GET`/`PUT /api/v1/backup`, Bearer auth
+  + 4 MiB limit); hidden in the non-persistent demo. Core adds
+  `Database::restore_sync_snapshot` (schema check, row validation, atomic
+  replacement); the app reloads tasks/heatmap/routines/past day/day note after
+  restore. New lazy `BackupDialog` chunk (1.46 KB gzip); no initial JS imports
+  added beyond a lazy reference, menu item, and refresh callback.
+- Tests: core restore test (task/note/routine/day-tag snapshot, exact replace,
+  invalid row + schema mismatch atomic rejection, empty snapshot wipe); server
+  `/api/v1/backup` auth/export/restore/validation/atomicity test; HTTP adapter
+  backup mapping test; App dialog export/confirm-restore/invalid-JSON test →
+  **144 UI tests / 15 files**, **75 core + 13 desktop + 18 server lib + 1
+  server main + 3 doctests**.
+
+### Changed
+
+- UI production build: initial JS **96.71 KB gzip** (`index-hbENe9ki.js`, raw
+  319.90 KB, ~3.29 KB headroom), lazy `builders-Df6tU1G_.js` 4.40 KB,
+  `ShareCardDialog-DN9-JTux.js` 3.87 KB, `TagsDialog-CloVfSqO.js` 3.18 KB,
+  `BackupDialog-DOf3Xg-m.js` 1.46 KB, `MoveTaskDialog-BYe2bfrE.js` 1.02 KB,
+  CSS **7.80 KB gzip** (`index-BuHvllx3.css`), HTML 0.49 KB.
+
 ## [0.22.0] - 2026-12-22
 
 ### Added
