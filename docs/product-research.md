@@ -99,11 +99,13 @@ Practical notes:
      only if sync is offered). Start with **IndexedDB** (small, native, easy
      backup); revisit SQLite-WASM/OPFS only if query/data volume needs it.
    - Load it lazily / keep the initial JS under the 100 KB gzip budget (only
-     ~0.40 KB headroom at v0.20.0; browser-local mode is a good candidate for
-     dynamic import or budget re-approval with measurements).
-   - Add **Download JSON backup / Import JSON** in Settings (also an M6
-     requirement) and optionally "open in this browser" local data; make
-     export schema-versioned and validated.
+     ~2.93 KB headroom by Vite report at v0.26.0; ~4.06 KB by `check:bundle`
+     zlib level-9 metric; browser-local mode is a good candidate for dynamic
+     import or budget re-approval with measurements).
+   - Add **Download JSON backup / Import JSON** in Settings (JSON backup/restore
+     exists since v0.23.0 for desktop/server; static browser-local mode still
+     needs its IndexedDB adapter and backup wiring); make export
+     schema-versioned and validated (v4 fixture/policy added v0.26.0).
    - Enable full PWA offline shell + offline writes against IndexedDB; keep
      optional server sync as a "connect to self-hosted server" setting rather
      than a hard requirement.

@@ -1,24 +1,28 @@
 # Maintenance audit — human-intervention burden and failure risks
 
-- **Date:** 2026-12-22 (audit at v0.24.0)
+- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.26.0)
 - **Scope:** What a maintainer must do to keep Ularis healthy, what is likely to
   break or drift, and how to streamline recurring human work. No runtime behavior
   is changed by this audit.
-- **Overall finding:** the product/code hygiene is strong for a solo open-source
-  project (single-source version check, 145 UI + 110 Rust tests, offline first,
-  documented release/install/hosting, MIT, manual JSON backup). The biggest
-  maintenance risks are **manual release/dependency work**, **schema/backup
-  compatibility across future changes**, **absence of automatic scheduled
-  backups**, **local-only CI/audit workflows**, and **unverified real
-  Linux-desktop/clean-VM packaging**. A compact calendar + a few small scripts/
-  policies reduce most of the recurring burden.
+- **Overall finding (updated v0.26.0):** product/code hygiene is strong for a
+  solo open-source project (single-source version check incl. `Cargo.lock`,
+  **146 UI tests + 110 Rust test functions + 3 doctests**, offline first,
+  documented release/install/hosting, MIT, manual JSON backup + automatic
+  rolling desktop backups, v4 backup fixture/policy, bundle-budget/audit/
+  version-bump/release-verify scripts). The biggest remaining risks are
+  **server-side scheduled backups/corrupt-DB recovery**, **Node/toolchain
+  currency (Node 22 LTS)**, **local-only CI/audit workflows**, **unverified real
+  Linux-desktop/clean-VM packaging**, the `chrono` unmaintained advisory
+  warning, and owner decisions on signing/auto-update/hosted sync. A compact
+  calendar + a few small scripts/policies reduce most of the recurring burden.
 
 - **Update 2026-12-22 (v0.25.0):** desktop now writes automatic rolling JSON
   backups on launch (7 daily copies under `<app data>/backups/`) and shows
   status/folder in Settings -> Backup; `npm run clean:debug` trims the build
-  artifacts that grew `target/` to ~42 GB during repeated Tauri builds. Server
-  scheduled backups, schema/backup fixtures, budget/audit scripts, Node 22,
-  clean-VM checks, and signing decisions remain open below.
+  artifacts that grew `target/` to ~42 GB during repeated Tauri builds. At that
+  point server scheduled backups, schema/backup fixtures, budget/audit scripts,
+  Node 22, clean-VM checks, and signing decisions remained open (fixtures/scripts
+  addressed in v0.26.0 below).
 
 - **Update 2026-12-22 (v0.26.0):** added the checked-in v4 backup/sync
   compatibility fixture + `docs/backup-compatibility.md` policy,
@@ -39,7 +43,7 @@
 | Data/storage | SQLite schema migrations 0001-0004; sync/backup snapshot `SYNC_SCHEMA_VERSION = 4` (v4 fixture + compatibility policy v0.26.0); manual JSON backup/restore (v0.23.0) and automatic rolling desktop backups (v0.25.0) in Settings -> Backup | Server scheduled backups/rotation and corrupt-DB recovery UI are still missing; backups are plain JSON (not encrypted); schema bumps must follow `docs/backup-compatibility.md` |
 | Legacy rename compatibility | Desktop copies legacy `com.tabular.desktop` once; server `TABULAR_*`/`tabular.db` fallbacks; UI `tabular.*` localStorage migration | Compatibility code/tests live indefinitely unless an owner-approved cleanup date is set; old personal data remains in older git history |
 | Windows packaging | `npm run package:windows` portable exe + `.cmd` + Desktop `Ularis.lnk` + `SHA256SUMS.txt`; `package:windows:installer` NSIS current-user installer (unsigned) | Local release build + hash/manual verification; NSIS v0.21+ rebuilt but not reinstalled each time; unsigned SmartScreen warning; no MSI/auto-update/signing/clean-VM check |
-| Linux packaging | WSL Ubuntu 24.04: `npm run package:linux` builds `.deb`/AppImage; clean Linux `PATH` needed for `linuxdeploy`; launch smoke under Xvfb+openbox | No real Linux desktop compositor/frameless/resize check, no clean-VM `apt install`, no CI runner; WSL setup (Node/Rust/WebKitGTK deps) is machine-specific and not reproducible from repo alone |
+| Linux packaging | Earlier WSL Ubuntu 24.04 builds produced `.deb`/AppImage v0.20-v0.24; clean Linux `PATH` needed for `linuxdeploy`; launch smoke under Xvfb+openbox. WSL distro was removed after disk cleanup; `release/linux/` holds v0.24.0 artifacts. | Current v0.26.0 has no Linux artifacts built locally; no real Linux desktop compositor/frameless/resize check, no clean-VM `apt install`, no CI runner; WSL setup is machine-specific and not reproducible from repo alone |
 | Server/hosting | Rust Axum server, token auth, rate limit, 4 MiB `/sync` and `/backup` routes, static PWA; deploy templates/tutorials | Shared token/no per-device revocation; no automated server backups/rotation; global rate limit; HTTP allowed over trusted LAN/VPN; TLS/systemd reverse proxy is owner ops |
 | CI/audits | `.github/workflows/` exists only locally and is git-ignored (repo purity decision 2026-12-21) | **No GitHub Actions/checks/security scans run on push.** A contributor cloning the public repo has no workflow files and must run `npm run check` manually; CI comes back only if owner wires local workflow files to a repo/private runner |
 | Docs/agent handoff | README, CHANGELOG, docs/development, release, install, hosting, roadmap, HANDOFF, product-research, reviews, ADRs, skill (local-only) | Very high documentation volume; repeated stale facts (PIDs/paths/hashes) previously; every release touches many docs; handoff history is long; public repo has no CONTRIBUTING guide (now added) |
@@ -58,9 +62,9 @@
 | **Manual version/release drift** (Medium) | Version mismatch, stale CHANGELOG heading, wrong hash, old NSIS/Linux artifact left in `target/release/bundle`, Desktop shortcut pointing old folder, release notes wrong. | `check-version.mjs` (incl. Cargo.lock), CHANGELOG requirement, package scripts, release checklist, handoff evidence; `version:bump` + `release:verify` added v0.26.0. | Use `npm run version:bump -- <ver>` then fill CHANGELOG; after packaging run `npm run release:verify` (hashes, README version, exe metadata, shortcut, NSIS, Linux manifest if present). Still update docs/evidence manually. |
 | **Node/toolchain lifecycle** (Medium) | Windows dev machine uses Node 20.20.2 while Node 20 is past LTS/EOL (Apr 2026); new Vite/Tauri/Rust may require Node 22+ or newer Rust; WSL and Windows have different Node versions. | `engines.node >= 20.19.0`; README/development document minimums; lockfiles pin deps; Rust 1.92 MSRV. | Raise `engines.node` to 22 LTS after installing/verifying Node 22 locally; document a single toolchain file (`.nvmrc`/`.node-version` or mise/asdf notes) and periodic `cargo update`/`npm outdated` review; keep Rust MSRV note synced. |
 | **Dependency/security advisory blind spots** (Medium) | Vulnerable transitive npm/Rust crate or Tauri/WebKit update ships unnoticed; `cargo audit` not run automatically; no Dependabot alerts in repo. | `npm run audit:deps` runs npm production audit + RustSec `cargo audit` when installed; locked dependencies; CSP/headers. | Run `npm run audit:deps` monthly/quarterly with `npm outdated`/`cargo update` in a branch + full check; review advisories manually (current: 0 npm vulns, 1 allowed RustSec warning chrono unmaintained RUSTSEC-2026-0543). |
-| **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30–55s on a busy machine. | 145 UI/15 files + unit tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
+| **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30-60s on a busy machine. | 146 UI/15 files + unit/integration tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
 | **Bundle budget exceeded** (Medium) | Only ~2.93 KB initial JS headroom (Vite report; ~4.06 KB by check:bundle zlib level-9 metric); next UI improvement imported eagerly pushes >100 KB; CSS also grows. | Lazy dialogs (`ShareCardDialog`, `BackupDialog`, `ShortcutsDialog`, builders), Vite chunk report, `npm run check:bundle` enforced in `check:ui`/`check` (v0.26.0). | Keep new UI lazy; `check:bundle` fails over 100 KB initial JS / 20 KB CSS; trim/revisit budget with owner when needed. |
-| **Linux/desktop packaging reality gap** (Medium) | Linux `.deb`/AppImage works in WSL Xvfb/openbox smoke only; real compositor frameless/transparency/resize, tray/desktop integration, clean VM install, or future WebKitGTK updates may fail; WSL `linuxdeploy` PATH gotcha; AppImage FUSE/exec permission. | Built/tested in WSL Ubuntu 24.04; docs/install + review document limits; clean PATH note. | Test on a real Linux VM/desktop once (compositor + `apt install ./*.deb`), record result; add a small Linux smoke script/README; watch Tauri/WebKitGTK release notes; decide signing/auto-update later. |
+| **Linux/desktop packaging reality gap** (Medium) | Linux `.deb`/AppImage was smoke-tested only under WSL Xvfb/openbox (latest local artifacts v0.24.0); real compositor frameless/transparency/resize, tray/desktop integration, clean VM install, or future WebKitGTK updates may fail; WSL `linuxdeploy` PATH gotcha; AppImage FUSE/exec permission. | v0.24 artifacts/notes retained; docs/install/review document limits; clean PATH note; `release:verify` flags missing current-version Linux artifacts as a note (`--require-linux` to fail). | Reinstall Linux/WSL or use Linux CI to build current artifacts, test a real Linux VM/desktop once (compositor + `apt install ./*.deb`), record result; watch Tauri/WebKitGTK release notes; decide signing/auto-update later. |
 | **Windows installer trust/support** (Medium) | Unsigned NSIS triggers SmartScreen; users question warnings; no auto-update means manual upgrades; clean-VM/interactive wizard visual not tested; installer rebuilt each release but only v0.20 was installed/uninstalled. | NSIS currentUser, embedded WebView2 bootstrapper, license page, publisher `Ularis`, silent flow verified v0.20; portable exe provides fallback. | Decide on code signing (cost) or clearly label unsigned in release notes; re-run silent install/upgrade/uninstall on clean VM before v1; document upgrade steps in install/release docs. |
 | **Server ops/data risk** (Medium) | Self-hosted server disk/database lost, token leaked, exposed over plain HTTP, or Token rotation breaks sync/phone; no automatic server backups. | Token auth (min 16 chars), rate limit, Origin guard, CSP/headers, sync/backup routes 4 MiB limit, hosting docs/systemd/nginx/Caddy templates. | Add documented server backup command/script (use `GET /api/v1/backup` with token or copy DB safely), token rotation + per-device token follow-ups, HSTS/reverse proxy checklist, periodic restore drill. |
 | **Docs/handoff drift & volume** (Medium) | Conflicting “current” facts across README/roadmap/HANDOFF/release/reviews; stale PIDs/hashes/old gaps; a new contributor or maintainer can't tell canonical current state from history; heavy editing per release. | HANDOFF/release/roadmap updates, changelog; `CONTRIBUTING.md` now documents public workflow; product-research/maintenance docs. | Keep **one canonical current-state page** (`HANDOFF` or trimmed `README` pointers), archive old handoff rows/reviews out of day-to-day docs, move version-specific hashes to release notes only, add a “last verified” date/evidence table, and use scripted release evidence to avoid manual copy errors. |
@@ -77,7 +81,7 @@
 | **Every change** | Run full gate, update CHANGELOG if user-visible, keep new UI lazy; no secrets/local data staged | `npm run check`; `git diff --check`; `git status` |
 | **Every release** | Bump versions/locks + CHANGELOG, rebuild portable/NSIS/Linux, verify hashes + Desktop shortcut + runtime smoke, update HANDOFF/release notes/roadmap/review; trim build caches if disk grew | `npm run version:bump -- <version>` + fill CHANGELOG; `npm run version:check`; `npm run check`; `npm run package:windows`; `npm run package:windows:installer`; Linux host/WSL `npm run package:linux`; `npm run release:verify`; smoke test; `npm run clean:debug` after packaging (keeps deliverables) |
 | **After heavy builds / monthly** | Trim debug/release build caches and PDBs; check directory size and disk free space | `npm run clean:debug -- --dry-run` then `npm run clean:debug`; verify `release/` and NSIS bundle remain |
-| **Monthly** | Dependency/security audit; inspect `npm outdated`/`cargo outdated`-equivalent; check open GitHub issues; verify backup/restore once with a test DB | `npm audit --omit=dev --audit-level=high`; RustSec `cargo audit` if available; manual Settings → Backup roundtrip |
+| **Monthly** | Dependency/security audit; inspect `npm outdated`/`cargo outdated`-equivalent; check open GitHub issues; verify backup/restore once with a test DB | `npm run audit:deps`; manual Settings -> Backup roundtrip + automatic backup file check |
 | **Quarterly** | Update Node/Rust/Tauri/WebKitGTK on a branch; run full checks + Windows/Linux artifact smoke; review roadmap; prune stale handoff notes/docs claims | Branch + `npm run check` + package builds; update `maintenance-audit.md` if process changes |
 | **Before v1 / yearly** | Clean-VM Windows install/uninstall/wizard visual; real Linux VM/compositor/package-manager test; restore drill from backup; review license/security/threat model; decide signing/auto-update/hosted sync | Release checklist in `docs/release.md`; record evidence in `docs/HANDOFF.md` + review |
 
@@ -89,20 +93,22 @@
    refresh, status/folder in Settings -> Backup). Manual JSON backup remains
    available for off-machine copies. Remaining: server scheduled backup
    command/doc, corrupt-DB recovery/pre-open backup, periodic restore drill.
-2. **Schema/backup compatibility policy (High, small):** write down the
-   deprecation/migration rule for `SYNC_SCHEMA_VERSION` and backup files; keep a
-   v4 fixture backup in tests; require tests for old→new restore when bumping.
-3. **Local CI/audit helper (High, small):** add one explicit `npm run audit:deps`
-   (npm prod audit + cargo audit guidance) and optional git pre-push hook
-   calling `npm run check`; keep public repo workflow-free but document that
-   GitHub Actions does not run. Add an automated initial-JS gzip budget check in
-   `scripts/` (fails >100 KB or reports headroom) so the manual budget isn't
-   forgotten.
-4. **Release automation (Medium, small):** add `scripts/bump-version.mjs`
-   (edits manifests/Cargo/Tauri/locks/CHANGELOG heading; leaves review docs to a
-   human) and `scripts/verify-release-artifacts.mjs` (checks exe version,
-   `SHA256SUMS.txt`, NSIS/Linux artifact names/hashes, shortcut target). This
-   eliminates repeated version/hash copy mistakes.
+2. **Schema/backup compatibility policy (High, done v0.26.0):** implemented in
+   `docs/backup-compatibility.md` with checked-in v4 fixture
+   `crates/core/tests/fixtures/backup-v4.json` and integration tests
+   `crates/core/tests/backup_compat.rs`. Next schema bump must add conversion/
+   rejection tests per policy instead of merely updating the fixture.
+3. **Local CI/audit helper (High, done v0.26.0 + optional pre-push hook):**
+   `npm run audit:deps` (npm prod audit + RustSec `cargo audit`) and
+   `npm run check:bundle` (100 KB JS / 20 KB CSS gzip gate in `check:ui`) are
+   implemented; public repo stays workflow-free. Optional remaining: git
+   pre-push hook calling `npm run check`; never assume GitHub Actions runs.
+4. **Release automation (Medium, done v0.26.0):** `scripts/bump-version.mjs`
+   (`npm run version:bump -- <version>`) updates manifests/Cargo/Tauri/locks +
+   CHANGELOG heading; `scripts/verify-release-artifacts.mjs`
+   (`npm run release:verify`) checks hashes/exe metadata/shortcut/NSIS (+Linux
+   when present). Humans still fill release notes/docs evidence and build Linux
+   when available.
 5. **Toolchain currency (Medium, small-medium):** move `engines.node`/docs to
    Node 22 LTS after verifying locally; add `.nvmrc`/toolchain note; schedule
    dependency bumps + full checks. Document current verified versions in one
@@ -134,7 +140,9 @@
   public contributor guide (`CONTRIBUTING.md`).
 - [x] Keyboard shortcut sheet + global shortcuts (v0.24.0) with input/dialog
   guards.
-- [ ] Add automated initial-JS gzip budget check + `audit:deps` script.
+- [x] Automated initial-JS gzip budget check + `audit:deps` script (v0.26.0:
+  `check:bundle` in `check:ui`, `audit:deps` with npm production audit + RustSec
+  when installed).
 - [x] Add rolling local desktop backups + backup status in Backup dialog
   (v0.25.0; server scheduled backup/corrupt-DB recovery remain follow-up).
 - [x] Add `npm run clean:debug` and recurring debug-cleanup notes

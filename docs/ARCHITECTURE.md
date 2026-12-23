@@ -160,7 +160,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.19 build) | 99.60 KB gzipped initial JS (`index-DPxIVI1W.js`) + lazy `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-5Gcog_el.js`) and `TagsDialog` 3.16 KB (`TagsDialog-DDNJeKqT.js`), 7.52 KB gzipped CSS (`index-DvCVP5RG.css`), 0.50 KB gzipped HTML, no web fonts (~0.40 KB initial JS headroom remains — split/trim future UI or revisit budget with owner) |
+| Size (v0.26 build) | Initial **97.07 KB gzipped JS** (`index-Dpi9QTpF.js`; 95.94 KB by `check:bundle` zlib level-9 metric) + lazy `BackupDialog` 1.70 KB (`BackupDialog-Dsi9XoPm.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-H_z5DmA2.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-C5fKDNZb.js`), `TagsDialog` 3.18 KB (`TagsDialog-rWw-BAhV.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-YK3PxmjR.js`), `builders` 4.40 KB (`builders-Dp73U1xx.js`); 7.96 KB gzipped CSS (`index-rECaZ3_K.css`; 7.88 KB check metric), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.93 KB Vite headroom) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 

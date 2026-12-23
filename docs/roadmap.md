@@ -294,8 +294,8 @@
 | M3.9 | Built-in desktop Phone host + standalone host script (owner-directed) | Desktop header Phone pill starts/stops embedded token-protected PWA/API server with Tailscale/LAN URLs + token dialog; `npm run host:pwa` builds/hosts on Windows/Linux | **Done** (2026-12-20) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **Done** (2026-12-20) — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/Sync UI/manual+auto/offline status/schema guard/live refresh verified (honest limits: LWW clock skew, token reuse, 4 MiB cap, phone PWA online-only) |
 | M4.5 | Physical day tags & scan station (owner-directed) | QR/NFC unique-ID day tags (7–31 reusable), sync schema v4 mappings, scan `?tag=` deep links, past-day completion, printable QR labels, one-off task transfer/reschedule, recommended station hardware workflow | **In progress** — phase 1 + one-off task transfer done 2026-12-20 (data/server/desktop/UI/QR/deep-link/past completion/Move dialog); recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**, recommended path approved |
-| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11; v0.18 adds single-source version + release checklist/changelog, SHA-256 portable manifest, NSIS installer build, Linux bundle script + tag release/CI audit workflow config; v0.20 adds completed NSIS config + verified install/upgrade/uninstall on Windows, MIT license, Linux `.deb`/AppImage built + launch-smoke verified in WSL Ubuntu 24.04, and `docs/install.md` | **In progress** — remaining real Linux compositor/frameless check, clean-VM/package-manager + optional interactive installer check, owner release/install sign-off; workflows local-only/git-ignored |
-| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | Approved (v0.20.0 adopted MIT license + `LICENSE`) |
+| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11; v0.18 adds single-source version + release checklist/changelog, SHA-256 portable manifest, NSIS installer build, Linux bundle script + tag release/CI audit workflow config; v0.20 adds completed NSIS config + verified install/upgrade/uninstall on Windows, MIT license, Linux `.deb`/AppImage built + launch-smoke verified in WSL Ubuntu 24.04, and `docs/install.md`; v0.26 adds `version:bump` and `release:verify` | **In progress** - Windows portable/NSIS rebuilds verified through v0.26.0; local Linux artifacts remain v0.24.0 because WSL Ubuntu was removed during disk cleanup. Remaining real Linux compositor/frameless check, clean-VM/package-manager + optional interactive installer check, owner release/install sign-off; workflows local-only/git-ignored |
+| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **In progress (partial)** - MIT license done v0.20.0; JSON backup/restore v0.23.0; automatic rolling desktop backups v0.25.0; backup/sync v4 fixture + policy and maintenance scripts v0.26.0; security audit done; `check:bundle` enforces JS/CSS gzip budgets. Remaining: measured runtime/memory budgets, CSV/server scheduled backups + corrupt-DB recovery, manual a11y evidence, native-mobile decision, final known-issues/tag v1.0.0 |
 
 ---
 
@@ -1206,9 +1206,18 @@ release sign-off/go decision.
 
 ---
 
-## M6 — Hardening & v1.0 (Approved - not started)
+## M6 - Hardening & v1.0 (In progress / partial)
 
 **Goal:** confidence to call it 1.0 and leave it running every day.
+
+**Progress through v0.26.0:** MIT license done v0.20.0; JSON backup/restore
+done v0.23.0; desktop rolling backups done v0.25.0; backup/sync v4 fixture +
+policy and maintenance scripts (`check:bundle`, `audit:deps`, `version:bump`,
+`release:verify`) done v0.26.0; security audit done; axe tests + keyboard paths
+exist; `check:bundle` enforces 100 KB JS / 20 KB CSS gzip budgets. Remaining:
+runtime/memory budget measurements on reference hardware, CSV/server scheduled
+backups + corrupt-DB recovery, manual screen-reader/contrast evidence, native
+mobile decision, final known-issues list and v1.0 tag.
 
 **Scope**
 
@@ -1217,14 +1226,15 @@ release sign-off/go decision.
   the owner.
 - Backup/export/import: portable JSON (and optionally CSV) export and restore,
   documented backup steps for desktop and server databases. (JSON backup/
-  restore done v0.23.0 for desktop + hosted server; CSV/rolling scheduled
-  backups and browser-local/static mode still future.)
+  restore done v0.23.0; desktop rolling backups done v0.25.0; v4 fixture +
+  policy done v0.26.0. CSV, server scheduled backup, corrupt-DB recovery and
+  browser-local/static mode still future.)
 - Accessibility audit (keyboard-only run, screen-reader smoke test, contrast
   verification); security review/threat model of server and sync.
 - Crash/restart resilience, corrupt-DB guidance, log redaction check.
 - Decide whether native mobile wrappers are worth it versus the PWA.
-- Add the chosen open-source LICENSE file (owner confirmed open source;
-  specific SPDX license to be selected, MIT recommended).
+- Add the chosen open-source LICENSE file (done v0.20.0: MIT `LICENSE` with
+  manifest metadata verified by `version:check`).
 - Update README, screenshots, docs; tag `v1.0.0`.
 
 **Exit criteria**

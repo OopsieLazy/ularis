@@ -218,7 +218,14 @@ Additional evidence:
   unmaintained RUSTSEC-2026-0543); `scripts/bump-version.mjs` used to bump
   0.25.0 -> 0.26.0 across 8 files + CHANGELOG; `scripts/verify-release-artifacts.mjs`
   added; `check-version.mjs` now checks Cargo.lock workspace versions; docs
-  updated. Windows artifacts/cmd evidence recorded below after rebuild.
+  updated. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,917,504 bytes** SHA-256
+  `05152eeec3c5d16639fc32d0369875cde2f95dcc9319ae983ceed605eaae907e`
+  (18/18 checksums, FileVersion/ProductVersion 0.26.0), Desktop `Ularis.lnk`
+  verified, NSIS `Ularis_0.26.0_x64-setup.exe` 6,539,556 bytes SHA-256
+  `e02b88ab6df1c0db6741d5912e82a338c1ee7dda0463e7a52d94a57f0ade4855`;
+  `release:verify` passed; runtime CDP verified title + Settings -> Backup
+  automatic status, clean PID 20376 left running.
 - **v0.25.0 automatic rolling backups + debug cleanup:** desktop writes
   `<app data>/backups/ularis-auto-YYYY-MM-DD.json` after DB open/migrate on
   each launch, refreshes same-day file, keeps newest 7 auto files (manual/
@@ -603,10 +610,11 @@ full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.20.0), `web/` PWA assets, `README.txt` (version,
+  `Ularis.exe` (version 0.26.0), `web/` PWA assets, `README.txt` (version,
   Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
-  legacy-Tabular-upgrade notes), `SHA256SUMS.txt` (SHA-256 for exe + web
-  assets), and
+  legacy-Tabular-upgrade notes; the portable README text has not yet been
+  refreshed for v0.23-v0.26 features such as Backup/Share card/Shortcuts/task
+  notes/automatic backups), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
   `Create Desktop Shortcut.cmd`; it also creates `Desktop\Ularis.lnk` pointing
   at the folder. Drag the folder into an apps folder; if moved, run the
   included `.cmd` to refresh the shortcut. Data stays in
