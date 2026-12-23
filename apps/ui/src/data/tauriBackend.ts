@@ -18,6 +18,7 @@ import type {
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
 } from './types';
@@ -100,6 +101,15 @@ export function createTauriBackend(): TaskBackend {
 
     archiveRoutine: (input: { id: string; onDate: string }): Promise<Routine> =>
       call('archive_routine', { id: input.id, onDate: input.onDate }),
+
+    updateRoutineSchedule: (
+      input: UpdateRoutineScheduleInput,
+    ): Promise<Routine> =>
+      call('update_routine_schedule', {
+        id: input.id,
+        weekdays: input.weekdays,
+        today: input.today,
+      }),
 
     getYearExport: (year: number): Promise<YearExport> =>
       call('get_year_export', { year }),

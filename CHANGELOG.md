@@ -6,6 +6,58 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.28.0] - 2026-12-22
+
+### Added
+
+- **Recurring task schedule editing:** on the Tasks tab each active routine
+  card gets an **Edit schedule** calendar action that opens an inline Mon–Sun
+  weekday picker (reusing the quick-add picker styles) with **Save schedule**
+  and Cancel; Enter submits, Escape cancels, and an empty selection cannot be
+  saved. Saving updates the card's schedule label/stats and Today's list.
+  Core adds `Database::set_routine_weekdays(id, weekdays, today)`: validates
+  weekdays, rejects archived routines, replaces the stored `weekdays_mask`
+  (no schema change; remains **schema v4**), soft-deletes open occurrences the
+  new schedule no longer includes (completed history stays), and materializes
+  today's occurrence when the new schedule includes today. The schedule mask
+  applies to the routine's whole span, so consistency stats recalculate from
+  it; completed history rows are kept. Desktop adds Tauri command
+  `update_routine_schedule`; server adds Bearer-protected
+  `PATCH /api/v1/routines/{id}/schedule` with `{ weekdays, today }`; demo and
+  HTTP adapters mirror the behavior; `useRoutineData.updateSchedule` reloads
+  the board then App refreshes Today's tasks. Tests: 2 new core routine tests
+  (schema-v4-compatible rescheduling/cleanup + validation/archived), server
+  route test, demo backend mirror test, HTTP adapter mapping test, and App
+  inline edit/cancel/save/Today-sync test => **150 UI tests / 15 files** and
+  **77 core unit + 2 core `backup_compat` integration + 14 desktop + 19 server
+  lib + 1 server main + 3 doctests**.
+
+### Changed
+
+- UI production build (verified): initial JS **97.77 KB gzip**
+  (`index-C6-J8F_6.js`, raw 324.64 KB, ~2.23 KB Vite headroom; `check:bundle`
+  level-9 metric **96.62 KB**, 3.38 KB headroom), lazy `builders` 4.63 KB
+  (`builders-aCO-NjSj.js`), `ShareCardDialog` 3.87 KB
+  (`ShareCardDialog-CxrMRQyi.js`), `TagsDialog` 3.18 KB
+  (`TagsDialog-ENbqkEy_.js`), `BackupDialog` 1.70 KB
+  (`BackupDialog-Cq_sSIxB.js`), `MoveTaskDialog` 1.02 KB
+  (`MoveTaskDialog-DURY2O8A.js`), `ShortcutsDialog` 0.80 KB
+  (`ShortcutsDialog-DuDv6PaG.js`), CSS **8.02 KB gzip**
+  (`index-B76EYM4G.css`, raw 42.51 KB; `check:bundle` 7.94 KB), HTML 0.50 KB.
+- Rebuilt v0.28.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,967,680 bytes** SHA-256
+  `76089b35d5ecd70340c4ad932f566997f11d282fb13a3368e93af6d350cee3e9`
+  (`SHA256SUMS.txt` **18/18 verified**, FileVersion/ProductVersion 0.28.0);
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.28.0_x64-setup.exe`
+  **6,550,811 bytes** SHA-256
+  `116c40b2479c084faae726565ca22613d9cbcb2d3d4971d16d6462bb8df7e593`
+  (unsigned; old 0.27 removed). `npm run release:verify` passed (Linux v0.24
+  manifest 2/2 with expected no-v0.28 note; WSL removed so v0.28 Linux
+  artifacts not rebuilt). Portable `README.txt` Settings list and recurring
+  task notes refreshed (Backup/Share card/Tasks CSV/Shortcuts/schedule edit).
+- `npm run clean:debug` after final builds freed 7.25 GB while preserving
+  `release/` and the NSIS installer.
+
 ## [0.27.0] - 2026-12-22
 
 ### Added

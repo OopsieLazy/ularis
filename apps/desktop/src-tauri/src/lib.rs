@@ -609,6 +609,22 @@ fn archive_routine(
     Ok(db.archive_routine(id, on_date)?)
 }
 
+/// Replace a routine's weekday schedule, adding/removing today's open
+/// occurrence to match. Archived routines reject the change.
+#[tauri::command]
+fn update_routine_schedule(
+    state: State<'_, AppState>,
+    id: String,
+    weekdays: Vec<u8>,
+    today: String,
+) -> Result<Routine, CommandError> {
+    let id = parse_task_id(&id)
+        .map_err(|_| CommandError::validation("That routine id is not valid."))?;
+    let today = parse_date(&today)?;
+    let mut db = state.lock()?;
+    Ok(db.set_routine_weekdays(id, &weekdays, today)?)
+}
+
 /// Read-only snapshot of one year's active tasks and daily notes for exports
 /// (M3.8). Thin wrapper over core; no new permissions/plugins.
 #[tauri::command]
@@ -905,6 +921,7 @@ pub fn run() {
             create_routine,
             rename_routine,
             archive_routine,
+            update_routine_schedule,
             get_year_export,
             export_backup,
             import_backup,

@@ -2,7 +2,7 @@
  * ConsistencyBoard — the Tasks tab's per-task consistency view.
  *
  * Each recurring task ("routine") gets a compact card with:
- * - its title (rename via pencil button),
+ * - its title (rename via pencil button; scheduled weekdays editable inline),
  * - all-time completion rate and a schedule meta line ("Daily" or weekdays),
  * - rolling 30-day completion rate, current streak, and best streak,
  * - a mini contribution heatmap for the selected year (RoutineHeatmap).
@@ -30,6 +30,10 @@ interface ConsistencyBoardProps {
   onAddRoutine: (title: string, weekdays: readonly number[]) => Promise<boolean>;
   onRenameRoutine: (id: string, title: string) => Promise<boolean>;
   onArchiveRoutine: (id: string) => Promise<boolean>;
+  onUpdateSchedule: (
+    id: string,
+    weekdays: readonly number[],
+  ) => Promise<boolean>;
 }
 
 function PlusIcon() {
@@ -91,18 +95,84 @@ function ArchiveIcon() {
   );
 }
 
+function ScheduleIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+      <path
+        d="M2.9 4.4h10.2v8.3H2.9zM2.9 6.8h10.2M5.4 2.8v2.3M10.6 2.8v2.3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+interface WeekdayPickerProps {
+  selected: readonly number[];
+  onToggle: (day: number) => void;
+  ariaLabel: string;
+  autoFocusFirst?: boolean;
+}
+
+/** Compact Mon–Sun pill picker shared by quick-add and schedule editing. */
+function WeekdayPicker({
+  selected,
+  onToggle,
+  ariaLabel,
+  autoFocusFirst = false,
+}: WeekdayPickerProps) {
+  return (
+    <div className="weekday-picker" role="group" aria-label={ariaLabel}>
+      {WEEKDAY_OPTIONS.map((option, index) => {
+        const isSelected = selected.includes(option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            className="weekday-option"
+            aria-pressed={isSelected}
+            aria-label={option.label}
+            title={option.label}
+            autoFocus={autoFocusFirst && index === 0}
+            onClick={() => onToggle(option.value)}
+          >
+            {option.short}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface RoutineCardProps {
   heatmap: RoutineHeatmap;
   todayIso: string;
   onRename: (id: string, title: string) => Promise<boolean>;
   onArchive: (id: string) => Promise<boolean>;
+  onUpdateSchedule: (
+    id: string,
+    weekdays: readonly number[],
+  ) => Promise<boolean>;
 }
 
-function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProps) {
+function RoutineCard({
+  heatmap,
+  todayIso,
+  onRename,
+  onArchive,
+  onUpdateSchedule,
+}: RoutineCardProps) {
   const { routine, stats } = heatmap;
   const isArchived = routine.archivedOn !== null;
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(routine.title);
+  const [editingSchedule, setEditingSchedule] = useState(false);
+  const [scheduleDays, setScheduleDays] = useState<number[]>([
+    ...routine.weekdays,
+  ]);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -145,6 +215,46 @@ function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProp
     if (event.key === 'Escape') {
       event.preventDefault();
       cancelEditing();
+    }
+  }
+
+  function startEditingSchedule() {
+    setScheduleDays([...routine.weekdays]);
+    setEditingSchedule(true);
+  }
+
+  function cancelEditingSchedule() {
+    if (busy) {
+      return;
+    }
+    setEditingSchedule(false);
+    setScheduleDays([...routine.weekdays]);
+  }
+
+  async function handleSaveSchedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || scheduleDays.length === 0) {
+      return;
+    }
+    const unchanged =
+      scheduleDays.length === routine.weekdays.length &&
+      scheduleDays.every((day) => routine.weekdays.includes(day));
+    if (unchanged) {
+      setEditingSchedule(false);
+      return;
+    }
+    setBusy(true);
+    const saved = await onUpdateSchedule(routine.id, scheduleDays);
+    setBusy(false);
+    if (saved) {
+      setEditingSchedule(false);
+    }
+  }
+
+  function handleScheduleKeys(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelEditingSchedule();
     }
   }
 
@@ -197,7 +307,7 @@ function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProp
           <p className="routine-meta">{meta}</p>
         </div>
 
-        {!isArchived && !editing ? (
+        {!isArchived && !editing && !editingSchedule ? (
           <div className="routine-actions">
             <button
               type="button"
@@ -211,6 +321,15 @@ function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProp
             <button
               type="button"
               className="routine-action"
+              onClick={startEditingSchedule}
+              aria-label={`Edit schedule for "${routine.title}"`}
+              title="Edit scheduled days"
+            >
+              <ScheduleIcon />
+            </button>
+            <button
+              type="button"
+              className="routine-action"
               onClick={() => setConfirmArchive(true)}
               aria-label={`Archive "${routine.title}"`}
               title="Stop tracking from today onward"
@@ -220,6 +339,44 @@ function RoutineCard({ heatmap, todayIso, onRename, onArchive }: RoutineCardProp
           </div>
         ) : null}
       </header>
+
+      {editingSchedule && !isArchived ? (
+        <form
+          className="routine-schedule-form"
+          onSubmit={handleSaveSchedule}
+          onKeyDown={handleScheduleKeys}
+          aria-label={`Schedule for "${routine.title}"`}
+        >
+          <WeekdayPicker
+            selected={scheduleDays}
+            onToggle={(day) =>
+              setScheduleDays((previous) => toggleWeekday(previous, day))
+            }
+            ariaLabel={`Scheduled days for "${routine.title}"`}
+            autoFocusFirst
+          />
+          <div className="routine-schedule-actions">
+            <button
+              type="submit"
+              className="edit-save"
+              disabled={busy || scheduleDays.length === 0}
+              aria-label="Save schedule"
+              title="Save schedule"
+            >
+              <CheckIcon />
+            </button>
+            <button
+              type="button"
+              className="routine-confirm-no"
+              onClick={cancelEditingSchedule}
+              disabled={busy}
+              aria-label="Cancel schedule edit"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       {confirmArchive && !isArchived ? (
         <div className="routine-confirm" role="group" aria-label="Confirm archive">
@@ -288,6 +445,7 @@ export function ConsistencyBoard({
   onAddRoutine,
   onRenameRoutine,
   onArchiveRoutine,
+  onUpdateSchedule,
 }: ConsistencyBoardProps) {
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
@@ -329,28 +487,13 @@ export function ConsistencyBoard({
             autoComplete="off"
             spellCheck
           />
-          <div className="weekday-picker" role="group" aria-label="Days scheduled">
-            {WEEKDAY_OPTIONS.map((option) => {
-              const selected = selectedWeekdays.includes(option.value);
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  className="weekday-option"
-                  aria-pressed={selected}
-                  aria-label={option.label}
-                  title={option.label}
-                  onClick={() =>
-                    setSelectedWeekdays((previous) =>
-                      toggleWeekday(previous, option.value),
-                    )
-                  }
-                >
-                  {option.short}
-                </button>
-              );
-            })}
-          </div>
+          <WeekdayPicker
+            selected={selectedWeekdays}
+            onToggle={(day) =>
+              setSelectedWeekdays((previous) => toggleWeekday(previous, day))
+            }
+            ariaLabel="Days scheduled"
+          />
           <button
             type="submit"
             className="routine-add-button"
@@ -383,6 +526,7 @@ export function ConsistencyBoard({
               todayIso={todayIso}
               onRename={onRenameRoutine}
               onArchive={onArchiveRoutine}
+              onUpdateSchedule={onUpdateSchedule}
             />
           ))}
         </div>

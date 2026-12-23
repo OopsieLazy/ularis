@@ -28,6 +28,10 @@ export interface RoutineData {
   addRoutine: (title: string, weekdays: readonly number[]) => Promise<boolean>;
   renameRoutine: (id: string, title: string) => Promise<boolean>;
   archiveRoutine: (id: string) => Promise<boolean>;
+  updateSchedule: (
+    id: string,
+    weekdays: readonly number[],
+  ) => Promise<boolean>;
   /** Re-fetch the board (for example after toggling a routine occurrence). */
   refresh: () => Promise<boolean>;
 }
@@ -158,11 +162,36 @@ export function useRoutineData(
     [backend, reload, reportError, todayIso],
   );
 
+  const updateSchedule = useCallback(
+    async (id: string, weekdays: readonly number[]): Promise<boolean> => {
+      if (weekdays.length === 0) {
+        reportError('Choose at least one weekday for the recurring task.');
+        return false;
+      }
+      try {
+        await backend.updateRoutineSchedule({
+          id,
+          weekdays: [...weekdays],
+          today: todayIso,
+        });
+        await reload();
+        return true;
+      } catch (scheduleError: unknown) {
+        reportError(
+          toUserMessage(scheduleError, 'Could not update that schedule.'),
+        );
+        return false;
+      }
+    },
+    [backend, reload, reportError, todayIso],
+  );
+
   return {
     items: matches ? matches.items : null,
     addRoutine,
     renameRoutine,
     archiveRoutine,
+    updateSchedule,
     refresh: reload,
   };
 }

@@ -214,6 +214,21 @@ describe('httpBackend task, note, and routine mapping', () => {
     expect(lastCall().init.method).toBe('POST');
     expect(JSON.parse(String(lastCall().init.body))).toEqual({ onDate: DATE });
 
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleRoutine));
+    await backend.updateRoutineSchedule({
+      id: sampleRoutine.id,
+      weekdays: [2, 4],
+      today: DATE,
+    });
+    expect(lastCall().url).toBe(
+      `/api/v1/routines/${sampleRoutine.id}/schedule`,
+    );
+    expect(lastCall().init.method).toBe('PATCH');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      weekdays: [2, 4],
+      today: DATE,
+    });
+
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ year: 2026, tasks: [], notes: [] }),
     );
@@ -225,7 +240,7 @@ describe('httpBackend task, note, and routine mapping', () => {
     expect(lastCall().url).toBe('/api/v1/export?year=2026');
 
     await expect(backend.setTaskPanelOpen(true)).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 
   it('sends selected weekdays when creating a scheduled routine', async () => {

@@ -1729,6 +1729,9 @@ describe('<App /> tasks tab (per-task consistency)', () => {
       // Archiving today leaves Dec 14–17 scheduled: 3/4 = 75%.
       expect(archivedCard.textContent).toContain('75% all-time (3/4 days)');
       expect(within(archivedCard).queryByRole('button', { name: /Rename/ })).toBeNull();
+      expect(
+        within(archivedCard).queryByRole('button', { name: /Edit schedule/ }),
+      ).toBeNull();
     });
 
     // Today's open occurrence was removed when the routine was archived.
@@ -1738,6 +1741,110 @@ describe('<App /> tasks tab (per-task consistency)', () => {
       expect(panelQueries().queryByText('Morning exercise')).toBeNull(),
     );
     expect(panelQueries().getByText('Nothing here yet.')).toBeTruthy();
+  });
+
+  it('edits a recurring task schedule inline and syncs Today', async () => {
+    const jsDay = new Date().getDay();
+    const todayWeekday = jsDay === 0 ? 7 : jsDay;
+    const otherWeekday = todayWeekday === 1 ? 2 : 1;
+    const base = createDemoBackend();
+    await seedRoutineHistory(base, 'Gym', 4, [-4, -3, -1]);
+    const backend = wrapBackend({}, base);
+
+    render(<App backend={backend} />);
+    await panelQueries().findByText('Gym');
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Gym' });
+    const card = heading.closest('article') as HTMLElement;
+    await waitFor(() => expect(card.textContent).toContain('Daily'));
+
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'Edit schedule for "Gym"' }),
+    );
+    const picker = screen.getByRole('group', { name: 'Scheduled days for "Gym"' });
+    for (const option of WEEKDAY_OPTIONS) {
+      if (option.value !== otherWeekday) {
+        fireEvent.click(
+          within(picker).getByRole('button', { name: option.label }),
+        );
+      }
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'Scheduled days for "Gym"' }),
+      ).toBeNull(),
+    );
+    const otherLabel = formatWeekdaySchedule([otherWeekday]);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 3, name: 'Gym' }).closest('article')
+          ?.textContent,
+      ).toContain(otherLabel),
+    );
+
+    // Today is no longer scheduled, so its open occurrence leaves Today.
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));
+    await screen.findByRole('heading', { level: 2, name: 'Today' });
+    await waitFor(() => expect(panelQueries().queryByText('Gym')).toBeNull());
+    expect(panelQueries().getByText('Nothing here yet.')).toBeTruthy();
+
+    // Escape cancels an in-progress schedule edit without saving it.
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+    const updatedCard = (
+      await screen.findByRole('heading', { level: 3, name: 'Gym' })
+    ).closest('article') as HTMLElement;
+    fireEvent.click(
+      within(updatedCard).getByRole('button', { name: 'Edit schedule for "Gym"' }),
+    );
+    const todayOption = WEEKDAY_OPTIONS.find(
+      (option) => option.value === todayWeekday,
+    )!;
+    const pickerAgain = screen.getByRole('group', { name: 'Scheduled days for "Gym"' });
+    fireEvent.click(
+      within(pickerAgain).getByRole('button', { name: todayOption.label }),
+    );
+    fireEvent.keyDown(pickerAgain, { key: 'Escape' });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'Scheduled days for "Gym"' }),
+      ).toBeNull(),
+    );
+
+    // Adding Today back materializes today's occurrence again.
+    fireEvent.click(
+      within(updatedCard).getByRole('button', { name: 'Edit schedule for "Gym"' }),
+    );
+    const pickerFinal = screen.getByRole('group', { name: 'Scheduled days for "Gym"' });
+    expect(
+      within(pickerFinal)
+        .getByRole('button', { name: todayOption.label })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+    fireEvent.click(
+      within(pickerFinal).getByRole('button', { name: todayOption.label }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'Scheduled days for "Gym"' }),
+      ).toBeNull(),
+    );
+    const combinedLabel = formatWeekdaySchedule(
+      [todayWeekday, otherWeekday].sort((left, right) => left - right),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 3, name: 'Gym' }).closest('article')
+          ?.textContent,
+      ).toContain(combinedLabel),
+    );
+
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));
+    expect(
+      await panelQueries().findByRole('checkbox', { name: 'Mark "Gym" as done' }),
+    ).toBeTruthy();
   });
 
   it('supports arrow-key navigation between Overview and Tasks tabs', async () => {

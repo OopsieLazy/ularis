@@ -28,6 +28,7 @@ export type {
   RoutineStats,
   Task,
   TaskBackend,
+  UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
 } from './types';

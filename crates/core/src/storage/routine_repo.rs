@@ -286,6 +286,72 @@ impl Database {
         Ok(updated)
     }
 
+    /// Replace a routine's weekday schedule. The new weekdays define the
+    /// schedule for its whole span, so past consistency stats are recalculated
+    /// from the same mask; completed occurrences remain as history rows.
+    ///
+    /// Archived routines cannot be rescheduled. To keep day lists honest, open
+    /// (not completed) occurrences on days the new schedule no longer includes
+    /// are soft-deleted; completed occurrences stay as history. When the new
+    /// schedule includes `today`, its open occurrence is materialized.
+    pub fn set_routine_weekdays(
+        &mut self,
+        id: Uuid,
+        weekdays: &[u8],
+        today: NaiveDate,
+    ) -> Result<Routine, CoreError> {
+        let mask = weekdays_to_mask(weekdays)?;
+        let now_text = format_timestamp(now_utc());
+        let tx = self.conn.transaction()?;
+        let routine = find_routine(&tx, id)?.ok_or_else(|| routine_not_found(id))?;
+        if routine.archived_on.is_some() {
+            return Err(CoreError::Validation(
+                "Archived recurring tasks cannot be rescheduled.".to_owned(),
+            ));
+        }
+
+        tx.execute(
+            "UPDATE routines
+             SET weekdays_mask = ?1, updated_at = ?2
+             WHERE id = ?3 AND deleted_at IS NULL",
+            params![i64::from(mask), now_text, id.to_string()],
+        )?;
+
+        let mut stale_ids: Vec<String> = Vec::new();
+        {
+            let mut statement = tx.prepare(
+                "SELECT id, task_date
+                 FROM tasks
+                 WHERE routine_id = ?1
+                   AND deleted_at IS NULL
+                   AND completed_at IS NULL",
+            )?;
+            let rows = statement.query_map(params![id.to_string()], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+            for row in rows {
+                let (task_id, task_date) = row?;
+                let date = parse_stored_date(&task_date)?;
+                if !mask_contains_date(mask, date) {
+                    stale_ids.push(task_id);
+                }
+            }
+        }
+        for task_id in stale_ids {
+            tx.execute(
+                "UPDATE tasks SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2",
+                params![now_text, task_id],
+            )?;
+        }
+
+        // If today is newly scheduled, make sure its open occurrence exists.
+        materialize_on(&tx, today)?;
+
+        let updated = find_routine(&tx, id)?.ok_or_else(|| routine_not_found(id))?;
+        tx.commit()?;
+        Ok(updated)
+    }
+
     /// Stop a routine from `on_date` onward (permanent).
     ///
     /// Rejects dates before the routine's start. Already-archived routines are
@@ -1002,6 +1068,96 @@ mod tests {
             .expect("heatmap");
         assert_eq!(done.stats.current_streak, 3);
         assert_eq!(done.stats.best_streak, 3);
+    }
+
+    #[test]
+    fn rescheduling_replaces_weekdays_and_syncs_today_occurrences() {
+        let mut database = in_memory_database();
+        // 2026-12-14 is a Monday; start Monday-only.
+        let monday = day(2026, 12, 14);
+        let tuesday = day(2026, 12, 15);
+        let routine = database
+            .create_routine_with_weekdays("Gym", monday, &[1])
+            .expect("routine");
+        let monday_tasks = database.list_day_tasks(monday).expect("monday");
+        database
+            .toggle_task(monday_tasks[0].id)
+            .expect("complete monday");
+        assert!(database
+            .list_day_tasks(tuesday)
+            .expect("tuesday")
+            .is_empty());
+
+        // Moving the schedule to Tuesdays materializes today's occurrence.
+        let moved = database
+            .set_routine_weekdays(routine.id, &[2], tuesday)
+            .expect("reschedule");
+        assert_eq!(moved.weekdays, vec![2]);
+        let tuesday_tasks = database.list_day_tasks(tuesday).expect("tuesday");
+        assert_eq!(tuesday_tasks.len(), 1);
+        assert_eq!(tuesday_tasks[0].routine_id, Some(routine.id));
+        assert_eq!(tuesday_tasks[0].completed_at, None);
+        let heatmap = database
+            .get_routine_heatmap(routine.id, 2026, tuesday)
+            .expect("heatmap");
+        assert_eq!(heatmap.stats.scheduled_days, 1, "Tuesday only");
+        assert_eq!(heatmap.stats.completed_days, 0);
+
+        // Daily -> Wednesday on Tuesday: today's open copy is removed.
+        let daily = database
+            .create_routine_with_weekdays("Read", monday, &ALL_WEEKDAYS)
+            .expect("daily");
+        let open_today = database
+            .list_day_tasks(tuesday)
+            .expect("tuesday")
+            .into_iter()
+            .find(|task| task.routine_id == Some(daily.id))
+            .expect("open occurrence");
+        database
+            .set_routine_weekdays(daily.id, &[3], tuesday)
+            .expect("reschedule daily");
+        assert!(database
+            .list_day_tasks(tuesday)
+            .expect("tuesday after")
+            .iter()
+            .all(|task| task.id != open_today.id));
+        assert!(database
+            .list_day_tasks(monday)
+            .expect("monday after")
+            .iter()
+            .all(|task| task.routine_id != Some(daily.id)));
+        let wednesday_tasks = database
+            .list_day_tasks(day(2026, 12, 16))
+            .expect("wednesday");
+        assert!(wednesday_tasks
+            .iter()
+            .any(|task| task.routine_id == Some(daily.id)));
+    }
+
+    #[test]
+    fn rescheduling_validates_weekdays_and_rejects_archived_routines() {
+        let mut database = in_memory_database();
+        let monday = day(2026, 12, 14);
+        let routine = database.create_routine("Stretch", monday).expect("routine");
+
+        for invalid in [&[][..], &[0][..], &[8][..]] {
+            assert!(matches!(
+                database.set_routine_weekdays(routine.id, invalid, monday),
+                Err(CoreError::Validation(_))
+            ));
+        }
+        assert!(matches!(
+            database.set_routine_weekdays(Uuid::now_v7(), &[1], monday),
+            Err(CoreError::NotFound { .. })
+        ));
+
+        database
+            .archive_routine(routine.id, monday)
+            .expect("archive");
+        assert!(matches!(
+            database.set_routine_weekdays(routine.id, &[2], monday),
+            Err(CoreError::Validation(_))
+        ));
     }
 
     #[test]

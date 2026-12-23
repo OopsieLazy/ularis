@@ -120,6 +120,15 @@ export interface RenameRoutineInput {
   title: string;
 }
 
+/** Arguments for replacing a routine's scheduled weekdays. */
+export interface UpdateRoutineScheduleInput {
+  id: string;
+  /** Selected ISO weekdays (1 = Monday … 7 = Sunday); must not be empty. */
+  weekdays: number[];
+  /** Caller's local today (`YYYY-MM-DD`), used to sync today's occurrence. */
+  today: string;
+}
+
 /** Arguments for creating a task. `notes` is optional. */
 export interface CreateTaskInput {
   title: string;
@@ -190,6 +199,8 @@ export interface TaskBackend {
   renameRoutine(input: RenameRoutineInput): Promise<Routine>;
   /** Permanently stop a routine from `onDate` onward; history is kept. */
   archiveRoutine(input: { id: string; onDate: string }): Promise<Routine>;
+  /** Replace a routine's weekday schedule, syncing today's occurrence. */
+  updateRoutineSchedule(input: UpdateRoutineScheduleInput): Promise<Routine>;
   /** Active tasks + daily notes for a calendar year, for export (M3.8). */
   getYearExport(year: number): Promise<YearExport>;
   /** Complete portable JSON backup snapshot (all rows incl. tombstones). */

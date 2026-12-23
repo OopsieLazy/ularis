@@ -570,6 +570,13 @@ struct ArchiveRoutineBody {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct UpdateRoutineScheduleBody {
+    weekdays: Vec<u8>,
+    today: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CreateDayTagBody {
     #[serde(default)]
     label: String,
@@ -758,6 +765,21 @@ async fn archive_routine(
     Ok(Json(routine))
 }
 
+async fn update_routine_schedule(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<UpdateRoutineScheduleBody>,
+) -> Result<Json<Routine>, ApiError> {
+    let id = parse_id(&id)?;
+    let today = parse_date(&body.today)?;
+    let weekdays = body.weekdays;
+    let routine = with_db(&state, move |db| {
+        db.set_routine_weekdays(id, &weekdays, today)
+    })
+    .await?;
+    Ok(Json(routine))
+}
+
 async fn list_day_tags(State(state): State<AppState>) -> Result<Json<Vec<DayTag>>, ApiError> {
     let tags = with_db(&state, |db| db.list_day_tags()).await?;
     Ok(Json(tags))
@@ -882,6 +904,7 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
         .route("/v1/routines", get(list_routines).post(create_routine))
         .route("/v1/routines/{id}", patch(rename_routine))
         .route("/v1/routines/{id}/archive", post(archive_routine))
+        .route("/v1/routines/{id}/schedule", patch(update_routine_schedule))
         .route("/v1/export", get(get_year_export))
         .route("/v1/day-tags", get(list_day_tags).post(create_day_tag))
         .route(
@@ -1635,6 +1658,132 @@ mod tests {
                 "startDate": "2026-12-14",
                 "weekdays": []
             })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+    }
+
+    #[tokio::test]
+    async fn rescheduling_routine_weekdays_updates_today_and_rejects_archived_over_http() {
+        let router = test_app();
+        // TODAY is Friday 2026-12-18.
+        let (status, _, routine) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({
+                "title": "Gym",
+                "startDate": TODAY,
+                "weekdays": [5]
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let id = routine["id"].as_str().expect("routine id").to_owned();
+
+        let (_, _, friday_before) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={TODAY}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(friday_before.as_array().expect("tasks").len(), 1);
+
+        // Move to Saturday/Sunday: Friday's open occurrence is removed.
+        let (status, _, moved) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/routines/{id}/schedule"),
+            Some(json!({ "weekdays": [7, 6], "today": TODAY })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(moved["weekdays"], json!([6, 7]));
+
+        let (_, _, friday_after) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={TODAY}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(friday_after, json!([]));
+        let (_, _, saturday) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-19",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(saturday.as_array().expect("saturday tasks").len(), 1);
+
+        // Moving back to Friday materializes today's occurrence again.
+        let (status, _, moved_back) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/routines/{id}/schedule"),
+            Some(json!({ "weekdays": [5], "today": TODAY })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(moved_back["weekdays"], json!([5]));
+        let (_, _, friday_again) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/tasks?date={TODAY}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(friday_again.as_array().expect("tasks").len(), 1);
+
+        // Empty weekdays and invalid dates fail validation.
+        let (status, _, error) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/routines/{id}/schedule"),
+            Some(json!({ "weekdays": [], "today": TODAY })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+
+        let (status, _, error) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/routines/{id}/schedule"),
+            Some(json!({ "weekdays": [1], "today": "not-a-date" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+
+        // Archived routines cannot be rescheduled.
+        let (status, _, _) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/routines/{id}/archive"),
+            Some(json!({ "onDate": TODAY })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _, error) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/routines/{id}/schedule"),
+            Some(json!({ "weekdays": [1], "today": TODAY })),
             None,
         )
         .await;

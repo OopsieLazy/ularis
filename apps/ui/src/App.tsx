@@ -339,8 +339,13 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   // Loaded for both tabs now: Overview uses the per-day scheduled/completed
   // routine flags for the secondary schedule marker in the main heatmap.
   const routineData = useRoutineData(backend, year, todayIso, true, reportError);
-  const { addRoutine, renameRoutine, archiveRoutine, refresh: refreshRoutineData } =
-    routineData;
+  const {
+    addRoutine,
+    renameRoutine,
+    archiveRoutine,
+    updateSchedule,
+    refresh: refreshRoutineData,
+  } = routineData;
 
   // Toggling a routine occurrence changes its consistency stats; refresh the
   // board data that also feeds the Overview schedule markers.
@@ -766,6 +771,17 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       return ok;
     },
     [archiveRoutine, refreshTasks],
+  );
+
+  const handleUpdateRoutineSchedule = useCallback(
+    async (id: string, weekdays: readonly number[]): Promise<boolean> => {
+      const ok = await updateSchedule(id, weekdays);
+      if (ok) {
+        await refreshTasks();
+      }
+      return ok;
+    },
+    [refreshTasks, updateSchedule],
   );
 
   // Convert loaded day counts into heatmap cells. Levels are adaptive: every
@@ -1676,6 +1692,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               onAddRoutine={handleAddRoutine}
               onRenameRoutine={handleRenameRoutine}
               onArchiveRoutine={handleArchiveRoutine}
+              onUpdateSchedule={handleUpdateRoutineSchedule}
             />
           )}
         </div>

@@ -25,6 +25,7 @@ import type {
   RoutineStats,
   Task,
   TaskBackend,
+  UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
 } from './types';
@@ -607,6 +608,36 @@ export function createDemoBackend(): TaskBackend {
           deletedIds.add(taskId);
         }
       }
+      return cloneRoutine(row);
+    },
+
+    async updateRoutineSchedule(
+      input: UpdateRoutineScheduleInput,
+    ): Promise<Routine> {
+      const row = findRoutineRow(input.id);
+      if (row.archivedOn !== null) {
+        throw new BackendError(
+          'validation',
+          'Archived recurring tasks cannot be rescheduled.',
+        );
+      }
+      const weekdays = normalizeWeekdays(input.weekdays);
+      const now = nextTimestamp(row.updatedAt);
+      row.weekdays = weekdays;
+      row.updatedAt = now;
+      // Mirror core: drop open occurrences the new schedule no longer
+      // includes, then materialize today if it is due.
+      for (const [taskId, task] of tasks.entries()) {
+        if (
+          task.routineId === row.id &&
+          task.completedAt === null &&
+          !deletedIds.has(taskId) &&
+          !isRoutineScheduled(row, task.taskDate)
+        ) {
+          deletedIds.add(taskId);
+        }
+      }
+      materializeRoutinesFor(input.today);
       return cloneRoutine(row);
     },
 

@@ -222,6 +222,70 @@ describe('demo backend (browser-only preview transport)', () => {
     ).rejects.toMatchObject({ code: 'validation' });
   });
 
+  it('reschedules a routine and syncs today occurrences', async () => {
+    const backend = createDemoBackend();
+    // 2026-12-14 is a Monday; start Monday-only and complete it.
+    const monday = '2026-12-14';
+    const tuesday = '2026-12-15';
+    const routine = await backend.createRoutine({
+      title: 'Gym',
+      startDate: monday,
+      weekdays: [1],
+    });
+    const mondayTask = (await backend.listTasks(monday)).find(
+      (task) => task.routineId === routine.id,
+    );
+    expect(mondayTask).toBeTruthy();
+    await backend.toggleTask(mondayTask!.id);
+    expect(await backend.listTasks(tuesday)).toEqual([]);
+
+    // Moving to Tue/Wed materializes today's open occurrence.
+    const moved = await backend.updateRoutineSchedule({
+      id: routine.id,
+      weekdays: [3, 2],
+      today: tuesday,
+    });
+    expect(moved.weekdays).toEqual([2, 3]);
+    const tuesdayTasks = await backend.listTasks(tuesday);
+    expect(tuesdayTasks.filter((task) => task.routineId === routine.id)).toHaveLength(1);
+    expect(tuesdayTasks[0]?.completedAt).toBeNull();
+    const board = await backend.listRoutineHeatmaps({
+      year: 2026,
+      today: tuesday,
+    });
+    expect(board[0]?.stats.scheduledDays).toBe(1);
+    expect(board[0]?.stats.completedDays).toBe(0);
+
+    // Moving off Tuesday removes today's open occurrence again.
+    await backend.updateRoutineSchedule({
+      id: routine.id,
+      weekdays: [1, 3],
+      today: tuesday,
+    });
+    expect(
+      (await backend.listTasks(tuesday)).filter(
+        (task) => task.routineId === routine.id,
+      ),
+    ).toEqual([]);
+
+    await expect(
+      backend.updateRoutineSchedule({
+        id: routine.id,
+        weekdays: [],
+        today: tuesday,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    await backend.archiveRoutine({ id: routine.id, onDate: tuesday });
+    await expect(
+      backend.updateRoutineSchedule({
+        id: routine.id,
+        weekdays: [2],
+        today: tuesday,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+  });
+
   it('keeps one-off tasks scheduled for another day off today until that date', async () => {
     const backend = createDemoBackend();
     const future = '2026-12-25';

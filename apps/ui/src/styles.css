@@ -2660,6 +2660,35 @@ html.desktop-shell .app.app--desktop .brand:active {
   cursor: default;
 }
 
+.routine-schedule-form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #cfe0d2;
+  border-radius: 9px;
+  background: #f4f9f5;
+}
+
+.routine-schedule-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.routine-schedule-form .edit-save {
+  width: 24px;
+  height: 24px;
+}
+
+.routine-schedule-form .edit-save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .routine-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3187,6 +3216,11 @@ html.desktop-shell .app.app--desktop .brand:active {
   .edit-save {
     width: 40px;
     height: 40px;
+  }
+
+  .routine-schedule-form .edit-save {
+    width: 36px;
+    height: 36px;
   }
 
   .note-toggle {

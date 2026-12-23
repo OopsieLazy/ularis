@@ -27,6 +27,7 @@ import type {
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
 } from './types';
@@ -293,6 +294,14 @@ export function createHttpBackend(): TaskBackend {
       request(`/routines/${encodeURIComponent(input.id)}/archive`, {
         method: 'POST',
         body: jsonBody({ onDate: input.onDate }),
+      }),
+
+    updateRoutineSchedule: (
+      input: UpdateRoutineScheduleInput,
+    ): Promise<Routine> =>
+      request(`/routines/${encodeURIComponent(input.id)}/schedule`, {
+        method: 'PATCH',
+        body: jsonBody({ weekdays: input.weekdays, today: input.today }),
       }),
 
     getYearExport: (year: number): Promise<YearExport> =>
