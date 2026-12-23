@@ -197,17 +197,35 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.26.0 maintenance hardening + v0.25.0
-automatic rolling backups/debug cleanup + v0.24.0 keyboard shortcuts +
-maintenance audit + v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy
-exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux; version `0.26.0`
-single-source metadata incl. MIT/LICENSE and Cargo.lock checks; 2026-12-22):
-`npm run check` exit 0 on Windows - **146 UI tests** across 15 files, **75 core
-unit + 2 core backup-compat integration + 14 desktop + 18 server lib + 1 server
-main** tests, **3 doctests**; `check:bundle` passes (entry JS 95.94 KB / CSS
-7.88 KB gzip by its zlib level-9 metric; Vite prints 97.07 KB / 7.96 KB).
-Additional evidence:
+`docs/HANDOFF.md`. Latest full run (v0.27.0 Tasks CSV export + v0.26.0
+maintenance hardening + v0.25.0 automatic rolling backups/debug cleanup +
+v0.24.0 keyboard shortcuts + maintenance audit + v0.23.0 JSON backup/restore +
+v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux;
+version `0.27.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
+2026-12-22): `npm run check` exit 0 on Windows - **148 UI tests** across 15
+files, **75 core unit + 2 core backup-compat integration + 14 desktop + 18
+server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes (entry
+JS 96.06 KB / CSS 7.88 KB gzip by its zlib level-9 metric; Vite prints 97.19 KB
+/ 7.96 KB). Additional evidence:
 
+- **v0.27.0 Tasks CSV export:** `Settings -> Tasks CSV` exports the viewed
+  year's active tasks as `ularis-YYYY-tasks.csv` via existing
+  `getYearExport(year)` + lazy builders (RFC 4180 quoting, spreadsheet
+  formula-injection guards, deterministic date/createdAt/id ordering, columns
+  date/title/notes/completed/completed_at/routine/created_at/updated_at/id);
+  Settings menu scrolls within viewport. New builder CSV test + App download
+  test -> **148 UI/15 files**. Runtime CDP on release portable: seed task
+  `CSV smoke, "task"` -> Settings -> Tasks CSV -> downloaded
+  `ularis-2026-tasks.csv` with quoted title/expected columns, zero exceptions;
+  clean appdata restored, final clean PID **34812** left running. Rebuilt
+  portable exe 16,916,992 bytes SHA-256 `1939051e...b757` (18/18 checksums,
+  FileVersion 0.27.0), Desktop shortcut verified, NSIS
+  `Ularis_0.27.0_x64-setup.exe` 6,538,769 bytes SHA-256 `4c9997d1...6998`
+  (unsigned; old 0.26 removed); `release:verify` passed; Linux v0.27 artifacts
+  not rebuilt (WSL removed, `release/linux/` v0.24.0). Build initial JS 97.19 KB
+  gzip (`index-F1cigXvf.js`, ~2.81 KB headroom), lazy builders 4.63 KB
+  (`builders-BzabiXfb.js`), CSS 7.96 KB (`index-a9BAN5pq.css`), HTML 0.49 KB;
+  review `docs/reviews/2026-12-22-tasks-csv-v0.27-review.md`.
 - **v0.26.0 maintenance hardening:** checked-in
   `crates/core/tests/fixtures/backup-v4.json` + integration tests
   (`v4_backup_fixture_parses_and_restores_exactly`,
@@ -381,17 +399,17 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.26.0 UI unchanged from v0.25.0): initial
-  **97.07 KB gzip JS** (raw 321.29 KB, `index-Dpi9QTpF.js`; `check:bundle`
-  level-9 metric **95.94 KB**) + lazy **builders 4.40 KB gzip**
-  (`builders-Dp73U1xx.js`), **ShareCardDialog 3.87 KB**
-  (`ShareCardDialog-YK3PxmjR.js`), **TagsDialog 3.18 KB**
-  (`TagsDialog-rWw-BAhV.js`), **BackupDialog 1.70 KB**
-  (`BackupDialog-Dsi9XoPm.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-C5fKDNZb.js`), **ShortcutsDialog 0.80 KB**
-  (`ShortcutsDialog-H_z5DmA2.js`) / **7.96 KB gzip CSS** (`index-rECaZ3_K.css`;
-  check 7.88 KB) / **0.50 KB gzip HTML**; budgets: 100 KB initial JS / 20 KB
-  CSS met; ~2.93 KB Vite-report headroom (4.06 KB check metric).
+- UI production bundle sizes (v0.27.0): initial **97.19 KB gzip JS** (raw
+  321.99 KB, `index-F1cigXvf.js`; `check:bundle` level-9 metric **96.06 KB**) +
+  lazy **builders 4.63 KB gzip** (`builders-BzabiXfb.js`),
+  **ShareCardDialog 3.87 KB** (`ShareCardDialog-x4bhyrog.js`),
+  **TagsDialog 3.18 KB** (`TagsDialog-BNlXgDiG.js`), **BackupDialog 1.70 KB**
+  (`BackupDialog-CbBwKmVL.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-HO525Uue.js`), **ShortcutsDialog 0.80 KB**
+  (`ShortcutsDialog-Bwxpxflh.js`) / **7.96 KB gzip CSS**
+  (`index-a9BAN5pq.css`; check 7.88 KB) / **0.49 KB gzip HTML**; budgets:
+  100 KB initial JS / 20 KB CSS met; ~2.81 KB Vite-report headroom (3.94 KB
+  check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link
@@ -610,11 +628,11 @@ full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.26.0), `web/` PWA assets, `README.txt` (version,
+  `Ularis.exe` (version 0.27.0), `web/` PWA assets, `README.txt` (version,
   Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
   legacy-Tabular-upgrade notes; the portable README text has not yet been
-  refreshed for v0.23-v0.26 features such as Backup/Share card/Shortcuts/task
-  notes/automatic backups), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
+  refreshed for v0.23-v0.27 features such as Backup/Share card/Shortcuts/task
+  notes/automatic backups/Tasks CSV), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
   `Create Desktop Shortcut.cmd`; it also creates `Desktop\Ularis.lnk` pointing
   at the folder. Drag the folder into an apps folder; if moved, run the
   included `.cmd` to refresh the shortcut. Data stays in

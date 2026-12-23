@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.26.0`). Every
+The app version lives in **root `package.json`** (currently `0.27.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,26 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.27.0 Tasks CSV export (2026-12-22):** version bumped with
+`npm run version:bump -- 0.27.0`; Settings -> Tasks CSV exports the viewed
+year's active tasks as `ularis-YYYY-tasks.csv` (lazy builders, RFC 4180
+quoting, formula guards, scrollable Settings menu). Full `npm run check`
+passed: 148 UI/15 files + 75 core unit + 2 backup-compat integration + 14
+desktop + 18 server lib + 1 server main + 3 doctests; `check:bundle` PASS
+(entry JS 96.06 KB / CSS 7.88 KB gzip; Vite 97.19 KB / 7.96 KB, HTML 0.49 KB).
+Windows artifacts rebuilt: portable `release/Ularis/Ularis.exe` **16,916,992
+bytes** SHA-256
+`1939051e4bf98620f3be12e42c26c7d02ba33681f5bda6d6fb41a06b632bb757`
+(`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.27.0), Desktop
+`Ularis.lnk` verified, NSIS `Ularis_0.27.0_x64-setup.exe` **6,538,769 bytes**
+SHA-256
+`4c9997d1abfa1db002590503cc44f992c86b2da234dd0161dc62b8b346c46998`
+(unsigned; old 0.26 removed). `npm run release:verify` passed (Linux manifest
+v0.24 2/2 verified with expected no-v0.27 note). Runtime CDP verified Settings
+-> Tasks CSV download (`CSV smoke, "task"` quoted in CSV) with zero exceptions;
+clean PID **34812** left running. Linux v0.27 artifacts not rebuilt (WSL
+removed).
 
 **v0.26.0 maintenance hardening (2026-12-22):** version bumped with
 `npm run version:bump -- 0.26.0`; added v4 backup fixture/policy and

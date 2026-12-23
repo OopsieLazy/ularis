@@ -1,6 +1,8 @@
 # Architecture
 
-> **Status:** Current through **v0.26.0 maintenance hardening (v4 backup/sync
+> **Status:** Current through **v0.27.0 Tasks CSV export (Settings -> Tasks CSV,
+> lazy export builder with escaping/formula guards; 2026-12-22)** and
+> **v0.26.0 maintenance hardening (v4 backup/sync
 > compatibility fixture + policy, bundle-budget/dependency/version/release
 > verification scripts, 2026-12-22)**, **v0.25.0 automatic rolling desktop
 > backups + `npm run clean:debug` cleanup (2026-12-22)**, **v0.24.0 global
@@ -160,7 +162,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.26 build) | Initial **97.07 KB gzipped JS** (`index-Dpi9QTpF.js`; 95.94 KB by `check:bundle` zlib level-9 metric) + lazy `BackupDialog` 1.70 KB (`BackupDialog-Dsi9XoPm.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-H_z5DmA2.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-C5fKDNZb.js`), `TagsDialog` 3.18 KB (`TagsDialog-rWw-BAhV.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-YK3PxmjR.js`), `builders` 4.40 KB (`builders-Dp73U1xx.js`); 7.96 KB gzipped CSS (`index-rECaZ3_K.css`; 7.88 KB check metric), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.93 KB Vite headroom) |
+| Size (v0.27 build) | Initial **97.19 KB gzipped JS** (`index-F1cigXvf.js`; 96.06 KB by `check:bundle` zlib level-9 metric) + lazy `builders` 4.63 KB (`builders-BzabiXfb.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-x4bhyrog.js`), `TagsDialog` 3.18 KB (`TagsDialog-BNlXgDiG.js`), `BackupDialog` 1.70 KB (`BackupDialog-CbBwKmVL.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-HO525Uue.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-Bwxpxflh.js`); 7.96 KB gzipped CSS (`index-a9BAN5pq.css`; 7.88 KB check metric), 0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.81 KB Vite headroom) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -208,13 +210,16 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   edge-to-edge. There is no separate title rail, grip, mask or notch cutout.
   Browser/PWA/demo never render these wrappers or classes.
 - **Exports (ADR 0010):** pure builders in `features/export/builders.ts` produce
-  task Markdown, day Markdown (tasks + task notes + daily note), and a
+  task Markdown, day Markdown (tasks + task notes + daily note), a
   self-contained printable HTML year overview (annual stats, inline SVG heatmap
   with schedule dots, routine cards/mini-grids, chronological day log; all user
-  text HTML-escaped, safe filenames). `features/export/download.ts` triggers
+  text HTML-escaped, safe filenames), and a **Tasks CSV** export of active
+  tasks for the viewed year (v0.27.0: RFC 4180 quoting, spreadsheet
+  formula-injection guards, deterministic ordering). `features/export/download.ts` triggers
   Blob/anchor downloads; App wires task-row export, day-header export (flushes
-  note draft), Settings → Year overview (fetches `getYearExport(year)` +
-  `listRoutineHeatmaps`). Since v0.22.0 the builders module is loaded on demand
+  note draft), Settings -> Year overview (fetches `getYearExport(year)` +
+  `listRoutineHeatmaps`), and Settings -> Tasks CSV (`getYearExport(year)`).
+  Since v0.22.0 the builders module is loaded on demand
   via dynamic `import('./features/export/builders')` (shared lazy chunk
   `builders-*.js`, also used by `features/share/shareCard.ts`), keeping its
   templates out of the initial JS bundle. No drag-out plugin or bundled PDF
@@ -329,7 +334,7 @@ Key files:
 | `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + weekday picker, schedule meta cards, rename, two-step archive confirm |
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
-| `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview builders (escaping/safe filenames; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
+| `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview + Tasks CSV builders (escaping/safe filenames/CSV formula guards; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
 | `src/features/share/shareCard.ts`, `ShareCardDialog.tsx` | v0.21.0 lazy share progress card: privacy-safe SVG/standalone HTML builder in original widget layout (optional name/tagline/link, http/https link sanitization) and Settings → Share card dialog |
 | `src/features/backup/BackupDialog.tsx` | v0.23.0 lazy portable JSON backup/restore dialog (`Settings -> Backup`); downloads full backup, reads/validates selected JSON file, explicit restore confirmation, error/status messaging; hidden in demo. v0.25.0 calls `getBackupStatus` and shows automatic backup folder/latest/count when desktop |
 | `src/features/help/ShortcutsDialog.tsx` | v0.24.0 lazy **Keyboard shortcuts** sheet opened by `?` or Settings -> Shortcuts; lists global keys + heatmap grid keys; Escape/backdrop/Close closes |
@@ -350,7 +355,7 @@ Key files:
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | 136 tests across 14 files (helpers incl. fit metrics/layout preference + legacy-key migration/export builders/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **148 tests across 15 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.

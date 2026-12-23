@@ -83,21 +83,20 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.26.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.27.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.26.0 adds **maintenance hardening**: a checked-in v4
-> backup/sync compatibility fixture + policy, automated bundle-budget check
-> (`check:bundle`), dependency audit helper (`audit:deps`), version-bump
-> helper (`version:bump`), and release-artifact verifier (`release:verify`).
-> On top of v0.25.0 automatic rolling desktop backups (launch-time
-> `backups/ularis-auto-YYYY-MM-DD.json`, newest 7 daily copies, status/folder
-> in Settings -> Backup) and `npm run clean:debug`, v0.24.0 keyboard shortcuts
-> (`N` quick-add Today, `T` Today, `1`/`2` tabs, `?` sheet, Settings ->
-> Shortcuts), v0.23.0 portable JSON **backup & restore**, v0.22.0 task notes
-> editor + lazy export builders, v0.21.0 privacy-safe **Share card**, the
-> v0.20.0 MIT license/NSIS config, verified Windows install/upgrade/uninstall
-> behavior, and Linux `.deb`/AppImage launch-smoke checks (unsigned; details
-> in `docs/release.md`).
+> release v0.27.0 adds **Tasks CSV export** (`Settings -> Tasks CSV`: viewed
+> year's active tasks as `ularis-YYYY-tasks.csv` with quoted fields and
+> formula-injection guards) and scrollable Settings menu for compact windows.
+> On top of v0.26.0 maintenance hardening (v4 backup/sync compatibility
+> fixture + policy, `check:bundle` budget gate, `audit:deps`, `version:bump`,
+> `release:verify`, Cargo.lock check), v0.25.0 automatic rolling desktop backups
+> + `npm run clean:debug`, v0.24.0 keyboard shortcuts, v0.23.0 portable JSON
+> **backup & restore**, v0.22.0 task notes editor + lazy export builders,
+> v0.21.0 privacy-safe **Share card**, the v0.20.0 MIT license/NSIS config,
+> verified Windows install/upgrade/uninstall behavior, and Linux
+> `.deb`/AppImage launch-smoke checks (unsigned; details in
+> `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -190,6 +189,11 @@ in [`docs/assets/`](docs/assets/)._
     Overview/Tasks tabs, and `?` opens the **Keyboard shortcuts** sheet
     (Settings -> Shortcuts also opens it; `Esc` closes). Typing in inputs never
     triggers global shortcuts; heatmap arrows/Home/End/Enter/Space still work.
+  - **Tasks CSV export (v0.27.0):** `Settings -> Tasks CSV` downloads the
+    viewed year's active tasks as `ularis-YYYY-tasks.csv` (date, title, notes,
+    completion, routine flag, timestamps, ID). Fields are RFC 4180 quoted and
+    spreadsheet formula-like cells are guarded; works in desktop, hosted
+    server, and demo. Builder is lazy-loaded with the other export builders.
   - **Automatic rolling local backups (v0.25.0, desktop):** each launch writes
     or refreshes `<app data>/backups/ularis-auto-YYYY-MM-DD.json` (complete
     schema-v4 JSON snapshot, private permissions on Unix) and keeps the newest
@@ -482,7 +486,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4 fixture (`crates/core/tests/fixtures/backup-v4.json`).
 
-Current version: **0.26.0**. Release process, artifact checksums, and the
+Current version: **0.27.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -490,19 +494,19 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (146 tests across 15 files; includes 4 axe-core scans)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (148 tests across 15 files; includes 4 axe-core scans)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (75 core + 2 core backup-compat + 14 desktop + 19 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.07 KB gzip initial JS** (`index-Dpi9QTpF.js`)
-+ lazy **4.40 KB gzip** `builders-Dp73U1xx.js`, **3.87 KB** `ShareCardDialog-YK3PxmjR.js`,
-**3.18 KB** `TagsDialog-rWw-BAhV.js`, **1.70 KB** `BackupDialog-Dsi9XoPm.js`,
-**1.02 KB** `MoveTaskDialog-C5fKDNZb.js`, and **0.80 KB** `ShortcutsDialog-H_z5DmA2.js`,
-**7.96 KB gzip CSS** (`index-rECaZ3_K.css`), **0.50 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~2.93 KB initial JS headroom remains thanks to lazy
-dialogs/builders). The header brand is just the
+Current production UI build: **97.19 KB gzip initial JS** (`index-F1cigXvf.js`)
++ lazy **4.63 KB gzip** `builders-BzabiXfb.js`, **3.87 KB** `ShareCardDialog-x4bhyrog.js`,
+**3.18 KB** `TagsDialog-BNlXgDiG.js`, **1.70 KB** `BackupDialog-CbBwKmVL.js`,
+**1.02 KB** `MoveTaskDialog-HO525Uue.js`, and **0.80 KB** `ShortcutsDialog-Bwxpxflh.js`,
+**7.96 KB gzip CSS** (`index-a9BAN5pq.css`), **0.49 KB gzip HTML** (budgets:
+100 KB JS / 20 KB CSS; ~2.81 KB initial JS Vite headroom / 3.94 KB
+`check:bundle` headroom). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -582,6 +586,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md`](docs/reviews/2026-12-22-keyboard-shortcuts-v0.24-review.md) - senior review of v0.24.0 keyboard shortcuts + lazy sheet, maintenance audit/contributing, runtime/CDP verification, and artifact evidence
 - [`docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`](docs/reviews/2026-12-22-rolling-backups-v0.25-review.md) - senior review of v0.25.0 automatic rolling desktop backups + status, debug cleanup script, runtime/CDP verification, artifacts, and limits
 - [`docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`](docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md) - senior review of v0.26.0 backup fixture/policy, bundle-budget/audit/version/release scripts, verification, and limits
+- [`docs/reviews/2026-12-22-tasks-csv-v0.27-review.md`](docs/reviews/2026-12-22-tasks-csv-v0.27-review.md) - senior review of v0.27.0 Tasks CSV export, escaping/formula guards, menu scroll fit, runtime download, artifacts, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License
