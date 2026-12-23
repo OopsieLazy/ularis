@@ -1,7 +1,10 @@
 # Architecture
 
-> **Status:** Current through **v0.27.0 Tasks CSV export (Settings -> Tasks CSV,
-> lazy export builder with escaping/formula guards; 2026-12-22)** and
+> **Status:** Current through **v0.28.0 recurring routine schedule editing
+> (Edit schedule inline Mon-Sun weekday picker, core `set_routine_weekdays`,
+> Tauri/HTTP/demo parity, stale open-occurrence cleanup, no schema bump,
+> 2026-12-22)** and **v0.27.0 Tasks CSV export (Settings -> Tasks CSV, lazy
+> export builder with escaping/formula guards; 2026-12-22)** and
 > **v0.26.0 maintenance hardening (v4 backup/sync
 > compatibility fixture + policy, bundle-budget/dependency/version/release
 > verification scripts, 2026-12-22)**, **v0.25.0 automatic rolling desktop
@@ -162,7 +165,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.27 build) | Initial **97.19 KB gzipped JS** (`index-F1cigXvf.js`; 96.06 KB by `check:bundle` zlib level-9 metric) + lazy `builders` 4.63 KB (`builders-BzabiXfb.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-x4bhyrog.js`), `TagsDialog` 3.18 KB (`TagsDialog-BNlXgDiG.js`), `BackupDialog` 1.70 KB (`BackupDialog-CbBwKmVL.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-HO525Uue.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-Bwxpxflh.js`); 7.96 KB gzipped CSS (`index-a9BAN5pq.css`; 7.88 KB check metric), 0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.81 KB Vite headroom) |
+| Size (v0.28 build) | Initial **97.77 KB gzipped JS** (`index-C6-J8F_6.js`; 96.62 KB by `check:bundle` zlib level-9 metric) + lazy `builders` 4.63 KB (`builders-aCO-NjSj.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-CxrMRQyi.js`), `TagsDialog` 3.18 KB (`TagsDialog-ENbqkEy_.js`), `BackupDialog` 1.70 KB (`BackupDialog-Cq_sSIxB.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-DURY2O8A.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-DuDv6PaG.js`); 8.02 KB gzipped CSS (`index-B76EYM4G.css`; 7.94 KB check metric), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.23 KB Vite headroom) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -290,8 +293,12 @@ Tags/Sync dialogs (its Settings menu offers Year overview and Share card); stand
   `Daily/Weekdays/Weekends/Mon, Wed, Fri`, all-time %, Last 30 days,
   Current/Best streak of consecutive scheduled occurrences, full-year binary
   mini heatmap, inline rename, two-step archive confirmation, add-recurring-task
-  input with compact 7-button weekday picker defaulting to daily) backed by
-  routine data keyed by year/today (ADR 0004/0009). Overview also uses the
+  input with compact 7-button weekday picker defaulting to daily, and an
+  **Edit schedule** inline weekday picker on active cards since v0.28.0
+  (ADR 0016: core `set_routine_weekdays`, stale open occurrences removed,
+  today's occurrence materialized when newly due, completed history kept, no
+  schema bump)) backed by routine data keyed by year/today (ADR 0004/0009).
+  Overview also uses the
   routine day flags for schedule markers; toggling a routine occurrence
   refreshes the board.
 - Keyboard-accessible heatmap: 365+ day buttons with roving tabindex, arrow /
@@ -331,7 +338,7 @@ Key files:
 | `src/features/window/DesktopFrame.tsx` | `DesktopWindowControls` (header pill group: Minimize / Maximize↔Restore / Close) and `DesktopResizeHandles` presentational components |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
 | `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`), auto-fit geometry (`fitHeatmapMetrics`, `HeatmapSize`)/calendar helpers, weekday names, day arithmetic |
-| `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + weekday picker, schedule meta cards, rename, two-step archive confirm |
+| `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + weekday picker, schedule meta cards, inline rename, v0.28 inline Edit schedule weekday picker (Save/Cancel/Escape, zero-day guard), two-step archive confirm |
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
 | `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview + Tasks CSV builders (escaping/safe filenames/CSV formula guards; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
@@ -339,7 +346,7 @@ Key files:
 | `src/features/backup/BackupDialog.tsx` | v0.23.0 lazy portable JSON backup/restore dialog (`Settings -> Backup`); downloads full backup, reads/validates selected JSON file, explicit restore confirmation, error/status messaging; hidden in demo. v0.25.0 calls `getBackupStatus` and shows automatic backup folder/latest/count when desktop |
 | `src/features/help/ShortcutsDialog.tsx` | v0.24.0 lazy **Keyboard shortcuts** sheet opened by `?` or Settings -> Shortcuts; lists global keys + heatmap grid keys; Escape/backdrop/Close closes |
 | `apps/desktop/src-tauri/src/lib.rs` automatic backup helpers | v0.25.0 `create_rolling_backup`/`backup_status`/`get_backup_status` (7 daily JSON copies, same safe snapshot schema, canonical-name pruning, 0600 Unix permissions, launch best-effort); local scripts `clean-debug.mjs`, `check-bundle-budget.mjs`, `audit-deps.mjs`, `bump-version.mjs`, `verify-release-artifacts.mjs` preserve release deliverables and enforce maintenance gates (v0.25.0-v0.26.0) |
-| `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/reload/refresh |
+| `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/updateSchedule (v0.28, passes caller today)/reload/refresh |
 | `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
 | `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
@@ -355,7 +362,7 @@ Key files:
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **148 tests across 15 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/future task date/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **150 tests across 15 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/rescheduling/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/schedule edit/future task date/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 4 axe scans) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -410,6 +417,7 @@ Commands exposed to the UI (all thin wrappers over `ularis_core::Database`):
 | `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `ularis_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout/no redirects, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
 | `list_day_tags()` / `get_day_tag({ id })` / `create_day_tag({ label, assignedDate })` / `rename_day_tag` / `assign_day_tag` / `delete_day_tag` / `render_day_tag_qr({ tagId, baseUrl })` | `ularis_core` day tag repo + `tags.rs` local `qrcode` SVG | Desktop physical day tag provisioning/resolve (`?tag=` deep link uses backend `resolveDayTag`; local QR SVG from validated URL; no task/token/date in tag payload); desktop-only management, resolution works via local backend/HTTP route after auth (M4.5 ADR 0015) |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
+| `update_routine_schedule({ id, weekdays, today })` | `set_routine_weekdays` | Replaces routine weekdays (validates, rejects archived, syncs open occurrences/today; no schema change; v0.28.0) |
 | `archive_routine({ id, onDate })` | `archive_routine` | Permanently stops schedule from `onDate` |
 | `set_task_panel_open({ open })` | window API | Resizes to 1164 × 444 (open) or 844 × 328 (closed) outer logical widget window |
 
@@ -509,7 +517,11 @@ Design rules:
   sets `archived_on` (exclusive), soft-deletes open occurrences on/after that
   date, keeps completed history, and is permanent. Stats (all-time %, current
   streak with today grace, best streak, rolling 30-day window) and 365/366-day
-  grids are computed in core.
+  grids are computed in core. `set_routine_weekdays(id, weekdays, today)`
+  (v0.28.0, ADR 0016) validates non-empty weekdays, rejects archived routines,
+  updates the existing `weekdays_mask` for the whole span, soft-deletes open
+  occurrences not matching the new mask, keeps completed history, and
+  materializes today when newly scheduled.
 - **One active daily note per date:** `day_notes.date` is the primary key.
   `save_day_note` validates length (≤ 10,000 chars), preserves non-empty text
   exactly, and runs in a transaction. An empty/whitespace-only body **clears**
@@ -525,10 +537,10 @@ Design rules:
 | --- | --- |
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
 | Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `ULARIS_AUTH_TOKEN` is set) |
-| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 4 full-snapshot merge incl. tasks/notes/routines/dayTags); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
+| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/routines/{id}/schedule` PATCH (`{weekdays, today}`, v0.28.0), `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 4 full-snapshot merge incl. tasks/notes/routines/dayTags), `/backup` GET/PUT (v0.23.0 schemaVersion 4 snapshot, 4 MiB limit); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `ULARIS_BIND`, `ULARIS_DB_PATH`, `ULARIS_WEB_DIR`, `ULARIS_AUTH_TOKEN`, `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
-| Tests | 17 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules and one-off transfer (routine-occurrence rejection), year export snapshot, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch |
+| Tests | 19 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules + v0.28 rescheduling/archived rejection, one-off transfer (routine-occurrence rejection), year export snapshot, backup route auth/export/restore/validation, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch |
 
 Request handling order and middleware:
 
@@ -1029,7 +1041,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `ularis.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
 | Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
-| Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009); schedule editing, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
+| Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; weekday schedule editing via card Edit schedule inline picker/core `set_routine_weekdays` (v0.28.0, ADR 0016, no schema bump); future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009/0016); routine occurrence moving, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
 | Export / year overview | Implemented: click-accessible task/day Markdown downloads + self-contained printable HTML year overview (inline SVG heatmap, stats, consistency, chronological tasks/notes) from core/desktop/server/HTTP/demo `get_year_export` snapshot; escaping/safe filenames; real Tauri download verified; no drag-out plugin/PDF dependency | **Done** (M3.8, ADR 0010) |
 | Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/ularis/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Ularis/Ularis.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Ularis.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
 | Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `ularis-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |

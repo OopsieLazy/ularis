@@ -1,7 +1,10 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> Current state: **v0.19.0 Ularis rename** (brand/UI text, PWA manifest, export
+> **Current feature state: v0.28.0** adds active routine card **Edit schedule**
+> inline weekday editing (plus v0.27.0 Tasks CSV export, v0.25.0 rolling
+> backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task notes).
+> Baseline: **v0.19.0 Ularis rename** (brand/UI text, PWA manifest, export
 > and QR label filenames, and localStorage keys renamed from working name
 > Tabular; no layout/interaction behavior changes; legacy `tabular.*`
 > localStorage values migrate on read) on top of **v0.18** release engineering
@@ -331,8 +334,9 @@ The panel has one DOM container and two views:
   occurrence appears in Today only on scheduled days with the ROUTINE badge.
 - **Cards:** two columns on wide screens (one on phones); archived cards move to
   the end, muted, with an **ARCHIVED** pill. Each active card shows:
-  - title (`<h3>`), rename icon button (accessible name `Rename "…"`), archive
-    icon button (`Archive "…"`); archived cards hide those actions;
+  - title (`<h3>`), rename icon button (accessible name `Rename "..."`),
+    **Edit schedule** calendar icon button (`Edit schedule for "..."`, v0.28.0),
+    archive icon button (`Archive "..."`); archived cards hide those actions;
   - meta line: `{Daily|Weekdays|Weekends|Mon, Wed, Fri} · {percent}% all-time
     ({completed}/{scheduled} days)` (or `… · no scheduled days yet`);
   - three stat boxes: **Last 30 days** (percent + completed/scheduled sub),
@@ -344,6 +348,14 @@ The panel has one DOM container and two views:
 - **Inline rename:** opens a selected input with green check submit; Enter
   saves, Escape cancels; blank/invalid titles show the shared banner error and
   keep the editor open.
+- **Inline schedule edit (v0.28.0, ADR 0016):** clicking **Edit schedule** opens
+  an inline `role="group"` weekday picker labelled `Scheduled days for "<title>"`
+  (same Mon-Sun pill style, current weekdays pressed, first weekday focused),
+  with **Save schedule** and **Cancel** (Escape cancels, zero weekdays disables
+  Save). Saving updates the routine's single weekday mask: open occurrences no
+  longer scheduled are soft-deleted (Today drops them), today's occurrence is
+  created when newly due, completed history rows stay, and the card meta/stats/
+  mini grid recalculate for the whole span; archived routines cannot be edited.
 - **Archive:** two-step inline confirmation (`role="group"`,
   `aria-label="Confirm archive"`): "Stop tracking future days? History stays
   visible." with Archive / Cancel. Confirming stops the schedule from today
@@ -658,8 +670,9 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 - **Remaining limits:** native screen-reader session and real-device phone pass
   are still recommended (M5/M6); past-day tasks are completion-toggled and
   one-off tasks can be moved via the Move task dialog (no inline edit/delete;
-  routine schedule editing/moving routine occurrences remains out of scope);
-  note autosave debounce means a hard process kill within 500 ms of the last keystroke
+  routine weekdays can be edited on active cards v0.28.0, while moving a single
+  routine occurrence remains out of scope); note autosave debounce means a
+  hard process kill within 500 ms of the last keystroke
   before blur/flush can lose those keystrokes.
 
 ## 7. Copy tone

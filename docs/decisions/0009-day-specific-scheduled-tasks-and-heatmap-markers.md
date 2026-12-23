@@ -11,6 +11,9 @@
   `crates/core/src/storage/routine_repo.rs`,
   `apps/ui/src/features/routines/`, `apps/ui/src/features/tasks/`,
   `apps/ui/src/features/heatmap/`
+- **Amendment (v0.28.0, 2026-12-22):** weekday schedules are now editable
+  after creation through `Database::set_routine_weekdays` + Settings-independent
+  routine card inline weekday picker; see ADR 0016 for occurrence/stat rules.
 - **Supersedes/extends:** extends ADR 0004's daily-only routine schedule; keeps
   existing daily routines and their history unchanged via migration default.
   Next free ADR number after 0009 + 0010 (exports) is **0011** for M4 sync.

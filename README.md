@@ -83,20 +83,22 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.27.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.28.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.27.0 adds **Tasks CSV export** (`Settings -> Tasks CSV`: viewed
-> year's active tasks as `ularis-YYYY-tasks.csv` with quoted fields and
-> formula-injection guards) and scrollable Settings menu for compact windows.
-> On top of v0.26.0 maintenance hardening (v4 backup/sync compatibility
-> fixture + policy, `check:bundle` budget gate, `audit:deps`, `version:bump`,
-> `release:verify`, Cargo.lock check), v0.25.0 automatic rolling desktop backups
-> + `npm run clean:debug`, v0.24.0 keyboard shortcuts, v0.23.0 portable JSON
-> **backup & restore**, v0.22.0 task notes editor + lazy export builders,
-> v0.21.0 privacy-safe **Share card**, the v0.20.0 MIT license/NSIS config,
-> verified Windows install/upgrade/uninstall behavior, and Linux
-> `.deb`/AppImage launch-smoke checks (unsigned; details in
-> `docs/release.md`).
+> release v0.28.0 adds **recurring task schedule editing** (active routine
+> cards on Tasks get an inline weekday picker that updates today's occurrence
+> and consistency stats; schema stays v4) alongside v0.27.0 **Tasks CSV
+> export** (`Settings -> Tasks CSV`: viewed year's active tasks as
+> `ularis-YYYY-tasks.csv` with quoted fields and formula-injection guards) and
+> the scrollable Settings menu. On top of v0.26.0 maintenance hardening (v4
+> backup/sync compatibility fixture + policy, `check:bundle` budget gate,
+> `audit:deps`, `version:bump`, `release:verify`, Cargo.lock check), v0.25.0
+> automatic rolling desktop backups + `npm run clean:debug`, v0.24.0 keyboard
+> shortcuts, v0.23.0 portable JSON **backup & restore**, v0.22.0 task notes
+> editor + lazy export builders, v0.21.0 privacy-safe **Share card**, the
+> v0.20.0 MIT license/NSIS config, verified Windows
+> install/upgrade/uninstall behavior, and Linux `.deb`/AppImage launch-smoke
+> checks (unsigned; details in `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -238,6 +240,10 @@ in [`docs/assets/`](docs/assets/)._
     7-button **weekday picker** (Mon–Sun; all selected by default = daily). It
     appears in Today only on its scheduled days (weekday routines skip
     unscheduled days; Mon/Wed/Fri is supported);
+  - active cards also have an **Edit schedule** calendar action: inline
+    Mon–Sun picker with Save/Cancel (Escape cancels) that changes weekdays,
+    updates today's occurrence (removed if today is no longer due, added if
+    newly due), and recalculates the routine's consistency grid;
   - each card shows a schedule label (`Daily` / `Weekdays` / `Weekends` /
     `Mon, Wed, Fri`), **all-time consistency % (completed/scheduled days)**,
     **Last 30 days** (percent + completed/scheduled), **Current streak** (streak
@@ -475,7 +481,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.27.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.28.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -486,7 +492,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4 fixture (`crates/core/tests/fixtures/backup-v4.json`).
 
-Current version: **0.27.0**. Release process, artifact checksums, and the
+Current version: **0.28.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -494,18 +500,18 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (148 tests across 15 files; includes 4 axe-core scans)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (150 tests across 15 files; includes 4 axe-core scans)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (75 core + 2 core backup-compat + 14 desktop + 19 server unit tests, 3 doctests)
+#   (77 core + 2 core backup-compat + 14 desktop + 19 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.19 KB gzip initial JS** (`index-F1cigXvf.js`)
-+ lazy **4.63 KB gzip** `builders-BzabiXfb.js`, **3.87 KB** `ShareCardDialog-x4bhyrog.js`,
-**3.18 KB** `TagsDialog-BNlXgDiG.js`, **1.70 KB** `BackupDialog-CbBwKmVL.js`,
-**1.02 KB** `MoveTaskDialog-HO525Uue.js`, and **0.80 KB** `ShortcutsDialog-Bwxpxflh.js`,
-**7.96 KB gzip CSS** (`index-a9BAN5pq.css`), **0.49 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~2.81 KB initial JS Vite headroom / 3.94 KB
+Current production UI build: **97.77 KB gzip initial JS** (`index-C6-J8F_6.js`)
++ lazy **4.63 KB gzip** `builders-aCO-NjSj.js`, **3.87 KB** `ShareCardDialog-CxrMRQyi.js`,
+**3.18 KB** `TagsDialog-ENbqkEy_.js`, **1.70 KB** `BackupDialog-Cq_sSIxB.js`,
+**1.02 KB** `MoveTaskDialog-DURY2O8A.js`, and **0.80 KB** `ShortcutsDialog-DuDv6PaG.js`,
+**8.02 KB gzip CSS** (`index-B76EYM4G.css`), **0.50 KB gzip HTML** (budgets:
+100 KB JS / 20 KB CSS; ~2.23 KB initial JS Vite headroom / 3.38 KB
 `check:bundle` headroom). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -563,6 +569,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0013-desktop-phone-host-toggle.md`](docs/decisions/0013-desktop-phone-host-toggle.md) — embedded desktop Phone server toggle (Tailscale/LAN URLs + token dialog) and standalone `npm run host:pwa` script
 - [`docs/decisions/0014-sync-snapshot-merge-engine.md`](docs/decisions/0014-sync-snapshot-merge-engine.md) — M4 Sync (implemented): full-snapshot schema-versioned LWW merge engine, authenticated `/api/v1/sync`, desktop Rust reqwest client/settings/manual+auto sync, offline/error status, live refresh
 - [`docs/decisions/0015-physical-day-tags-and-scan-station.md`](docs/decisions/0015-physical-day-tags-and-scan-station.md) - M4.5 physical day tags (phase 1) + one-off task transfer: opaque unique-ID QR/NFC day mappings, sync schema v4, `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable QR labels, Move dialog/row arrows, recommended hardware workflow
+- [`docs/decisions/0016-recurring-routine-schedule-editing.md`](docs/decisions/0016-recurring-routine-schedule-editing.md) - v0.28.0 recurring routine weekday schedule editing: core mask update, open-occurrence cleanup, inline card weekday picker, desktop/server/demo adapters, no schema bump, whole-span stat semantics
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current state, verification, next step
@@ -587,6 +594,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-22-rolling-backups-v0.25-review.md`](docs/reviews/2026-12-22-rolling-backups-v0.25-review.md) - senior review of v0.25.0 automatic rolling desktop backups + status, debug cleanup script, runtime/CDP verification, artifacts, and limits
 - [`docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md`](docs/reviews/2026-12-22-maintenance-hardening-v0.26-review.md) - senior review of v0.26.0 backup fixture/policy, bundle-budget/audit/version/release scripts, verification, and limits
 - [`docs/reviews/2026-12-22-tasks-csv-v0.27-review.md`](docs/reviews/2026-12-22-tasks-csv-v0.27-review.md) - senior review of v0.27.0 Tasks CSV export, escaping/formula guards, menu scroll fit, runtime download, artifacts, and limits
+- [`docs/reviews/2026-12-22-routine-schedule-editing-v0.28-review.md`](docs/reviews/2026-12-22-routine-schedule-editing-v0.28-review.md) - senior review of v0.28.0 recurring routine schedule editing, occurrence/stat semantics, runtime CDP verification, refreshed portable README, artifacts, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

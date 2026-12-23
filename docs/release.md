@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.27.0`). Every
+The app version lives in **root `package.json`** (currently `0.28.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,29 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.28.0 Routine schedule editing (2026-12-22):** version bumped with
+`npm run version:bump -- 0.28.0`; active routine cards get **Edit schedule**
+(inline Mon-Sun weekday picker; core `set_routine_weekdays`, Tauri/HTTP/demo,
+no schema/sync bump, stale open occurrence cleanup, today materialization,
+archived rejected, whole-span stats recalc documented in ADR 0016). Full
+`npm run check` passed: 150 UI/15 files + 77 core unit + 2 backup-compat
+integration + 14 desktop + 19 server lib + 1 server main + 3 doctests;
+`check:bundle` PASS (entry JS 96.62 KB / CSS 7.94 KB gzip; Vite 97.77 KB /
+8.02 KB, HTML 0.50 KB). Windows artifacts rebuilt: portable
+`release/Ularis/Ularis.exe` **16,967,680 bytes** SHA-256
+`76089b35d5ecd70340c4ad932f566997f11d282fb13a3368e93af6d350cee3e9`
+(`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.28.0), Desktop
+`Ularis.lnk` verified, NSIS `Ularis_0.28.0_x64-setup.exe` **6,550,811 bytes**
+SHA-256
+`116c40b2479c084faae726565ca22613d9cbcb2d3d4971d16d6462bb8df7e593`
+(unsigned; old 0.27 removed); portable README Settings/recurring-task notes
+refreshed. `npm run release:verify` passed (Linux manifest v0.24 2/2 verified
+with expected no-v0.28 note). Runtime CDP verified Tasks schedule edit:
+daily Gym -> Monday only removed today's occurrence/card meta; adding Tuesday
+back restored Today occurrence + schedule marker, zero exceptions; clean PID
+**24376** left running. `npm run clean:debug` freed 7.25 GB. Linux v0.28
+artifacts not rebuilt (WSL removed).
 
 **v0.27.0 Tasks CSV export (2026-12-22):** version bumped with
 `npm run version:bump -- 0.27.0`; Settings -> Tasks CSV exports the viewed

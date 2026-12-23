@@ -197,17 +197,46 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.27.0 Tasks CSV export + v0.26.0
-maintenance hardening + v0.25.0 automatic rolling backups/debug cleanup +
-v0.24.0 keyboard shortcuts + maintenance audit + v0.23.0 JSON backup/restore +
-v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux;
-version `0.27.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
-2026-12-22): `npm run check` exit 0 on Windows - **148 UI tests** across 15
-files, **75 core unit + 2 core backup-compat integration + 14 desktop + 18
-server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes (entry
-JS 96.06 KB / CSS 7.88 KB gzip by its zlib level-9 metric; Vite prints 97.19 KB
-/ 7.96 KB). Additional evidence:
+`docs/HANDOFF.md`. Latest full run (v0.28.0 routine schedule editing +
+v0.27.0 Tasks CSV export + v0.26.0 maintenance hardening + v0.25.0 automatic
+rolling backups/debug cleanup + v0.24.0 keyboard shortcuts + maintenance audit +
+v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy exports + v0.21.0 share
+card + v0.20.0 MIT/NSIS/Linux; version `0.28.0` single-source metadata incl.
+MIT/LICENSE and Cargo.lock checks; 2026-12-22): `npm run check` exit 0 on
+Windows - **150 UI tests** across 15 files, **77 core unit + 2 core backup-compat
+integration + 14 desktop + 19 server lib + 1 server main** tests, **3 doctests**;
+`check:bundle` passes (entry JS 96.62 KB / CSS 7.94 KB gzip by its zlib level-9
+metric; Vite prints 97.77 KB / 8.02 KB). Additional evidence:
 
+- **v0.28.0 Routine schedule editing:** active routine cards on the Tasks tab
+  get an **Edit schedule** calendar action opening an inline Mon-Sun weekday
+  picker (shared with quick-add; Save/Cancel, Escape cancel, zero-day guard).
+  Core `Database::set_routine_weekdays(id, weekdays, today)` validates
+  weekdays, rejects archived routines, updates the existing schema-v4
+  `weekdays_mask` (no migration or sync schema bump), soft-deletes open
+  occurrences the new mask no longer includes, keeps completed history, and
+  materializes today's occurrence if newly scheduled. Tauri
+  `update_routine_schedule`; server Bearer-protected
+  `PATCH /api/v1/routines/{id}/schedule` `{weekdays,today}`; demo/HTTP
+  adapters; `useRoutineData.updateSchedule` reloads board then App refreshes
+  Today's tasks. Tests: 2 new core routine tests + server route test + demo
+  mirror + HTTP mapping + App inline edit/Escape/Today-sync test -> **150 UI/15
+  files**. Runtime CDP on release portable: added daily `Gym`, scheduled to
+  Monday only -> card `Mon . no scheduled days yet`, Today empty, today cell
+  schedule null; added Tuesday back -> card `Mon, Tue . 0% all-time (0/1 days)`,
+  Today shows open `Gym` with Routine badge, today cell schedule `open`; zero
+  exceptions, clean appdata restored, clean PID **24376** left running. Rebuilt
+  portable exe 16,967,680 bytes SHA-256 `76089b35...e3e9` (18/18 checksums,
+  FileVersion 0.28.0), Desktop shortcut verified, NSIS
+  `Ularis_0.28.0_x64-setup.exe` 6,550,811 bytes SHA-256 `116c40b2...e593`
+  (unsigned; old 0.27 removed); portable README refreshed; `release:verify`
+  passed; `clean:debug` freed 7.25 GB; Linux v0.28 not rebuilt (WSL removed,
+  `release/linux/` v0.24.0). Build initial JS **97.77 KB gzip**
+  (`index-C6-J8F_6.js`, raw 324.64 KB, ~2.23 KB Vite headroom), lazy builders
+  4.63 KB (`builders-aCO-NjSj.js`), ShareCardDialog 3.87 KB, TagsDialog 3.18 KB,
+  BackupDialog 1.70 KB, MoveTaskDialog 1.02 KB, ShortcutsDialog 0.80 KB, CSS
+  8.02 KB (`index-B76EYM4G.css`), HTML 0.50 KB; ADR 0016 + ADR 0009 amendment,
+  review `docs/reviews/2026-12-22-routine-schedule-editing-v0.28-review.md`.
 - **v0.27.0 Tasks CSV export:** `Settings -> Tasks CSV` exports the viewed
   year's active tasks as `ularis-YYYY-tasks.csv` via existing
   `getYearExport(year)` + lazy builders (RFC 4180 quoting, spreadsheet
@@ -399,16 +428,16 @@ JS 96.06 KB / CSS 7.88 KB gzip by its zlib level-9 metric; Vite prints 97.19 KB
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.27.0): initial **97.19 KB gzip JS** (raw
-  321.99 KB, `index-F1cigXvf.js`; `check:bundle` level-9 metric **96.06 KB**) +
-  lazy **builders 4.63 KB gzip** (`builders-BzabiXfb.js`),
-  **ShareCardDialog 3.87 KB** (`ShareCardDialog-x4bhyrog.js`),
-  **TagsDialog 3.18 KB** (`TagsDialog-BNlXgDiG.js`), **BackupDialog 1.70 KB**
-  (`BackupDialog-CbBwKmVL.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-HO525Uue.js`), **ShortcutsDialog 0.80 KB**
-  (`ShortcutsDialog-Bwxpxflh.js`) / **7.96 KB gzip CSS**
-  (`index-a9BAN5pq.css`; check 7.88 KB) / **0.49 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~2.81 KB Vite-report headroom (3.94 KB
+- UI production bundle sizes (v0.28.0): initial **97.77 KB gzip JS** (raw
+  324.64 KB, `index-C6-J8F_6.js`; `check:bundle` level-9 metric **96.62 KB**) +
+  lazy **builders 4.63 KB gzip** (`builders-aCO-NjSj.js`),
+  **ShareCardDialog 3.87 KB** (`ShareCardDialog-CxrMRQyi.js`),
+  **TagsDialog 3.18 KB** (`TagsDialog-ENbqkEy_.js`), **BackupDialog 1.70 KB**
+  (`BackupDialog-Cq_sSIxB.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-DURY2O8A.js`), **ShortcutsDialog 0.80 KB**
+  (`ShortcutsDialog-DuDv6PaG.js`) / **8.02 KB gzip CSS**
+  (`index-B76EYM4G.css`; check 7.94 KB) / **0.50 KB gzip HTML**; budgets:
+  100 KB initial JS / 20 KB CSS met; ~2.23 KB Vite-report headroom (3.38 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
@@ -628,11 +657,10 @@ full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.27.0), `web/` PWA assets, `README.txt` (version,
-  Settings/Phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
-  legacy-Tabular-upgrade notes; the portable README text has not yet been
-  refreshed for v0.23-v0.27 features such as Backup/Share card/Shortcuts/task
-  notes/automatic backups/Tasks CSV), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
+  `Ularis.exe` (version 0.28.0), `web/` PWA assets, `README.txt` (version,
+  current Settings list incl. Tasks CSV/Share card/Backup/Shortcuts, recurring
+  schedule edit, phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
+  legacy-Tabular-upgrade notes; portable README refreshed in v0.28.0), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
   `Create Desktop Shortcut.cmd`; it also creates `Desktop\Ularis.lnk` pointing
   at the folder. Drag the folder into an apps folder; if moved, run the
   included `.cmd` to refresh the shortcut. Data stays in
@@ -780,12 +808,12 @@ full release steps/checklist: [`docs/release.md`](release.md).
 - Components never call `invoke`/`fetch` directly. They use `TaskBackend`
   methods through hooks:
   - `useTaskData` — today's tasks + yearly adaptive summaries + optimistic
-    mutations, plus `refreshTasks()` called after routine add/rename/archive;
+    mutations, plus `refreshTasks()` called after routine add/rename/schedule-edit/archive;
   - `usePastDayTasks` — read-only tasks for a selected non-today day;
   - `useDayNote` — daily note load, 500 ms debounced autosave, serialized save
     chain, flush/retry/clear, keyed by `{backend, date}`;
-  - `useRoutineData` — Tasks board load only when active, keyed by
-    `{backend, year, today}`, create/rename/archive reload;
+  - `useRoutineData` - Tasks board load only when active, keyed by
+    `{backend, year, today}`, create/rename/schedule-edit/archive reload;
   - `useToday` — local day tracking plus midnight rollover.
 - `createBackend()` in `apps/ui/src/data/backend.ts` picks:
   - `tauriBackend.ts` inside Tauri (`__TAURI_INTERNALS__` present);
@@ -815,7 +843,14 @@ full release steps/checklist: [`docs/release.md`](release.md).
   `list_day_tasks` materializes occurrences for shell-facing day lists while raw
   `list_tasks` stays pure. `useRoutineData` mutations reload the board before
   resolving so App can sequence `refreshTasks()`; keep that order so Overview
-  never shows a stale routine occurrence/title.
+  never shows a stale routine occurrence/title. **Schedule editing (v0.28.0,
+  ADR 0016):** `set_routine_weekdays(id, weekdays, today)` updates the existing
+  `weekdays_mask` for the whole span (no migration/schema bump), soft-deletes
+  open occurrences not matching the new mask, keeps completed rows, materializes
+  today when newly due, and rejects archived routines. Mirror changes in demo and
+  the `PATCH /api/v1/routines/{id}/schedule` `{weekdays,today}` route; UI card
+  Edit schedule picker calls `useRoutineData.updateSchedule` then App
+  `handleUpdateRoutineSchedule` refreshes Today.
 
 ### Add a Tauri command
 
@@ -874,7 +909,11 @@ summaries, notes, routines, panel resize). To add another:
   scheduled/open; best streak compares previous scheduled date), heatmap flags,
   demo mirror, and `features/routines/schedule.ts` labels/picker in sync.
   Existing `create_routine`/requests without `weekdays` stay daily; desktop/HTTP
-  accept optional `weekdays`.
+  accept optional `weekdays`. Weekday schedule editing (v0.28.0, ADR 0016) uses
+  `set_routine_weekdays` + `update_routine_schedule` + `PATCH
+  /api/v1/routines/{id}/schedule`; it updates the same mask for the whole span,
+  removes stale open occurrences, keeps completed rows, and materializes today
+  when newly due.
 - **Future one-off task dates (ADR 0009):** no schema change — `tasks.task_date`
   already supports any local day. Today quick-add's `Day` input uses
   `scheduleDate: null` to follow today, `min=today`, rejects past dates, and

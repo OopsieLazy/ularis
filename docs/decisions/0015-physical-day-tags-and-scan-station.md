@@ -179,6 +179,9 @@ are the core; tags bring that existing data to a physical wall.
 - Task transfer/reschedule is implemented for one-off tasks (current/future
   destination via Move dialog; core/server accept any valid local date);
   routine schedule editing/moving routine occurrences remains out of scope.
+  **Amendment (v0.28.0, 2026-12-22):** routine *weekday* schedule editing is
+  now implemented (ADR 0016); moving an individual routine occurrence remains
+  out of scope.
 - Phone PWA remains online-only for writes; offline phone tag scan cannot
   complete tasks until server reachable. Sync still LWW/4 MiB/token-reuse limits.
 - Initial JS headroom fell to ~0.5 KB gzip after v0.17 transfer wiring (v0.16
