@@ -4,9 +4,12 @@
 //! - `ULARIS_BIND`       address to listen on (default `127.0.0.1:4173`)
 //! - `ULARIS_DB_PATH`    SQLite file to open/create (default `ularis.db`)
 //! - `ULARIS_WEB_DIR`    folder with the built UI/PWA (default `apps/ui/dist`)
-//! - `ULARIS_AUTH_TOKEN` optional access token (≥ 16 chars after trimming),
+//! - `ULARIS_AUTH_TOKEN` optional access token (>= 16 chars after trimming),
 //!   **required** when binding to a non-loopback address. When set,
 //!   `/api/v1/*` (except `/health`) requires `Authorization: Bearer <token>`.
+//! - `ULARIS_BACKUP_DIR` optional folder for automatic JSON server backups
+//!   (disabled when unset). `ULARIS_BACKUP_INTERVAL_HOURS` default 24 (1..=168),
+//!   `ULARIS_BACKUP_KEEP` default 7 (1..=365).
 //! - `RUST_LOG` optional log filter, e.g. `ularis_server=debug`
 //!
 //! Safety rule: the server refuses to start on a non-loopback address unless an
@@ -18,7 +21,7 @@ use std::{env, net::SocketAddr, path::PathBuf};
 
 use tracing_subscriber::EnvFilter;
 use ularis_core::Database;
-use ularis_server::{app, AppState};
+use ularis_server::{app, backup_config_from_env, start_backup_scheduler, AppState};
 
 /// Read a non-blank environment variable, if set.
 fn env_lookup(name: &str) -> Option<String> {
@@ -110,6 +113,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(token_text)
     };
 
+    let backup_config = match backup_config_from_env(&lookup) {
+        Ok(config) => config,
+        Err(message) => fail_config(&message),
+    };
+
     // Hard safety gate: never expose the API to a network interface without a
     // token. Loopback-only use is allowed without one for local convenience.
     if auth_token.is_none() && !bind.ip().is_loopback() {
@@ -119,7 +127,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ));
     }
 
-    let database = Database::open(&db_path)?;
+    let database = match Database::open(&db_path) {
+        Ok(database) => database,
+        Err(error) => {
+            eprintln!(
+                "[ularis-server] could not open database {}: {error}. Restore from a backup or see docs/hosting.md (Backups and restore).",
+                db_path.display()
+            );
+            std::process::exit(2);
+        }
+    };
     let state = match AppState::new(database, auth_token) {
         Ok(state) => state,
         Err(message) => fail_config(&message),
@@ -134,6 +151,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         auth_required,
         "Ularis server listening"
     );
+
+    if let Some(config) = backup_config {
+        tracing::info!(
+            directory = %config.directory.display(),
+            interval_hours = config.interval.as_secs() / 3600,
+            retention = config.retention,
+            "scheduled server backups enabled"
+        );
+        start_backup_scheduler(state.clone(), config);
+    }
 
     axum::serve(listener, app(state, web_dir)).await?;
     Ok(())

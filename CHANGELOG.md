@@ -6,6 +6,66 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.29.0] - 2026-12-23
+
+### Added
+
+- **Scheduled server JSON backups (opt-in):** when `ULARIS_BACKUP_DIR` is set,
+  `ularis-server` writes a complete schema-v4 JSON snapshot at startup and then
+  every `ULARIS_BACKUP_INTERVAL_HOURS` hours (default **24**, range 1–168),
+  keeping the newest `ULARIS_BACKUP_KEEP` canonical files (default **7**, range
+  1–365). Files are named `ularis-server-YYYY-MM-DDTHH-MM-SS-mmmZ.json` in UTC,
+  written via private temp file + rename (0600 files / new folder 0700 on Unix),
+  and pruned only when matching the canonical name (manual/unrelated/malformed
+  files untouched). Failures are logged and retried without stopping the
+  server; invalid interval/keep values fail startup with exit code 2 and a
+  clear message. Snapshots use `Database::export_sync_snapshot()` so they are
+  the same format as `GET /api/v1/backup` and desktop backups, restorable via
+  the hosted UI `Settings -> Backup` or `PUT /api/v1/backup` (`curl` recipe
+  documented). New `crates/server/src/backup.rs` + tests (config
+  defaults/overrides/invalid values, canonical filename parser, schema-v4 JSON
+  write/private permissions/pruning/refresh/zero-retention, scheduler initial +
+  periodic writes). No new crates; only the existing `tokio` `time` feature is
+  enabled; UI bundle unchanged. Backup env vars documented in
+  `docs/hosting.md` §3 with systemd and Windows Task Scheduler examples.
+- **Corrupt-database recovery guidance:** `docs/hosting.md` §7–§9 now covers
+  automatic server backup restore, raw SQLite file backup/restore, corrupt or
+  unopenable DB recovery for desktop and server (preserve the corrupt file,
+  protect the backup folder before a desktop relaunch, fresh DB + JSON restore,
+  schema-newer refusal, restore drills), and new troubleshooting rows. Server
+  startup now prints a clear error when `Database::open` fails, including the
+  DB path, underlying error, and a pointer to `docs/hosting.md (Backups and
+  restore)`, then exits 2.
+
+### Changed
+
+- Version bumped to **0.29.0** (`version:bump`); full `npm run check` exit 0 on
+  Windows: **150 UI tests/15 files**, **77 core unit + 2 core `backup_compat`
+  integration + 14 desktop + 23 server lib + 1 server main + 3 doctests**.
+  Bundle unchanged from v0.28.0: initial JS **97.77 KB gzip**
+  (`index-C6-J8F_6.js`; check metric 96.62 KB), CSS **8.02 KB**
+  (`index-B76EYM4G.css`; check 7.94 KB), HTML 0.50 KB; lazy chunks unchanged.
+- Runtime smoke of server 0.29.0: with backup dir set, startup wrote
+  `ularis-server-2026-12-23T06-57-54-387Z.json` (schemaVersion 4); adding a task
+  then `PUT /api/v1/backup` with that file restored the empty startup snapshot
+  (task count 1 → 0); `ULARIS_BACKUP_KEEP=0` exited 2 with configuration error;
+  corrupt DB exited 2 with the recovery message. Desktop release CDP smoke:
+  clean app, no demo badge, Settings menu + Backup dialog open/close, zero
+  exceptions; clean app left running PID **32020** with 61,440-byte DB and
+  89-byte auto backups for 2026-12-22 + 2026-12-23.
+- Rebuilt v0.29.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,977,408 bytes** SHA-256
+  `519c7a1317e2df0af24ca4de338a9960295082720886790bf1de39daaddf1931`
+  (`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.29.0);
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.29.0_x64-setup.exe` **6,549,207
+  bytes** SHA-256
+  `838b749738afd6cc3709b891f74b83a851c8d302bfd70a93a460cf5f3222c076`
+  (unsigned; old 0.28 removed); `npm run release:verify` passed (Linux v0.24
+  manifest 2/2 with expected no-v0.29 note; WSL removed). `npm run clean:debug`
+  freed **7.69 GB** after final builds. ADR 0017 + review
+  `docs/reviews/2026-12-23-server-backups-v0.29-review.md` added; hosting guide
+  env/systemd/Task Scheduler/backups/recovery/troubleshooting updated.
+
 ## [0.28.0] - 2026-12-22
 
 ### Added

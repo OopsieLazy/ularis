@@ -32,6 +32,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod backup;
+
+pub use backup::{
+    backup_config_from_env, backup_file_name, start_backup_scheduler, write_server_backup,
+    BackupConfig, BACKUP_DIR_ENV, BACKUP_INTERVAL_HOURS_ENV, BACKUP_KEEP_ENV,
+    DEFAULT_BACKUP_INTERVAL_HOURS, DEFAULT_BACKUP_KEEP,
+};
+
 use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Query, Request, State};
 use axum::http::request::Parts;
 use axum::http::{header, HeaderValue, StatusCode};
@@ -187,6 +195,11 @@ impl AppState {
     /// True when an access token is configured and API routes require it.
     pub fn auth_required(&self) -> bool {
         self.auth.required()
+    }
+
+    /// Clone the shared database handle for background server tasks (backups).
+    pub(crate) fn db_handle(&self) -> Arc<Mutex<Database>> {
+        Arc::clone(&self.db)
     }
 }
 
