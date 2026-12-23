@@ -3,7 +3,8 @@
 - **Status:** Active (introduced v0.26.0, 2026-12-22)
 - **Applies to:** manual JSON backups (`Settings -> Backup`),
   automatic rolling desktop backups (`<app data>/backups/ularis-auto-*.json`),
-  `/api/v1/backup`, and `/api/v1/sync`.
+  scheduled server JSON backups (`ULARIS_BACKUP_DIR` -> `ularis-server-*.json`,
+  v0.29.0), `/api/v1/backup`, and `/api/v1/sync`.
 - **Current snapshot schema:** `SYNC_SCHEMA_VERSION = 4`
   (`crates/core/src/domain/sync.rs`), matching SQLite schema v4.
 
@@ -64,5 +65,8 @@ must handle old backups deliberately.
   stop, implement the conversion/decision above, then add tests/fixtures.
 - Run `npm run check` before release; the fixture integration test runs with
   `cargo test --workspace`.
-- Manual restore UI lives in `Settings -> Backup`; automatic rolling backups use
-  the same validated `restore_sync_snapshot` path after file selection.
+- Manual restore UI lives in `Settings -> Backup`; automatic rolling desktop
+  backups and scheduled server JSON backups use the same validated
+  `restore_sync_snapshot` path after file selection/API upload (the HTTP restore
+  route keeps its 4 MiB limit; raw SQLite file restore is documented for larger
+  snapshots).

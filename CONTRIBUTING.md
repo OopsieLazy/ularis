@@ -45,7 +45,7 @@ npm run test:ui
 npm run build:ui
 npm run check:rust
 npm run version:check
-npm run version:bump -- 0.28.0   # bump manifests/Cargo/Tauri/locks + prepend CHANGELOG heading
+npm run version:bump -- 0.29.0   # bump manifests/Cargo/Tauri/locks + prepend CHANGELOG heading
 npm run clean:debug   # dry-run: node scripts/clean-debug.mjs --dry-run
 npm run check:bundle  # after build:ui; enforces 100 KB initial JS / 20 KB CSS gzip
 npm run audit:deps    # npm production audit + RustSec cargo audit if installed

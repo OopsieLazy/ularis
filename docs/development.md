@@ -139,6 +139,9 @@ Server environment variables:
 | `ULARIS_BIND` | `127.0.0.1:4173` | Listen address. Loopback can run without a token; **non-loopback refuses to start without `ULARIS_AUTH_TOKEN`**. |
 | `ULARIS_DB_PATH` | `ularis.db` (in current working directory) | SQLite file to open/create and migrate at startup. |
 | `ULARIS_WEB_DIR` | `apps/ui/dist` (relative to current working directory) | Built UI/PWA folder to serve. |
+| `ULARIS_BACKUP_DIR` | unset (disabled) | Folder for automatic scheduled server JSON backups (v0.29.0); created if missing, keep it private. |
+| `ULARIS_BACKUP_INTERVAL_HOURS` | `24` | Hours between server backups (whole 1-168; invalid fails startup exit 2). |
+| `ULARIS_BACKUP_KEEP` | `7` | Newest canonical automatic server backups kept (whole 1-365); manual/unrelated files untouched. |
 | `ULARIS_AUTH_TOKEN` | unset | Shared bearer token (trimmed ≥16 chars required when set; required for non-loopback bind). Rotate by changing and restarting; browsers re-prompt. |
 | `RUST_LOG` | `info` | Tracing filter, e.g. `ularis_server=debug`. |
 
@@ -197,17 +200,47 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.28.0 routine schedule editing +
-v0.27.0 Tasks CSV export + v0.26.0 maintenance hardening + v0.25.0 automatic
-rolling backups/debug cleanup + v0.24.0 keyboard shortcuts + maintenance audit +
-v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy exports + v0.21.0 share
-card + v0.20.0 MIT/NSIS/Linux; version `0.28.0` single-source metadata incl.
-MIT/LICENSE and Cargo.lock checks; 2026-12-22): `npm run check` exit 0 on
-Windows - **150 UI tests** across 15 files, **77 core unit + 2 core backup-compat
-integration + 14 desktop + 19 server lib + 1 server main** tests, **3 doctests**;
-`check:bundle` passes (entry JS 96.62 KB / CSS 7.94 KB gzip by its zlib level-9
-metric; Vite prints 97.77 KB / 8.02 KB). Additional evidence:
+`docs/HANDOFF.md`. Latest full run (v0.29.0 server scheduled backups +
+v0.28.0 routine schedule editing + v0.27.0 Tasks CSV export + v0.26.0
+maintenance hardening + v0.25.0 automatic rolling backups/debug cleanup +
+v0.24.0 keyboard shortcuts + maintenance audit + v0.23.0 JSON backup/restore +
+v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux;
+version `0.29.0` single-source metadata incl. MIT/LICENSE and Cargo.lock
+checks; 2026-12-23): `npm run check` exit 0 on Windows - **150 UI tests**
+across 15 files, **77 core unit + 2 core backup-compat integration + 14 desktop
++ 23 server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes
+(entry JS 96.62 KB / CSS 7.94 KB gzip by its zlib level-9 metric; Vite prints
+97.77 KB / 8.02 KB). Additional evidence:
 
+- **v0.29.0 Server scheduled JSON backups + recovery guidance:** new
+  `crates/server/src/backup.rs` (re-exported from lib) adds an opt-in backup
+  scheduler: `ULARIS_BACKUP_DIR` (unset disables), `ULARIS_BACKUP_INTERVAL_HOURS`
+  default 24 range 1-168, `ULARIS_BACKUP_KEEP` default 7 range 1-365; invalid
+  values fail startup exit 2. It writes a schema-v4 `export_sync_snapshot` JSON
+  immediately + every interval as `ularis-server-YYYY-MM-DDTHH-MM-SS-mmmZ.json`
+  via private temp+rename (0600 files/new folder 0700 Unix), prunes only
+  canonical files, logs failures and retries; DB export runs on
+  `spawn_blocking`. Tokenless/old server behavior unchanged when disabled; no
+  new crates (existing tokio `time` feature enabled). Server `Database::open`
+  failure now prints DB path/error/`docs/hosting.md (Backups and restore)` and
+  exits 2. `docs/hosting.md` ?3/`?7`-`?9` documents env vars, systemd/Task
+  Scheduler examples, automatic JSON/raw SQLite restore, corrupt-DB recovery
+  (desktop + server), schema-too-new handling, restore drills and
+  troubleshooting. Tests: 4 new server tests (config validation, filename
+  parser, schema-v4/private/prune/refresh/zero-retention, scheduler initial +
+  periodic) -> **23 server lib tests**; runtime server smoke verified startup
+  backup schemaVersion 4 -> create task -> `PUT /api/v1/backup` restores empty
+  snapshot, `ULARIS_BACKUP_KEEP=0` exit 2 config error, corrupt DB exit 2 with
+  recovery message. Rebuilt Windows artifacts: portable exe 16,977,408 bytes
+  SHA-256 `519c7a13...f1931` (18/18 checksums, FileVersion 0.29.0), Desktop
+  shortcut verified, NSIS `Ularis_0.29.0_x64-setup.exe` 6,549,207 bytes
+  SHA-256 `838b7497...2c076` (unsigned; old 0.28 removed); `release:verify`
+  passed; `clean:debug` freed 7.69 GB; Linux v0.29 not rebuilt (WSL removed,
+  `release/linux/` v0.24.0). Desktop release CDP smoke: clean app, Settings
+  menu + Backup dialog, zero exceptions; clean PID **32020** left running with
+  auto backups for 2026-12-22 + 2026-12-23. UI bundle unchanged (initial JS
+  97.77 KB, CSS 8.02 KB, same hashes); ADR 0017 + review
+  `docs/reviews/2026-12-23-server-backups-v0.29-review.md`.
 - **v0.28.0 Routine schedule editing:** active routine cards on the Tasks tab
   get an **Edit schedule** calendar action opening an inline Mon-Sun weekday
   picker (shared with quick-add; Save/Cancel, Escape cancel, zero-day guard).
@@ -428,7 +461,7 @@ metric; Vite prints 97.77 KB / 8.02 KB). Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.28.0): initial **97.77 KB gzip JS** (raw
+- UI production bundle sizes (v0.29.0; unchanged from v0.28.0): initial **97.77 KB gzip JS** (raw
   324.64 KB, `index-C6-J8F_6.js`; `check:bundle` level-9 metric **96.62 KB**) +
   lazy **builders 4.63 KB gzip** (`builders-aCO-NjSj.js`),
   **ShareCardDialog 3.87 KB** (`ShareCardDialog-CxrMRQyi.js`),
@@ -657,7 +690,7 @@ full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.28.0), `web/` PWA assets, `README.txt` (version,
+  `Ularis.exe` (version 0.29.0), `web/` PWA assets, `README.txt` (version,
   current Settings list incl. Tasks CSV/Share card/Backup/Shortcuts, recurring
   schedule edit, phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
   legacy-Tabular-upgrade notes; portable README refreshed in v0.28.0), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and

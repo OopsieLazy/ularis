@@ -47,6 +47,9 @@ Keep the `apps/ui/dist` folder next to the binary (or point
 | `ULARIS_DB_PATH` | `ularis.db` (working directory) | SQLite file to open/create and migrate at startup. Point this at a persistent data folder, not the repo. |
 | `ULARIS_WEB_DIR` | `apps/ui/dist` (working directory) | Folder with the built UI/PWA assets. |
 | `ULARIS_AUTH_TOKEN` | unset | Shared access token. Required for non-loopback binds; strongly recommended for any phone/network use. After trimming, must be **at least 16 characters**; use a long random token (32+ random bytes hex/base64). |
+| `ULARIS_BACKUP_DIR` | unset (disabled) | Folder for automatic scheduled server JSON backups (v0.29.0). When set, the server writes a complete schema-v4 snapshot at startup and every interval; keep this folder private. |
+| `ULARIS_BACKUP_INTERVAL_HOURS` | `24` | Hours between automatic server backups (whole number 1?168; invalid values fail startup with exit 2). |
+| `ULARIS_BACKUP_KEEP` | `7` | Number of newest automatic server backups kept (whole number 1?365; older canonical files are pruned, manual/unrelated files are untouched). |
 | `RUST_LOG` | `info` | Optional tracing filter, e.g. `ularis_server=debug`. |
 
 **Upgrading from the former working name (v0.19.0):** new `ULARIS_*` variable
@@ -99,6 +102,9 @@ ULARIS_BIND=127.0.0.1:4173
 ULARIS_DB_PATH=/var/lib/ularis/ularis.db
 ULARIS_WEB_DIR=/opt/ularis/dist
 ULARIS_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
+ULARIS_BACKUP_DIR=/var/lib/ularis/backups
+ULARIS_BACKUP_INTERVAL_HOURS=24
+ULARIS_BACKUP_KEEP=7
 RUST_LOG=info
 ```
 
@@ -151,7 +157,9 @@ curl -s http://127.0.0.1:4173/api/v1/health
 ```
 
 Check logs with `journalctl -u ularis -f`. Request logs are not emitted by
-default; tokens are never logged.
+default; tokens are never logged. With `ULARIS_BACKUP_DIR` set, startup logs
+`scheduled server backups enabled` and each success/failure logs
+`server backup written` / `server backup failed; will retry`.
 
 ## 5. Reach it from your phone safely
 
@@ -378,6 +386,7 @@ set ULARIS_BIND=127.0.0.1:4173
 set ULARIS_DB_PATH=C:\UlarisData\ularis.db
 set ULARIS_WEB_DIR=C:\Ularis\dist
 set ULARIS_AUTH_TOKEN=replace-with-a-long-random-token-at-least-16-chars
+set ULARIS_BACKUP_DIR=C:\UlarisData\backups
 set RUST_LOG=info
 "C:\Ularis\ularis-server.exe"
 ```
@@ -397,10 +406,59 @@ set RUST_LOG=info
 ## 7. Backups and restore
 
 The server keeps everything in one SQLite file (`ULARIS_DB_PATH`), same schema
-as the desktop build.
+as the desktop build. Sync (M4) converges clients but is **not** a backup - keep
+independent backups of both server and desktop databases.
+
+### Automatic scheduled JSON backups (v0.29.0)
+
+Set these in the server environment (for example `/etc/ularis/ularis.env` or
+the Windows wrapper) to enable rolling on-host JSON backups:
+
+```ini
+ULARIS_BACKUP_DIR=/var/lib/ularis/backups
+ULARIS_BACKUP_INTERVAL_HOURS=24
+ULARIS_BACKUP_KEEP=7
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ULARIS_BACKUP_DIR` | unset (disabled) | Dedicated folder for automatic JSON backups; created if missing. Keep it private. |
+| `ULARIS_BACKUP_INTERVAL_HOURS` | `24` | Hours between backups (whole number 1-168; invalid values stop startup with exit 2). |
+| `ULARIS_BACKUP_KEEP` | `7` | Newest canonical backups kept (whole number 1-365; older automatic files are pruned). |
+
+- The server writes one backup at startup and then every interval while it is
+  running. Files are named `ularis-server-YYYY-MM-DDTHH-MM-SS-mmmZ.json` in UTC
+  and contain the complete schema-v4 JSON snapshot (tasks, task notes, daily
+  notes, routines, day tags incl. tombstones) - the same format as
+  `Settings -> Backup` / `GET /api/v1/backup`.
+- Files are written through a private temp file + rename (0600; new folder 0700
+  on Unix). Pruning only deletes canonical `ularis-server-<timestamp>.json`
+  files beyond `ULARIS_BACKUP_KEEP`; manual/unrelated files in that folder are
+  never touched.
+- Backup failures are logged (`server backup failed; will retry`) and retried
+  on the next interval; they do not stop the API. Check logs for
+  `scheduled server backups enabled` and `server backup written`.
+- Backups are plaintext personal data on the same machine; copy the backup
+  folder off-host periodically and keep it private. There is no encryption.
+- Restore while the server is running: open the hosted app **Settings -> Backup
+  -> Restore from a backup file** (choose the server JSON backup) or use the API:
+
+```bash
+curl -X PUT http://127.0.0.1:4173/api/v1/backup \
+  -H "Authorization: Bearer $ULARIS_AUTH_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @/var/lib/ularis/backups/ularis-server-2026-12-23T06-57-54-387Z.json
+```
+
+  The route validates the snapshot and atomically replaces all server rows
+  (invalid/newer-schema files are rejected without changing data). The HTTP
+  route limit is 4 MiB; for very large snapshots restore the file on desktop or
+  use a stopped-server raw SQLite copy below.
+
+### Raw SQLite file backup
 
 1. Stop the server (desktop and server keep separate databases even with sync,
-   which merges copies rather than acting as backup — back up each independently
+   which merges copies rather than acting as backup - back up each independently
    if you use both).
 2. Copy `ularis.db` to a safe/versioned location (a timestamped folder outside
    the app folder is fine). If you ever enable WAL/SQLite sidecar files
@@ -409,25 +467,57 @@ as the desktop build.
    `ularis.db` is sufficient.
 3. Restart.
 
-Sync (M4) converges clients but is **not** a backup — keep periodic DB backups
-of both server `ularis.db` and desktop `%APPDATA%\com.ularis.desktop\ularis.db`
-(or `~/.local/share/com.ularis.desktop/ularis.db`); `sync-settings.json` holds
-local credentials/config and need not be backed up. Physical day-tag mappings
-are in the DB `day_tags` table (schema v4) and sync; printed QR labels/NFC tags
-only hold opaque IDs and can be re-provisioned/reassigned if labels are lost.
+Desktop automatic backups live in `%APPDATA%\com.ularis.desktop\backups\`
+(`~/.local/share/com.ularis.desktop/backups/` on Linux) as
+`ularis-auto-YYYY-MM-DD.json` (newest 7 daily copies). `Settings -> Backup`
+shows that folder/latest date/count; manual backups downloaded there or elsewhere
+are never pruned. `sync-settings.json` holds local credentials/config and need
+not be backed up. Physical day-tag mappings are in DB `day_tags` (schema v4)
+and sync; printed QR labels/NFC tags only hold opaque IDs and can be
+re-provisioned/reassigned if labels are lost.
 
-Restore: stop the server, put the backup `ularis.db` at `ULARIS_DB_PATH`
-(remove any stale `-wal`/`-shm` files), start the server. Migrations run
-automatically on startup. If the DB has a newer schema version than the binary,
-core refuses to open it rather than risk corruption — restore a matching
-backup or upgrade the server.
+### Restore raw SQLite backup
 
-Backups are plaintext task/note data; store them somewhere private. Do not
-commit `*.db*` to git.
+Stop the server, put the backup `ularis.db` at `ULARIS_DB_PATH` (remove any
+stale `-wal`/`-shm` files), start the server. Migrations run automatically on
+startup. If the DB has a newer schema version than the binary, core refuses to
+open it rather than risk corruption - restore a matching backup or upgrade the
+server.
+
+### Corrupt or unopenable database recovery
+
+Symptoms: startup logs `could not open database <path>: ...` and exits with
+code 2, SQLite reports `file is not a database` / `database disk image is
+malformed`, or the app/server cannot load data after a crash or disk problem.
+Do not delete the only copy of the database or hand-edit migration tables.
+
+1. **Stop the app/server and preserve evidence.** Copy the corrupt
+   `ularis.db` (and any `-wal`/`-shm` sidecars) aside with a timestamped name so
+   you can inspect/retry later. Do not overwrite known-good backups.
+2. **Server:** move the corrupt DB aside, start `ularis-server` on a fresh
+   database at the same `ULARIS_DB_PATH` (it creates schema v4), then restore the
+   newest JSON backup through the hosted **Settings -> Backup** or the `curl`
+   command above. Verify `/api/v1/health` and your tasks; alternatively stop the
+   server and place a raw SQLite backup copy at `ULARIS_DB_PATH` (removing stale
+   sidecars) before starting.
+3. **Desktop:** close Ularis. First copy the whole app-data `backups/` folder
+   somewhere safe - launching with a missing DB writes a fresh empty backup for
+   today and would replace today's same-day automatic copy. Move the corrupt
+   `ularis.db` aside, launch Ularis so it creates a fresh database, then use
+   **Settings -> Backup -> Restore from a backup file** with the newest JSON
+   backup (desktop or server backup; schema v4). Verify tasks/heatmap and keep
+   the corrupt file aside until you are confident.
+4. **Schema too new:** if core refuses to open a DB because its schema version
+   is newer than the binary, restore a backup matching this binary or upgrade
+   Ularis; never edit `schema_migrations` by hand.
+5. **Restore drill:** periodically restore a backup into a throwaway database
+   or test folder and check a few tasks/notes. Keep copies off-machine/private.
+   JSON backups are plaintext and unencrypted; do not commit `*.db*` or backups
+   to git.
 
 ## 8. Upgrade checklist
 
-1. Back up `ularis.db` (§7).
+1. Make/refresh a backup: automatic JSON backup or stopped `ularis.db` copy (see section 7).
 2. Stop the service (`sudo systemctl stop ularis` / stop the scheduled task).
 3. Rebuild or replace `ularis-server` and copy the fresh `apps/ui/dist`.
 4. Start the service; check `/api/v1/health` and open the app on phone/desktop
@@ -454,3 +544,7 @@ commit `*.db*` to git.
 | Offline launch works but turning online shows old UI | Phone cached old `sw.js`/shell; reopen online and reload. Bump `SHELL_CACHE` in `sw.js` and redeploy if needed. |
 | Only 127.0.0.1 works, phone can't connect | Server bound loopback and no proxy/VPN is exposing it, or firewall blocks the port. Bind the LAN interface with a token or use reverse proxy/VPN. |
 | `database is locked` under rare concurrent use | One personal server is serialized behind a mutex; ensure you didn't point two server processes at the same DB file. |
+| Server exits with `configuration error: ULARIS_BACKUP_KEEP` or `ULARIS_BACKUP_INTERVAL_HOURS` | Use whole numbers: keep 1-365, interval hours 1-168 (or unset for defaults 7 / 24). |
+| No automatic server backups appear | `ULARIS_BACKUP_DIR` is unset/unwritable. Set it to a writable private folder and check logs for `scheduled server backups enabled` / `server backup failed`. |
+| Server exits with `could not open database ...` / `database error` | Database missing/corrupt or newer schema. Follow section 7 corrupt-DB recovery (preserve the file, fresh DB + JSON restore or raw backup). |
+| Hosted Settings -> Backup restore says file too large / invalid | Server JSON backups over the 4 MiB API route limit or from a different schema version cannot be uploaded via HTTP; restore a matching snapshot or use a stopped-server raw SQLite copy. |

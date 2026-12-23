@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.28.0`). Every
+The app version lives in **root `package.json`** (currently `0.29.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,31 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.29.0 Server scheduled backups (2026-12-23):** version bumped with
+`npm run version:bump -- 0.29.0`; added opt-in scheduled server JSON backups
+(`ULARIS_BACKUP_DIR`, `ULARIS_BACKUP_INTERVAL_HOURS` default 24, range 1-168;
+`ULARIS_BACKUP_KEEP` default 7, range 1-365; immediate startup + interval
+schema-v4 snapshots, private atomic writes, canonical-only pruning, logged
+retries, no new crates) and corrupt-DB recovery guidance in `docs/hosting.md`
+?7??9 plus clearer server open-database error. `npm run check` passed on
+Windows: 150 UI/15 files + 77 core unit + 2 backup-compat integration + 14
+desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS
+(entry JS 96.62 KB / CSS 7.94 KB gzip; Vite 97.77 KB / 8.02 KB, HTML 0.50 KB;
+UI bundle unchanged). Runtime server smoke verified startup backup
+(schemaVersion 4), restore through `PUT /api/v1/backup`, invalid `KEEP` exit
+2, corrupt-DB exit 2 message. Windows artifacts rebuilt: portable
+`release/Ularis/Ularis.exe` **16,977,408 bytes** SHA-256
+`519c7a1317e2df0af24ca4de338a9960295082720886790bf1de39daaddf1931`
+(`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.29.0), Desktop
+`Ularis.lnk` verified, NSIS `Ularis_0.29.0_x64-setup.exe` **6,549,207 bytes**
+SHA-256
+`838b749738afd6cc3709b891f74b83a851c8d302bfd70a93a460cf5f3222c076`
+(unsigned; old 0.28 removed). `npm run release:verify` passed (Linux manifest
+v0.24 2/2 verified with expected no-v0.29 note). Clean desktop release CDP
+smoke opened Settings menu/Backup dialog with zero exceptions; clean PID
+**32020** left running. `npm run clean:debug` freed 7.69 GB. Linux v0.29
+artifacts not rebuilt (WSL removed).
 
 **v0.28.0 Routine schedule editing (2026-12-22):** version bumped with
 `npm run version:bump -- 0.28.0`; active routine cards get **Edit schedule**

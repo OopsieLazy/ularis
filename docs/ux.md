@@ -1,9 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.28.0** adds active routine card **Edit schedule**
-> inline weekday editing (plus v0.27.0 Tasks CSV export, v0.25.0 rolling
-> backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task notes).
+> **Current feature state: v0.29.0** adds server-only opt-in scheduled JSON
+> backups + corrupt-DB recovery guidance (no UI layout changes; hosted
+> `Settings -> Backup` can restore server JSON snapshots). **v0.28.0** added
+> active routine card **Edit schedule** inline weekday editing (plus v0.27.0
+> Tasks CSV export, v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON
+> backup/restore, v0.22.0 task notes).
 > Baseline: **v0.19.0 Ularis rename** (brand/UI text, PWA manifest, export
 > and QR label filenames, and localStorage keys renamed from working name
 > Tabular; no layout/interaction behavior changes; legacy `tabular.*`

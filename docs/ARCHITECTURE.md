@@ -1,6 +1,7 @@
 # Architecture
 
-> **Status:** Current through **v0.28.0 recurring routine schedule editing
+> **Status:** Current through **v0.29.0 server scheduled JSON backups + corrupt-DB recovery guidance (opt-in `ULARIS_BACKUP_DIR` scheduler, schema-v4 snapshots, `docs/hosting.md` recovery; 2026-12-23)** and
+> **v0.28.0 recurring routine schedule editing
 > (Edit schedule inline Mon-Sun weekday picker, core `set_routine_weekdays`,
 > Tauri/HTTP/demo parity, stale open-occurrence cleanup, no schema bump,
 > 2026-12-22)** and **v0.27.0 Tasks CSV export (Settings -> Tasks CSV, lazy
@@ -165,7 +166,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.28 build) | Initial **97.77 KB gzipped JS** (`index-C6-J8F_6.js`; 96.62 KB by `check:bundle` zlib level-9 metric) + lazy `builders` 4.63 KB (`builders-aCO-NjSj.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-CxrMRQyi.js`), `TagsDialog` 3.18 KB (`TagsDialog-ENbqkEy_.js`), `BackupDialog` 1.70 KB (`BackupDialog-Cq_sSIxB.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-DURY2O8A.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-DuDv6PaG.js`); 8.02 KB gzipped CSS (`index-B76EYM4G.css`; 7.94 KB check metric), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.23 KB Vite headroom) |
+| Size (v0.29 build) | Initial **97.77 KB gzipped JS** (`index-C6-J8F_6.js`; 96.62 KB by `check:bundle` zlib level-9 metric) + lazy `builders` 4.63 KB (`builders-aCO-NjSj.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-CxrMRQyi.js`), `TagsDialog` 3.18 KB (`TagsDialog-ENbqkEy_.js`), `BackupDialog` 1.70 KB (`BackupDialog-Cq_sSIxB.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-DURY2O8A.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-DuDv6PaG.js`); 8.02 KB gzipped CSS (`index-B76EYM4G.css`; 7.94 KB check metric), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.23 KB Vite headroom) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -538,9 +539,9 @@ Design rules:
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
 | Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `ULARIS_AUTH_TOKEN` is set) |
 | Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/routines/{id}/schedule` PATCH (`{weekdays, today}`, v0.28.0), `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 4 full-snapshot merge incl. tasks/notes/routines/dayTags), `/backup` GET/PUT (v0.23.0 schemaVersion 4 snapshot, 4 MiB limit); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
-| Environment | `ULARIS_BIND`, `ULARIS_DB_PATH`, `ULARIS_WEB_DIR`, `ULARIS_AUTH_TOKEN`, `RUST_LOG` |
-| State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005) |
-| Tests | 19 integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules + v0.28 rescheduling/archived rejection, one-off transfer (routine-occurrence rejection), year export snapshot, backup route auth/export/restore/validation, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch |
+| Environment | `ULARIS_BIND`, `ULARIS_DB_PATH`, `ULARIS_WEB_DIR`, `ULARIS_AUTH_TOKEN`, `ULARIS_BACKUP_DIR`, `ULARIS_BACKUP_INTERVAL_HOURS` (default 24, 1-168), `ULARIS_BACKUP_KEEP` (default 7, 1-365), `RUST_LOG` |
+| State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005); optional background backup scheduler (`backup.rs`) clones the DB handle for blocking snapshot exports |
+| Tests | 23 lib tests: integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules + v0.28 rescheduling/archived rejection, one-off transfer (routine-occurrence rejection), year export snapshot, backup route auth/export/restore/validation, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch; plus v0.29 server backup tests (config defaults/overrides/invalid, canonical filename parser, schema-v4/private/permission/prune/refresh/zero-retention, scheduler startup + periodic writes) |
 
 Request handling order and middleware:
 
@@ -564,14 +565,21 @@ Request handling order and middleware:
    `Cross-Origin-Resource-Policy: same-origin`, Permissions-Policy, and
    `Cache-Control: no-store` on `/api`.
 
-Server startup opens and migrates the database, refuses non-loopback binding
-without a token (exit code 2), validates token length (≥16 trimmed chars), then
+Server startup opens and migrates the database (an open/migration failure prints
+the DB path + error + `docs/hosting.md (Backups and restore)` and exits 2),
+refuses non-loopback binding without a token (exit code 2), validates token length (≥16 trimmed chars), then
 binds and serves. Errors are always JSON `{code,message}` (malformed JSON,
 missing/invalid query params, bad ids/dates, media type, oversized body 413,
 unauthorized 401, rateLimited 429, forbidden 403, notFound 404, sanitized
 internal 500). Secrets/tokens are never logged and CORS headers are never sent.
-See `docs/hosting.md` for systemd/Task Scheduler/reverse proxy/VPN/backup
-operations and ADR 0005 for the security decision record.
+When `ULARIS_BACKUP_DIR` is set, startup validates `ULARIS_BACKUP_INTERVAL_HOURS`
+/ `ULARIS_BACKUP_KEEP` (invalid values fail exit 2) and `start_backup_scheduler`
+writes a complete schema-v4 JSON snapshot (`Database::export_sync_snapshot`)
+immediately and every interval to `ularis-server-<UTC>.json` using private
+temp+rename writes, canonical-only pruning and logged retries (failures never
+stop the API; ADR 0017). See `docs/hosting.md` for systemd/Task Scheduler/
+reverse proxy/VPN/backup/recovery operations and ADR 0005 for the security
+decision record.
 
 ### 3.5 PWA assets and offline behaviour
 
@@ -1046,6 +1054,7 @@ ops. The UI selects transport at runtime: Tauri `invoke`; Vite dev or
 | Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/ularis/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Ularis/Ularis.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Ularis.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
 | Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `ularis-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
 | Server auth model | Shared `ULARIS_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
+| Server backups | Opt-in built-in scheduler (v0.29.0, ADR 0017): `ULARIS_BACKUP_DIR` writes schema-v4 JSON snapshots at startup + every interval with retention, private atomic writes, canonical-only pruning, logged retries; corrupt-DB recovery documented in `docs/hosting.md` ?7 | **Implemented**; off-machine/encrypted copies, backup status UI, restore-drill automation future |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; Tauri IPC and badged dev/demo paths preserved | **Implemented** (ADR 0005) |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
 | Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |

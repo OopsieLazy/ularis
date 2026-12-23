@@ -209,7 +209,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | 7 | **Keyboard shortcuts/help** (`N` focus quick-add, `T` today, `1/2` views, `Esc` close, `?` shortcut sheet) — **done v0.24.0** | Power-user speed; tiny code | Done: global shortcuts + lazy sheet (0.80 KB), input/dialog guards, Settings item; tested + CDP verified |
 | 8 | **Offline phone writes / local-first PWA** | Phone PWA is currently online-only; local queue or local backend makes it reliable on flaky networks | Medium-large; depends on browser-local backend/IDB; sync merge already LWW |
 | 9 | **Recurring-routine schedule editing/moving** - weekday schedule editing **done v0.28.0** | Weekdays are now editable on active routine cards (inline picker, core/Tauri/HTTP/demo, no schema bump); routine occurrences still cannot be moved individually | Done: v0.28.0 card Edit schedule, open-occurrence cleanup/today materialization, no migration; per-occurrence moving remains future |
-| 10 | **Rolling local backups + corrupt-DB guidance** - desktop rolling backups **done v0.25.0** | Desktop/server data safety; automatic daily copy or JSON snapshot on launch/exit with retention | Desktop: launch writes `backups/ularis-auto-YYYY-MM-DD.json`, 7 daily copies, same-day refresh, status/folder in Settings -> Backup, tests/CDP verified. Remaining: server scheduled backups + corrupt-DB recovery guidance |
+| 10 | **Rolling local backups + corrupt-DB guidance** - desktop **done v0.25.0**, server scheduled JSON backups + recovery guidance **done v0.29.0** | Server data safety; automatic scheduled JSON snapshot at startup + interval with retention | Server: opt-in `ULARIS_BACKUP_DIR` + interval/keep env, schema-v4 snapshots, private atomic writes, canonical pruning, `docs/hosting.md` ?7 recovery; remaining off-machine/encrypted copies + restore drills |
 | 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
 | 12 | **Performance + accessibility evidence pass** | M6 budgets (cold/warm start, idle memory, server RSS), screen-reader/keyboard run, contrast; honest numbers build trust | Medium; mostly measurement + fixes |
 
@@ -280,7 +280,8 @@ GitHub Pages if desired.
    pairing (opt-in/one-time).
 4. **M6 measurement/audit pass:** record desktop cold/warm start, idle memory,
    server RSS, bundle sizes on reference hardware; screen-reader/keyboard/
-   contrast audit; corrupt-DB/backup guidance.
+   contrast audit (server scheduled backups + corrupt-DB/backup guidance done
+   v0.29.0).
 5. **Promotion/growth loop:** shareable year progress card (privacy-safe) +
    README/GitHub Pages/Cloudflare hub; collect feedback before considering any
    hosted SaaS tier. M4.5 physical hardware remains deferred until owner funds.
