@@ -3,11 +3,13 @@ import type { DayNote, RoutineHeatmap, Task, YearExport } from '../../data/types
 import {
   buildDayExport,
   buildTaskExport,
+  buildTasksCsv,
   buildYearOverviewHtml,
   dayFilename,
   escapeHtml,
   sanitizeFilenameSegment,
   taskFilename,
+  tasksCsvFilename,
   yearFilename,
 } from './builders';
 import { downloadTextFile } from './download';
@@ -120,6 +122,45 @@ describe('export builders', () => {
     const empty = buildDayExport({ date: '2026-12-18', tasks: [], noteBody: '' });
     expect(empty).toContain('No tasks on this day.');
     expect(empty).toContain('(no note)');
+  });
+
+  it('builds an escaped tasks CSV with formula guards and stable columns', () => {
+    expect(tasksCsvFilename(2026)).toBe('ularis-2026-tasks.csv');
+    const csv = buildTasksCsv([
+      task({
+        id: 'task-b',
+        title: 'Second, "quoted"',
+        notes: 'Line one\nLine two',
+        taskDate: '2026-12-20',
+        completedAt: null,
+        routineId: 'routine-1',
+      }),
+      task({ id: 'task-a', title: 'First', notes: '', taskDate: '2026-12-19' }),
+      task({
+        id: 'task-c',
+        title: '=HYPERLINK("https://example.invalid")',
+        notes: '+cmd|calc',
+        taskDate: '2026-12-21',
+        completedAt: null,
+      }),
+    ]);
+
+    expect(csv.startsWith('date,title,notes,completed,completed_at,routine,created_at,updated_at,id\r\n')).toBe(true);
+    expect(csv.endsWith('\r\n')).toBe(true);
+    const firstIndex = csv.indexOf('2026-12-19,First,,true,');
+    const secondIndex = csv.indexOf('2026-12-20,"Second, ""quoted""",');
+    const thirdIndex = csv.indexOf('2026-12-21,');
+    expect(firstIndex).toBeGreaterThanOrEqual(0);
+    expect(secondIndex).toBeGreaterThan(firstIndex);
+    expect(thirdIndex).toBeGreaterThan(secondIndex);
+    expect(csv).toContain('"Line one\nLine two"');
+    expect(csv).toContain(
+      ',true,2026-12-19T10:00:00.000Z,false,2026-12-19T08:00:00.000Z,2026-12-19T10:00:00.000Z,task-a',
+    );
+    expect(csv).toContain(',false,,true,2026-12-19T08:00:00.000Z');
+    // Cells starting with formula characters are prefixed with an apostrophe.
+    expect(csv).toContain(`"'=HYPERLINK(""https://example.invalid"")"`);
+    expect(csv).toContain("'+cmd|calc");
   });
 
   it('builds a self-contained escaped printable HTML year overview', () => {

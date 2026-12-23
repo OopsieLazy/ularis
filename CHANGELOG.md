@@ -6,6 +6,50 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.27.0] - 2026-12-22
+
+### Added
+
+- **Tasks CSV export:** Settings -> **Tasks CSV** downloads the currently
+  viewed year's active tasks as `ularis-YYYY-tasks.csv` in every backend
+  (desktop, hosted server, demo). Columns are
+  `date,title,notes,completed,completed_at,routine,created_at,updated_at,id`
+  with deterministic date/created/id ordering, RFC 4180 quoting for commas,
+  quotes and line breaks in titles/notes, and spreadsheet formula-injection
+  guards (cells starting with `=`, `+`, `-`, `@`, tab, or CR get a leading
+  apostrophe). Builder remains in the lazy-loaded `builders` chunk; App handler
+  uses `getYearExport(year)`. Settings menu now scrolls within the viewport
+  (`max-height: calc(100vh - 96px)`), keeping compact windows usable as menu
+  items grow. Tests: builder CSV escaping/sorting/formula-guard test + App
+  Settings download test => **148 UI tests / 15 files**.
+
+### Changed
+
+- UI production build: initial JS **97.19 KB gzip** (`index-F1cigXvf.js`, raw
+  321.99 KB, ~2.81 KB Vite headroom), lazy `builders-BzabiXfb.js` 4.63 KB,
+  `BackupDialog-CbBwKmVL.js` 1.70 KB, `ShareCardDialog-x4bhyrog.js` 3.87 KB,
+  `TagsDialog-BNlXgDiG.js` 3.18 KB, `MoveTaskDialog-HO525Uue.js` 1.02 KB,
+  `ShortcutsDialog-Bwxpxflh.js` 0.80 KB; CSS **7.96 KB gzip**
+  (`index-a9BAN5pq.css`; check metric 7.88 KB), HTML 0.49 KB. `check:bundle`
+  passes at 96.06 KB JS level-9 metric / 3.94 KB script headroom.
+- Re-verified current-state docs at v0.26.0 before this feature (roadmap M5/M6
+  status + M6 progress, HANDOFF current milestone/app state, maintenance-audit
+  counts/checklist/commands, architecture sizes, development evidence,
+  product-research headroom/backup notes).
+- Rebuilt v0.27.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,916,992 bytes** SHA-256
+  `1939051e4bf98620f3be12e42c26c7d02ba33681f5bda6d6fb41a06b632bb757`
+  (`SHA256SUMS.txt` **18/18 verified**, FileVersion/ProductVersion 0.27.0);
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.27.0_x64-setup.exe`
+  **6,538,769 bytes** SHA-256
+  `4c9997d1abfa1db002590503cc44f992c86b2da234dd0161dc62b8b346c46998`
+  (unsigned; old 0.26 removed). `npm run release:verify` passed all checks.
+  Linux v0.27.0 not rebuilt (WSL removed; `release/linux/` keeps v0.24.0).
+  Runtime CDP on release portable seeded `CSV smoke, "task"` via quick-add,
+  clicked Settings -> Tasks CSV, downloaded
+  `ularis-2026-tasks.csv` with correctly quoted title and expected columns,
+  zero exceptions; clean appdata restored and clean PID **34812** left running.
+
 ## [0.26.0] - 2026-12-22
 
 ### Added

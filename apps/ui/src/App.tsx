@@ -690,6 +690,24 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     }
   }, [backend, reportError, todayIso, year]);
 
+  const handleExportTasksCsv = useCallback(async () => {
+    try {
+      const snapshot = await backend.getYearExport(year);
+      const { buildTasksCsv, tasksCsvFilename } = await import(
+        './features/export/builders'
+      );
+      downloadTextFile(
+        tasksCsvFilename(year),
+        buildTasksCsv(snapshot.tasks),
+        'text/csv;charset=utf-8',
+      );
+    } catch (exportError: unknown) {
+      reportError(
+        toUserMessage(exportError, 'Could not export tasks as CSV.'),
+      );
+    }
+  }, [backend, reportError, year]);
+
   const handleTogglePastTask = useCallback(
     async (task: Task) => {
       const ok = await togglePastTask(task);
@@ -1458,6 +1476,20 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                 >
                   <span>Year overview</span>
                   <span className="settings-menu-meta">HTML · print to PDF</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="settings-menu-item"
+                  aria-label="Download tasks CSV"
+                  title="Download this year's active tasks as a CSV spreadsheet"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    void handleExportTasksCsv();
+                  }}
+                >
+                  <span>Tasks CSV</span>
+                  <span className="settings-menu-meta">Spreadsheet</span>
                 </button>
                 <button
                   type="button"

@@ -230,6 +230,35 @@ describe('<App /> exports (M3.8)', () => {
     expect(String(content)).toContain('Year task');
   });
 
+  it('downloads the viewed year tasks as CSV from Settings', async () => {
+    const base = createDemoBackend();
+    const todayIso = toLocalIsoDate(new Date());
+    const year = new Date().getFullYear();
+    const created = await base.createTask({
+      title: 'CSV task',
+      notes: 'CSV notes',
+      taskDate: todayIso,
+    });
+    await base.toggleTask(created.id);
+    render(<App backend={wrapBackend({}, base)} />);
+    await panelQueries().findByText('CSV task');
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Download tasks CSV' }),
+    );
+    await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
+    const [filename, content, mime] = vi.mocked(downloadTextFile).mock.calls[0]!;
+    expect(filename).toBe(`ularis-${year}-tasks.csv`);
+    expect(mime).toBe('text/csv;charset=utf-8');
+    expect(String(content)).toContain(
+      'date,title,notes,completed,completed_at,routine,created_at,updated_at,id',
+    );
+    expect(String(content)).toContain('CSV task');
+    expect(String(content)).toContain('CSV notes');
+    expect(String(content)).toContain(',true,');
+  });
+
   it('opens the share card dialog and downloads SVG and HTML cards without task text', async () => {
     const base = createDemoBackend();
     const todayIso = toLocalIsoDate(new Date());

@@ -66,6 +66,62 @@ export function yearFilename(year: number): string {
   return `ularis-${String(year).padStart(4, '0')}-overview.html`;
 }
 
+export function tasksCsvFilename(year: number): string {
+  return `ularis-${String(year).padStart(4, '0')}-tasks.csv`;
+}
+
+/**
+ * Escape one CSV cell (RFC 4180 quoting) and guard spreadsheet formula
+ * injection. Text starting with `= + - @`, tab, or CR gets a leading apostrophe
+ * so Excel/Calc/LibreOffice treat it as plain text rather than executing it.
+ */
+function csvCell(value: string): string {
+  const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(guarded) ? `"${guarded.replaceAll('"', '""')}"` : guarded;
+}
+
+/**
+ * Build a UTF-8 CSV of tasks for spreadsheet use/backup. Keeps task notes with
+ * their line breaks inside quoted cells; headers are stable so scripts can
+ * parse exported files. Rows are sorted by local date, creation time, then id.
+ */
+export function buildTasksCsv(tasks: readonly Task[]): string {
+  const header = [
+    'date',
+    'title',
+    'notes',
+    'completed',
+    'completed_at',
+    'routine',
+    'created_at',
+    'updated_at',
+    'id',
+  ];
+  const rows = [...tasks]
+    .sort(
+      (left, right) =>
+        left.taskDate.localeCompare(right.taskDate) ||
+        left.createdAt.localeCompare(right.createdAt) ||
+        left.id.localeCompare(right.id),
+    )
+    .map((task) =>
+      [
+        task.taskDate,
+        task.title,
+        task.notes,
+        task.completedAt !== null ? 'true' : 'false',
+        task.completedAt ?? '',
+        task.routineId !== null ? 'true' : 'false',
+        task.createdAt,
+        task.updatedAt,
+        task.id,
+      ]
+        .map(csvCell)
+        .join(','),
+    );
+  return [header.join(','), ...rows].join('\r\n') + '\r\n';
+}
+
 /** Markdown/plain-text export for one task row. */
 export function buildTaskExport(task: Task): string {
   const notes = task.notes.trim() === '' ? '(none)' : task.notes;
