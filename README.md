@@ -83,26 +83,29 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.30.0; owner will not pursue trademark
-> registration and may host project pages under nottco/Cloudflare). Current
-> release v0.30.0 fixes desktop Settings menu accessible names (visible labels
-> plus metadata are now in each accessible name, e.g. `Phone access Off`,
-> `Sync Off`, `Backup JSON`; live axe-core now reports 0 violations across
-> six release-UI states) and records the M6 performance/accessibility evidence
-> pass (`docs/performance-a11y-evidence.md`: cold 625 ms, warm median 522 ms,
-> JS 97.81 KB gzip / 96.65 KB check, server idle 10.16 MB, toggle 4.6 ms pass;
-> desktop idle memory 334 MB working set / 187 MB private commit passes the
-> owner-revised <=350 MB working set / <=250 MB private commit budget, ADR
-> 0018). On top of v0.29.0 opt-in scheduled server JSON
-> backups + corrupt-DB recovery guidance, v0.28.0 recurring task schedule
-> editing, v0.27.0 Tasks CSV export, v0.26.0 maintenance hardening (v4
-> backup/sync compatibility fixture + policy, `check:bundle`, `audit:deps`,
-> `version:bump`, `release:verify`, Cargo.lock check), v0.25.0 rolling desktop
-> backups + `npm run clean:debug`, v0.24.0 keyboard shortcuts, v0.23.0
-> portable JSON backup & restore, v0.22.0 task notes + lazy export builders,
-> v0.21.0 Share card, v0.20.0 MIT license/NSIS config, verified Windows
-> install/upgrade/uninstall behavior, and Linux `.deb`/AppImage launch-smoke
-> checks (unsigned; details in `docs/release.md`).
+> **License:** [MIT](LICENSE) (v0.31.0; owner will not pursue trademark
+> registration and may host project pages under nottco/Cloudflare). **v0.31.0**
+> adds a lazy-loaded **browser-local IndexedDB backend** for real static PWA
+> hosting without a Ularis server: unreachable-server gate -> **Use this
+> browser only** (or `?local=1`; remembered, `?local=0` clears), **Browser
+> only** badge, schema-v4 JSON backup/restore, offline shell + offline data
+> (ADR 0019). It also records the owner-added **Disability accessibility pass**
+> on the roadmap backlog. **v0.30.0** fixed desktop Settings menu accessible
+> names (live axe-core 0 violations across six states) and recorded M6
+> performance/a11y evidence (`docs/performance-a11y-evidence.md`: cold 625 ms,
+> warm median 522 ms, JS 97.81 KB gzip / 96.65 KB check, server idle 10.16 MB,
+> toggle 4.6 ms pass; desktop idle memory 334 / 187 MB passes the owner-revised
+> <=350 MB working set / <=250 MB private commit budget, ADR 0018). On top of
+> v0.29.0 opt-in scheduled server JSON backups + corrupt-DB recovery guidance,
+> v0.28.0 recurring task schedule editing, v0.27.0 Tasks CSV export, v0.26.0
+> maintenance hardening (v4 backup/sync compatibility fixture + policy,
+> `check:bundle`, `audit:deps`, `version:bump`, `release:verify`, Cargo.lock
+> check), v0.25.0 rolling desktop backups + `npm run clean:debug`, v0.24.0
+> keyboard shortcuts, v0.23.0 portable JSON backup & restore, v0.22.0 task
+> notes + lazy export builders, v0.21.0 Share card, v0.20.0 MIT license/NSIS
+> config, verified Windows install/upgrade/uninstall behavior, and Linux
+> `.deb`/AppImage launch-smoke checks (unsigned; details in
+> `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -218,6 +221,19 @@ in [`docs/assets/`](docs/assets/)._
     or `PUT /api/v1/backup`. `docs/hosting.md` documents server/desktop
     corrupt-DB recovery, raw SQLite backup/restore, schema-too-new handling,
     and restore drills.
+  - **Browser-local static PWA mode (v0.31.0, ADR 0019):** a production
+    browser with no Ularis server can choose **Use this browser only** (or
+    open `?local=1`) to run on a lazy-loaded IndexedDB backend
+    (`browserLocalBackend`, 5.11 KB gzip lazy chunk) storing a canonical
+    schema-v4 JSON snapshot. The header shows a **Browser only** badge; tasks,
+    notes, routines/schedules, summaries, year exports, and `Settings -> Backup`
+    JSON export/import work offline with no server, and the existing service
+    worker serves the cached app shell on offline reload. `?local=0` clears
+    the remembered preference; `?demo=1` remains the non-persistent in-memory
+    demo. Browser-local data is per browser profile/origin - clearing site
+    data erases it unless you downloaded a JSON backup. No browser-to-server
+    sync yet (optional future); imported day tags resolve for `?tag=`, while
+    tag provisioning stays desktop-only.
   - **Performance/accessibility evidence + accessible Settings names (v0.30.0):**
     live axe-core audit of the release WebView2 UI found and fixed a serious
     WCAG 2.1 label-in-name mismatch on all desktop Settings menu items (names
@@ -228,7 +244,8 @@ in [`docs/assets/`](docs/assets/)._
     / 187 MB private commit) passes the owner-revised <=350 MB working set /
     <=250 MB private commit budget (ADR 0018).
   - **Portable JSON backup & restore (v0.23.0):** `Settings -> Backup`
-    (desktop + hosted server; hidden in the non-persistent demo) downloads a
+    (desktop + hosted server + browser-local static mode; hidden in the
+    non-persistent demo) downloads a
     complete JSON snapshot (`ularis-backup-YYYY-MM-DD.json`: tasks, task notes,
     daily notes, routines, day tags incl. tombstones) and restores from a chosen
     `.json` file after explicit confirmation, replacing all data exactly and
@@ -359,25 +376,32 @@ in [`docs/assets/`](docs/assets/)._
   physical day tags; schema v4), UUIDv7 IDs, UTC timestamps, soft-delete
   tombstones for tasks/notes/routines/day tags, and M4 full-snapshot sync with
   the self-hosted server (ADR 0014).
-- **Browser demo mode:** Vite dev or `?demo=1` uses an in-memory backend clearly
-  badged **"Demo · not saved"** (tasks, notes, routines live only in that tab).
-  Production browser builds always talk to the real server, never fake data.
+- **Browser-local, demo & hosted modes:** production browser/PWA probes
+  the same-origin server; if reachable it uses the token-protected HTTP API
+  (or token gate). If unreachable, it offers **Use this browser only** (a
+  separate IndexedDB store on this device, clearly badged **Browser only**)
+  alongside Retry; `?local=1` opens browser-local directly and remembers the
+  choice, `?local=0` clears it. Vite dev and `?demo=1` use the in-memory demo
+  backend badged **"Demo · not saved"** (tasks/notes live only in that tab).
+  Static hosting requires no API server in browser-local mode.
 - **No telemetry, no accounts, no third-party analytics.**
 
 ## Architecture in one minute
 
 ```
 apps/ui (React + TS + Vite)
-   │  TaskBackend interface: tasks, summaries, daily notes, routines, panel toggle
-   ├─ Tauri window ─────▶ tauriBackend (invoke) ──▶ apps/desktop commands ─┐
-   ├─ Vite dev / ?demo ─▶ demoBackend (in-memory, "Demo · not saved")       │
-   └─ prod browser/PWA ─▶ Root token gate ─▶ httpBackend (fetch /api/v1) ───┤
-                                                                           ▼
+   |  TaskBackend interface: tasks, summaries, daily notes, routines, panel toggle
+   +- Tauri window ------> tauriBackend (invoke) --> apps/desktop commands --+
+   +- Vite dev / ?demo --> demoBackend (in-memory, "Demo - not saved")      |
+   +- prod browser/PWA --> Root gate --> httpBackend (fetch /api/v1) -------+
+   +- static/no server --> Root gate --> browserLocalBackend (IndexedDB,    |
+                           "Browser only", schema-v4 snapshot in this tab)  |
+                                                                           v
                                              crates/server (Axum): auth, headers,
-                                             static + PWA hosting ──▶ crates/core
-                                                                           │
+                                             static + PWA hosting --> crates/core
+                                                                           |
                                   crates/core (domain, adaptive heat, SQLite
-                                  migrations + task/note/routine repos) ◀──┘
+                                  migrations + task/note/routine repos) <--+
 ```
 
 - **Core (`crates/core`):** all business rules and SQL — adaptive heat scoring
@@ -470,7 +494,9 @@ npm run dev:desktop
 
 # Or try the UI alone in a browser (in-memory demo, clearly labelled)
 npm run dev:ui
-# explicit demo in any dev build: append ?demo=1
+# explicit in-memory demo: append ?demo=1 (or ?local=1 for browser-local IndexedDB)
+# static PWA: npm run build:ui, host apps/ui/dist/ anywhere, open /?local=1
+# (or click "Use this browser only" when no server answers)
 
 # Build the shared UI + run the self-hosted server (serves /api/v1 + PWA assets)
 npm run build:ui
@@ -503,7 +529,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.30.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.31.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -514,7 +540,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4 fixture (`crates/core/tests/fixtures/backup-v4.json`).
 
-Current version: **0.30.0**. Release process, artifact checksums, and the
+Current version: **0.31.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -522,19 +548,20 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (151 tests across 15 files; includes 5 axe-core scans)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (163 tests across 17 files; includes 5 axe-core scans)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (77 core + 2 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.81 KB gzip initial JS** (`index-Bs_B4At_.js`)
-+ lazy **4.63 KB gzip** `builders-Bhf2SKTE.js`, **3.87 KB** `ShareCardDialog-Bu4PJyBh.js`,
-**3.18 KB** `TagsDialog-CoPJ_tao.js`, **1.70 KB** `BackupDialog-DXRV8PUk.js`,
-**1.02 KB** `MoveTaskDialog-w-JDAp0Z.js`, and **0.80 KB** `ShortcutsDialog-CPtZyUVC.js`,
-**8.02 KB gzip CSS** (`index-B76EYM4G.css`), **0.50 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~2.19 KB initial JS Vite headroom / 3.35 KB
-`check:bundle` headroom). The header brand is just the
+Current production UI build: **98.33 KB gzip initial JS** (`index-BUDmocR-.js`;
+**97.15 KB** by `check:bundle` zlib level-9) + lazy **5.11 KB gzip**
+`browserLocalBackend-H9ODTf9B.js`, **4.63 KB** `builders-BbqRtbK4.js`, **3.88 KB**
+`ShareCardDialog-CFuiT9F5.js`, **3.18 KB** `TagsDialog-BwQowv8D.js`, **1.78 KB**
+`BackupDialog-BhDVIrq7.js`, **1.02 KB** `MoveTaskDialog-CXEJ66Iv.js`, and **0.80 KB**
+`ShortcutsDialog-CxoEczV9.js`, **8.02 KB gzip CSS** (`index-B76EYM4G.css`; 7.94 KB
+check), **0.49 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~1.67 KB initial
+JS Vite headroom / 2.85 KB `check:bundle` headroom). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -594,6 +621,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0016-recurring-routine-schedule-editing.md`](docs/decisions/0016-recurring-routine-schedule-editing.md) - v0.28.0 recurring routine weekday schedule editing: core mask update, open-occurrence cleanup, inline card weekday picker, desktop/server/demo adapters, no schema bump, whole-span stat semantics
 - [`docs/decisions/0017-server-scheduled-backups-and-corrupt-db-recovery.md`](docs/decisions/0017-server-scheduled-backups-and-corrupt-db-recovery.md) - v0.29.0 server scheduled JSON backups (env-driven interval/retention, schema-v4 snapshot, private atomic writes) + corrupt-DB recovery guidance and startup error hint
 - [`docs/decisions/0018-desktop-idle-memory-budget-revision.md`](docs/decisions/0018-desktop-idle-memory-budget-revision.md) - owner-revised desktop idle-memory budget: <=350 MB summed process-tree working set / <=250 MB private commit on Windows WebView2 reference (measured 334 MB / 187 MB passes)
+- [`docs/decisions/0019-browser-local-static-pwa.md`](docs/decisions/0019-browser-local-static-pwa.md) - v0.31.0 browser-local IndexedDB static PWA backend: schema-v4 snapshot store, explicit selection/fallback, validation/import, offline shell, limits
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current state, verification, next step
@@ -623,6 +651,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/performance-a11y-evidence.md`](docs/performance-a11y-evidence.md) - M6 measured performance/accessibility evidence (environment, startup, memory, RSS, bundle, toggle, live axe audit, limits) and the resolved desktop idle-memory budget decision (ADR 0018)
 - [`docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md`](docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md) - senior review of v0.30.0 evidence pass, Settings menu label-in-name fix, live axe results, artifacts, and limits
 - [`docs/reviews/2026-12-23-desktop-memory-budget-revision-review.md`](docs/reviews/2026-12-23-desktop-memory-budget-revision-review.md) - senior review of the owner-approved desktop idle-memory budget revision (ADR 0018), thresholds/rationale, and verification
+- [`docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md`](docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md) - senior review of v0.31.0 browser-local IndexedDB static PWA backend, security/validation, offline & desktop smokes, artifacts, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

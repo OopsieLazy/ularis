@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.30.0`). Every
+The app version lives in **root `package.json`** (currently `0.31.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,39 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.31.0 Browser-local IndexedDB static PWA (2026-12-23):** version
+bumped with `node scripts/bump-version.mjs 0.31.0 --date 2026-12-23`; added
+lazy browser-local `browser` backend (`apps/ui/src/data/browserLocalBackend.ts`
+5.11 KB gzip lazy chunk) storing canonical schema-v4 JSON in IndexedDB
+(`ularis-browser` -> `kv` -> `snapshot`), validated import/export, Root
+selection (`?local=1`/`?local=0`, remembered `ularis.storageMode=browser`,
+explicit **Use this browser only** fallback), **Browser only** badge and
+backup-dialog copy. Full `npm run check` exit 0: **163 UI tests/17 files**
++ 77 core unit + 2 backup-compat integration + 14 desktop + 23 server lib
++ 1 server main + 3 doctests; `check:bundle` PASS (entry JS 97.15 KB / CSS
+7.94 KB gzip; Vite 98.33 KB / 8.02 KB, HTML 0.49 KB; initial
+`index-BUDmocR-.js`, CSS `index-B76EYM4G.css`). Real Chrome static smoke on
+production `apps/ui/dist` (vite preview): unreachable gate -> **Use this
+browser only** -> Browser only badge -> create task -> reload persisted ->
+Settings -> Backup downloaded v4 JSON (1 task) -> axe-core 0 violations (28
+passes) -> offline reload served cached shell + persisted task; zero
+exceptions. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe`
+**16,981,504 bytes** SHA-256
+`0020dda2853122552b96d0f511141689db940068abc2a47717a23e5acc59d3db`
+(`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.31.0, new
+`web/assets/browserLocalBackend-H9ODTf9B.js`), Desktop `Ularis.lnk`
+verified; NSIS `Ularis_0.31.0_x64-setup.exe` **6,553,491 bytes** SHA-256
+`573ad729051b233b849070e00aaf5c469b10e85673698a45b46eea40462a688b`
+(unsigned; old 0.30 removed). `release:verify` passed (Linux v0.24 manifest
+2/2 with expected no-v0.31 note; WSL removed). `clean:debug` freed **6.51
+GB** after final builds (release/ and NSIS preserved). Desktop release CDP smoke
+(clean temp appdata backed up/restored): title, no mode badge, Overview +
+Settings + Backup desktop copy, live axe 0 violations, zero exceptions. ADR
+0019 + review `docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md`;
+README/CHANGELOG/ARCHITECTURE/UX/install/development/maintenance-audit/
+product-research/roadmap/HANDOFF updated; owner added **Disability
+accessibility pass** to the backlog list.
 
 **v0.30.0 Performance/a11y evidence + Settings menu label fix (2026-12-23):**
 version bumped with `npm run version:bump -- 0.30.0`; desktop Settings menu

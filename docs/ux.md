@@ -1,12 +1,16 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.30.0** improves Settings menu accessible
-> names (visible labels + metadata included, fixing a live WCAG 2.1
-> label-in-name violation) and records M6 performance/a11y evidence (startup,
-> bundle, server RSS and toggle latency pass; desktop idle memory 334 / 187 MB
-> passes the owner-revised ≤350 MB / ≤250 MB budget, ADR 0018). **v0.29.0**
-> adds server-only opt-in
+> **Current feature state: v0.31.0** adds the browser-local IndexedDB
+> backend for real static PWA hosting without a server (unreachable gate **Use
+> this browser only** or `?local=1`, **Browser only** badge, schema-v4 JSON
+> backup/restore, offline shell + offline data; ADR 0019) and records the
+> owner-added **Disability accessibility pass** on the roadmap backlog.
+> **v0.30.0** improved Settings menu accessible names (visible labels +
+> metadata included, fixing a live WCAG 2.1 label-in-name violation) and
+> recorded M6 performance/a11y evidence (startup, bundle, server RSS and toggle
+> latency pass; desktop idle memory 334 / 187 MB passes the owner-revised
+> ≤350 MB / ≤250 MB budget, ADR 0018). **v0.29.0** added server-only opt-in
 > scheduled JSON backups + corrupt-DB recovery guidance; **v0.28.0** added
 > active routine card **Edit schedule** inline weekday editing (plus v0.27.0
 > Tasks CSV export, v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON
@@ -76,10 +80,13 @@ Header controls, left to right at the right edge:
    (the Today toggle is not rendered there). Switching to Tasks flushes any
    pending note; returning to Overview via the tab keeps focus on the tab rather
    than auto-focusing quick-add.
-2. **"Demo · not saved" badge** — only in a Vite dev tab or explicit `?demo=1`
-   browser session using the in-memory demo backend. Never shown in the desktop
-   app, token gate, or production hosted server UI. Copy says tasks and notes are
-   not saved.
+2. **Mode badges** — **"Demo · not saved"** only in a Vite dev tab or explicit
+   `?demo=1` browser session using the in-memory demo backend (copy says tasks
+   and notes are not saved). **"Browser only"** only in browser-local IndexedDB
+   mode (static PWA / `?local=1` / explicit browser choice), with a title
+   warning to download a JSON backup in Settings -> Backup before clearing site
+   data. Neither badge appears in the desktop app, token gate, or production
+   hosted-server UI.
 3. **Year switcher** — `‹ 2026 ›` pill, range 2000–2100. Changing year reloads
    heatmap summaries (and routine grids on the Tasks tab), flushes the note, and
    resets a selected past day so the panel returns to Today.
@@ -176,11 +183,14 @@ Header controls, left to right at the right edge:
   printable year HTML), **Tasks CSV** (meta `Spreadsheet`; accessible name
   `Tasks CSV Spreadsheet`), **Share card** (meta `SVG / HTML`; accessible
   name `Share card SVG / HTML`), **Backup** (meta `JSON`; accessible name
-  `Backup JSON`; hidden in demo), **Shortcuts** (meta `?`; accessible name
+  `Backup JSON`; available in browser-local mode, hidden in the
+  non-persistent demo), **Shortcuts** (meta `?`; accessible name
   `Keyboard shortcuts`). Visible label/meta spans have explicit whitespace so
-  assistive tech and label-in-name checks read both parts. Browser/PWA renders
-  Year overview, Tasks CSV, Share card, Backup and Shortcuts only (no
-  desktop-only items/dialogs).
+  assistive tech and label-in-name checks read both parts. Browser/PWA (hosted
+  or browser-local) renders Year overview, Tasks CSV, Share card, Backup and
+  Shortcuts only (no desktop-only items/dialogs). Browser-local Backup dialog
+  copy explains that restoring replaces data in this browser and clearing site
+  data can erase it unless a JSON backup is kept.
 
 - Compact desktop 844×328: header still fits with Settings 85×34 (brand gap 17,
   headerFits true, no overflow); footer is 746×27 legends-only.
@@ -391,7 +401,7 @@ The panel has one DOM container and two views:
 - **Empty/loading:** "Loading recurring tasks…", or dashed empty card "No
   recurring tasks yet." with guidance to add one above and pick its days.
 
-### Hosted token gate (`Root` in production browser/PWA builds)
+### Hosted token gate / browser-local choice (`Root` in production browser/PWA builds)
 
 - Shown before `<App />` mounts when the server reports `authRequired` from
   `/api/v1/health` and no valid token is saved. Centered card with brand mark,
@@ -407,10 +417,21 @@ The panel has one DOM container and two views:
   401 from an API call also clears the stored token and asks for reload/re-entry.
 - If the server cannot be reached, the gate shows a friendly unreachable card
   ("Ularis could not reach its server… check network or VPN") with **Try
-  again**, never a blank page. Offline reload of the cached PWA shell shows this
-  same honest screen.
+  again** plus **Use this browser only** and a hint that browser storage is
+  separate from server data and site-data clearing requires a JSON backup. Never
+  a blank page. Choosing browser storage remembers
+  `ularis.storageMode=browser`; `?local=1` selects/remembers it directly and
+  `?local=0` clears it. The gate shows "Opening browser storage…" while the
+  lazy IndexedDB chunk loads; storage errors show **Try again** and **Use a
+  Ularis server instead**. A static PWA hosted with no server therefore needs
+  one explicit click (or the `?local=1` link) and then opens directly on later
+  reloads with the **Browser only** badge.
+- Offline reload of the cached PWA shell shows the hosted unreachable gate, or
+  opens the browser-local app fully with its IndexedDB tasks/notes when
+  browser-local mode is active. No silent switch between server and browser
+  data stores.
 
-### Error banner
+
 
 A full-width calm-red banner (`role="alert"`) above the workspace with a
 Dismiss button reports user-safe failures (task mutations, summaries, past-day
@@ -686,8 +707,11 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   the other header controls in tab order at the right end of the same line;
   maximize↔restore updates the middle button's accessible label.
 - **Remaining limits:** automated axe-core + live release-browser checks pass
-  with 0 violations after the v0.30.0 label-in-name fix; a native
-  screen-reader session and real-device phone pass are still recommended (see
+  with 0 violations after the v0.30.0 label-in-name fix (v0.31.0 adds 0
+  violations in a real Chrome browser-local smoke); a native screen-reader
+  session, real-device phone pass, and the owner-added **Disability
+  accessibility pass** (manual assistive-tech / motor / low-vision / cognitive
+  review) are still recommended (see
   `docs/performance-a11y-evidence.md`, which records passing startup, bundle,
   server-RSS and heatmap-toggle measurements, the owner-revised desktop
   idle-memory budget of ≤350 MB working set / ≤250 MB private commit (ADR 0018;
@@ -705,7 +729,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 - Examples: "Nothing here yet. Add one
   small thing to start the day.", "No tasks on this day. You can still leave a
   note below.", "A line about today, a win, or something to remember…", "Today:
-  1 of 2 tasks done", "Saved", "Demo · not saved", "One consistency grid per
+  1 of 2 tasks done",   "Saved", "Demo · not saved", "Browser only", "Use this browser only", "Opening browser storage…", "One consistency grid per
   recurring task. Green means done.", "Stop tracking future days? History stays
   visible.", "Task added for December 25, 2026.", "This server is protected.
   Enter its access token to unlock your tasks and notes.", "Ularis could not

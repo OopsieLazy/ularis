@@ -39,10 +39,10 @@ npm install          # installs UI + Tauri CLI and links workspaces
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev:ui` | Vite dev server at <http://localhost:1420> — in a plain browser the UI uses the in-memory demo backend and shows **"Demo · not saved"** |
+| `npm run dev:ui` | Vite dev server at <http://localhost:1420> — plain browser uses the in-memory demo backend (**"Demo · not saved"**); append `?local=1` to test the real IndexedDB browser-local backend |
 | `npm run dev:desktop` | Runs Tauri dev: starts Vite, builds/launches the native window |
 | `npm run build:ui` | Type-checks (`tsc -b`) and builds `apps/ui/dist` |
-| `npm run preview:ui` | Serves the built UI with Vite preview |
+| `npm run preview:ui` | Serves the built UI with Vite preview (static/browser-local mode with no server: open `/?local=1` or click **Use this browser only**) |
 | `npm run build:desktop` | Full Tauri build including installers |
 | `npm run package:windows` | Release portable folder `release/Ularis/` (+ `SHA256SUMS.txt`, Desktop shortcut) |
 | `npm run package:windows:installer` | NSIS installer under `target/release/bundle/nsis/` |
@@ -200,17 +200,59 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.30.0 performance/a11y evidence +
-Settings menu label fix + v0.29.0 server scheduled backups + v0.28.0 routine
-schedule editing + v0.27.0 Tasks CSV export + v0.26.0 maintenance hardening +
-v0.25.0 automatic rolling backups/debug cleanup + v0.24.0 keyboard shortcuts +
-maintenance audit + v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy
-exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux; version `0.30.0`
-single-source metadata incl. MIT/LICENSE and Cargo.lock checks; 2026-12-23):
-`npm run check` exit 0 on Windows - **151 UI tests** across 15 files, **77 core
-unit + 2 core backup-compat integration + 14 desktop + 23 server lib + 1 server
-main** tests, **3 doctests**; `check:bundle` passes (entry JS 96.65 KB / CSS
-7.94 KB gzip by its zlib level-9 metric; Vite prints 97.81 KB / 8.02 KB).
+`docs/HANDOFF.md`. Latest full run (v0.31.0 browser-local static PWA + v0.30.0
+performance/a11y evidence + Settings menu label fix + v0.29.0 server
+scheduled backups + v0.28.0 routine schedule editing + v0.27.0 Tasks CSV
+export + v0.26.0 maintenance hardening + v0.25.0 rolling backups/debug cleanup
++ v0.24.0 keyboard shortcuts/maintenance audit + v0.23.0 JSON backup/restore +
+v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0
+MIT/NSIS/Linux; version `0.31.0` single-source metadata incl. MIT/LICENSE
+and Cargo.lock checks; 2026-12-23): `npm run check` exit 0 on Windows -
+**163 UI tests** across 17 files, **77 core unit + 2 core backup-compat
+integration + 14 desktop + 23 server lib + 1 server main** tests, **3
+doctests**; `check:bundle` passes (entry JS 97.15 KB / CSS 7.94 KB gzip by
+its zlib level-9 metric; Vite prints 98.33 KB / 8.02 KB).
+Additional evidence:
+
+- **v0.31.0 Browser-local IndexedDB static PWA backend (ADR 0019):** new
+  lazy-loaded `backend.mode === 'browser'` (`data/browserLocalBackend.ts`,
+  5.11 KB gzip chunk) stores a canonical schema-v4 JSON snapshot in IndexedDB
+  (`ularis-browser` -> `kv` -> `snapshot`), validates imported backups
+  (schema version, UUID/date/timestamp/weekdays/limits/duplicates/active empty
+  notes) before replacing data, serializes mutations, and rolls back on failed
+  writes. `Root.tsx` offers **Use this browser only** when no server answers
+  (remembered `ularis.storageMode=browser`), opens directly with `?local=1`,
+  clears the preference with `?local=0`, and lazy-loads the backend; Tauri
+  ignores the pref. Header shows **Browser only** and Backup dialog explains
+  browser data/backup guidance. Tests: `browserLocalBackend.test.ts` 7
+  (reload persistence, shared `backup-v4.json` fixture import/canonical
+  export/exact restore, invalid backup rejection, write-failure rollback,
+  concurrent queue writes, routine schedule/archive, corrupt store/note
+  clear/revive), `browserMode.test.ts` 1, Root +3, App +1 =>
+  **163 UI/17 files**. Real Chrome static smoke on production `apps/ui/dist`:
+  unreachable gate -> Use this browser only -> Browser only badge -> create
+  task -> reload persisted -> Settings -> Backup downloaded v4 JSON -> axe-core
+  0 violations (28 passes) -> offline reload served cached shell with persisted
+  task; zero exceptions. Build: initial JS **98.33 KB gzip** (`index-BUDmocR-.js`,
+  raw 327.10 KB, ~1.67 KB Vite headroom; check 97.15 KB / 2.85 KB headroom),
+  lazy `browserLocalBackend-H9ODTf9B.js` 5.11 KB, `builders-BbqRtbK4.js` 4.63
+  KB, `ShareCardDialog-CFuiT9F5.js` 3.88 KB, `TagsDialog-BwQowv8D.js` 3.18 KB,
+  `BackupDialog-BhDVIrq7.js` 1.78 KB, `MoveTaskDialog-CXEJ66Iv.js` 1.02 KB,
+  `ShortcutsDialog-CxoEczV9.js` 0.80 KB; CSS `index-B76EYM4G.css` 8.02/7.94
+  KB; HTML 0.49 KB. Rebuilt Windows artifacts: portable
+  `release/Ularis/Ularis.exe` **16,981,504 bytes** SHA-256
+  `0020dda2853122552b96d0f511141689db940068abc2a47717a23e5acc59d3db`
+  (`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.31.0, new
+  `browserLocalBackend-H9ODTf9B.js` in `web/assets/`), Desktop shortcut
+  verified; NSIS `Ularis_0.31.0_x64-setup.exe` **6,553,491 bytes** SHA-256
+  `573ad729051b233b849070e00aaf5c469b10e85673698a45b46eea40462a688b`
+  (unsigned; old 0.30 removed); `release:verify` passed; Linux v0.31 not
+  rebuilt (WSL removed; `release/linux/` v0.24). Desktop release CDP smoke
+  (clean temp appdata backed up/restored): title, no mode badge, Overview/
+  Settings/Backup desktop copy, live axe 0 violations in all three states,
+  zero exceptions. Review
+  `docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md`; owner
+  added **Disability accessibility pass** to roadmap backlog.
 Additional evidence:
 
 - **v0.30.0 Performance/accessibility evidence + Settings menu label-in-name fix:**
@@ -498,16 +540,17 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.30.0): initial **97.81 KB gzip JS** (raw
-  324.77 KB, `index-Bs_B4At_.js`; `check:bundle` level-9 metric **96.65 KB**) +
-  lazy **builders 4.63 KB gzip** (`builders-Bhf2SKTE.js`),
-  **ShareCardDialog 3.87 KB** (`ShareCardDialog-Bu4PJyBh.js`),
-  **TagsDialog 3.18 KB** (`TagsDialog-CoPJ_tao.js`), **BackupDialog 1.70 KB**
-  (`BackupDialog-DXRV8PUk.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-w-JDAp0Z.js`), **ShortcutsDialog 0.80 KB**
-  (`ShortcutsDialog-CPtZyUVC.js`) / **8.02 KB gzip CSS**
-  (`index-B76EYM4G.css`; check 7.94 KB) / **0.50 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~2.19 KB Vite-report headroom (3.35 KB
+- UI production bundle sizes (v0.31.0): initial **98.33 KB gzip JS** (raw
+  327.10 KB, `index-BUDmocR-.js`; `check:bundle` level-9 metric **97.15 KB**) +
+  lazy **browserLocalBackend 5.11 KB gzip** (`browserLocalBackend-H9ODTf9B.js`),
+  **builders 4.63 KB** (`builders-BbqRtbK4.js`), **ShareCardDialog 3.88 KB**
+  (`ShareCardDialog-CFuiT9F5.js`), **TagsDialog 3.18 KB**
+  (`TagsDialog-BwQowv8D.js`), **BackupDialog 1.78 KB**
+  (`BackupDialog-BhDVIrq7.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-CXEJ66Iv.js`), **ShortcutsDialog 0.80 KB**
+  (`ShortcutsDialog-CxoEczV9.js`) / **8.02 KB gzip CSS**
+  (`index-B76EYM4G.css`; check 7.94 KB) / **0.49 KB gzip HTML**; budgets:
+  100 KB initial JS / 20 KB CSS met; ~1.67 KB Vite-report headroom (2.85 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
@@ -727,7 +770,7 @@ full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.30.0), `web/` PWA assets, `README.txt` (version,
+  `Ularis.exe` (version 0.31.0), `web/` PWA assets, `README.txt` (version,
   current Settings list incl. Tasks CSV/Share card/Backup/Shortcuts, recurring
   schedule edit, phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
   legacy-Tabular-upgrade notes; portable README refreshed in v0.28.0), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
@@ -885,13 +928,14 @@ full release steps/checklist: [`docs/release.md`](release.md).
   - `useRoutineData` - Tasks board load only when active, keyed by
     `{backend, year, today}`, create/rename/schedule-edit/archive reload;
   - `useToday` — local day tracking plus midnight rollover.
-- `createBackend()` in `apps/ui/src/data/backend.ts` picks:
-  - `tauriBackend.ts` inside Tauri (`__TAURI_INTERNALS__` present);
-  - `demoBackend.ts` in Vite dev or `?demo=1` (clearly badged "Demo · not
-    saved"; tasks, notes, routines live only in memory);
-  - `httpBackend.ts` in production browser/PWA builds (same-origin `/api/v1`
-    fetch, bearer token from localStorage when stored); `Root.tsx` handles the
-    token gate/unreachable screen before mounting `App`.
+- `createBackend()` in `apps/ui/src/data/backend.ts` picks Tauri IPC
+  (`tauriBackend.ts`), in-memory demo (`demoBackend.ts`) for Vite dev or
+  `?demo=1`, or hosted HTTP (`httpBackend.ts`) in production browser/PWA
+  builds; `Root.tsx` gates HTTP with token/unreachable screens and also
+  handles static browser-local mode (`?local=1`, remembered
+  `ularis.storageMode=browser`, or explicit **Use this browser only**),
+  dynamically importing `browserLocalBackend.ts` (IndexedDB schema-v4
+  snapshot) only when selected. Tauri ignores the browser preference.
 - JS argument names to Tauri commands are camelCase (`taskDate`) and map to
   snake_case Rust parameters (`task_date`). Command names stay snake_case.
 - **Adaptive heatmap rendering:** `App` merges loaded summaries with today's
@@ -1067,6 +1111,17 @@ summaries, notes, routines, panel resize). To add another:
   resync in `useToday.ts`. App uses `pickedDate === null` to mean "follow
   Today" and `viewedYear === null` to mean "follow current year"; preserve those
   meanings when editing App state.
+- **Browser-local storage (v0.31.0, ADR 0019):** `browserLocalBackend.ts`
+  stores one canonical schema-v4 JSON snapshot in IndexedDB database
+  `ularis-browser` (store `kv`, key `snapshot`); imports validate before
+  replacing data and mutations serialize through a queue with rollback on
+  failed writes. `browserMode.ts` owns the `ularis.storageMode=browser`
+  preference and `?local=1`/`?local=0` overrides. Extend
+  `browserLocalBackend.test.ts` (in-memory persistence adapter) for engine
+  changes and use the real Chrome static smoke for IndexedDB/service-worker
+  behavior; keep the backend lazy so the 100 KB initial JS budget passes. Data
+  is per browser profile/origin - backup export/import uses the shared v4
+  fixture/policy.
 - **Accessibility checks:** `src/a11y.test.tsx` runs axe-core on Today + day
   detail (`color-contrast` disabled in jsdom). If you add controls, extend that
   test and update measured contrast/CVD notes in `docs/ux.md`.

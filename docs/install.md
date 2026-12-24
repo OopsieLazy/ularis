@@ -1,10 +1,11 @@
 # Installing Ularis
 
-Ularis runs as a desktop app on Windows and Linux, and as a self-hosted
-web/PWA for phone use. Everything is local-first: the desktop app stores its
-SQLite database in your user profile and never needs an account or network.
+Ularis runs as a desktop app on Windows and Linux, as a self-hosted
+web/PWA for phone use, and as a static browser-local PWA (IndexedDB) with no
+Ularis server. Everything is local-first: the desktop app stores its SQLite
+database in your user profile and never needs an account or network.
 
-## Windows (v0.30.0)
+## Windows (v0.31.0)
 
 ### Portable folder (no installer)
 
@@ -29,25 +30,26 @@ portable folder to uninstall the app.
 - Build with `npm run package:windows:installer`; the installer is written to
   `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned, so
   Windows SmartScreen may warn).
-- v0.30.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
+- v0.31.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
   with no language selector, embeds the WebView2 bootstrapper for offline
   runtime setup, publisher `Ularis`, GitHub homepage, MIT license page.
 - Verified silently on a Windows 11 profile at v0.20.0: install 0.19.0 ->
   launch/create a task -> upgrade to 0.20.0 -> data preserved -> uninstall
   removes app files/shortcuts/registry while preserving app-data database and
-  legacy `com.tabular.desktop` folder. The v0.30.0 installer was rebuilt and is
+  legacy `com.tabular.desktop` folder. The v0.31.0 installer was rebuilt and is
   unsigned; a separate clean Windows VM and visual interactive-wizard/
   license-page check are still recommended before v1.
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
   install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
   you delete it yourself.
 
-## Linux (v0.24.0 artifacts; v0.25.0-v0.30.0 were Windows-only rebuilds)
+## Linux (v0.24.0 artifacts; v0.25.0-v0.31.0 were Windows-only rebuilds)
 
 Local `release/linux/` artifacts remain at **v0.24.0** because the temporary
 WSL Ubuntu build environment was removed during the 2026-12-22 disk cleanup.
 Rebuild on Linux/WSL to produce current `.deb`/AppImage packages (v0.25.0,
-v0.26.0, v0.27.0, v0.28.0, v0.29.0, and v0.30.0 were Windows-only rebuilds).
+v0.26.0, v0.27.0, v0.28.0, v0.29.0, v0.30.0, and v0.31.0 were Windows-only
+rebuilds).
 
 Build on a Linux host (or WSL) with Tauri's WebKitGTK build dependencies; see
 [`development.md`](development.md#1-toolchain). Then run:
@@ -92,6 +94,31 @@ health/401/200 auth checks passing on Linux; the v0.21.0 desktop artifact
 launch smoke passed (`Ularis` 1164x444 + 61,440-byte DB); the v0.24.0 desktop
 artifact launch smoke passed the same way.
 
+## Static browser-local PWA (v0.31.0, no server)
+
+`npm run build:ui` produces `apps/ui/dist/` with relative assets, manifest,
+service worker, and offline shell. Upload that folder to any static HTTPS host
+(Cloudflare Pages/Workers static assets, GitHub Pages, object storage). Then:
+
+1. Open `/ularis/?local=1` (or the site root `/?local=1`) to open browser-local
+   mode directly; alternatively open `/` and click **Use this browser only**
+   when no Ularis server answers. The choice is remembered in that browser
+   profile and `?local=0` clears it.
+2. The header shows a **Browser only** badge. Tasks, task notes, daily notes,
+   routines, heatmap summaries, year exports, and `Settings -> Backup` JSON
+   export/import are stored in this browser profile's IndexedDB
+   (`ularis-browser` database) with schema-v4 snapshot compatibility. The
+   service worker serves the cached app shell offline.
+3. Keep JSON backups: clearing this browser's site data erases browser-local
+   tasks/notes (backups are plain personal JSON, not encrypted). There is no
+   server sync from browser-local mode yet. Imported day tags can resolve
+   `?tag=` links; physical tag provisioning stays desktop-only.
+
+Browser-local mode calls no server at all. If a same-origin Ularis server is
+present and you want to use it, open `?local=0` (or clear the browser
+preference) and use the hosted token gate/API described in
+[`hosting.md`](hosting.md).
+
 ## Phone / self-hosted server
 
 See [`hosting.md`](hosting.md) for token-protected server setup (Tailscale,
@@ -117,6 +144,11 @@ commands, and `npm run check`. Release steps and the checklist live in
   never pruned automatically.
 - Server database: `ULARIS_DB_PATH` (default `ularis.db`), with legacy
   `TABULAR_*`/`tabular.db` fallbacks.
+- Browser-local data: IndexedDB database `ularis-browser` (store `kv`, key
+  `snapshot`, schema-v4 JSON snapshot) scoped to the browser profile and site
+  origin. Clearing site data erases it; download `Settings -> Backup` JSON
+  copies for off-browser backup. Do not treat browser storage or JSON backups
+  as encrypted.
 - On first launch with no new database, Ularis copies legacy
   `com.tabular.desktop/tabular.db` plus `sync-settings.json` and
   `phone-host-token.txt` once and leaves the legacy folder untouched.

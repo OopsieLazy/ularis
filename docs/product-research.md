@@ -1,23 +1,27 @@
 # Product, delegation, market, and static-hosting research
 
-- **Date:** 2026-12-21 (research notes; no product code changed)
+- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-23 after v0.31.0)
 - **Question:** research task delegation and simple Ularis improvements, assess
   whether Ularis is a full web app and whether there is a market/SaaS/donation
   model, and plan for hosting all apps from a simple static GitHub Pages /
   Cloudflare website.
-- **Bottom line:** Ularis is already a complete **desktop app** and a complete
-  **self-hosted web/PWA** when paired with its Rust server, but it is **not yet
-  a static-host-only web app**. Static hosting is a great fit for a hub/landing
-  page, docs, download links, and a demo; making the real browser app fully
-  static needs a local browser-storage backend (IndexedDB) plus JSON
-  backup/import. For business model, stay **free MIT + donations** first,
-  optionally add a paid hosted-sync convenience later; use **Cloudflare Pages**
-  for the hub if commercial/SaaS ambitions exist, because GitHub Pages terms
-  prohibit commercial SaaS/e-commerce while permitting donation links. Task
-  delegation is a real but crowded market (Todoist/Asana/ClickUp and AI agents);
-  Ularis should add **lightweight "waiting on / delegated to" metadata and
-  share/export** rather than pivot to team workspaces, and optionally expose an
-  **MCP/local API** for user-controlled AI delegation later.
+- **Bottom line (updated v0.31.0):** Ularis is a complete **desktop app**, a
+  complete **self-hosted web/PWA** when paired with its Rust server, and since
+  v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
+  lazy backend, schema-v4 JSON snapshot, validated backup/restore, explicit
+  "Use this browser only"/`?local=1` selection, offline shell; no server or
+  account needed). Browser-local data is per browser profile/origin with no
+  browser-to-server sync yet, so a static hub, optional browser sync, and
+  browser-local backup guidance remain follow-ups. Static hosting is a great
+  fit for a hub/landing page, docs, download links, and a persistent app link.
+  For business model, stay **free MIT + donations** first, optionally add a
+  paid hosted-sync convenience later; use **Cloudflare Pages** for the hub if
+  commercial/SaaS ambitions exist, because GitHub Pages terms prohibit
+  commercial SaaS/e-commerce while permitting donation links. Task delegation
+  is a real but crowded market (Todoist/Asana/ClickUp and AI agents); Ularis
+  should add **lightweight "waiting on / delegated to" metadata and
+  share/export** rather than pivot to team workspaces, and optionally expose
+  an **MCP/local API** for user-controlled AI delegation later.
 
 ## 1. What Ularis is today (is it a full web app?)
 
@@ -25,26 +29,27 @@
 | --- | --- | --- | --- |
 | **Tauri desktop app** (Windows/Linux) | Local SQLite (`%APPDATA%\com.ularis.desktop\ularis.db` or `~/.local/share/com.ularis.desktop/ularis.db`) | Yes, fully offline | Complete v0.20.0; Windows portable/NSIS verified, Linux `.deb`/AppImage built + launch-smoke verified |
 | **Self-hosted browser/PWA** | Same core Rust Axum server + SQLite; Bearer token auth; PWA shell | No for data (needs the server); PWA shell is installable, online-only for writes | Complete v0.20.0 self-hosted mode; desktop can also start the embedded phone server |
-| **Pure static browser build** (e.g., GitHub Pages / Cloudflare Pages) | None for real data: production build calls same-origin `/api/v1/health` and shows "could not reach server"; `?demo=1` uses an in-memory demo backend that resets on reload | Only the demo, not persistent tasks | **Not a full static web app yet** |
+| **Pure static browser build** (e.g., GitHub Pages / Cloudflare Pages) | Browser-local IndexedDB (`ularis-browser` -> `kv` -> `snapshot`, canonical schema-v4 JSON snapshot); lazy `browserLocalBackend`, remembered browser preference, `?local=1`/`?local=0`, **Browser only** badge, validated JSON backup/import; `?demo=1` stays in-memory demo | Yes, fully offline in the browser profile (no Ularis server; clearing site data erases it unless backed up) | **Complete v0.31.0** (ADR 0019; real Chrome static + offline reload smoke passed; no browser-to-server sync yet) |
 
 Evidence in code:
 - `apps/ui/src/data/backend.ts`: Tauri -> `tauriBackend`; Vite dev or
   `?demo=1` -> in-memory `demoBackend`; production browser -> `httpBackend`
-  (same-origin API).
-- `apps/ui/src/Root.tsx`: probes `/api/v1/health`; if unreachable shows a retry
-  gate; if protected shows token gate.
+  (same-origin API) when a server answers.
+- `apps/ui/src/Root.tsx`: probes `/api/v1/health`; if unreachable shows a
+  retry gate plus **Use this browser only**; `?local=1`/remembered preference
+  lazy-imports `browserLocalBackend.ts` (IndexedDB) and mounts the app with a
+  **Browser only** badge; protected servers show the token gate.
 - `apps/ui/vite.config.ts` already builds relative assets for subpath hosting,
   and the server supports unique `/ularis/` path deployment, so the **static
   shell itself** is deploy-friendly.
 
-**Implication:** If the goal is "all my apps run from a static site", Ularis can
-immediately have a static **landing page + demo + downloads** site, but the real
-web version is either:
-1. **Static local-first PWA:** add a browser storage backend (IndexedDB, or
-   SQLite-WASM/OPFS if larger data/queries are needed) implementing
-   `TaskBackend`, make it the production browser default, add JSON
-   export/import, and keep PWA/service-worker offline support; or
-2. **Self-hosted backend** (current model): host the Rust server + SQLite
+**Implication:** If the goal is "all my apps run from a static site", Ularis
+now supports both:
+1. **Static local-first PWA (implemented v0.31.0, ADR 0019):** lazy
+   browser-local IndexedDB backend implementing `TaskBackend`, schema-v4 JSON
+   backup/import, offline shell, explicit `?local=1`/"Use this browser only"
+   selection; or
+2. **Self-hosted backend (current model):** host the Rust server + SQLite
    somewhere (home PC/Tailscale/VPS/Cloudflare Tunnel) and point the static UI
    at it; or
 3. **Cloudflare Workers + D1** backend later (new TypeScript API or WASM
@@ -79,8 +84,9 @@ Practical notes:
 - GitHub Pages + Cloudflare DNS/proxy works for a custom domain and TLS/CDN,
   but Cloudflare's proxy does not change GitHub's acceptable-use terms.
 - Ularis's `npm run build:ui` output is tiny (~100 KB gzip JS + ~7.5 KB CSS +
-  PWA assets), easily within static limits; the current blockers are **data
-  persistence** and **binary downloads**, not size.
+  PWA assets), easily within static limits; data persistence is solved by
+  browser-local IndexedDB (v0.31.0) and remaining static-hub needs are binary
+  downloads (GitHub Releases) and actual hub deployment, not size.
 
 ### Recommended static-app hub strategy
 
@@ -90,25 +96,19 @@ Practical notes:
    requests) and optionally mirror/marketing on GitHub Pages. Use subdomains or
    unique paths per app; keep each app's built assets relative so `/ularis/`
    works behind a path or stripped proxy.
-2. **Per-app static demos:** deploy `apps/ui/dist` with `?demo=1` links as a
-   live preview; label it "Demo - not saved" clearly. Do not present the
-   in-memory demo as a full web app.
-3. **Make Ularis a real static PWA (if desired):**
-   - Add `BrowserLocalBackend` implementing the existing `TaskBackend`
-     (tasks, notes, routines, day tags, transfer, sync snapshot export/merge
-     only if sync is offered). Start with **IndexedDB** (small, native, easy
-     backup); revisit SQLite-WASM/OPFS only if query/data volume needs it.
-   - Load it lazily / keep the initial JS under the 100 KB gzip budget (only
-     ~2.93 KB headroom by Vite report at v0.26.0; ~4.06 KB by `check:bundle`
-     zlib level-9 metric; browser-local mode is a good candidate for dynamic
-     import or budget re-approval with measurements).
-   - Add **Download JSON backup / Import JSON** in Settings (JSON backup/restore
-     exists since v0.23.0 for desktop/server; static browser-local mode still
-     needs its IndexedDB adapter and backup wiring); make export
-     schema-versioned and validated (v4 fixture/policy added v0.26.0).
-   - Enable full PWA offline shell + offline writes against IndexedDB; keep
-     optional server sync as a "connect to self-hosted server" setting rather
-     than a hard requirement.
+2. **Per-app static demos and browser-local app:** deploy `apps/ui/dist` with
+   `?demo=1` for the clearly labelled in-memory **"Demo · not saved"** preview,
+   and link `?local=1` for the real persistent **Browser only** mode (no
+   server; data stays in that browser profile, with JSON backups in Settings ->
+   Backup).
+3. **Real static PWA (implemented v0.31.0, ADR 0019):** `browserLocalBackend`
+   implements `TaskBackend` with a lazy-loaded 5.11 KB gzip chunk storing a
+   canonical schema-v4 snapshot in IndexedDB; Settings -> Backup JSON
+   export/import validates before replacing data; service-worker shell gives
+   offline reloads; `?local=1`/"Use this browser only" selects it and
+   `?local=0` clears the remembered preference. Still future: optional
+   "connect to self-hosted server" browser sync, off-device/encrypted backups,
+   and hub deployment.
 4. **Optional hosted sync/SaaS (only after validation):** Cloudflare Workers +
    D1 (or Durable Objects for per-user SQLite/sync) + real accounts (email/OAuth
    /passkeys) + Stripe; this is a separate product/infra step, not needed for a
@@ -200,18 +200,19 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 
 | Priority | Idea | Why it helps | Effort/notes |
 | --- | --- | --- | --- |
-| 1 | **Browser-local static PWA backend + JSON backup/import** — JSON backup/restore done v0.23.0 (desktop/server); IndexedDB still future | Unlocks GitHub Pages/Cloudflare static hosting as a real full web app; protects data; enables static demo -> usable app | Medium; IndexedDB adapter + static-mode UI wiring still future; backup/restore dialog/core/server/desktop already done v0.23.0 |
+| 1 | **Browser-local static PWA backend + JSON backup/import** - **done v0.31.0** | Unlocks GitHub Pages/Cloudflare static hosting as a real full web app; protects data; enables static demo -> usable app | Done: lazy `browserLocalBackend` (5.11 KB gzip), IndexedDB schema-v4 snapshot store, `?local=1`/remembered choice + unreachable **Use this browser only**, **Browser only** badge, validated JSON backup/restore, real Chrome static/offline smoke (163 UI/17 files, axe 0 violations); browser-to-server sync/off-device backup remain future |
 | 2 | **Task notes editor UI** — **done v0.22.0** | Notes already exist in core/schema/export; inline title+notes form closes the gap | Done: Today one-off edit form now has title + optional multi-line Task notes (4,000 chars), saved/cleared with title, tests added |
 | 3 | **Daily reminder / local notification + tray/always-on-top/quick-add hotkey** | ADHD momentum depends on showing up; a compact always-visible widget + reminder increases daily retention; Tauri-side (Rust), low JS budget impact | Medium; Tauri notification/tray/global-shortcut plugins or commands; respect reduced-motion/quiet defaults; user opt-in |
 | 4 | **Undo delete / restore toast + clearer empty/first-run hints** | Delete safety and onboarding clarity; small UX confidence wins | Small; existing restore functions exist in core/API (`restore_task`/soft delete) |
 | 5 | **QR pairing for Sync/Phone**: scan a server QR containing URL + pairing code/token or copy button | Typing URL+64-char token on a phone is the biggest setup friction; QR code renderer already exists | Small-medium; security: token in QR must be opt-in/one-time/short-lived; don't leak in logs/history |
 | 6 | **"Waiting on / delegated to" chip + filter** | Adds delegation-lite value without a backend; natural for household/freelance/school tasks | Small-medium; schema v5 + sync + API + UI tests |
 | 7 | **Keyboard shortcuts/help** (`N` focus quick-add, `T` today, `1/2` views, `Esc` close, `?` shortcut sheet) — **done v0.24.0** | Power-user speed; tiny code | Done: global shortcuts + lazy sheet (0.80 KB), input/dialog guards, Settings item; tested + CDP verified |
-| 8 | **Offline phone writes / local-first PWA** | Phone PWA is currently online-only; local queue or local backend makes it reliable on flaky networks | Medium-large; depends on browser-local backend/IDB; sync merge already LWW |
+| 8 | **Offline phone writes / local-first PWA** | Static browser-local mode is now persistent/offline (v0.31.0, ADR 0019); hosted phone PWA still needs the server online for writes | Medium-large for hosted phone sync queue / optional browser-to-server sync; browser-local IndexedDB + schema-v4 snapshot/backup foundation done |
 | 9 | **Recurring-routine schedule editing/moving** - weekday schedule editing **done v0.28.0** | Weekdays are now editable on active routine cards (inline picker, core/Tauri/HTTP/demo, no schema bump); routine occurrences still cannot be moved individually | Done: v0.28.0 card Edit schedule, open-occurrence cleanup/today materialization, no migration; per-occurrence moving remains future |
 | 10 | **Rolling local backups + corrupt-DB guidance** - desktop **done v0.25.0**, server scheduled JSON backups + recovery guidance **done v0.29.0** | Server data safety; automatic scheduled JSON snapshot at startup + interval with retention | Server: opt-in `ULARIS_BACKUP_DIR` + interval/keep env, schema-v4 snapshots, private atomic writes, canonical pruning, `docs/hosting.md` ?7 recovery; remaining off-machine/encrypted copies + restore drills |
 | 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
-| 12 | **Performance + accessibility evidence pass** - **done v0.30.0** | M6 budgets measured/documented; live axe-core found and fixed Settings menu WCAG 2.1 label-in-name violation; startup/bundle/server-RSS/toggle pass; owner revised desktop idle-memory budget to ≤350 MB working set / ≤250 MB private commit (ADR 0018), measured 334.3 / 187.4 MB passes | Done: `docs/performance-a11y-evidence.md`, 151 UI tests, live axe 0 violations across six states; native screen-reader pass/manual contrast and Linux desktop memory remain |
+| 12 | **Performance + accessibility evidence pass** - **done v0.30.0** | M6 budgets measured/documented; live axe-core found and fixed Settings menu WCAG 2.1 label-in-name violation; startup/bundle/server-RSS/toggle pass; owner revised desktop idle-memory budget to <=350 MB working set / <=250 MB private commit (ADR 0018), measured 334.3 / 187.4 MB passes | Done: `docs/performance-a11y-evidence.md`, 163 UI/17 tests after v0.31.0, live axe 0 violations across six states + browser-local Chrome smoke; native screen-reader pass/manual contrast, Linux desktop memory, and owner-added **Disability accessibility pass** remain |
+| 13 | **Disability accessibility pass** - **owner-added 2026-12-23 (not started)** | Move beyond automated axe/live checks to lived disability experience: avoid shipping barriers for screen-reader, keyboard/switch, voice-control, low-vision, motor, cognitive/ADHD, and reduced-motion users | Manual pass with real assistive technology and disabled participants where possible: NVDA/JAWS/VoiceOver/TalkBack screen-reader flows, keyboard-only/switch access, voice-control labels, zoom/reflow/high-contrast, colour/CVD + contrast, reduced motion/cognitive load; record findings/fixes in `docs/ux.md`, `docs/HANDOFF.md`, and a review note |
 
 Other small polish ideas: clearer "Add task" placeholder for today vs future
 date, task-note preview in day panel, bulk-complete on past days, local
@@ -267,21 +268,26 @@ GitHub Pages if desired.
 
 ## 6. Suggested next steps (small, shippable chunks)
 
-1. **Static hub skeleton (Cloudflare Pages):** landing page with app list,
-   Ularis screenshots, `?demo=1` live demo link, GitHub Release download links,
-   docs, license, donation links. No backend; test custom domain + `/ularis/`
-   subpath. (Can be a separate repo or `site/` folder; keep out of app bundle.)
-2. **Browser-local PWA spike:** implement an IndexedDB-backed `TaskBackend`
-   behind a feature flag/static-mode build, lazy-loaded to protect the JS
-   budget; verify create/toggle/note/routine/heatmap/export persist across
-   reloads in a static build. Add JSON export/import in Settings (also M6).
+1. **Static hub skeleton (Cloudflare Pages / Workers static assets):** landing
+   page with app list, Ularis screenshots, live persistent `?local=1` app link,
+   `?demo=1` demo link, GitHub Release download links, docs, license, donation
+   links. No backend; test custom domain + `/ularis/` subpath. (Can be a
+   separate repo or `site/` folder; keep out of app bundle.)
+2. **Browser-local PWA (done v0.31.0, ADR 0019):** lazy IndexedDB
+   `TaskBackend` with schema-v4 snapshot/validation, Settings -> Backup
+   export/import, explicit `?local=1`/"Use this browser only" selection,
+   Browser only badge, offline shell + real Chrome reload/offline/axe smoke
+   passed. Future follow-ups: optional browser-to-server sync, browser-local
+   restore-drill docs, and hub deployment.
 3. **Delegation-lite + polish batch:** `waitingOn`/`delegatedTo` field + chip/
-   filter; undo delete toast; task notes UI; keyboard shortcuts; QR sync
-   pairing (opt-in/one-time).
-4. **M6 measurement/audit pass:** measurement/evidence + automated axe/menu fix
-   done v0.30.0 (`docs/performance-a11y-evidence.md`); desktop idle-memory
-   budget revised by owner (ADR 0018, passes); remaining native screen-reader
-   pass, Linux desktop memory/compositor checks, final v1 known-issues/tag.
+   filter; undo delete toast; QR sync pairing (opt-in/one-time); reminders/
+   tray/hotkey; task-history import options.
+4. **M6/v1 accessibility + audit:** measurement/evidence + automated axe/menu
+   fix done v0.30.0 (`docs/performance-a11y-evidence.md`); desktop idle-memory
+   budget revised by owner (ADR 0018, passes); remaining **Disability
+   accessibility pass** (owner-added 2026-12-23), native screen-reader/manual
+   contrast pass, Linux desktop memory/compositor/clean-VM checks, final v1
+   known-issues/tag.
 5. **Promotion/growth loop:** shareable year progress card (privacy-safe) +
    README/GitHub Pages/Cloudflare hub; collect feedback before considering any
    hosted SaaS tier. M4.5 physical hardware remains deferred until owner funds.
@@ -301,8 +307,8 @@ usually produces a worse Todoist.
   self-hosted server (Tailscale/VPN/HTTPS recommended), not a one-click cloud
   login.
 - **No native iOS/Android apps:** phone use is an installable PWA served by your
-  server; PWA is online-only for writes today (no offline queue or browser-local
-  store).
+  server (hosted PWA remains online-only for writes; no server sync queue yet),
+  or a static browser-local PWA (v0.31.0, data in that browser profile only).
 - **Task features are intentionally small:** no priorities, labels/tags
   (beyond physical day tags), subtasks, dependencies, custom filters, search
   UI, calendar/time-blocking, deadlines, or natural-language quick-add yet.
@@ -316,10 +322,13 @@ usually produces a worse Todoist.
   team, localization, app-store presence, signed auto-updating builds, or
   marketing budget; docs currently assume building/running locally or
   self-hosting.
-- **Static web gap:** not yet a full static-host web app; needs browser-local
-  storage (IndexedDB) + JSON backup/import for that.
+- **Static/browser-local limits:** static PWA now works (v0.31.0) with
+  IndexedDB + JSON backup/import, but data is per browser profile/origin (no
+  browser-to-server sync/off-device automatic backup yet; clearing site data
+  erases it unless backed up).
 - **Review/QA surface:** fewer devices/OS versions tested; Linux real-compositor
-  and clean-VM checks still pending; Windows NSIS is unsigned.
+  and clean-VM checks still pending; Windows NSIS is unsigned; no manual
+  **Disability accessibility pass** / native screen-reader session yet.
 
 **Where Ularis can win (the wedge):**
 1. **Calm, ADHD-friendly daily consistency** — the heatmap is the hero, one
