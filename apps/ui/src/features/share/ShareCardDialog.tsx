@@ -6,7 +6,7 @@
  * display name, tagline, and link. Users can download the SVG (image/social
  * card) or a standalone HTML page that can be hosted on any static site.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toUserMessage } from '../../data/backend';
 import type {
   RoutineHeatmap,
@@ -14,6 +14,7 @@ import type {
   YearExport,
 } from '../../data/types';
 import { downloadTextFile } from '../export/download';
+import { useModalFocus } from '../a11y/modalFocus';
 import {
   buildShareCardHtml,
   buildShareCardSvg,
@@ -40,6 +41,8 @@ export default function ShareCardDialog({
   const [displayName, setDisplayName] = useState('');
   const [tagline, setTagline] = useState('');
   const [link, setLink] = useState('');
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useModalFocus(dialogRef, onClose, { returnFocusSelector: '.settings-toggle' });
 
   useEffect(() => {
     let cancelled = false;
@@ -119,6 +122,8 @@ export default function ShareCardDialog({
       }}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         className="phone-host-dialog share-card-dialog"
         role="dialog"
         aria-modal="true"

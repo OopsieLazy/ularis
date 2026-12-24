@@ -6,10 +6,11 @@
  * asks for explicit confirmation, and replaces all data via the backend's
  * validated `importBackup`; App refreshes every live hook afterwards.
  */
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { BackendError, toUserMessage } from '../../data/backend';
 import type { BackupStatus, TaskBackend } from '../../data/types';
 import { downloadTextFile } from '../export/download';
+import { useModalFocus } from '../a11y/modalFocus';
 
 function backupFilename(todayIso: string): string {
   return `ularis-backup-${todayIso || 'unknown-date'}.json`;
@@ -31,6 +32,12 @@ export default function BackupDialog({
   const [message, setMessage] = useState('');
   const [autoStatus, setAutoStatus] = useState<BackupStatus | null>(null);
   const isBrowserLocal = backend.mode === 'browser';
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useModalFocus(dialogRef, onClose, {
+    closeDisabled: busy !== null,
+    returnFocusSelector: '.settings-toggle',
+    initialFocus: 'dialog',
+  });
   const [pending, setPending] = useState<{
     fileName: string;
     snapshot: unknown;
@@ -145,6 +152,8 @@ export default function BackupDialog({
       }}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         className="phone-host-dialog backup-dialog"
         role="dialog"
         aria-modal="true"

@@ -6,6 +6,73 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.32.0] - 2026-12-23
+
+### Fixed
+
+- **Disability accessibility pass (assisted/automated portion, ADR 0020):**
+  - **Modal focus contract:** all dialogs (Backup, Move task, Share card,
+    Shortcuts, Tags, Phone host, Sync) now use shared `useModalFocus`: focus
+    moves inside on open, Tab/Shift+Tab stay trapped, Escape closes unless the
+    dialog is busy, and focus returns to the trigger (or Settings/quick-add
+    fallback when the trigger was removed). Baseline live audit found Backup
+    opened with focus on `BODY`, Escape did not close it, and Tab escaped to
+    the page behind.
+  - **Forced-colors / high-contrast support:** `@media (forced-colors: active)`
+    uses system `Highlight` focus outlines, `Canvas`/`CanvasText` heat levels
+    0-4 at 0/24/46/70/100%, distinct schedule markers, and border/fill
+    differences for routine states. WebView2 legend now reports five distinct
+    grayscale backgrounds; screenshot `docs/assets/forced-colors-v0.32.png`.
+  - **24 px motor targets (non-heatmap):** quick-add date height 23 -> 24 px,
+    task title min-height 24 px, and visual 16 px task checkbox centered in a
+    24x24 label hit target. Heatmap cells remain a documented 10-24 px dense
+    grid limitation (keyboard/day-detail alternatives exist; strict WCAG 2.2
+    2.5.8 conformance is an owner decision).
+  - **ARIA/labels:** `aria-controls` only emitted when the referenced
+    menu/panel exists (clears axe `aria-valid-attr-value` incomplete);
+    TagsDialog tag list gets `role="group"` and row controls include the tag
+    label in their accessible names.
+
+### Changed
+
+- Version bumped to **0.32.0**; full `npm run check` exit 0 on Windows:
+  **168 UI tests / 18 files** (new `modalFocus.test.tsx` 4 tests +
+  `a11y.test.tsx` Backup dialog focus/Escape integration test), 77 core unit
+  + 2 core `backup_compat` integration + 14 desktop + 23 server lib + 1
+  server main + 3 doctests; lint/typecheck/fmt/clippy clean.
+- Bundle budgets still pass: initial JS **98.92 KB Vite / 97.76 KB
+  check:bundle** (2.24 KB headroom; entry `index-DLi5b3AK.js`), CSS
+  **8.31/8.24 KB** (`index-C2FuXCM7.css`; 11.76 KB headroom), HTML 0.50 KB;
+  lazy `ShortcutsDialog-VpkVcPSP.js` 0.87 KB,
+  `MoveTaskDialog-uSEzSW05.js` 1.09 KB, `BackupDialog-B7srcNtX.js` 1.86 KB,
+  `TagsDialog-Bl-7fOtK.js` 3.27 KB, `ShareCardDialog-u0gD8IjD.js` 3.93 KB,
+  `builders-BCJkyWcj.js` 4.64 KB, `browserLocalBackend-CXVxfSqM.js` 5.13 KB.
+- Accessibility evidence: Chrome static live axe 0 violations (29 passes;
+  incomplete manual-review items documented), 562 AX nodes / 384 interactive /
+  0 empty names; 320 px reflow no page overflow; reduced motion
+  transition/animation 0.01 ms; WebView2 release axe 0 violations on Overview/
+  Backup/Tasks settled; zero browser exceptions.
+- Rebuilt v0.32.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,985,600 bytes** SHA-256
+  `41aa418055ce1e9eb08673b9528c614764c97a2f8b623dbf30f8e4e7c3303896`
+  (`SHA256SUMS.txt` **19/19** verified, FileVersion/ProductVersion 0.32.0),
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.32.0_x64-setup.exe`
+  **6,556,057 bytes** SHA-256
+  `43a6d4b43291d815168f0a1ec3b01b0cdfc467c8491156eae210a62983098a2c`
+  (unsigned; old 0.31 removed); `release:verify` passed; `clean:debug` freed
+  **6.50 GB**; clean v0.32.0 release left running PID **36048**. Linux v0.32
+  not rebuilt (WSL removed; `release/linux/` remains v0.24 manifest 2/2 with
+  expected note).
+- Added `docs/disability-accessibility-pass.md`,
+  `docs/decisions/0020-disability-accessibility-pass.md`, review
+  `docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md`,
+  and `docs/assets/forced-colors-v0.32.png`; updated
+  README/ARCHITECTURE/UX/development/release/install/maintenance-audit/
+  product-research/roadmap/HANDOFF. **Human Disability accessibility pass
+  still open** (disabled participants, native NVDA/JAWS/Narrator/VoiceOver/
+  TalkBack, switch/voice control, real phones); heatmap 10-24 px target-size
+  limit remains documented.
+
 ## [0.31.0] - 2026-12-23
 
 ### Added

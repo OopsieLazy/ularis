@@ -194,18 +194,20 @@ function TaskRow({
 
   return (
     <li className={`task-row${isComplete ? ' is-complete' : ''}${isEditing ? ' is-editing' : ''}`}>
-      <input
-        type="checkbox"
-        className="task-checkbox"
-        checked={isComplete}
-        disabled={isPending}
-        onChange={() => onToggle(task)}
-        aria-label={
-          isComplete
-            ? `Mark "${task.title}" as not done`
-            : `Mark "${task.title}" as done`
-        }
-      />
+      <label className="task-checkbox-hit">
+        <input
+          type="checkbox"
+          className="task-checkbox"
+          checked={isComplete}
+          disabled={isPending}
+          onChange={() => onToggle(task)}
+          aria-label={
+            isComplete
+              ? `Mark "${task.title}" as not done`
+              : `Mark "${task.title}" as done`
+          }
+        />
+      </label>
 
       {isEditing && !isRoutine ? (
         <form className="task-edit-form" onSubmit={onSaveEdit}>
@@ -323,18 +325,20 @@ function PastTaskRow({
       className={`task-row${interactive ? '' : ' task-row--readonly'}${isComplete ? ' is-complete' : ''}`}
     >
       {interactive ? (
-        <input
-          type="checkbox"
-          className="task-checkbox"
-          checked={isComplete}
-          disabled={pending}
-          onChange={() => onToggle(task)}
-          aria-label={
-            isComplete
-              ? `Mark "${task.title}" as not done`
-              : `Mark "${task.title}" as done`
-          }
-        />
+        <label className="task-checkbox-hit">
+          <input
+            type="checkbox"
+            className="task-checkbox"
+            checked={isComplete}
+            disabled={pending}
+            onChange={() => onToggle(task)}
+            aria-label={
+              isComplete
+                ? `Mark "${task.title}" as not done`
+                : `Mark "${task.title}" as done`
+            }
+          />
+        </label>
       ) : (
         <>
           <span className="task-state" aria-hidden="true">

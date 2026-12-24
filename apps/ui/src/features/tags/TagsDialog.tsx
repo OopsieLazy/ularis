@@ -6,7 +6,7 @@
  * NFC NTAG cards). Lazy-loaded from App so these controls stay out of the
  * initial PWA bundle.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toUserMessage } from '../../data/backend';
 import {
   assignDesktopDayTag,
@@ -18,6 +18,7 @@ import {
 } from '../../data/desktopTags';
 import type { DayTag } from '../../data/types';
 import { downloadTextFile } from '../export/download';
+import { useModalFocus } from '../a11y/modalFocus';
 import {
   buildTagSheetHtml,
   loadTagBaseUrl,
@@ -39,6 +40,11 @@ export default function TagsDialog({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useModalFocus(dialogRef, onClose, {
+    closeDisabled: busy,
+    returnFocusSelector: '.settings-toggle',
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -205,6 +211,8 @@ export default function TagsDialog({
       }}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         className="phone-host-dialog tags-dialog"
         role="dialog"
         aria-modal="true"
@@ -319,7 +327,7 @@ export default function TagsDialog({
             {error}
           </p>
         ) : null}
-        <div className="tag-list" aria-label="Registered day tags">
+        <div className="tag-list" role="group" aria-label="Registered day tags">
           {tags === null ? <p className="phone-host-hint">Loading tags…</p> : null}
           {tags && tags.length === 0 ? (
             <p className="phone-host-hint">No tags yet. Add one to get started.</p>
@@ -331,7 +339,7 @@ export default function TagsDialog({
                 type="text"
                 defaultValue={tag.label}
                 key={`${tag.id}-${tag.updatedAt}`}
-                aria-label="Tag label"
+                aria-label={`Tag label for ${tag.label || 'unnamed tag'}`}
                 maxLength={80}
                 placeholder="Tag label"
                 onBlur={(event) => {
@@ -355,7 +363,7 @@ export default function TagsDialog({
                 onClick={() => {
                   void handleDelete(tag);
                 }}
-                aria-label="Delete tag"
+                aria-label={`Delete tag ${tag.label || 'unnamed tag'}`}
                 title="Delete tag"
               >
                 ×

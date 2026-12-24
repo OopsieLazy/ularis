@@ -6,10 +6,11 @@
  * one-off tasks. Moving preserves title, notes, completion state, and created
  * time, and refreshes today/past lists + heatmap summaries.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { toUserMessage } from '../../data/backend';
 import type { Task } from '../../data/types';
 import { addDaysIso, formatReadableDate } from '../heatmap/heatmap';
+import { useModalFocus } from '../a11y/modalFocus';
 
 export default function MoveTaskDialog({
   task,
@@ -32,6 +33,11 @@ export default function MoveTaskDialog({
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useModalFocus(dialogRef, onClose, {
+    closeDisabled: busy,
+    returnFocusSelector: '.quick-add-input',
+  });
 
   async function handleSubmit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -68,6 +74,8 @@ export default function MoveTaskDialog({
       }}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         className="phone-host-dialog move-task-dialog"
         role="dialog"
         aria-modal="true"

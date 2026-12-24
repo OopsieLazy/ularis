@@ -138,6 +138,31 @@ describe('accessibility (axe-core, jsdom)', () => {
     await expectNoAxeViolations(document.body);
   }, 60_000);
 
+  it('keeps focus inside the desktop Settings Backup dialog and restores it on Escape', async () => {
+    const backend = { ...createDemoBackend(), mode: 'local' as const };
+    render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    fireEvent.click(settings);
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Backup/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Backup & restore' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Re-open if the first click did not land on a later interactive element.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(settings);
+
+    fireEvent.click(settings);
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Backup/ }));
+    const reopened = await screen.findByRole('dialog', { name: 'Backup & restore' });
+    const buttons = reopened.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const lastButton = buttons[buttons.length - 1]!;
+    lastButton.focus();
+    fireEvent.keyDown(lastButton, { key: 'Tab' });
+    expect(reopened.contains(document.activeElement)).toBe(true);
+  }, 60_000);
+
   it('has no axe violations in the desktop widget frame with titlebar and window controls', async () => {
     const backend = { ...createDemoBackend(), mode: 'local' as const };
     render(<App backend={backend} />);

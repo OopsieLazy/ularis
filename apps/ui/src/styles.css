@@ -1435,7 +1435,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 }
 
 .quick-add-date {
-  height: 23px;
+  height: 24px;
   min-width: 0;
   padding: 0 6px;
   border: 1px solid #cfdcd2;
@@ -1577,6 +1577,18 @@ html.desktop-shell .app.app--desktop .brand:active {
   background: #f4f8f4;
 }
 
+.task-checkbox-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  /* Enlarge the 16 px checkbox hit area to 24 px without shifting the row. */
+  margin: 0 -4px;
+  cursor: pointer;
+}
+
 .task-checkbox {
   flex: none;
   width: 16px;
@@ -1596,6 +1608,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 .task-title {
   flex: 1;
   min-width: 0;
+  min-height: 24px;
   padding: 2px 0;
   overflow: hidden;
   border: 0;
@@ -3290,5 +3303,103 @@ html.desktop-shell .app.app--desktop .brand:active {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* High-contrast / forced-colors mode: keep the green heat scale meaningful
+   without relying on subtle colour differences. Use the user's system palette
+   (CanvasText mixed over Canvas) to show increasing intensity, keep focus
+   outlines visible on inputs that normally use box-shadow, and distinguish
+   routine states with fills/borders. */
+@media (forced-colors: active) {
+  :focus-visible,
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+
+  .heatmap-cell,
+  .legend-cell {
+    forced-color-adjust: none;
+    background-color: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  .heatmap-cell[data-level='0'],
+  .legend-cell[data-level='0'] {
+    background-color: Canvas;
+  }
+  .heatmap-cell[data-level='1'],
+  .legend-cell[data-level='1'] {
+    background-color: color-mix(in srgb, CanvasText 24%, Canvas);
+  }
+  .heatmap-cell[data-level='2'],
+  .legend-cell[data-level='2'] {
+    background-color: color-mix(in srgb, CanvasText 46%, Canvas);
+  }
+  .heatmap-cell[data-level='3'],
+  .legend-cell[data-level='3'] {
+    background-color: color-mix(in srgb, CanvasText 70%, Canvas);
+  }
+  .heatmap-cell[data-level='4'],
+  .legend-cell[data-level='4'] {
+    background-color: CanvasText;
+  }
+
+  .heatmap-cell[data-schedule]::after {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    box-shadow: 0 0 0 1px Canvas;
+  }
+  .heatmap-cell[data-schedule='partial']::after {
+    background: linear-gradient(90deg, Highlight 0 50%, Canvas 50% 100%);
+  }
+  .heatmap-cell[data-schedule='missed']::after,
+  .heatmap-cell[data-schedule='open']::after {
+    background: Canvas;
+  }
+  .heatmap-cell[data-schedule='upcoming']::after {
+    background: Canvas;
+    border-style: dashed;
+    opacity: 1;
+  }
+
+  .legend-schedule-mark {
+    forced-color-adjust: none;
+    background: Highlight;
+    box-shadow: 0 0 0 1px Canvas;
+  }
+
+  .routine-cell {
+    forced-color-adjust: none;
+  }
+  .routine-cell.is-off {
+    background: transparent;
+    border: none;
+  }
+  .routine-cell.is-done,
+  .routine-cell.is-done-today {
+    background: CanvasText;
+  }
+  .routine-cell.is-done-today {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  .routine-cell.is-missed {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  .routine-cell.is-today {
+    background: Canvas;
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  .routine-cell.is-future {
+    background: Canvas;
+    border: 1px dashed CanvasText;
+    box-shadow: none;
   }
 }

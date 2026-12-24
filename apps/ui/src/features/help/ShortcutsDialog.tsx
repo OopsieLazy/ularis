@@ -4,7 +4,12 @@
  * Kept out of the initial bundle; opens from `?`, Settings -> Shortcuts, and
  * closes with Escape, backdrop click, or the Close button.
  */
+import { useRef } from 'react';
+import { useModalFocus } from '../a11y/modalFocus';
+
 export default function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  const dialogRef = useRef<HTMLElement | null>(null);
+  useModalFocus(dialogRef, onClose, { returnFocusSelector: '.settings-toggle' });
   const shortcuts: ReadonlyArray<[string, string]> = [
     ['N', 'Open Today and focus quick-add'],
     ['T', 'Return to Today'],
@@ -24,6 +29,8 @@ export default function ShortcutsDialog({ onClose }: { onClose: () => void }) {
       }}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         className="phone-host-dialog shortcuts-dialog"
         role="dialog"
         aria-modal="true"

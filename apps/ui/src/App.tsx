@@ -35,6 +35,7 @@ import {
 } from './data/backend';
 import type { Task } from './data/types';
 import { downloadTextFile } from './features/export/download';
+import { useModalFocus } from './features/a11y/modalFocus';
 import {
   closeDesktopWindow,
   minimizeDesktopWindow,
@@ -298,6 +299,18 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   const [syncToken, setSyncToken] = useState('');
   const [syncDeviceName, setSyncDeviceName] = useState('');
   const syncInFlight = useRef(false);
+  const phoneHostDialogRef = useRef<HTMLElement | null>(null);
+  const syncDialogRef = useRef<HTMLElement | null>(null);
+  useModalFocus(phoneHostDialogRef, () => setPhoneHostOpen(false), {
+    active: phoneHost !== null && phoneHostOpen,
+    closeDisabled: phoneHostBusy,
+    returnFocusSelector: '.settings-toggle',
+  });
+  useModalFocus(syncDialogRef, () => setSyncDialogOpen(false), {
+    active: isDesktopShell && syncDialogOpen,
+    closeDisabled: syncBusy,
+    returnFocusSelector: '.settings-toggle',
+  });
   // Header Settings menu (Phone/Tags/Sync on desktop; year overview and
   // share card in both desktop and browser/PWA).
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1189,11 +1202,6 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
-      if (event.key === 'Escape' && shortcutsOpen) {
-        event.preventDefault();
-        setShortcutsOpen(false);
-        return;
-      }
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -1243,7 +1251,6 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     openPanel,
     panelVisible,
     settingsOpen,
-    shortcutsOpen,
   ]);
 
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -1329,7 +1336,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               id="tab-overview"
               className="view-tab"
               aria-selected={activeTab === 'overview'}
-              aria-controls="overview-panel"
+              aria-controls={activeTab === 'overview' ? 'overview-panel' : undefined}
               tabIndex={activeTab === 'overview' ? 0 : -1}
               onClick={() => handleTabChange('overview')}
               onKeyDown={handleTabKeyDown}
@@ -1342,7 +1349,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               id="tab-tasks"
               className="view-tab"
               aria-selected={activeTab === 'tasks'}
-              aria-controls="tasks-panel"
+              aria-controls={activeTab === 'tasks' ? 'tasks-panel' : undefined}
               tabIndex={activeTab === 'tasks' ? 0 : -1}
               onClick={() => handleTabChange('tasks')}
               onKeyDown={handleTabKeyDown}
@@ -1433,7 +1440,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               className="settings-toggle"
               aria-haspopup="menu"
               aria-expanded={settingsOpen}
-              aria-controls="settings-menu"
+              aria-controls={settingsOpen ? 'settings-menu' : undefined}
               aria-label="Settings"
               title="Settings and secondary actions"
               onClick={() => setSettingsOpen((open) => !open)}
@@ -1731,6 +1738,8 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           }}
         >
           <section
+            ref={phoneHostDialogRef}
+            tabIndex={-1}
             className="phone-host-dialog"
             role="dialog"
             aria-modal="true"
@@ -1887,6 +1896,8 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
           }}
         >
           <section
+            ref={syncDialogRef}
+            tabIndex={-1}
             className="phone-host-dialog sync-dialog"
             role="dialog"
             aria-modal="true"
