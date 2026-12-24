@@ -3,9 +3,12 @@
 This is the M6 measurement evidence pass required before v1.0. It records the
 available reference machine, how each number was measured, the budget verdict,
 the accessibility audit (including one real fix), and the remaining limits.
-Nothing in this document changes the owner's budgets in `deepseek.md`; the
-desktop idle-memory result needs an explicit owner decision to optimize further
-or formally revise that budget.
+On 2026-12-23 the owner selected **Revise desktop memory budget** from the
+next-step options; the desktop idle-memory budget in `deepseek.md` was revised
+per ADR 0018 to **≤ 350 MB summed process-tree working set and ≤ 250 MB
+private commit** on the Windows 10/11 WebView2 reference. The original 120 MB
+budget and the measured evidence that motivated the change remain recorded
+below; the 120 MB figure was set before measurement and was not met.
 
 ## Environment
 
@@ -31,7 +34,7 @@ hardware-lab certification.
 | Desktop warm start <= 800 ms | 5 launches: process spawn to `loadEventEnd` 584.5, 537.3, 521.9, 497.2, 519.5 ms; **median 521.9 ms**, max 584.5 ms (spawn to `domInteractive` median 508.6 ms) | **Pass** (normal warm launches) |
 | Initial web/PWA JS <= 100 KB gzip | Vite report **97.81 KB** (`index-Bs_B4At_.js`, raw 324.77 KB); `check:bundle` zlib level-9 metric **96.65 KB** | **Pass** (~2.19 KB Vite / 3.35 KB `check:bundle` headroom) |
 | Initial CSS <= 20 KB gzip | Vite report **8.02 KB** (`index-B76EYM4G.css`, raw 42.51 KB); `check:bundle` **7.94 KB**; HTML 0.50 KB | **Pass** |
-| Idle desktop memory <= 120 MB (WebView included) | Process tree (Ularis.exe + 6 WebView2 processes) at 6 s idle: **333.9 MB working set / 213.7 MB private commit**; at 20 s idle: **334.3 MB working set / 187.4 MB private commit** | **Not met** - both metrics exceed 120 MB. See decision needed below. |
+| Idle desktop memory: original ≤ 120 MB (pre-measurement); revised by owner 2026-12-23 to **≤ 350 MB summed working-set and ≤ 250 MB private commit** (ADR 0018) | Process tree (Ularis.exe + 6 WebView2 processes) at 6 s idle: **333.9 MB working set / 213.7 MB private commit**; at 20 s idle: **334.3 MB working set / 187.4 MB private commit** | Original 120 MB **not met**; **passes revised budget** with ~15.7 MB working-set / ~62.6 MB private headroom at 20 s (6 s private 213.7 MB also under 250 MB). See revised-budget section below. |
 | Server idle RSS <= 30 MB (excluding OS cache) | Release server after `/api/v1/health` + 3 s idle: **10.16 MB working set**, 1.79 MB private commit, 16 threads | **Pass** |
 | Heatmap update after task toggle perceptibly instant; no network round trip | Click checkbox -> today cell `data-level` `0 -> 1`: **4.6 ms** (in-page `performance.now()` + MutationObserver; optimistic local update) | **Pass** (well under a 16.7 ms frame; local SQLite persists asynchronously) |
 
@@ -68,21 +71,25 @@ hardware-lab certification.
   called `/api/v1/health`, waited 3 s, and read `WorkingSet64`,
   `PrivateMemorySize64` and thread count; stopped and removed the temp DB.
 
-### Decision needed: desktop idle memory budget
+### Owner decision (resolved 2026-12-23): desktop idle memory budget
 
-The 120 MB budget (set before measurement) is below what the Windows 10 +
-WebView2 159 runtime uses for the clean app here (~334 MB summed working set /
-~187 MB private commit at idle, 7 processes). Options for the owner:
+The original **120 MB** budget was set before measurement and is below what the
+Windows 10 + WebView2 159 runtime uses for the clean app here (~334 MB summed
+working set / ~187 MB private commit at 20 s idle across 7 processes). The
+owner selected **Revise desktop memory budget** on 2026-12-23; ADR 0018
+records the decision and options considered. The budget in `deepseek.md` now
+reads:
 
-1. **Revise the budget** to the measured WebView2 baseline (for example
-   <= 350 MB summed working set or <= 220 MB private commit on this reference
-   machine), documented as a Windows WebView2 runtime cost rather than app JS.
-2. **Fund optimization work** (for example evaluate WebView2 runtime arguments,
-   trimming DOM/CSS/memory, or platform alternatives) and re-measure before v1.
+> **Idle desktop memory ≤ 350 MB summed process-tree working set and ≤ 250 MB
+> private commit on the Windows 10/11 WebView2 reference (Tauri host + all
+> WebView2 child processes, clean release after 20 s idle).**
 
-Until the owner chooses, the M6 exit criterion "all budgets measured and passing
-or explicitly waived" stays **partially open** for desktop idle memory. The
-startup, bundle, server RSS and toggle budgets pass.
+Under the revised budget the deterministic measurements **pass** (~15.7 MB
+working-set headroom and ~62.6 MB private-commit headroom at 20 s; the 6 s
+private sample 213.7 MB is also below 250 MB). Keep the measurement method and
+process-tree scope; a future real Linux desktop/WebKitGTK memory measurement is
+still needed under M5 and may get its own budget note. Other §5 budgets (cold,
+warm, JS, CSS, server RSS, toggle) are unchanged and already pass.
 
 ## Accessibility audit
 

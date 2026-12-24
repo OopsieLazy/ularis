@@ -130,9 +130,10 @@ lib + 1 server main + 3 doctests; `check:bundle` PASS (entry JS 96.65 KB /
 CSS 7.94 KB gzip; Vite 97.81 KB / 8.02 KB, HTML 0.50 KB; initial
 `index-Bs_B4At_.js`, CSS `index-B76EYM4G.css`). M6 evidence in
 `docs/performance-a11y-evidence.md`: cold 625.1 ms, warm median 521.9 ms,
-server idle 10.16 MB, toggle 4.6 ms pass; desktop idle memory 334.3 MB working
-set / 187.4 MB private commit vs 120 MB budget **not met** (owner decision
-needed); live axe after fix 0 violations across six states. Rebuilt Windows
+server idle 10.16 MB, toggle 4.6 ms pass; original 120 MB desktop idle
+memory budget not met, but owner revised the budget to ≤350 MB working set /
+≤250 MB private commit (ADR 0018) and measured 334.3 / 187.4 MB passes; live
+axe after fix 0 violations across six states. Rebuilt Windows
 artifacts: portable `release/Ularis/Ularis.exe` **16,977,408 bytes** SHA-256
 `59f61075340a05da275d9bd39308ef1d941b7629c08b379a90a398f167d2d31a`
 (`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.30.0), Desktop

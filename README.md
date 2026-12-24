@@ -91,8 +91,9 @@ people with ADHD.
 > six release-UI states) and records the M6 performance/accessibility evidence
 > pass (`docs/performance-a11y-evidence.md`: cold 625 ms, warm median 522 ms,
 > JS 97.81 KB gzip / 96.65 KB check, server idle 10.16 MB, toggle 4.6 ms pass;
-> desktop idle memory 334 MB working set / 187 MB private commit vs 120 MB
-> budget needs owner decision). On top of v0.29.0 opt-in scheduled server JSON
+> desktop idle memory 334 MB working set / 187 MB private commit passes the
+> owner-revised <=350 MB working set / <=250 MB private commit budget, ADR
+> 0018). On top of v0.29.0 opt-in scheduled server JSON
 > backups + corrupt-DB recovery guidance, v0.28.0 recurring task schedule
 > editing, v0.27.0 Tasks CSV export, v0.26.0 maintenance hardening (v4
 > backup/sync compatibility fixture + policy, `check:bundle`, `audit:deps`,
@@ -224,8 +225,8 @@ in [`docs/assets/`](docs/assets/)._
     `Backup JSON`); rerun reports 0 violations across six states. Measured
     evidence in `docs/performance-a11y-evidence.md`: startup, bundle, server
     RSS and heatmap-toggle budgets pass; desktop idle memory (334 MB working set
-    / 187 MB private commit vs 120 MB budget) needs owner revision/optimization
-    decision.
+    / 187 MB private commit) passes the owner-revised <=350 MB working set /
+    <=250 MB private commit budget (ADR 0018).
   - **Portable JSON backup & restore (v0.23.0):** `Settings -> Backup`
     (desktop + hosted server; hidden in the non-persistent demo) downloads a
     complete JSON snapshot (`ularis-backup-YYYY-MM-DD.json`: tasks, task notes,
@@ -592,6 +593,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0015-physical-day-tags-and-scan-station.md`](docs/decisions/0015-physical-day-tags-and-scan-station.md) - M4.5 physical day tags (phase 1) + one-off task transfer: opaque unique-ID QR/NFC day mappings, sync schema v4, `?tag=` deep links, past-day completion, lazy desktop Tags dialog + printable QR labels, Move dialog/row arrows, recommended hardware workflow
 - [`docs/decisions/0016-recurring-routine-schedule-editing.md`](docs/decisions/0016-recurring-routine-schedule-editing.md) - v0.28.0 recurring routine weekday schedule editing: core mask update, open-occurrence cleanup, inline card weekday picker, desktop/server/demo adapters, no schema bump, whole-span stat semantics
 - [`docs/decisions/0017-server-scheduled-backups-and-corrupt-db-recovery.md`](docs/decisions/0017-server-scheduled-backups-and-corrupt-db-recovery.md) - v0.29.0 server scheduled JSON backups (env-driven interval/retention, schema-v4 snapshot, private atomic writes) + corrupt-DB recovery guidance and startup error hint
+- [`docs/decisions/0018-desktop-idle-memory-budget-revision.md`](docs/decisions/0018-desktop-idle-memory-budget-revision.md) - owner-revised desktop idle-memory budget: <=350 MB summed process-tree working set / <=250 MB private commit on Windows WebView2 reference (measured 334 MB / 187 MB passes)
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current state, verification, next step
@@ -618,8 +620,9 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-22-tasks-csv-v0.27-review.md`](docs/reviews/2026-12-22-tasks-csv-v0.27-review.md) - senior review of v0.27.0 Tasks CSV export, escaping/formula guards, menu scroll fit, runtime download, artifacts, and limits
 - [`docs/reviews/2026-12-22-routine-schedule-editing-v0.28-review.md`](docs/reviews/2026-12-22-routine-schedule-editing-v0.28-review.md) - senior review of v0.28.0 recurring routine schedule editing, occurrence/stat semantics, runtime CDP verification, refreshed portable README, artifacts, and limits
 - [`docs/reviews/2026-12-23-server-backups-v0.29-review.md`](docs/reviews/2026-12-23-server-backups-v0.29-review.md) - senior review of v0.29.0 scheduled server JSON backups, corrupt-DB recovery guidance, runtime smokes, artifacts, and limits
-- [`docs/performance-a11y-evidence.md`](docs/performance-a11y-evidence.md) - M6 measured performance/accessibility evidence (environment, startup, memory, RSS, bundle, toggle, live axe audit, limits) and budget decisions needed
+- [`docs/performance-a11y-evidence.md`](docs/performance-a11y-evidence.md) - M6 measured performance/accessibility evidence (environment, startup, memory, RSS, bundle, toggle, live axe audit, limits) and the resolved desktop idle-memory budget decision (ADR 0018)
 - [`docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md`](docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md) - senior review of v0.30.0 evidence pass, Settings menu label-in-name fix, live axe results, artifacts, and limits
+- [`docs/reviews/2026-12-23-desktop-memory-budget-revision-review.md`](docs/reviews/2026-12-23-desktop-memory-budget-revision-review.md) - senior review of the owner-approved desktop idle-memory budget revision (ADR 0018), thresholds/rationale, and verification
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

@@ -4,8 +4,9 @@
 > **Current feature state: v0.30.0** improves Settings menu accessible
 > names (visible labels + metadata included, fixing a live WCAG 2.1
 > label-in-name violation) and records M6 performance/a11y evidence (startup,
-> bundle, server RSS and toggle latency pass; desktop idle memory versus the
-> 120 MB budget needs an owner decision). **v0.29.0** adds server-only opt-in
+> bundle, server RSS and toggle latency pass; desktop idle memory 334 / 187 MB
+> passes the owner-revised ≤350 MB / ≤250 MB budget, ADR 0018). **v0.29.0**
+> adds server-only opt-in
 > scheduled JSON backups + corrupt-DB recovery guidance; **v0.28.0** added
 > active routine card **Edit schedule** inline weekday editing (plus v0.27.0
 > Tasks CSV export, v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON
@@ -688,8 +689,10 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   with 0 violations after the v0.30.0 label-in-name fix; a native
   screen-reader session and real-device phone pass are still recommended (see
   `docs/performance-a11y-evidence.md`, which records passing startup, bundle,
-  server-RSS and heatmap-toggle measurements, the 120 MB desktop idle-memory
-  budget overrun needing an owner decision, and contrast/a11y caveats).
+  server-RSS and heatmap-toggle measurements, the owner-revised desktop
+  idle-memory budget of ≤350 MB working set / ≤250 MB private commit (ADR 0018;
+  measured 334.3 / 187.4 MB passes; original 120 MB not met), and contrast/a11y
+  caveats).
   Past-day tasks are completion-toggled and one-off tasks can be moved via the
   Move task dialog (no inline edit/delete; routine weekdays can be edited on
   active cards since v0.28.0, while moving a single routine occurrence remains

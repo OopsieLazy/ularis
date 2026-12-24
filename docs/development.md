@@ -231,8 +231,9 @@ Additional evidence:
   (<=800 ms); JS 97.81 KB Vite / 96.65 KB check, CSS 8.02/7.94 KB; release
   server idle 10.16 MB working set / 1.79 MB private (<=30 MB); click-to-heatmap
   update 4.6 ms; desktop idle memory 334.3 MB working set / 187.4 MB private
-  commit at 20 s vs 120 MB budget **not met** (owner decision needed to revise
-  budget or fund optimization). Build: initial JS **97.81 KB gzip**
+  commit at 20 s exceeded the original pre-measurement 120 MB budget; owner
+  revised the budget to ≤350 MB working set / ≤250 MB private commit (ADR 0018)
+  and the measured 334.3 / 187.4 MB passes. Build: initial JS **97.81 KB gzip**
   (`index-Bs_B4At_.js`, raw 324.77 KB, ~2.19 KB Vite headroom; check 96.65 KB),
   lazy `builders-Bhf2SKTE.js` 4.63 KB, `ShareCardDialog-Bu4PJyBh.js` 3.87 KB,
   `TagsDialog-CoPJ_tao.js` 3.18 KB, `BackupDialog-DXRV8PUk.js` 1.70 KB,

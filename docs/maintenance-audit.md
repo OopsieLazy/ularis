@@ -12,8 +12,9 @@
   guidance, v4 backup fixture/policy, bundle-budget/audit/version-bump/
   release-verify scripts, CSV task export, routine schedule editing, measured
   performance/a11y evidence). Measured budgets pass for startup, bundle,
-  server RSS and toggle latency; **desktop idle memory is 334 MB working set /
-  187 MB private commit vs the 120 MB budget and needs an owner decision**.
+  server RSS and toggle latency; **desktop idle memory (334.3 MB working set
+  / 187.4 MB private commit) passes the owner-revised ≤350 MB / ≤250 MB
+  budget (ADR 0018); the original pre-measurement 120 MB budget was not met**.
   Other biggest remaining risks are **Node/toolchain currency (Node 22 LTS)**,
   **local-only CI/audit workflows**, **unverified real Linux-desktop/clean-VM
   packaging**, the `chrono` unmaintained advisory warning, owner decisions on
@@ -53,7 +54,8 @@
   cold fresh-profile 625.1 ms, warm median 521.9 ms, JS 97.81 KB Vite / 96.65
   KB check, CSS 8.02/7.94 KB, server idle 10.16 MB, toggle 4.6 ms pass; desktop
   idle memory 334.3 MB working set / 187.4 MB private commit vs 120 MB budget
-  **not met** (owner revision/optimization decision needed); live axe-core
+  **not met; owner revised budget to ≤350 MB working set / ≤250 MB private
+  commit (ADR 0018), so measured 334.3 / 187.4 MB now passes**; live axe-core
   audit found and fixed a serious WCAG 2.1 label-in-name violation on 7 desktop
   Settings menu items (0 violations after fix across six states), with a new
   automated menu accessibility test. Details in
@@ -207,7 +209,8 @@
 - [x] Measure performance budgets + live axe audit + fix label-in-name
   (v0.30.0: evidence in `docs/performance-a11y-evidence.md`; startup, bundle,
   server RSS, toggle pass; live axe 0 violations after Settings menu fix).
-- [ ] Owner decision on desktop idle-memory budget (measured ~334 MB working
-  set / ~187 MB private commit vs 120 MB) or optimization work.
+- [x] Owner revised desktop idle-memory budget (v0.30.0 follow-up, ADR 0018:
+  ≤350 MB summed working set / ≤250 MB private commit on Windows WebView2;
+  measured 334.3 / 187.4 MB passes; original 120 MB not met).
 - [ ] Native screen-reader manual pass + remaining clean-VM/real-Linux checks.
 - [ ] Decide release signing/auto-update and hosted-sync model before v1.

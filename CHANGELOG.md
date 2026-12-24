@@ -40,6 +40,13 @@ local development dates (UTC offsets may differ on release).
 
 ### Changed
 
+- **Follow-up (2026-12-23):** owner selected **Revise desktop memory budget**
+  from next-step options; ADR 0018 revises idle desktop memory to **≤350 MB
+  summed process-tree working set and ≤250 MB private commit** on the
+  Windows 10/11 WebView2 reference (measured 334.3 MB / 187.4 MB at 20 s
+  passes; original pre-measurement 120 MB budget was not met). `deepseek.md`
+  §5 updated; no runtime code, version, or artifact changes (v0.30.0 remains
+  current).
 - Version bumped to **0.30.0**; full `npm run check` exit 0 on Windows:
   **151 UI tests / 15 files**, **77 core unit + 2 core `backup_compat`
   integration + 14 desktop + 23 server lib + 1 server main + 3 doctests**.

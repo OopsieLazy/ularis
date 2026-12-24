@@ -73,6 +73,13 @@
   verification.
 - Reference machine is a 2018-era Ryzen 5 2600 desktop running Windows 10 22H2
   with warm OS caches, not a modern-laptop cold-boot benchmark.
+- **Follow-up (2026-12-23, same day):** owner selected **Revise desktop memory
+  budget**; ADR 0018 revised the budget to ≤ 350 MB summed process-tree working
+  set and ≤ 250 MB private commit on the Windows 10/11 WebView2 reference
+  (`deepseek.md` updated; measured 334.3 MB / 187.4 MB at 20 s passes). See
+  `docs/decisions/0018-desktop-idle-memory-budget-revision.md` and
+  `docs/reviews/2026-12-23-desktop-memory-budget-revision-review.md`. The
+  historical "not met" finding above refers to the original 120 MB budget.
 - Remaining M6/backlog: owner budget decision, manual screen reader/contrast
   evidence, native-mobile vs PWA decision, final known-issues list and v1.0 tag;
   simple-improvement backlog (reminders/tray/hotkey, waiting-on/delegated-to,
