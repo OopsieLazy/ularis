@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.31.0`). Every
+The app version lives in **root `package.json`** (currently `0.32.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,35 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.32.0 Disability accessibility pass — assisted/automated portion (2026-12-23):**
+version bumped to 0.32.0; added shared `features/a11y/modalFocus.ts` hook
+wired into all dialogs (focus-in, Tab trap, Escape unless busy, trigger/fallback
+focus restore), forced-colors heat/routine/focus CSS, 24 px non-heatmap targets
+(quick-add date, task title min-height, 16 px checkbox inside 24x24 label),
+conditional `aria-controls`, TagsDialog row labels; human disabled-user/native
+screen-reader session and heatmap 10–24 px 2.5.8 target-size decision remain
+open. Full `npm run check` exit 0: **168 UI tests/18 files** (new
+`modalFocus.test.tsx` 4 + `a11y.test.tsx` Backup integration 1) + 77 core unit
++ 2 backup-compat integration + 14 desktop + 23 server lib + 1 server main + 3
+doctests; `check:bundle` PASS (entry JS 97.76 KB / CSS 8.24 KB gzip; Vite
+98.92 KB / 8.31 KB, HTML 0.50 KB; initial `index-DLi5b3AK.js`, CSS
+`index-C2FuXCM7.css`). Live Chrome static + WebView2 release: 0 axe violations
+(incomplete/manual-review items documented), 384 interactive AX controls with 0
+empty names, 320 px reflow no page overflow, reduced motion 0.01 ms, forced
+colors five distinct grayscale legend levels + capture
+`docs/assets/forced-colors-v0.32.png`, modal focus/Escape/focus return
+verified, zero exceptions. Rebuilt Windows artifacts: portable
+`release/Ularis/Ularis.exe` **16,985,600 bytes** SHA-256
+`41aa418055ce1e9eb08673b9528c614764c97a2f8b623dbf30f8e4e7c3303896`
+(`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.32.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.32.0_x64-setup.exe` **6,556,057 bytes**
+SHA-256 `43a6d4b43291d815168f0a1ec3b01b0cdfc467c8491156eae210a62983098a2c`
+(unsigned; old 0.31 removed); `release:verify` passed; `clean:debug` freed
+**6.50 GB**; clean v0.32.0 release left running PID **36048**. Linux v0.32 not
+rebuilt (WSL removed; v0.24 manifest 2/2 with expected note). ADR 0020 +
+`docs/disability-accessibility-pass.md` + review
+`docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md`.
 
 **v0.31.0 Browser-local IndexedDB static PWA (2026-12-23):** version
 bumped with `node scripts/bump-version.mjs 0.31.0 --date 2026-12-23`; added

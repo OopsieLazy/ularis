@@ -295,7 +295,7 @@
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **Done** (2026-12-20) — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/Sync UI/manual+auto/offline status/schema guard/live refresh verified (honest limits: LWW clock skew, token reuse, 4 MiB cap, phone PWA online-only) |
 | M4.5 | Physical day tags & scan station (owner-directed) | QR/NFC unique-ID day tags (7–31 reusable), sync schema v4 mappings, scan `?tag=` deep links, past-day completion, printable QR labels, one-off task transfer/reschedule, recommended station hardware workflow | **In progress** — phase 1 + one-off task transfer done 2026-12-20 (data/server/desktop/UI/QR/deep-link/past completion/Move dialog); recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**, recommended path approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11; v0.18 adds single-source version + release checklist/changelog, SHA-256 portable manifest, NSIS installer build, Linux bundle script + tag release/CI audit workflow config; v0.20 adds completed NSIS config + verified install/upgrade/uninstall on Windows, MIT license, Linux `.deb`/AppImage built + launch-smoke verified in WSL Ubuntu 24.04, and `docs/install.md`; v0.26 adds `version:bump` and `release:verify` | **In progress** - Windows portable/NSIS rebuilds verified through v0.26.0; local Linux artifacts remain v0.24.0 because WSL Ubuntu was removed during disk cleanup. Remaining real Linux compositor/frameless check, clean-VM/package-manager + optional interactive installer check, owner release/install sign-off; workflows local-only/git-ignored |
-| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **In progress (partial)** - MIT license done v0.20.0; JSON backup/restore v0.23.0; automatic rolling desktop backups v0.25.0; backup/sync v4 fixture + policy and maintenance scripts v0.26.0; Tasks CSV export v0.27.0; recurring routine weekday schedule editing v0.28.0; scheduled server JSON backups + corrupt-DB recovery guidance v0.29.0; performance/a11y evidence + Settings menu label-in-name fix v0.30.0 (startup, bundle, server RSS, toggle pass; desktop idle memory 334.3 MB working set / 187.4 MB private commit passes owner-revised ≤350 MB / ≤250 MB budget, ADR 0018; live axe 0 violations after fix); browser-local IndexedDB static PWA mode + validated JSON backup/restore + offline shell smoke v0.31.0 (ADR 0019; 163 UI/17 files, real Chrome static/offline axe 0 violations); security audit done; `check:bundle` enforces JS/CSS gzip budgets (initial JS 98.33 KB Vite / 97.15 KB check). Remaining: **Disability accessibility pass** (owner-added 2026-12-23) + manual screen-reader/contrast evidence, real Linux desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device backup follow-ups, native-mobile decision, final known-issues/tag v1.0.0 |
+| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **In progress (partial)** - MIT license done v0.20.0; JSON backup/restore v0.23.0; automatic rolling desktop backups v0.25.0; backup/sync v4 fixture + policy and maintenance scripts v0.26.0; Tasks CSV export v0.27.0; recurring routine weekday schedule editing v0.28.0; scheduled server JSON backups + corrupt-DB recovery guidance v0.29.0; performance/a11y evidence + Settings menu label-in-name fix v0.30.0 (startup, bundle, server RSS, toggle pass; desktop idle memory 334.3 MB working set / 187.4 MB private commit passes owner-revised ≤350 MB / ≤250 MB budget, ADR 0018; live axe 0 violations after fix); browser-local IndexedDB static PWA mode + validated JSON backup/restore + offline shell smoke v0.31.0 (ADR 0019; 163 UI/17 files, real Chrome static/offline axe 0 violations); assisted/automated Disability accessibility pass v0.32.0 (ADR 0020: modal focus/Escape/trap/restore, forced-colors, 24 px non-heatmap targets; 168 UI/18 files, Chrome/WebView2 axe 0; 98.92 KB Vite / 97.76 KB check, CSS 8.31/8.24 KB); security audit done; `check:bundle` enforces JS/CSS gzip budgets. Remaining: human disabled-user/native screen-reader/switch/voice session + heatmap 10–24 px 2.5.8 owner decision, manual screen-reader/contrast evidence, real Linux desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device backup follow-ups, native-mobile decision, final known-issues/tag v1.0.0 |
 
 ---
 
@@ -1210,7 +1210,7 @@ release sign-off/go decision.
 
 **Goal:** confidence to call it 1.0 and leave it running every day.
 
-**Progress through v0.31.0:** MIT license done v0.20.0; JSON backup/restore
+**Progress through v0.32.0:** MIT license done v0.20.0; JSON backup/restore
 done v0.23.0; desktop rolling backups done v0.25.0; backup/sync v4 fixture +
 policy and maintenance scripts (`check:bundle`, `audit:deps`, `version:bump`,
 `release:verify`) done v0.26.0; Tasks CSV export (viewed year active tasks)
@@ -1228,8 +1228,14 @@ JSON backup/restore + explicit **Use this browser only**/`?local=1` selection
 + **Browser only** badge + real Chrome static/offline/axe smoke done v0.31.0
 (ADR 0019; 163 UI/17 files; initial JS 98.33 KB Vite / 97.15 KB check).
 **Owner-added backlog item (2026-12-23): Disability accessibility pass** —
-manual pass with disabled users/assistive technology beyond automated axe.
-Remaining: **Disability accessibility pass**, manual screen-reader/contrast
+assisted/automated portion done **v0.32.0** (ADR 0020: shared modal focus/
+Escape/trap/restore across all dialogs, forced-colors heat/routine/focus
+states, 24 px non-heatmap targets, conditional aria-controls, TagsDialog row
+labels; Chrome/WebView2 axe 0 violations; 168 UI/18 files; initial JS 98.92 KB
+Vite / 97.76 KB check, CSS 8.31/8.24 KB; evidence
+`docs/disability-accessibility-pass.md` + `docs/assets/forced-colors-v0.32.png`).
+Remaining: human disabled-user/native screen-reader/switch/voice/phone session
++ heatmap 10–24 px target-size owner decision, manual screen-reader/contrast
 evidence, real Linux desktop memory/compositor/clean-VM checks,
 browser-to-server sync/off-device backup follow-ups, native mobile decision,
 final known-issues list and v1.0 tag.
@@ -1250,11 +1256,16 @@ final known-issues list and v1.0 tag.
   sync remain future.)
 - Accessibility audit (keyboard-only run, screen-reader smoke test, contrast
   verification); security review/threat model of server and sync.
-- **Disability accessibility pass (owner-added 2026-12-23):** manual pass with
-  disabled users and real assistive technology (screen readers NVDA/JAWS/
-  VoiceOver/TalkBack, keyboard-only/switch access, voice control, zoom/reflow/
-  high-contrast, motor/low-vision/cognitive/ADHD load, reduced motion),
-  recording findings/fixes and any remaining accepted limits before v1.
+- **Disability accessibility pass (owner-added 2026-12-23; assisted/automated
+  portion done v0.32.0, ADR 0020):** shared modal focus/Escape/trap/restore,
+  forced-colors heat/routine/focus states, 24 px non-heatmap targets,
+  conditional aria-controls, TagsDialog row labels, live Chrome/WebView2 axe 0
+  and accessibility-tree/reflow/reduced-motion evidence in
+  `docs/disability-accessibility-pass.md`. Remaining human pass: disabled
+  users + real NVDA/JAWS/Narrator/VoiceOver/TalkBack, keyboard-only/switch,
+  voice control, low-vision zoom/reflow/high-contrast, motor/cognitive/ADHD
+  load, reduced motion; record findings/fixes and heatmap 10–24 px 2.5.8
+  target-size decision before v1.
 - Crash/restart resilience, corrupt-DB guidance (done v0.29.0: `docs/hosting.md` ?7 + server startup error hint), log redaction check.
 - Decide whether native mobile wrappers are worth it versus the PWA.
 - Add the chosen open-source LICENSE file (done v0.20.0: MIT `LICENSE` with
@@ -1328,7 +1339,6 @@ local-first and user-approved.
   browser only**; **Browser only** badge; validated JSON export/import and
   browser-specific Backup dialog; real Chrome static/offline/axe smoke passed;
   no browser-to-server sync yet).
-  static/browser-local mode.
 - [x] Server scheduled JSON backups + corrupt-DB recovery guidance (v0.29.0:
   env-driven `ULARIS_BACKUP_DIR`/`INTERVAL_HOURS`/`KEEP`, schema-v4 snapshots
   at startup + interval, private atomic writes, canonical-only pruning,
@@ -1372,12 +1382,16 @@ local-first and user-approved.
   / delegated to" chip/filter; offline phone writes/browser-to-server sync;
   shareable card refinements; real Linux desktop memory/compositor/clean-VM
   checks (M6); optional browser-local off-device backup/encryption follow-ups.
-- [ ] **Disability accessibility pass (owner-added 2026-12-23):** manual
-  disability/assistive-technology pass — screen readers (NVDA/JAWS/VoiceOver/
-  TalkBack), keyboard-only/switch/voice control, low-vision zoom/reflow/
-  high-contrast, colour/CVD + contrast, motor target sizes, reduced motion,
-  cognitive/ADHD load; record findings/fixes/limits in docs and review note
-  before v1.
+- [ ] **Disability accessibility pass (owner-added 2026-12-23; assisted/
+  automated portion done v0.32.0, ADR 0020):** done — modal focus/Escape/trap/
+  restore across all dialogs, forced-colors heat/routine/focus states, 24 px
+  non-heatmap targets, conditional aria-controls, Tags labels, Chrome/WebView2
+  axe 0 violations, accessibility tree/reflow/reduced-motion/forced-colors
+  evidence (`docs/disability-accessibility-pass.md`,
+  `docs/assets/forced-colors-v0.32.png`, 168 UI/18 tests). Remaining — human
+  disabled participants and real assistive technology (NVDA/JAWS/Narrator/
+  VoiceOver/TalkBack, switch/voice control, low-vision/motor/cognitive/ADHD
+  load, phones), plus heatmap 10–24 px target-size owner decision before v1.
 - [ ] Static app hub on Cloudflare Pages (commercial-friendly) with app cards,
   `?demo=1` links, docs, GitHub Releases downloads, and donation links; GitHub
   Pages optional for open-source showcase (no commercial SaaS/e-commerce).
@@ -1439,3 +1453,4 @@ local-first and user-approved.
 
 | 2026-12-23 | **Desktop idle-memory budget revision (ADR 0018):** Owner selected **Revise desktop memory budget** from the next-step options after v0.30.0. Updated local `deepseek.md` §5 budget to **≤350 MB summed process-tree working set and ≤250 MB private commit on the Windows 10/11 WebView2 reference** (Tauri host + all WebView2 children; clean release after 20 s idle). Measured v0.30.0 clean release: 334.3 MB working set / 187.4 MB private commit at 20 s (333.9/213.7 at 6 s; 7-process tree) passes revised budget with ~15.7 MB working-set / ~62.6 MB private headroom; original 120 MB pre-measurement budget was not met. ADR 0018 + review `docs/reviews/2026-12-23-desktop-memory-budget-revision-review.md`; updated performance evidence, README, maintenance audit, product research, development, release, UX, CHANGELOG follow-up, HANDOFF. No runtime code/version/artifact changes; v0.30.0 release remains current, paired clean app PID 12844 running. Linux desktop memory measurement remains future M5/Linux check; remaining v1 work: manual screen-reader/contrast pass, real Linux/clean-VM checks, native-mobile decision, final known-issues/tag v1.0.0. | Owner (2026-12-23 selection "Revise desktop memory budget"); budget revision + docs verified by agent; no code/artifact changes |
 | 2026-12-23 | **v0.31.0 Browser-local IndexedDB static PWA + Disability accessibility pass added to list:** Owner said "continue to next, also adding to the list disability accessibility pass" after the v0.30.0 budget revision. Implemented the approved browser-local/static PWA backlog item (ADR 0019): lazy `browser` backend (`apps/ui/src/data/browserLocalBackend.ts`, 5.11 KB gzip chunk) storing canonical schema-v4 JSON snapshot in IndexedDB `ularis-browser` -> `kv` -> `snapshot`, serialized mutation queue + draft validation + rollback on failed write, validated backup import/export, tasks/notes/routine schedule/archive/summaries/year export/day-tag resolve, no new dependency/schema/sync/Rust change. Root selection: unreachable-server gate adds **Use this browser only** (separate-store warning), `?local=1` selects/remembers `ularis.storageMode=browser`, `?local=0` clears it, Tauri ignores preference, `?demo=1` stays in-memory demo; lazy dynamic import protects bundle. Header **Browser only** badge + browser-specific Backup dialog copy. Tests: browserLocalBackend 7 (reload persistence, shared v4 fixture import/canonical export/exact restore, invalid backup rejection/unchanged data, write-failure rollback, concurrent creates, routine schedule/archive, corrupt store/note clear-revive) + browserMode 1 + Root +3 + App +1 => **163 UI/17 files**; full `npm run check` exit 0 at 0.31.0 (77 core unit + 2 core `backup_compat` + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS entry JS 97.15 KB / CSS 7.94 KB gzip; Vite 98.33 KB / 8.02 KB, HTML 0.49 KB). Real Chrome static smoke on production `apps/ui/dist`: unreachable gate -> Use this browser only -> Browser only badge -> create task -> reload persisted -> Settings -> Backup downloaded `ularis-backup-2026-12-23.json` v4 (1 task) -> axe-core 0 violations (28 passes) -> offline reload served service-worker cached shell + persisted task; zero exceptions. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **16,981,504 bytes** SHA-256 `0020dda2853122552b96d0f511141689db940068abc2a47717a23e5acc59d3db` (`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.31.0; new `web/assets/browserLocalBackend-H9ODTf9B.js`), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.31.0_x64-setup.exe` **6,553,491 bytes** SHA-256 `573ad729051b233b849070e00aaf5c469b10e85673698a45b46eea40462a688b` (unsigned; old 0.30 removed); `release:verify` passed; Linux v0.31 not rebuilt (WSL removed; v0.24 manifest 2/2 with expected no-v0.31 note). Desktop release CDP smoke (clean appdata backed up/restored): title, no mode badge, Overview/Settings/Backup desktop copy, live axe 0 violations in 3 states, zero exceptions. ADR 0019 + review `docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md`; README/CHANGELOG/ARCHITECTURE/UX/install/development/release/maintenance-audit/product-research/roadmap/HANDOFF updated; **Disability accessibility pass** added to roadmap/product-research/HANDOFF lists as owner-requested. | Owner (2026-12-23 "continue to next, also adding to the list disability accessibility pass"); browser-local backend + validation/backup/offline smoke + tests + Windows artifacts/desktop smoke verified by agent; remaining Disability accessibility pass, browser-to-server sync/off-device backup follow-ups, real Linux/clean-VM checks, native-mobile decision, v1 tag |
+| 2026-12-23 | **v0.32.0 Assisted/automated Disability accessibility pass:** Owner continued to the next item after v0.31.0 and asked whether all commits are tracked on main (verified clean `main` at `680b62a` pushed to `origin/main`; local-only ignored workflow/AI files intentionally untracked). Audited real Chrome static build + desktop WebView2 release via CDP accessibility tree/keyboard/forced-colors/reduced-motion/320px reflow/target sizes/axe; found and fixed: Backup dialog opened focused on BODY, Escape did not close and Tab escaped behind (all dialogs lacked shared focus contract) -> `features/a11y/modalFocus.ts` wired to Backup/Move/Share/Shortcuts/Tags/Phone host/Sync dialogs (focus-in, Tab trap, Escape unless busy, trigger/fallback focus restore); forced-colors collapsed heat/routine encoding and inputs lost focus outline -> system Canvas/CanvasText mixes 0/24/46/70/100% + Highlight focus/schedule/routine border/fill CSS; quick-add date 23 px/task title 20.9 px/checkbox 16 px below 24 px -> date height 24, title min-height 24, checkbox 16 px inside 24x24 label hit target; dangling tab/settings aria-controls -> conditional; TagsDialog row names include tag label + `role="group"`. Tests: `modalFocus.test.tsx` 4 + `a11y.test.tsx` Backup focus/Escape integration 1 => **168 UI/18 files**; full `npm run check` exit 0 at 0.32.0 (77 core + 2 backup_compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS entry JS 97.76 KB / CSS 8.24 KB gzip; Vite 98.92/8.31 KB, HTML 0.50 KB; initial `index-DLi5b3AK.js`, CSS `index-C2FuXCM7.css`). Chrome static: axe 0 violations (29 passes; incomplete manual-review documented), AX 562 nodes/384 interactive/0 empty names, 320 px reflow no page overflow, reduced-motion 1e-05s, forced-colors five distinct grayscale legend levels + capture `docs/assets/forced-colors-v0.32.png`; WebView2 release: modal focus/Escape/focus-return + forced-colors verified, axe 0 on Overview/Backup/Tasks settled, zero exceptions; remaining human pass + heatmap 10–24 px 2.5.8 owner decision documented in `docs/disability-accessibility-pass.md`. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **16,985,600 bytes** SHA-256 `41aa418055ce1e9eb08673b9528c614764c97a2f8b623dbf30f8e4e7c3303896` (19/19 checksums, FileVersion/ProductVersion 0.32.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.32.0_x64-setup.exe` **6,556,057 bytes** SHA-256 `43a6d4b43291d815168f0a1ec3b01b0cdfc467c8491156eae210a62983098a2c` (unsigned; old 0.31 removed); `release:verify` passed; `clean:debug` freed 6.50 GB; Linux v0.32 not rebuilt (WSL removed; v0.24 manifest 2/2 with expected note); clean release PID **36048** left running. ADR 0020 + evidence + review `docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md`; README/CHANGELOG/ARCHITECTURE/UX/install/development/release/maintenance-audit/product-research/roadmap/HANDOFF updated. | Owner (2026-12-23 "continue with next"); assisted/automated disability pass + tests + Chrome/WebView2 smokes + Windows artifacts verified by agent; remaining human Disability pass, heatmap 2.5.8 decision, real Linux/clean-VM, native mobile decision, v1 tag |

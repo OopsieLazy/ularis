@@ -1,6 +1,10 @@
 # Architecture
 
-> **Status:** Current through **v0.31.0 browser-local IndexedDB static PWA
+> **Status:** Current through **v0.32.0 assisted/automated Disability accessibility pass
+> (ADR 0020: shared modal focus/Escape/trap/restore, forced-colors heatmap/
+> routine states, 24 px non-heatmap targets, conditional aria-controls;
+> human/native screen-reader session remains open; 2026-12-23)** and
+> **v0.31.0 browser-local IndexedDB static PWA
 > mode (ADR 0019: lazy `browser` backend, schema-v4 snapshot store,
 > `?local=1` / "Use this browser only" selection, Browser only badge, real
 > Chrome offline/static smoke; 2026-12-23)** and **v0.30.0 M6
@@ -182,7 +186,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.31 build) | Initial **98.33 KB gzipped JS** (`index-BUDmocR-.js`; 97.15 KB by `check:bundle` zlib level-9 metric) + lazy `browserLocalBackend` 5.11 KB (`browserLocalBackend-H9ODTf9B.js`), `builders` 4.63 KB (`builders-BbqRtbK4.js`), `ShareCardDialog` 3.88 KB (`ShareCardDialog-CFuiT9F5.js`), `TagsDialog` 3.18 KB (`TagsDialog-BwQowv8D.js`), `BackupDialog` 1.78 KB (`BackupDialog-BhDVIrq7.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-CXEJ66Iv.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-CxoEczV9.js`); 8.02 KB gzipped CSS (`index-B76EYM4G.css`; 7.94 KB check metric), 0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~1.67 KB Vite / 2.85 KB check JS headroom) |
+| Size (v0.32 build) | Initial **98.92 KB gzipped JS** (`index-DLi5b3AK.js`; 97.76 KB by `check:bundle` zlib level-9 metric; 2.24 KB check headroom) + lazy `browserLocalBackend` 5.13 KB (`browserLocalBackend-CXVxfSqM.js`), `builders` 4.64 KB (`builders-BCJkyWcj.js`), `ShareCardDialog` 3.93 KB (`ShareCardDialog-u0gD8IjD.js`), `TagsDialog` 3.27 KB (`TagsDialog-Bl-7fOtK.js`), `BackupDialog` 1.86 KB (`BackupDialog-B7srcNtX.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-uSEzSW05.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-VpkVcPSP.js`); 8.31 KB gzipped CSS (`index-C2FuXCM7.css`; 8.24 KB check metric; 11.76 KB headroom), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -251,6 +255,19 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   and focuses `.quick-add-input`; `T` returns to Today; `1`/`2` switch
   Overview/Tasks; `?` opens `features/help/ShortcutsDialog` (lazy 0.80 KB
   chunk); `Esc` closes that sheet. Settings -> Shortcuts also opens it.
+- **Disability accessibility pass — assisted/automated portion (v0.32.0, ADR 0020):**
+  `features/a11y/modalFocus.ts` (`useModalFocus`) gives all modal dialogs
+  (Backup, Move task, Share card, Shortcuts, Tags, Phone host, Sync) focus-in,
+  Tab/Shift+Tab trapping, Escape-close (ignored while busy), and triggered
+  focus restore/fallback. `@media (forced-colors: active)` CSS keeps heat
+  levels 0–4 (Canvas/CanvasText mixes 0/24/46/70/100%), schedule markers and
+  routine states distinct with `Highlight` focus outlines. Quick-add date,
+  task title and a 24×24 label around the 16 px checkbox meet 24 px non-heatmap
+  targets (heatmap cells remain dense 10–24 px, documented limit). Conditional
+  `aria-controls` avoids dangling IDREFs; TagsDialog row labels include tag
+  names. Evidence: `docs/disability-accessibility-pass.md` +
+  `docs/assets/forced-colors-v0.32.png`; human disabled-user/native screen
+  reader session remains open.
 - **Settings menu accessible names (v0.30.0):** desktop header Settings
   menu items include visible label + metadata in their accessible names
   (`Phone access Off`, `Day tags QR / NFC`, `Sync Off`, `Year overview HTML
@@ -409,11 +426,12 @@ Key files:
 | `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries |
 | `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v4 snapshot store/validation/backup, serialized mutation queue, task/note/routine/summary/year-export/day-tag-resolve behaviour |
 | `src/data/browserMode.ts` | Browser-local preference helpers: `?local=1`/`?local=0` precedence + remembered `ularis.storageMode=browser` (safe when storage blocked) |
+| `src/features/a11y/modalFocus.ts` | Shared modal focus hook (focus-in, Tab trap, Escape unless busy, trigger/fallback focus restore) used by every dialog (v0.32.0, ADR 0020) |
 | `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **163 tests across 17 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/fixture import/validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + browser-local choice/lazy selection, DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/weekday picker/schedule edit/future task date/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name test) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **168 tests across 18 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/fixture import/validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + browser-local choice/lazy selection, modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/weekday picker/schedule edit/future task date/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.

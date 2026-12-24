@@ -200,20 +200,59 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.31.0 browser-local static PWA + v0.30.0
-performance/a11y evidence + Settings menu label fix + v0.29.0 server
-scheduled backups + v0.28.0 routine schedule editing + v0.27.0 Tasks CSV
-export + v0.26.0 maintenance hardening + v0.25.0 rolling backups/debug cleanup
-+ v0.24.0 keyboard shortcuts/maintenance audit + v0.23.0 JSON backup/restore +
-v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0
-MIT/NSIS/Linux; version `0.31.0` single-source metadata incl. MIT/LICENSE
-and Cargo.lock checks; 2026-12-23): `npm run check` exit 0 on Windows -
-**163 UI tests** across 17 files, **77 core unit + 2 core backup-compat
-integration + 14 desktop + 23 server lib + 1 server main** tests, **3
-doctests**; `check:bundle` passes (entry JS 97.15 KB / CSS 7.94 KB gzip by
-its zlib level-9 metric; Vite prints 98.33 KB / 8.02 KB).
+`docs/HANDOFF.md`. Latest full run (v0.32.0 Disability accessibility pass + v0.31.0
+browser-local static PWA + v0.30.0 performance/a11y evidence + Settings menu
+label fix + v0.29.0 server scheduled backups + v0.28.0 routine schedule
+editing + v0.27.0 Tasks CSV export + v0.26.0 maintenance hardening + v0.25.0
+rolling backups/debug cleanup + v0.24.0 keyboard shortcuts/maintenance audit +
+v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy exports + v0.21.0 share
+card + v0.20.0 MIT/NSIS/Linux; version `0.32.0` single-source metadata incl.
+MIT/LICENSE and Cargo.lock checks; 2026-12-23): `npm run check` exit 0 on
+Windows - **168 UI tests** across 18 files, **77 core unit + 2 core
+backup-compat integration + 14 desktop + 23 server lib + 1 server main** tests,
+**3 doctests**; `check:bundle` passes (entry JS 97.76 KB / CSS 8.24 KB gzip by
+its zlib level-9 metric; Vite prints 98.92 KB / 8.31 KB).
 Additional evidence:
 
+- **v0.32.0 Disability accessibility pass (assisted/automated portion, ADR 0020):**
+  baseline live Chrome/WebView2 audit found Backup dialog opened with focus on
+  BODY, Escape did not close it and Tab escaped behind; forced colors collapsed
+  heatmap/routine colour encoding; non-heatmap targets (date 23 px, title
+  20.9 px, checkbox 16 px) were below WCAG 2.2 2.5.8 24 px; Settings/tab
+  `aria-controls` referenced absent IDs. Fix: shared
+  `features/a11y/modalFocus.ts` hook (focus-in, Tab trap, Escape unless busy,
+  trigger/fallback focus restore) wired to Backup/Move/Share/Shortcuts/Tags/
+  Phone host/Sync dialogs; forced-colors CSS with system `Highlight` focus
+  outlines, `Canvas`/`CanvasText` heat levels 0/24/46/70/100%, distinct
+  schedule/routine states; quick-add date 24 px, task title min-height 24 px,
+  checkbox 16 px visual inside 24x24 label; conditional `aria-controls`;
+  TagsDialog row labels include tag names. Tests: new
+  `modalFocus.test.tsx` 4 + Backup focus/Escape integration in
+  `a11y.test.tsx` 1 => **168 UI/18 files**. Live Chrome static: axe 0
+  violations (29 passes; incomplete manual-review items documented), 384
+  interactive AX controls / 0 empty names, 320 px reflow no page overflow,
+  reduced-motion 0.01 ms, forced-colors five distinct grayscale legend levels;
+  release WebView2: modal focus/Escape/return + forced-colors verified, axe 0
+  violations on Overview/Backup/Tasks settled, zero exceptions. Evidence
+  `docs/disability-accessibility-pass.md` + `docs/assets/forced-colors-v0.32.png`
+  + review `docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md`.
+  Build: initial JS **98.92 KB gzip** (`index-DLi5b3AK.js`, raw 329.18 KB,
+  ~1.08 KB Vite headroom; check 97.76 KB / 2.24 KB headroom), lazy
+  `browserLocalBackend-CXVxfSqM.js` 5.13 KB, `builders-BCJkyWcj.js` 4.64 KB,
+  `ShareCardDialog-u0gD8IjD.js` 3.93 KB, `TagsDialog-Bl-7fOtK.js` 3.27 KB,
+  `BackupDialog-B7srcNtX.js` 1.86 KB, `MoveTaskDialog-uSEzSW05.js` 1.09 KB,
+  `ShortcutsDialog-VpkVcPSP.js` 0.87 KB; CSS `index-C2FuXCM7.css` 8.31/8.24
+  KB; HTML 0.50 KB. Rebuilt Windows artifacts: portable
+  `release/Ularis/Ularis.exe` **16,985,600 bytes** SHA-256
+  `41aa418055ce1e9eb08673b9528c614764c97a2f8b623dbf30f8e4e7c3303896`
+  (19/19 checksums, FileVersion/ProductVersion 0.32.0), Desktop shortcut
+  verified; NSIS `Ularis_0.32.0_x64-setup.exe` **6,556,057 bytes** SHA-256
+  `43a6d4b43291d815168f0a1ec3b01b0cdfc467c8491156eae210a62983098a2c`
+  (unsigned; old 0.31 removed); `release:verify` passed; `clean:debug` freed
+  **6.50 GB**; Linux v0.32 not rebuilt (WSL removed; v0.24 manifest 2/2).
+  Human Disability accessibility pass (disabled participants/native screen
+  readers/switch/voice/phones) + heatmap 10-24 px target-size decision remain
+  open.
 - **v0.31.0 Browser-local IndexedDB static PWA backend (ADR 0019):** new
   lazy-loaded `backend.mode === 'browser'` (`data/browserLocalBackend.ts`,
   5.11 KB gzip chunk) stores a canonical schema-v4 JSON snapshot in IndexedDB
@@ -253,7 +292,6 @@ Additional evidence:
   zero exceptions. Review
   `docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md`; owner
   added **Disability accessibility pass** to roadmap backlog.
-Additional evidence:
 
 - **v0.30.0 Performance/accessibility evidence + Settings menu label-in-name fix:**
   live axe-core 4.14.1 audit of the release WebView2 UI across six states found
@@ -540,17 +578,17 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.31.0): initial **98.33 KB gzip JS** (raw
-  327.10 KB, `index-BUDmocR-.js`; `check:bundle` level-9 metric **97.15 KB**) +
-  lazy **browserLocalBackend 5.11 KB gzip** (`browserLocalBackend-H9ODTf9B.js`),
-  **builders 4.63 KB** (`builders-BbqRtbK4.js`), **ShareCardDialog 3.88 KB**
-  (`ShareCardDialog-CFuiT9F5.js`), **TagsDialog 3.18 KB**
-  (`TagsDialog-BwQowv8D.js`), **BackupDialog 1.78 KB**
-  (`BackupDialog-BhDVIrq7.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-CXEJ66Iv.js`), **ShortcutsDialog 0.80 KB**
-  (`ShortcutsDialog-CxoEczV9.js`) / **8.02 KB gzip CSS**
-  (`index-B76EYM4G.css`; check 7.94 KB) / **0.49 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~1.67 KB Vite-report headroom (2.85 KB
+- UI production bundle sizes (v0.32.0): initial **98.92 KB gzip JS** (raw
+  329.18 KB, `index-DLi5b3AK.js`; `check:bundle` level-9 metric **97.76 KB**) +
+  lazy **browserLocalBackend 5.13 KB gzip** (`browserLocalBackend-CXVxfSqM.js`),
+  **builders 4.64 KB** (`builders-BCJkyWcj.js`), **ShareCardDialog 3.93 KB**
+  (`ShareCardDialog-u0gD8IjD.js`), **TagsDialog 3.27 KB**
+  (`TagsDialog-Bl-7fOtK.js`), **BackupDialog 1.86 KB**
+  (`BackupDialog-B7srcNtX.js`), **MoveTaskDialog 1.09 KB**
+  (`MoveTaskDialog-uSEzSW05.js`), **ShortcutsDialog 0.87 KB**
+  (`ShortcutsDialog-VpkVcPSP.js`) / **8.31 KB gzip CSS**
+  (`index-C2FuXCM7.css`; check 8.24 KB) / **0.50 KB gzip HTML**; budgets:
+  100 KB initial JS / 20 KB CSS met; ~1.08 KB Vite-report headroom (2.24 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
@@ -770,7 +808,7 @@ full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.31.0), `web/` PWA assets, `README.txt` (version,
+  `Ularis.exe` (version 0.32.0), `web/` PWA assets, `README.txt` (version,
   current Settings list incl. Tasks CSV/Share card/Backup/Shortcuts, recurring
   schedule edit, phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
   legacy-Tabular-upgrade notes; portable README refreshed in v0.28.0), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and

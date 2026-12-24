@@ -1,20 +1,27 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.31.0** adds the browser-local IndexedDB
-> backend for real static PWA hosting without a server (unreachable gate **Use
-> this browser only** or `?local=1`, **Browser only** badge, schema-v4 JSON
-> backup/restore, offline shell + offline data; ADR 0019) and records the
-> owner-added **Disability accessibility pass** on the roadmap backlog.
-> **v0.30.0** improved Settings menu accessible names (visible labels +
-> metadata included, fixing a live WCAG 2.1 label-in-name violation) and
-> recorded M6 performance/a11y evidence (startup, bundle, server RSS and toggle
-> latency pass; desktop idle memory 334 / 187 MB passes the owner-revised
-> ≤350 MB / ≤250 MB budget, ADR 0018). **v0.29.0** added server-only opt-in
-> scheduled JSON backups + corrupt-DB recovery guidance; **v0.28.0** added
-> active routine card **Edit schedule** inline weekday editing (plus v0.27.0
-> Tasks CSV export, v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON
-> backup/restore, v0.22.0 task notes).
+> **Current feature state: v0.32.0** completes the assisted/automated portion
+> of the owner-added **Disability accessibility pass** (ADR 0020): all modal
+> dialogs trap Tab, close on Escape (unless busy) and restore focus to their
+> trigger; forced-colors mode keeps heat levels/schedule/routine states and
+> focus outlines distinct; quick-add date, task title and task checkbox hit
+> target meet 24 px; `aria-controls` only references present elements;
+> TagsDialog row controls include tag names. Evidence:
+> `docs/disability-accessibility-pass.md` and
+> `docs/assets/forced-colors-v0.32.png`. Human disabled-user/native
+> screen-reader session and heatmap 10–24 px target-size limit remain open.
+> **v0.31.0** added browser-local IndexedDB static PWA mode (ADR 0019:
+> unreachable-gate **Use this browser only** or `?local=1`, **Browser only**
+> badge, schema-v4 JSON backup/restore, offline shell + offline data).
+> **v0.30.0** improved Settings menu accessible names (live axe 0 violations
+> across six states) and recorded M6 performance/a11y evidence (startup, bundle,
+> server RSS and toggle pass; owner-revised desktop idle-memory budget ≤350 MB
+> / ≤250 MB, ADR 0018). **v0.29.0** added server-only opt-in scheduled JSON
+> backups + corrupt-DB recovery guidance; **v0.28.0** added active routine card
+> **Edit schedule** inline weekday editing (plus v0.27.0 Tasks CSV export,
+> v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore,
+> v0.22.0 task notes).
 > Baseline: **v0.19.0 Ularis rename** (brand/UI text, PWA manifest, export
 > and QR label filenames, and localStorage keys renamed from working name
 > Tabular; no layout/interaction behavior changes; legacy `tabular.*`
@@ -503,6 +510,24 @@ Sunday at the top, 53 or 54 columns per year.
 - The adaptive colour rules below and all keyboard/tooltip/aria semantics are
   unchanged by sizing.
 
+### Modal dialogs (all modes — v0.32.0, ADR 0020)
+
+All modal dialogs (Backup, Move task, Share card, Shortcuts, Tags, Phone host,
+Sync) use the shared `useModalFocus` contract:
+
+- focus moves inside on open (the dialog container for Backup so its title/copy
+  announce; an auto-focused input/control elsewhere);
+- Tab / Shift+Tab wrap inside the dialog and never reach the page behind;
+- Escape closes unless the dialog is busy (an in-flight backup/save/sync keeps
+  its progress visible); the Close button and backdrop behavior remain;
+- closing returns focus to the trigger control, or to `.settings-toggle` /
+  `.quick-add-input` if the trigger disappeared (for example a Settings menu
+  item that closed with the menu).
+
+`aria-modal="true"`, `role="dialog"` and `aria-labelledby` remain on every
+dialog; focus-visible outlines use the accent token in normal mode and
+`Highlight` in forced-colors mode.
+
 ### Keyboard model
 
 | Key | Action |
@@ -706,12 +731,38 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   autofocus is suppressed on that transition). Desktop window controls follow
   the other header controls in tab order at the right end of the same line;
   maximize↔restore updates the middle button's accessible label.
+- **Disability accessibility pass — assisted/automated portion (v0.32.0, ADR 0020):**
+  - Modal focus/Escape/trap/restore tested for all dialogs via
+    `modalFocus.test.tsx` + Backup integration in `a11y.test.tsx`, and live
+    in Chrome/WebView2 (Backup opens focused, Tab wraps to Close, Escape returns
+    focus to Settings).
+  - Forced-colors emulation gives five distinct grayscale legend levels
+    (`Canvas` to `CanvasText` 0/24/46/70/100%) with `Highlight` focus
+    outlines, schedule markers and routine border/fill states; capture
+    `docs/assets/forced-colors-v0.32.png`.
+  - Non-heatmap desktop targets are at least 24 px: quick-add date 24 px,
+    task title min-height 24 px, task checkbox visual 16 px inside 24×24 label
+    hit target. Heatmap cells remain dense 10–24 px by design (keyboard roving
+    focus, complete day labels, tooltip, day detail and quick-add Day field
+    are alternatives; strict WCAG 2.2 2.5.8 conformance is an open owner
+    decision).
+  - 320 px CSS width reflow has no page-level horizontal overflow (heatmap
+    card scrolls internally); reduced-motion emulation gives 0.01 ms
+    transition/animation durations.
+  - Accessibility tree: 384 interactive controls, 0 empty names; axe 0
+    violations on Chrome browser-local and WebView2 release states.
+  - **Still open for the human pass:** disabled participants, native
+    NVDA/JAWS/Narrator/VoiceOver/TalkBack, switch/voice control, real phone
+    hardware, Firefox/Safari/mobile screen readers, and routine-grid
+    forced-colors capture.
 - **Remaining limits:** automated axe-core + live release-browser checks pass
   with 0 violations after the v0.30.0 label-in-name fix (v0.31.0 adds 0
-  violations in a real Chrome browser-local smoke); a native screen-reader
-  session, real-device phone pass, and the owner-added **Disability
-  accessibility pass** (manual assistive-tech / motor / low-vision / cognitive
-  review) are still recommended (see
+  violations in a real Chrome browser-local smoke; v0.32.0 assisted/automated
+  disability pass fixes modal focus, forced colors and non-heatmap target
+  sizes). A human disabled-user/native screen-reader session and real-device
+  phone pass are still needed to finish the owner-added **Disability
+  accessibility pass** (see
+  `docs/disability-accessibility-pass.md`; see
   `docs/performance-a11y-evidence.md`, which records passing startup, bundle,
   server-RSS and heatmap-toggle measurements, the owner-revised desktop
   idle-memory budget of ≤350 MB working set / ≤250 MB private commit (ADR 0018;

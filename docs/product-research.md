@@ -212,7 +212,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | 10 | **Rolling local backups + corrupt-DB guidance** - desktop **done v0.25.0**, server scheduled JSON backups + recovery guidance **done v0.29.0** | Server data safety; automatic scheduled JSON snapshot at startup + interval with retention | Server: opt-in `ULARIS_BACKUP_DIR` + interval/keep env, schema-v4 snapshots, private atomic writes, canonical pruning, `docs/hosting.md` ?7 recovery; remaining off-machine/encrypted copies + restore drills |
 | 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
 | 12 | **Performance + accessibility evidence pass** - **done v0.30.0** | M6 budgets measured/documented; live axe-core found and fixed Settings menu WCAG 2.1 label-in-name violation; startup/bundle/server-RSS/toggle pass; owner revised desktop idle-memory budget to <=350 MB working set / <=250 MB private commit (ADR 0018), measured 334.3 / 187.4 MB passes | Done: `docs/performance-a11y-evidence.md`, 163 UI/17 tests after v0.31.0, live axe 0 violations across six states + browser-local Chrome smoke; native screen-reader pass/manual contrast, Linux desktop memory, and owner-added **Disability accessibility pass** remain |
-| 13 | **Disability accessibility pass** - **owner-added 2026-12-23 (not started)** | Move beyond automated axe/live checks to lived disability experience: avoid shipping barriers for screen-reader, keyboard/switch, voice-control, low-vision, motor, cognitive/ADHD, and reduced-motion users | Manual pass with real assistive technology and disabled participants where possible: NVDA/JAWS/VoiceOver/TalkBack screen-reader flows, keyboard-only/switch access, voice-control labels, zoom/reflow/high-contrast, colour/CVD + contrast, reduced motion/cognitive load; record findings/fixes in `docs/ux.md`, `docs/HANDOFF.md`, and a review note |
+| 13 | **Disability accessibility pass** - **assisted/automated portion done v0.32.0; human disabled-user/native screen-reader portion remains** | Move beyond automated axe/live checks to lived disability experience: avoid shipping barriers for screen-reader, keyboard/switch, voice-control, low-vision, motor, cognitive/ADHD, and reduced-motion users | Done v0.32.0 (ADR 0020): modal focus/Escape/trap/restore across all dialogs, forced-colors heat/routine/focus states, 24 px non-heatmap targets, AX tree 384 interactive/0 empty names, 320 px reflow, reduced-motion, Chrome/WebView2 axe 0; evidence `docs/disability-accessibility-pass.md`. Remaining: real disabled participants, NVDA/JAWS/Narrator/VoiceOver/TalkBack, switch/voice/phone hardware, heatmap 10-24 px 2.5.8 decision |
 
 Other small polish ideas: clearer "Add task" placeholder for today vs future
 date, task-note preview in day panel, bulk-complete on past days, local
@@ -284,9 +284,11 @@ GitHub Pages if desired.
    tray/hotkey; task-history import options.
 4. **M6/v1 accessibility + audit:** measurement/evidence + automated axe/menu
    fix done v0.30.0 (`docs/performance-a11y-evidence.md`); desktop idle-memory
-   budget revised by owner (ADR 0018, passes); remaining **Disability
-   accessibility pass** (owner-added 2026-12-23), native screen-reader/manual
-   contrast pass, Linux desktop memory/compositor/clean-VM checks, final v1
+   budget revised by owner (ADR 0018, passes); **Disability accessibility pass**
+   assisted/automated portion + fixes done v0.32.0
+   (`docs/disability-accessibility-pass.md`); remaining human disabled-user/
+   native screen-reader/switch/voice session, heatmap 10-24 px target-size
+   owner decision, Linux desktop memory/compositor/clean-VM checks, final v1
    known-issues/tag.
 5. **Promotion/growth loop:** shareable year progress card (privacy-safe) +
    README/GitHub Pages/Cloudflare hub; collect feedback before considering any
@@ -327,8 +329,9 @@ usually produces a worse Todoist.
   browser-to-server sync/off-device automatic backup yet; clearing site data
   erases it unless backed up).
 - **Review/QA surface:** fewer devices/OS versions tested; Linux real-compositor
-  and clean-VM checks still pending; Windows NSIS is unsigned; no manual
-  **Disability accessibility pass** / native screen-reader session yet.
+  and clean-VM checks still pending; Windows NSIS is unsigned; assisted/
+  automated Disability accessibility pass fixes landed v0.32.0, but a human
+  disabled-user/native screen-reader session remains.
 
 **Where Ularis can win (the wedge):**
 1. **Calm, ADHD-friendly daily consistency** — the heatmap is the hero, one
