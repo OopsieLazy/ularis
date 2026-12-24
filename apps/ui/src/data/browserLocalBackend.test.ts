@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixtureText from '../../../../crates/core/tests/fixtures/backup-v4.json?raw';
+import fixtureV5Text from '../../../../crates/core/tests/fixtures/backup-v5.json?raw';
 import {
   createBrowserLocalBackendWithPersistence,
   type BrowserLocalPersistence,
@@ -30,8 +31,8 @@ function memoryPersistence(initial: string | null = null) {
   };
 }
 
-function fixtureSnapshot(): unknown {
-  return JSON.parse(fixtureText) as unknown;
+function fixtureSnapshot(text = fixtureText): unknown {
+  return JSON.parse(text) as unknown;
 }
 
 describe('browser-local IndexedDB backend', () => {
@@ -75,20 +76,21 @@ describe('browser-local IndexedDB backend', () => {
     ]);
   });
 
-  it('imports the shared v4 backup fixture and exports canonical tombstones', async () => {
+  it('upgrades the shared v4 backup fixture and exports canonical v5 tombstones', async () => {
     const persistence = memoryPersistence();
     const backend = await createBrowserLocalBackendWithPersistence(persistence);
     await backend.importBackup(fixtureSnapshot());
 
     const exported = (await backend.exportBackup()) as {
       schemaVersion: number;
-      tasks: Array<{ id: string; deletedAt: string | null }>;
+      tasks: Array<{ id: string; deletedAt: string | null; waitingOn: string }>;
       notes: Array<{ date: string; body: string; deletedAt: string | null }>;
       routines: Array<{ id: string; weekdays: number[] }>;
       dayTags: Array<{ id: string; label: string }>;
     };
-    expect(exported.schemaVersion).toBe(4);
+    expect(exported.schemaVersion).toBe(5);
     expect(exported.tasks).toHaveLength(3);
+    expect(exported.tasks.every((row) => row.waitingOn === '')).toBe(true);
     expect(exported.tasks.map((row) => row.id)).toEqual([
       '0193a5b0-0000-7000-8000-000000000201',
       '0193a5b0-0000-7000-8000-000000000202',
@@ -118,6 +120,74 @@ describe('browser-local IndexedDB backend', () => {
     const other = await createBrowserLocalBackendWithPersistence(memoryPersistence());
     expect(await other.importBackup(exported)).toEqual(exported);
     expect(await other.exportBackup()).toEqual(exported);
+  });
+
+  it('imports the v5 fixture with waitingOn and validates waitingOn edits', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    await backend.importBackup(fixtureSnapshot(fixtureV5Text));
+    const exported = (await backend.exportBackup()) as {
+      schemaVersion: number;
+      tasks: Array<{ id: string; deletedAt: string | null; waitingOn: string }>;
+    };
+    expect(exported.schemaVersion).toBe(5);
+    const active = exported.tasks.find(
+      (row) => row.id === '0193a5b0-0000-7000-8000-000000000201',
+    );
+    expect(active?.waitingOn).toBe('Alex');
+    const deleted = exported.tasks.find(
+      (row) => row.id === '0193a5b0-0000-7000-8000-000000000203',
+    );
+    expect(deleted?.waitingOn).toBe('Old contact');
+
+    const created = await backend.createTask({
+      title: 'Waiting task',
+      taskDate: '2026-12-22',
+    });
+    expect(created.waitingOn).toBe('');
+    const updated = await backend.updateTask({
+      id: created.id,
+      title: 'Waiting task',
+      waitingOn: '  Sam  ',
+    });
+    expect(updated.waitingOn).toBe('Sam');
+    await expect(
+      backend.updateTask({
+        id: created.id,
+        title: 'Waiting task',
+        waitingOn: 'x'.repeat(121),
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    const untouched = await backend.updateTask({
+      id: created.id,
+      title: 'Renamed only',
+    });
+    expect(untouched.waitingOn).toBe('Sam');
+
+    const reopened = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(JSON.stringify(await backend.exportBackup())),
+    );
+    const [persisted] = await reopened.listTasks('2026-12-22');
+    expect(persisted?.waitingOn).toBe('Sam');
+  });
+
+  it('loads a saved v4 store, defaults waitingOn, and upgrades on write', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(fixtureText),
+    );
+    const before = await backend.listTasks('2026-12-20');
+    expect(before).toHaveLength(1);
+    expect(before[0]?.waitingOn).toBe('');
+
+    const updated = await backend.updateTask({
+      id: before[0]!.id,
+      title: before[0]!.title,
+      waitingOn: 'Alex',
+    });
+    expect(updated.waitingOn).toBe('Alex');
+    const exported = (await backend.exportBackup()) as { schemaVersion: number };
+    expect(exported.schemaVersion).toBe(5);
   });
 
   it('rejects invalid backups without changing current data', async () => {

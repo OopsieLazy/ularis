@@ -19,6 +19,7 @@ function task(overrides: Partial<Task> = {}): Task {
     id: 'task-1',
     title: 'Ship it',
     notes: 'Line one\nLine two',
+    waitingOn: '',
     taskDate: '2026-12-19',
     completedAt: '2026-12-19T10:00:00.000Z',
     routineId: null,
@@ -94,6 +95,9 @@ describe('export builders', () => {
     expect(empty).toContain('Status: Open');
     expect(empty).toContain('Type: Recurring routine');
     expect(empty).toContain('(none)');
+
+    const waiting = buildTaskExport(task({ waitingOn: 'Alex' }));
+    expect(waiting).toContain('- Waiting on: Alex');
   });
 
   it('builds Markdown for a day with tasks, task notes, and the daily note', () => {
@@ -107,6 +111,7 @@ describe('export builders', () => {
           notes: '',
           completedAt: null,
           routineId: 'routine-1',
+          waitingOn: 'Sam',
         }),
       ],
       noteBody: 'Calm steady day.\nSecond line.',
@@ -114,7 +119,7 @@ describe('export builders', () => {
     expect(md).toContain('# December 19, 2026');
     expect(md).toContain('Completion: 1 of 2 tasks done');
     expect(md).toContain('- [x] Ship it');
-    expect(md).toContain('- [ ] Walk (Recurring routine)');
+    expect(md).toContain('- [ ] Walk (Recurring routine) (Waiting on: Sam)');
     expect(md).toContain('    Line one\n    Line two');
     expect(md).toContain('## Daily note');
     expect(md).toContain('Calm steady day.\nSecond line.');
@@ -131,6 +136,7 @@ describe('export builders', () => {
         id: 'task-b',
         title: 'Second, "quoted"',
         notes: 'Line one\nLine two',
+        waitingOn: 'Alex',
         taskDate: '2026-12-20',
         completedAt: null,
         routineId: 'routine-1',
@@ -140,12 +146,17 @@ describe('export builders', () => {
         id: 'task-c',
         title: '=HYPERLINK("https://example.invalid")',
         notes: '+cmd|calc',
+        waitingOn: '=SUM(A1)',
         taskDate: '2026-12-21',
         completedAt: null,
       }),
     ]);
 
-    expect(csv.startsWith('date,title,notes,completed,completed_at,routine,created_at,updated_at,id\r\n')).toBe(true);
+    expect(
+      csv.startsWith(
+        'date,title,notes,completed,completed_at,routine,created_at,updated_at,id,waiting_on\r\n',
+      ),
+    ).toBe(true);
     expect(csv.endsWith('\r\n')).toBe(true);
     const firstIndex = csv.indexOf('2026-12-19,First,,true,');
     const secondIndex = csv.indexOf('2026-12-20,"Second, ""quoted""",');
@@ -155,9 +166,11 @@ describe('export builders', () => {
     expect(thirdIndex).toBeGreaterThan(secondIndex);
     expect(csv).toContain('"Line one\nLine two"');
     expect(csv).toContain(
-      ',true,2026-12-19T10:00:00.000Z,false,2026-12-19T08:00:00.000Z,2026-12-19T10:00:00.000Z,task-a',
+      ',true,2026-12-19T10:00:00.000Z,false,2026-12-19T08:00:00.000Z,2026-12-19T10:00:00.000Z,task-a,\r\n',
     );
     expect(csv).toContain(',false,,true,2026-12-19T08:00:00.000Z');
+    expect(csv).toContain('task-b,Alex\r\n');
+    expect(csv).toContain("'=SUM(A1)\r\n");
     // Cells starting with formula characters are prefixed with an apostrophe.
     expect(csv).toContain(`"'=HYPERLINK(""https://example.invalid"")"`);
     expect(csv).toContain("'+cmd|calc");
@@ -178,6 +191,7 @@ describe('export builders', () => {
           taskDate: '2026-12-18',
           completedAt: null,
           routineId: 'routine-1',
+          waitingOn: 'Alex & <b>',
         }),
       ],
       notes: [note()],
@@ -200,6 +214,8 @@ describe('export builders', () => {
     expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
     expect(html).not.toContain('<script>alert("x")</script>');
     expect(html).toContain('Task note &amp; &lt;b&gt;details&lt;/b&gt;');
+    expect(html).toContain('Waiting on Alex &amp; &lt;b&gt;');
+    expect(html).not.toContain('Waiting on Alex & <b>');
     expect(html).toContain('Calm steady day.\nSecond line &amp; &lt;tag&gt;.');
     expect(html).not.toMatch(/<script\b/i);
     // Self-contained: no external stylesheet/script/font URLs.

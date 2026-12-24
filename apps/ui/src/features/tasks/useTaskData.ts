@@ -21,7 +21,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toUserMessage } from '../../data/backend';
-import type { DaySummary, Task, TaskBackend } from '../../data/types';
+import {
+  TASK_WAITING_ON_MAX_CHARS,
+  type DaySummary,
+  type Task,
+  type TaskBackend,
+} from '../../data/types';
 import { sortTasks } from './sortTasks';
 
 /** How long the "Task deleted · Undo" bar stays available. */
@@ -46,7 +51,12 @@ export interface TaskData {
   /** Add a task for `taskDate` (defaults to today). Future dates stay off Today's list. */
   addTask: (title: string, taskDate?: string) => Promise<boolean>;
   toggleTask: (task: Task) => Promise<void>;
-  updateTaskDetails: (id: string, title: string, notes: string) => Promise<boolean>;
+  updateTaskDetails: (
+    id: string,
+    title: string,
+    notes: string,
+    waitingOn: string,
+  ) => Promise<boolean>;
   deleteTask: (task: Task) => Promise<void>;
   undoDelete: () => Promise<void>;
   /**
@@ -308,10 +318,22 @@ export function useTaskData(
   );
 
   const updateTaskDetails = useCallback(
-    async (id: string, rawTitle: string, rawNotes: string): Promise<boolean> => {
+    async (
+      id: string,
+      rawTitle: string,
+      rawNotes: string,
+      rawWaitingOn: string,
+    ): Promise<boolean> => {
       const trimmed = rawTitle.trim();
       if (!trimmed) {
         setError('Task title cannot be empty.');
+        return false;
+      }
+      const waitingOn = rawWaitingOn.trim();
+      if ([...waitingOn].length > TASK_WAITING_ON_MAX_CHARS) {
+        setError(
+          `Waiting on must be ${TASK_WAITING_ON_MAX_CHARS} characters or fewer.`,
+        );
         return false;
       }
 
@@ -320,7 +342,11 @@ export function useTaskData(
         setError('That task no longer exists.');
         return false;
       }
-      if (trimmed === existing.title && rawNotes === existing.notes) {
+      if (
+        trimmed === existing.title &&
+        rawNotes === existing.notes &&
+        waitingOn === existing.waitingOn
+      ) {
         return true;
       }
 
@@ -332,6 +358,7 @@ export function useTaskData(
                 ...item,
                 title: trimmed,
                 notes: rawNotes,
+                waitingOn,
                 updatedAt: new Date().toISOString(),
               }
             : item,
@@ -343,6 +370,7 @@ export function useTaskData(
           id,
           title: trimmed,
           notes: rawNotes,
+          waitingOn,
         });
         updateTasks((previous) =>
           previous.map((item) => (item.id === id ? updated : item)),

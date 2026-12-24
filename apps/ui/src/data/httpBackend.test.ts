@@ -17,6 +17,7 @@ const sampleTask: Task = {
   id: '0193a5b0-0000-7000-8000-000000000001',
   title: 'HTTP task',
   notes: '',
+  waitingOn: '',
   taskDate: DATE,
   completedAt: null,
   routineId: null,
@@ -148,6 +149,19 @@ describe('httpBackend task, note, and routine mapping', () => {
     });
 
     fetchMock.mockResolvedValueOnce(jsonResponse(sampleTask));
+    await backend.updateTask({
+      id: sampleTask.id,
+      title: 'Renamed',
+      notes: 'Keep',
+      waitingOn: 'Alex',
+    });
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      title: 'Renamed',
+      notes: 'Keep',
+      waiting_on: 'Alex',
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(sampleTask));
     await backend.toggleTask(sampleTask.id);
     expect(lastCall().url).toBe(`/api/v1/tasks/${sampleTask.id}/toggle`);
     expect(lastCall().init.method).toBe('POST');
@@ -264,7 +278,7 @@ describe('httpBackend backup mapping', () => {
     const backend = createHttpBackend();
     storeToken('valid-token');
     const backup = {
-      schemaVersion: 4,
+      schemaVersion: 5,
       tasks: [sampleTask],
       notes: [],
       routines: [],

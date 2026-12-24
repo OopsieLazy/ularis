@@ -14,7 +14,11 @@
  * rather than an overlay so it can never cover the note editor.
  */
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import { TASK_NOTES_MAX_CHARS, type Task } from '../../data/types';
+import {
+  TASK_NOTES_MAX_CHARS,
+  TASK_WAITING_ON_MAX_CHARS,
+  type Task,
+} from '../../data/types';
 import { formatReadableDate, weekdayNameOf } from '../heatmap/heatmap';
 import { DayNoteEditor } from '../notes/DayNoteEditor';
 import type { DayNoteController } from './useDayNote';
@@ -32,7 +36,12 @@ interface DayPanelProps {
   /** Add a task for `taskDate` (today by default, or a future day). */
   onAddTask: (title: string, taskDate: string) => Promise<boolean>;
   onToggleTask: (task: Task) => void;
-  onUpdateTask: (id: string, title: string, notes: string) => Promise<boolean>;
+  onUpdateTask: (
+    id: string,
+    title: string,
+    notes: string,
+    waitingOn: string,
+  ) => Promise<boolean>;
   onDeleteTask: (task: Task) => void;
   onMoveTask: (task: Task) => void;
   onUndoDelete: () => void;
@@ -146,15 +155,22 @@ function ArrowLeftIcon() {
   );
 }
 
+/** Open tasks explicitly waiting on someone or something else. */
+function isOpenWaiting(task: Task): boolean {
+  return task.completedAt === null && task.waitingOn !== '';
+}
+
 /** One interactive task row for the Today view. */
 interface TaskRowProps {
   task: Task;
   isEditing: boolean;
   editTitle: string;
   editNotes: string;
+  editWaitingOn: string;
   isPending: boolean;
   onEditTitleChange: (value: string) => void;
   onEditNotesChange: (value: string) => void;
+  onEditWaitingOnChange: (value: string) => void;
   onStartEdit: (task: Task) => void;
   onSaveEdit: (event: FormEvent<HTMLFormElement>) => void;
   onCancelEdit: () => void;
@@ -169,9 +185,11 @@ function TaskRow({
   isEditing,
   editTitle,
   editNotes,
+  editWaitingOn,
   isPending,
   onEditTitleChange,
   onEditNotesChange,
+  onEditWaitingOnChange,
   onStartEdit,
   onSaveEdit,
   onCancelEdit,
@@ -239,6 +257,17 @@ function TaskRow({
             aria-label="Task notes"
             title="Task notes are saved with the task title"
           />
+          <input
+            type="text"
+            className="task-edit-waiting"
+            value={editWaitingOn}
+            onChange={(event) => onEditWaitingOnChange(event.target.value)}
+            onKeyDown={handleEditKeys}
+            maxLength={TASK_WAITING_ON_MAX_CHARS}
+            placeholder="Waiting on (person or thing, optional)"
+            aria-label="Waiting on"
+            title="Shows a Waiting on chip on open tasks and in exports"
+          />
         </form>
       ) : isRoutine ? (
         <span
@@ -259,6 +288,12 @@ function TaskRow({
           {task.title}
         </button>
       )}
+
+      {!isEditing && task.waitingOn !== '' && !isComplete ? (
+        <span className="waiting-chip" title={`Waiting on ${task.waitingOn}`}>
+          Waiting on {task.waitingOn}
+        </span>
+      ) : null}
 
       {!isEditing && !isRoutine ? (
         <button
@@ -353,6 +388,11 @@ function PastTaskRow({
           <span className="routine-badge routine-badge--inline">Routine</span>
         ) : null}
       </span>
+      {task.waitingOn !== '' && !isComplete ? (
+        <span className="waiting-chip" title={`Waiting on ${task.waitingOn}`}>
+          Waiting on {task.waitingOn}
+        </span>
+      ) : null}
       {interactive && task.routineId === null ? (
         <button
           type="button"
@@ -410,6 +450,11 @@ export function DayPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [editWaitingOn, setEditWaitingOn] = useState('');
+  // Storing the filtered date means opening another day resets the filter
+  // automatically, without a state-setting effect.
+  const [waitingOnlyDate, setWaitingOnlyDate] = useState<string | null>(null);
+  const waitingOnly = waitingOnlyDate === activeDate;
   // Null follows today (so a midnight rollover keeps the default current).
   const taskDateDraft = scheduleDate ?? todayIso;
 
@@ -435,6 +480,13 @@ export function DayPanel({
     : weekday
       ? `${weekday} · ${pastProgress}`
       : pastProgress;
+
+  const openWaitingToday = tasks.filter(isOpenWaiting);
+  const visibleTodayTasks = waitingOnly ? openWaitingToday : tasks;
+  const openWaitingPast = pastTasks.filter(isOpenWaiting);
+  const visiblePastTasks = waitingOnly ? openWaitingPast : pastTasks;
+  const showTodayFilter = tasksLoaded && (openWaitingToday.length > 0 || waitingOnly);
+  const showPastFilter = pastTasksLoaded && (openWaitingPast.length > 0 || waitingOnly);
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -468,12 +520,14 @@ export function DayPanel({
     setEditingId(task.id);
     setEditTitle(task.title);
     setEditNotes(task.notes);
+    setEditWaitingOn(task.waitingOn);
   }
 
   function cancelEditing() {
     setEditingId(null);
     setEditTitle('');
     setEditNotes('');
+    setEditWaitingOn('');
   }
 
   async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
@@ -481,7 +535,12 @@ export function DayPanel({
     if (!editingId) {
       return;
     }
-    const saved = await onUpdateTask(editingId, editTitle, editNotes);
+    const saved = await onUpdateTask(
+      editingId,
+      editTitle,
+      editNotes,
+      editWaitingOn,
+    );
     if (saved) {
       cancelEditing();
     }
@@ -610,18 +669,48 @@ export function DayPanel({
               </p>
             ) : null}
 
-            {tasks.length > 0 ? (
+            {showTodayFilter ? (
+              <div className="task-filter-row">
+                <button
+                  type="button"
+                  className="waiting-filter"
+                  aria-pressed={waitingOnly}
+                  onClick={() =>
+                    setWaitingOnlyDate((value) =>
+                      value === activeDate ? null : activeDate,
+                    )
+                  }
+                  title="Show only open tasks waiting on someone else"
+                >
+                  Waiting on others ({openWaitingToday.length})
+                </button>
+              </div>
+            ) : null}
+
+            {tasksLoaded &&
+            tasks.length > 0 &&
+            waitingOnly &&
+            visibleTodayTasks.length === 0 ? (
+              <p className="empty-state">
+                <strong>No open tasks waiting on someone else.</strong>
+                Complete or edit a task to change its waiting status.
+              </p>
+            ) : null}
+
+            {visibleTodayTasks.length > 0 ? (
               <ul className="task-list">
-                {tasks.map((task) => (
+                {visibleTodayTasks.map((task) => (
                   <TaskRow
                     key={task.id}
                     task={task}
                     isEditing={editingId === task.id}
                     editTitle={editTitle}
                     editNotes={editNotes}
+                    editWaitingOn={editWaitingOn}
                     isPending={pendingIds.has(task.id)}
                     onEditTitleChange={setEditTitle}
                     onEditNotesChange={setEditNotes}
+                    onEditWaitingOnChange={setEditWaitingOn}
                     onStartEdit={startEditing}
                     onSaveEdit={handleSaveEdit}
                     onCancelEdit={cancelEditing}
@@ -653,12 +742,40 @@ export function DayPanel({
             </p>
           ) : null}
 
-          {pastTasks.length > 0 ? (
+          {showPastFilter ? (
+            <div className="task-filter-row">
+              <button
+                type="button"
+                className="waiting-filter"
+                aria-pressed={waitingOnly}
+                onClick={() =>
+                  setWaitingOnlyDate((value) =>
+                    value === activeDate ? null : activeDate,
+                  )
+                }
+                title="Show only open tasks waiting on someone else"
+              >
+                Waiting on others ({openWaitingPast.length})
+              </button>
+            </div>
+          ) : null}
+
+          {pastTasksLoaded &&
+          pastTasks.length > 0 &&
+          waitingOnly &&
+          visiblePastTasks.length === 0 ? (
+            <p className="empty-state">
+              <strong>No open tasks waiting on someone else.</strong>
+              Complete or edit a task to change its waiting status.
+            </p>
+          ) : null}
+
+          {visiblePastTasks.length > 0 ? (
             <ul
               className="task-list"
               aria-label={`Tasks for ${formatReadableDate(activeDate)}`}
             >
-              {pastTasks.map((task) => (
+              {visiblePastTasks.map((task) => (
                 <PastTaskRow
                   key={task.id}
                   task={task}

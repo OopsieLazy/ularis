@@ -6,6 +6,77 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.33.0] - 2026-12-23
+
+### Added
+
+- **"Waiting on / delegated to" task metadata (ADR 0021):**
+  - Optional free-text `waitingOn` task field (trimmed, max 120 characters;
+    empty means not waiting). The inline task edit form now includes a
+    **Waiting on** input (Escape cancels, Enter/form save with title and
+    notes), and browser-local/demo/HTTP/Tauri adapters all round-trip it.
+  - Open task rows show a compact **Waiting on …** chip (ellipsized with a
+    full-value tooltip); a **Waiting on others (N)** filter toggle shows open
+    waiting tasks only, resets when switching days, and clears completed tasks
+    from the chip/filter view while keeping the saved text.
+  - Exports include the field: task Markdown (`- Waiting on: …`), day Markdown
+    (`(Waiting on: …)`), printable Year overview HTML (escaped tag), and Tasks
+    CSV (new trailing `waiting_on` column with formula-injection guarding).
+- **Schema v5 + lossless v4 compatibility:** forward migration 0005 adds
+  `tasks.waiting_on TEXT NOT NULL DEFAULT '' CHECK (length(waiting_on) <= 120)`;
+  `SYNC_SCHEMA_VERSION` is now **5** with `waitingOn` on `SyncTask`. Existing
+  schema-v4 backups and sync snapshots restore/merge/import cleanly by
+  defaulting `waitingOn` to empty (core, HTTP/desktop backup, browser-local
+  IndexedDB load/import); v3/v6+ are rejected atomically with a clear error.
+  Checked-in v4 fixture stays unchanged; new `backup-v5.json` fixture covers
+  active/tombstone waiting-on rows.
+- **Forced-colors/a11y styling** for the waiting chip, edit input and pressed
+  filter state (Canvas/CanvasText/Highlight), keeping the 24 px target size.
+
+### Changed
+
+- Version bumped to **0.33.0**; full `npm run check` exit 0 on Windows:
+  **171 UI tests / 18 files** (browser-local v4→v5 load/upgrade + v5 fixture
+  validation, App waiting-on edit/chip/filter/complete flow, export CSV/HTML/
+  Markdown assertions, HTTP payload test), **79 core unit + 4 core
+  `backup_compat` integration + 14 desktop + 23 server lib + 1 server main +
+  3 doctests**; lint/typecheck/fmt/clippy clean.
+- Bundle budgets still pass: initial JS **99.45 KB Vite / 98.28 KB
+  check:bundle** (1.73 KB headroom; entry `index-B4cgoZ4u.js`), CSS
+  **8.48/8.40 KB** (`index-CEFr42z3.css`; 11.60 KB headroom), HTML 0.49 KB;
+  lazy `browserLocalBackend-De2p6922.js` 5.25 KB,
+  `builders-BSUwTNmd.js` 4.75 KB, `ShareCardDialog-Cp0b0jBq.js` 3.93 KB,
+  `TagsDialog-B_v4E624.js` 3.26 KB, `BackupDialog-BS3o5o5Z.js` 1.86 KB,
+  `MoveTaskDialog-DqsswZtS.js` 1.09 KB, `ShortcutsDialog-DJ8AFuY9.js` 0.87 KB.
+- **Sync-peer note:** exported/returned snapshots are v5; v0.32 peers (schema
+  v4) reject a v5 sync response clearly and must be updated together. New
+  v0.33 clients/servers still accept v4 snapshots on restore/merge.
+- Rebuilt v0.33.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **17,038,848 bytes** SHA-256
+  `18b155774c210a83f9d1dbe5faa7daa560782f10dbae798125ce2360c93c0da0`
+  (`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.33.0), Desktop
+  `Ularis.lnk` verified; NSIS `Ularis_0.33.0_x64-setup.exe` **6,565,430 bytes**
+  SHA-256
+  `e6afda025046c8679a124668d9667f4727b36c88b69ceae8139217c0a5c48212`
+  (unsigned; old 0.32 removed). `release:verify` passed; `clean:debug` freed
+  **9.18 GB**; Linux v0.33 not rebuilt (WSL removed; v0.24 manifest 2/2 with
+  expected note).
+- Runtime CDP smoke on release WebView2 0.33.0: added two tasks, edited
+  waiting text to `Alex`, showed chip + filter, exported v5 JSON backup with
+  `waitingOn: "Alex"`, filtered to the waiting task, axe-core 0 violations on
+  active/empty filter states, forced-colors pressed filter Highlight styles,
+  completing removed chip/count to 0, zero exceptions. Clean release left
+  running as **PID 13784** (61,440-byte migrated schema-v5 DB + 89-byte auto
+  backups). New ADR 0021 + review
+  `docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md`;
+  README/ARCHITECTURE/UX/install/development/release/maintenance-audit/
+  product-research/roadmap/HANDOFF/backup-compatibility updated.
+- Remaining: **human Disability accessibility pass** (disabled participants/
+  native screen readers/switch/voice/phones) + heatmap 10–24 px target-size
+  owner decision, real Linux desktop/clean-VM checks, browser-to-server sync/
+  off-device backup follow-ups, native mobile vs PWA decision, final
+  known-issues list and v1.0.0 tag.
+
 ## [0.32.0] - 2026-12-23
 
 ### Fixed

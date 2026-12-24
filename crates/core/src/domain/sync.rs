@@ -21,6 +21,9 @@ pub struct SyncTask {
     pub routine_id: Option<Uuid>,
     pub title: String,
     pub notes: String,
+    /// Optional "waiting on / delegated to" note (empty when unused).
+    #[serde(default)]
+    pub waiting_on: String,
 }
 
 /// One daily-note row including its tombstone.
@@ -60,9 +63,10 @@ pub struct SyncDayTag {
     pub assigned_date: Option<NaiveDate>,
 }
 
-/// Wire schema version for `SyncSnapshot` (matches SQLite schema v4:
-/// `routines.weekdays_mask` plus task/note/routine fields and `day_tags`).
-pub const SYNC_SCHEMA_VERSION: u32 = 4;
+/// Wire schema version for `SyncSnapshot` (matches SQLite schema v5:
+/// `routines.weekdays_mask`, `tasks.waiting_on`, `day_tags`). The restore/merge
+/// paths explicitly accept and upgrade v4 snapshots per the backup policy.
+pub const SYNC_SCHEMA_VERSION: u32 = 5;
 
 fn default_sync_schema_version() -> u32 {
     SYNC_SCHEMA_VERSION

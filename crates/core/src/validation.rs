@@ -15,6 +15,9 @@ pub const TITLE_MAX_CHARS: usize = 200;
 /// Maximum number of characters allowed in a task's optional notes.
 pub const NOTES_MAX_CHARS: usize = 4000;
 
+/// Maximum number of characters allowed in the optional "waiting on" note.
+pub const WAITING_ON_MAX_CHARS: usize = 120;
+
 /// Maximum number of characters allowed in a physical day tag's label.
 pub const DAY_TAG_LABEL_MAX_CHARS: usize = 80;
 
@@ -65,6 +68,21 @@ pub fn validate_notes(raw: &str) -> Result<String, CoreError> {
     }
 
     Ok(raw.to_owned())
+}
+
+/// Validate and trim the optional "waiting on / delegated to" note.
+///
+/// Empty means the task is not waiting on anyone. Surrounding whitespace is
+/// removed so chips and exports stay tidy, and overlong text is rejected so a
+/// misbehaving client cannot bloat sync snapshots.
+pub fn validate_waiting_on(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > WAITING_ON_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Waiting on must be {WAITING_ON_MAX_CHARS} characters or fewer."
+        )));
+    }
+    Ok(trimmed.to_owned())
 }
 
 /// Validate and normalise a physical day tag label. Empty labels are allowed
@@ -161,5 +179,24 @@ mod tests {
 
         let too_long = "x".repeat(NOTES_MAX_CHARS + 1);
         assert!(validate_notes(&too_long).is_err());
+    }
+
+    #[test]
+    fn waiting_on_is_trimmed_and_bounded() {
+        assert_eq!(
+            validate_waiting_on("  Alex  ").expect("trimmed name"),
+            "Alex"
+        );
+        assert_eq!(validate_waiting_on("   ").expect("empty allowed"), "");
+        let at_limit = "x".repeat(WAITING_ON_MAX_CHARS);
+        assert_eq!(
+            validate_waiting_on(&at_limit).expect("limit allowed"),
+            at_limit
+        );
+        let too_long = "x".repeat(WAITING_ON_MAX_CHARS + 1);
+        assert!(matches!(
+            validate_waiting_on(&too_long),
+            Err(CoreError::Validation(_))
+        ));
     }
 }

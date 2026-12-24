@@ -14,6 +14,7 @@ function task(overrides: Partial<Task> = {}): Task {
     id: 'task-1',
     title: 'Secret task title',
     notes: 'Private task notes',
+    waitingOn: '',
     taskDate: '2026-12-19',
     completedAt: '2026-12-19T10:00:00.000Z',
     routineId: null,

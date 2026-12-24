@@ -43,6 +43,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "day_tags",
         sql: include_str!("../../migrations/0004_day_tags.sql"),
     },
+    Migration {
+        version: 5,
+        name: "task_waiting_on",
+        sql: include_str!("../../migrations/0005_task_waiting_on.sql"),
+    },
 ];
 
 /// Highest schema version understood by this build.
@@ -103,7 +108,7 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
         assert_eq!(version, latest_version());
-        assert_eq!(version, 4, "update this assertion when adding a migration");
+        assert_eq!(version, 5, "update this assertion when adding a migration");
 
         let mut stmt = conn
             .prepare(
@@ -172,6 +177,45 @@ mod tests {
         );
 
         assert!(result.is_err(), "a whitespace-only title must be rejected");
+    }
+
+    #[test]
+    fn upgrading_a_v4_database_adds_empty_waiting_on_without_losing_rows() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory database");
+        for migration in MIGRATIONS.iter().filter(|m| m.version <= 4) {
+            conn.execute_batch(migration.sql)
+                .expect("apply old migration");
+            conn.pragma_update(None, "user_version", migration.version)
+                .expect("record old schema version");
+        }
+        conn.execute(
+            "INSERT INTO tasks (id, title, notes, task_date, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![
+                "0193a5b0-0000-7000-8000-000000000010",
+                "Before waiting on",
+                "keep notes",
+                "2026-12-18",
+                "2026-12-18T08:00:00Z",
+                "2026-12-18T08:00:00Z",
+            ],
+        )
+        .expect("insert v4 task");
+
+        migrate(&mut conn).expect("apply v5 migration");
+        let version: u32 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("read schema version");
+        assert_eq!(version, 5);
+        let (title, waiting_on): (String, String) = conn
+            .query_row(
+                "SELECT title, waiting_on FROM tasks WHERE id = ?1",
+                rusqlite::params!["0193a5b0-0000-7000-8000-000000000010"],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("read upgraded row");
+        assert_eq!(title, "Before waiting on");
+        assert_eq!(waiting_on, "");
     }
 
     #[test]

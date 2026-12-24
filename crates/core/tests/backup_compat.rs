@@ -1,39 +1,46 @@
-//! Backup/sync schema compatibility fixture test.
+//! Backup/sync schema compatibility fixture tests.
 //!
-//! `fixtures/backup-v4.json` is a checked-in snapshot in the portable backup
-//! format used by manual JSON backups, automatic rolling backups, and
-//! `/api/v1/sync`. When `SYNC_SCHEMA_VERSION` changes, follow
-//! `docs/backup-compatibility.md`: keep this fixture and add an explicit
-//! conversion/upgrade test instead of silently dropping old backups.
+//! `fixtures/backup-v4.json` and `fixtures/backup-v5.json` are checked-in
+//! snapshots in the portable backup format used by manual JSON backups,
+//! automatic rolling backups, and `/api/v1/sync`. When `SYNC_SCHEMA_VERSION`
+//! changes, follow `docs/backup-compatibility.md`: keep old fixtures and add
+//! an explicit conversion/upgrade test instead of silently dropping backups.
 
 use chrono::NaiveDate;
 use ularis_core::{Database, SyncSnapshot, SYNC_SCHEMA_VERSION};
 
 const V4_FIXTURE: &str = include_str!("fixtures/backup-v4.json");
+const V5_FIXTURE: &str = include_str!("fixtures/backup-v5.json");
 
 fn day(year: i32, month: u32, day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(year, month, day).expect("valid fixture date")
 }
 
 #[test]
-fn v4_backup_fixture_parses_and_restores_exactly() {
+fn v4_backup_fixture_upgrades_and_restores_exactly() {
     let fixture: SyncSnapshot =
         serde_json::from_str(V4_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
     assert_eq!(fixture.schema_version, 4);
-
-    // When this fails after a schema bump, do not just update the number:
-    // add a v4 -> vN conversion path and test it per docs/backup-compatibility.md.
     assert_eq!(
-        SYNC_SCHEMA_VERSION, 4,
+        SYNC_SCHEMA_VERSION, 5,
         "SYNC_SCHEMA_VERSION changed: add explicit old-backup conversion/upgrade coverage and update the compatibility policy first"
     );
 
-    let expected = fixture.clone().sorted();
+    // v4 predates waitingOn: every task gains an empty waiting-on field.
+    let mut expected = fixture.clone();
+    expected.schema_version = 5;
+    for task in &mut expected.tasks {
+        task.waiting_on = String::new();
+    }
+    let expected = expected.sorted();
+
     let mut database = Database::open_in_memory().expect("open in-memory database");
     let restored = database
         .restore_sync_snapshot(&fixture)
         .expect("restore v4 fixture");
     assert_eq!(restored, expected);
+    assert_eq!(restored.schema_version, SYNC_SCHEMA_VERSION);
+    assert!(restored.tasks.iter().all(|task| task.waiting_on.is_empty()));
     assert_eq!(
         database.export_sync_snapshot().expect("export restored"),
         expected
@@ -46,6 +53,7 @@ fn v4_backup_fixture_parses_and_restores_exactly() {
     assert_eq!(tasks.len(), 1);
     assert_eq!(tasks[0].title, "Backup fixture task");
     assert_eq!(tasks[0].notes, "Line one\nLine two");
+    assert_eq!(tasks[0].waiting_on, "");
     assert!(tasks[0].completed_at.is_some());
     assert_eq!(
         database
@@ -69,16 +77,92 @@ fn v4_backup_fixture_parses_and_restores_exactly() {
 }
 
 #[test]
-fn v4_fixture_covers_active_and_tombstone_rows_for_every_table() {
+fn v5_backup_fixture_parses_and_restores_exactly() {
     let fixture: SyncSnapshot =
-        serde_json::from_str(V4_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
+        serde_json::from_str(V5_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
+    assert_eq!(fixture.schema_version, SYNC_SCHEMA_VERSION);
+
+    let expected = fixture.clone().sorted();
+    let mut database = Database::open_in_memory().expect("open in-memory database");
+    let restored = database
+        .restore_sync_snapshot(&fixture)
+        .expect("restore v5 fixture");
+    assert_eq!(restored, expected);
+    assert_eq!(
+        database.export_sync_snapshot().expect("export restored"),
+        expected
+    );
+
+    let tasks = database
+        .list_tasks(day(2026, 12, 20))
+        .expect("list fixture day");
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0].waiting_on, "Alex");
+    assert!(tasks[0].completed_at.is_some());
+    assert_eq!(
+        database
+            .list_tasks(day(2026, 12, 21))
+            .expect("list routine day")
+            .first()
+            .expect("routine occurrence")
+            .waiting_on,
+        ""
+    );
+}
+
+#[test]
+fn v5_fixture_covers_active_and_tombstone_rows_for_every_table() {
+    let fixture: SyncSnapshot =
+        serde_json::from_str(V5_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
 
     assert!(fixture.tasks.iter().any(|row| row.deleted_at.is_none()));
     assert!(fixture.tasks.iter().any(|row| row.deleted_at.is_some()));
     assert!(fixture.tasks.iter().any(|row| row.routine_id.is_some()));
+    assert!(fixture.tasks.iter().any(|row| !row.waiting_on.is_empty()));
+    assert!(fixture
+        .tasks
+        .iter()
+        .any(|row| row.deleted_at.is_some() && !row.waiting_on.is_empty()));
     assert!(fixture.notes.iter().any(|row| row.deleted_at.is_none()));
     assert!(fixture.notes.iter().any(|row| row.deleted_at.is_some()));
     assert!(fixture.routines.iter().any(|row| row.deleted_at.is_none()));
     assert!(fixture.day_tags.iter().any(|row| row.deleted_at.is_none()));
     assert!(fixture.day_tags.iter().any(|row| row.deleted_at.is_some()));
+}
+
+#[test]
+fn merge_accepts_v4_and_rejects_unsupported_versions_atomically() {
+    let mut database = Database::open_in_memory().expect("open in-memory database");
+    let existing = database
+        .create_task("Local task", "keep", day(2026, 12, 20))
+        .expect("create task");
+    let fixture: SyncSnapshot =
+        serde_json::from_str(V4_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
+
+    let merged = database
+        .merge_sync_snapshot(&fixture)
+        .expect("merge v4 snapshot");
+    assert_eq!(merged.schema_version, SYNC_SCHEMA_VERSION);
+    assert!(merged.tasks.iter().all(|task| task.waiting_on.is_empty()));
+    // Union kept the local row and added the fixture rows.
+    assert!(merged.tasks.iter().any(|task| task.id == existing.id));
+    assert!(merged
+        .tasks
+        .iter()
+        .any(|task| task.title == "Backup fixture task"));
+
+    let before = database.export_sync_snapshot().expect("before invalid");
+    let mut too_old = fixture.clone();
+    too_old.schema_version = 3;
+    let error = database
+        .merge_sync_snapshot(&too_old)
+        .expect_err("v3 must be rejected");
+    assert!(matches!(error, ularis_core::CoreError::Validation(_)));
+    let mut too_new = fixture.clone();
+    too_new.schema_version = SYNC_SCHEMA_VERSION + 1;
+    assert!(database.merge_sync_snapshot(&too_new).is_err());
+    assert_eq!(
+        database.export_sync_snapshot().expect("after invalid"),
+        before
+    );
 }

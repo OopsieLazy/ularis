@@ -1889,6 +1889,72 @@ html.desktop-shell .app.app--desktop .brand:active {
   box-shadow: 0 0 0 3px rgb(28 122 68 / 12%);
 }
 
+.task-edit-waiting {
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 7px;
+  border: 1px solid #cfdcd2;
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.task-edit-waiting:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(28 122 68 / 12%);
+}
+
+/* Optional waiting-on / delegated-to pill on open task rows. It stays short
+   and ellipsizes because the title remains the primary text. */
+.waiting-chip {
+  flex: 0 1 auto;
+  max-width: 38%;
+  overflow: hidden;
+  padding: 1px 6px;
+  border: 1px solid #d9c99a;
+  border-radius: 999px;
+  background: #fbf6e7;
+  color: #6a5212;
+  font-size: 10px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-filter-row {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0 2px 5px;
+}
+
+.waiting-filter {
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid #cfdcd2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.waiting-filter:hover {
+  border-color: #9fbfa7;
+  color: var(--accent-strong);
+}
+
+.waiting-filter[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #e7f2e9;
+  color: var(--accent-strong);
+  font-weight: 650;
+}
+
 .task-row.is-editing {
   align-items: flex-start;
   padding-top: 4px;
@@ -3391,6 +3457,22 @@ html.desktop-shell .app.app--desktop .brand:active {
   .routine-cell.is-missed {
     background: Canvas;
     border: 1px solid CanvasText;
+  }
+
+  /* Waiting-on metadata and filter stay legible without brand colours. */
+  .waiting-chip,
+  .waiting-filter {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .waiting-filter[aria-pressed='true'] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .task-edit-waiting {
+    border-color: CanvasText;
   }
   .routine-cell.is-today {
     background: Canvas;

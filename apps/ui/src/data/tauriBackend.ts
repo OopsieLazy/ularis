@@ -66,6 +66,7 @@ export function createTauriBackend(): TaskBackend {
         id: input.id,
         title: input.title,
         notes: input.notes ?? null,
+        waitingOn: input.waitingOn ?? null,
       }),
 
     toggleTask: (id: string): Promise<Task> => call('toggle_task', { id }),

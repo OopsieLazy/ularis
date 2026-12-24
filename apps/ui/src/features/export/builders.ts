@@ -96,6 +96,7 @@ export function buildTasksCsv(tasks: readonly Task[]): string {
     'created_at',
     'updated_at',
     'id',
+    'waiting_on',
   ];
   const rows = [...tasks]
     .sort(
@@ -115,6 +116,7 @@ export function buildTasksCsv(tasks: readonly Task[]): string {
         task.createdAt,
         task.updatedAt,
         task.id,
+        task.waitingOn,
       ]
         .map(csvCell)
         .join(','),
@@ -131,6 +133,7 @@ export function buildTaskExport(task: Task): string {
     `- Date: ${formatReadableDate(task.taskDate)} (${task.taskDate})`,
     `- Status: ${task.completedAt !== null ? 'Completed' : 'Open'}`,
     `- Type: ${task.routineId !== null ? 'Recurring routine' : 'One-off task'}`,
+    ...(task.waitingOn !== '' ? [`- Waiting on: ${task.waitingOn}`] : []),
     '',
     '## Notes',
     '',
@@ -172,7 +175,9 @@ export function buildDayExport(input: DayExportInput): string {
     for (const task of input.tasks) {
       const box = task.completedAt !== null ? '[x]' : '[ ]';
       const routine = task.routineId !== null ? ' (Recurring routine)' : '';
-      lines.push(`- ${box} ${task.title}${routine}`);
+      const waiting =
+        task.waitingOn !== '' ? ` (Waiting on: ${task.waitingOn})` : '';
+      lines.push(`- ${box} ${task.title}${routine}${waiting}`);
       if (task.notes.trim() !== '') {
         lines.push('', indentLines(task.notes, '    '));
       }
@@ -376,11 +381,15 @@ export function buildYearOverviewHtml(input: YearOverviewInput): string {
         .map((task) => {
           const done = task.completedAt !== null;
           const routine = task.routineId !== null ? ' <span class="tag">Routine</span>' : '';
+          const waiting =
+            task.waitingOn !== ''
+              ? ` <span class="tag tag--waiting">Waiting on ${escapeHtml(task.waitingOn)}</span>`
+              : '';
           const taskNote =
             task.notes.trim() !== ''
               ? `<pre class="note">${escapeHtml(task.notes)}</pre>`
               : '';
-          return `<li><span class="mark">${done ? '&#10003;' : '&#9675;'}</span> <span class="status">${done ? 'Completed' : 'Open'}:</span> <span class="title">${escapeHtml(task.title)}</span>${routine}${taskNote}</li>`;
+          return `<li><span class="mark">${done ? '&#10003;' : '&#9675;'}</span> <span class="status">${done ? 'Completed' : 'Open'}:</span> <span class="title">${escapeHtml(task.title)}</span>${routine}${waiting}${taskNote}</li>`;
         })
         .join('');
       const dayNote = note
@@ -442,6 +451,7 @@ h4 { margin: 8px 0 4px; font-size: 12px; color: #586a5e; text-transform: upperca
 .tasks .mark { display: inline-block; width: 16px; color: #1c7a44; font-weight: 700; }
 .tasks .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tag { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 999px; background: #e7f2e9; border: 1px solid #c3dcc8; color: #145a32; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.tag--waiting { background: #fbf6e7; border-color: #d9c99a; color: #6a5212; }
 .note { margin: 4px 0 6px 24px; padding: 6px 8px; border-left: 2px solid #dde5dd; background: #fafcfa; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .empty { color: #586a5e; }
 footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #edf2ed; color: #586a5e; font-size: 11px; }

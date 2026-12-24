@@ -541,6 +541,8 @@ struct UpdateTaskBody {
     title: String,
     #[serde(default)]
     notes: Option<String>,
+    #[serde(default)]
+    waiting_on: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -661,7 +663,12 @@ async fn update_task(
 ) -> Result<Json<Task>, ApiError> {
     let id = parse_id(&id)?;
     let task = with_db(&state, move |db| {
-        db.update_task(id, &body.title, body.notes.as_deref())
+        db.update_task(
+            id,
+            &body.title,
+            body.notes.as_deref(),
+            body.waiting_on.as_deref(),
+        )
     })
     .await?;
     Ok(Json(task))
@@ -2077,7 +2084,7 @@ mod tests {
         assert_eq!(
             merged,
             json!({
-                "schemaVersion": 4,
+                "schemaVersion": 5,
                 "tasks": [],
                 "notes": [],
                 "routines": [],
@@ -2253,7 +2260,7 @@ mod tests {
             &router,
             Method::PUT,
             "/api/v1/backup",
-            Some(json!({ "schemaVersion": 4, "tasks": [], "notes": [], "routines": [] })),
+            Some(json!({ "schemaVersion": 5, "tasks": [], "notes": [], "routines": [] })),
             None,
         )
         .await;
@@ -2295,7 +2302,7 @@ mod tests {
         let (status, _, backup) =
             send(&router, Method::GET, "/api/v1/backup", None, Some(token)).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(backup["schemaVersion"], 4);
+        assert_eq!(backup["schemaVersion"], 5);
         assert_eq!(backup["tasks"][0]["title"], "Backup task");
         assert_eq!(backup["notes"][0]["body"], "Backup daily note");
         assert_eq!(backup["dayTags"][0]["label"], "Backup tag");

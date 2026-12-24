@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 use crate::domain::{DaySummary, Task};
 use crate::error::CoreError;
-use crate::validation::{validate_notes, validate_title};
+use crate::validation::{validate_notes, validate_title, validate_waiting_on};
 
 use super::codec::{
     format_date, format_timestamp, now_utc, parse_stored_date, parse_stored_timestamp,
@@ -32,7 +32,7 @@ use super::Database;
 /// Columns selected whenever a full `Task` is loaded. Kept in one place so the
 /// row-reading code and every SELECT stay in sync.
 const TASK_COLUMNS: &str =
-    "id, title, notes, task_date, completed_at, created_at, updated_at, routine_id";
+    "id, title, notes, task_date, completed_at, created_at, updated_at, routine_id, waiting_on";
 
 /// Raw text columns exactly as SQLite stores them. Converting to typed values
 /// happens in `TaskRow::into_task`, where parse failures become `CorruptData`
@@ -46,6 +46,7 @@ struct TaskRow {
     created_at: String,
     updated_at: String,
     routine_id: Option<String>,
+    waiting_on: String,
 }
 
 impl TaskRow {
@@ -59,6 +60,7 @@ impl TaskRow {
             created_at: row.get(5)?,
             updated_at: row.get(6)?,
             routine_id: row.get(7)?,
+            waiting_on: row.get(8)?,
         })
     }
 
@@ -86,6 +88,7 @@ impl TaskRow {
             id,
             title: self.title,
             notes: self.notes,
+            waiting_on: self.waiting_on,
             task_date,
             completed_at,
             routine_id,
@@ -134,6 +137,7 @@ impl Database {
             id: Uuid::now_v7(),
             title,
             notes,
+            waiting_on: String::new(),
             task_date,
             completed_at: None,
             routine_id: None,
@@ -144,8 +148,8 @@ impl Database {
         self.conn.execute(
             "INSERT INTO tasks
                 (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
-                 routine_id)
-             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, NULL, NULL)",
+                 routine_id, waiting_on)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, NULL, NULL, ?7)",
             params![
                 task.id.to_string(),
                 task.title,
@@ -153,6 +157,7 @@ impl Database {
                 format_date(task.task_date),
                 now_text,
                 now_text,
+                task.waiting_on,
             ],
         )?;
 
@@ -215,20 +220,25 @@ impl Database {
         })
     }
 
-    /// Change a task's title and optionally its notes, keeping everything else
-    /// (date, completion state, creation time) intact.
+    /// Change a task's title and optionally its notes or waiting-on text,
+    /// keeping everything else (date, completion state, creation time) intact.
     ///
-    /// Passing `notes = None` leaves existing notes untouched, which lets a UI
-    /// that only edits titles avoid accidentally erasing notes written earlier.
+    /// Passing `None` for `notes` or `waiting_on` leaves that field untouched,
+    /// which lets a UI that only edits one field avoid erasing the others.
     pub fn update_task(
         &mut self,
         id: Uuid,
         title: &str,
         notes: Option<&str>,
+        waiting_on: Option<&str>,
     ) -> Result<Task, CoreError> {
         let new_title = validate_title(title)?;
         let new_notes = match notes {
             Some(raw) => Some(validate_notes(raw)?),
+            None => None,
+        };
+        let new_waiting_on = match waiting_on {
+            Some(raw) => Some(validate_waiting_on(raw)?),
             None => None,
         };
 
@@ -240,6 +250,7 @@ impl Database {
             id: task.id,
             title: new_title,
             notes: new_notes.unwrap_or(task.notes),
+            waiting_on: new_waiting_on.unwrap_or(task.waiting_on),
             task_date: task.task_date,
             completed_at: task.completed_at,
             routine_id: task.routine_id,
@@ -249,11 +260,12 @@ impl Database {
 
         tx.execute(
             "UPDATE tasks
-             SET title = ?1, notes = ?2, updated_at = ?3
-             WHERE id = ?4 AND deleted_at IS NULL",
+             SET title = ?1, notes = ?2, waiting_on = ?3, updated_at = ?4
+             WHERE id = ?5 AND deleted_at IS NULL",
             params![
                 updated.title,
                 updated.notes,
+                updated.waiting_on,
                 format_timestamp(now),
                 id.to_string(),
             ],
@@ -592,32 +604,44 @@ mod tests {
     }
 
     #[test]
-    fn updating_a_title_preserves_notes_completion_and_date() {
+    fn updating_a_title_preserves_notes_completion_date_and_waiting_on() {
         let mut database = in_memory_database();
         let date = day(2026, 12, 18);
         let task = database
             .create_task("Old title", "Keep these notes", date)
             .expect("create task");
+        let task = database
+            .update_task(task.id, "Old title", None, Some("  Alex  "))
+            .expect("set waiting on");
+        assert_eq!(task.waiting_on, "Alex");
         let completed = database.toggle_task(task.id).expect("complete task");
 
         let renamed = database
-            .update_task(task.id, "  New title  ", None)
+            .update_task(task.id, "  New title  ", None, None)
             .expect("rename task");
         assert_eq!(renamed.title, "New title");
         assert_eq!(renamed.notes, "Keep these notes");
+        assert_eq!(renamed.waiting_on, "Alex");
         assert_eq!(renamed.completed_at, completed.completed_at);
         assert_eq!(renamed.task_date, date);
         assert_eq!(renamed.created_at, task.created_at);
         assert_eq!(renamed.id, task.id);
 
         let with_new_notes = database
-            .update_task(task.id, "New title", Some("Fresh notes"))
+            .update_task(task.id, "New title", Some("Fresh notes"), None)
             .expect("update notes");
         assert_eq!(with_new_notes.notes, "Fresh notes");
+        assert_eq!(with_new_notes.waiting_on, "Alex");
+
+        let cleared = database
+            .update_task(task.id, "New title", None, Some("   "))
+            .expect("clear waiting on");
+        assert_eq!(cleared.waiting_on, "");
 
         let listed = database.list_tasks(date).expect("list tasks");
         assert_eq!(listed[0].title, "New title");
         assert_eq!(listed[0].notes, "Fresh notes");
+        assert_eq!(listed[0].waiting_on, "");
     }
 
     #[test]
@@ -628,14 +652,20 @@ mod tests {
             .expect("create task");
 
         let blank = database
-            .update_task(task.id, "   ", None)
+            .update_task(task.id, "   ", None, None)
             .expect_err("blank title must fail");
         assert!(matches!(blank, CoreError::Validation(_)));
 
         let missing = database
-            .update_task(Uuid::now_v7(), "Anything", None)
+            .update_task(Uuid::now_v7(), "Anything", None, None)
             .expect_err("missing task must fail");
         assert!(matches!(missing, CoreError::NotFound { .. }));
+
+        let too_long = "x".repeat(121);
+        let invalid = database
+            .update_task(task.id, "Original", None, Some(&too_long))
+            .expect_err("overlong waiting on must fail");
+        assert!(matches!(invalid, CoreError::Validation(_)));
     }
 
     #[test]

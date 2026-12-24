@@ -162,7 +162,7 @@ describe('<App /> shell', () => {
     const backend = wrapBackend({
       mode: 'browser',
       exportBackup: vi.fn(async () => ({
-        schemaVersion: 4,
+        schemaVersion: 5,
         tasks: [],
         notes: [],
         routines: [],
@@ -278,7 +278,7 @@ describe('<App /> exports (M3.8)', () => {
     expect(filename).toBe(`ularis-${year}-tasks.csv`);
     expect(mime).toBe('text/csv;charset=utf-8');
     expect(String(content)).toContain(
-      'date,title,notes,completed,completed_at,routine,created_at,updated_at,id',
+      'date,title,notes,completed,completed_at,routine,created_at,updated_at,id,waiting_on',
     );
     expect(String(content)).toContain('CSV task');
     expect(String(content)).toContain('CSV notes');
@@ -331,7 +331,7 @@ describe('<App /> exports (M3.8)', () => {
   it('exports and restores a JSON backup from Settings with confirmation and refresh', async () => {
     const todayIso = toLocalIsoDate(new Date());
     const backup = {
-      schemaVersion: 4,
+      schemaVersion: 5,
       tasks: [],
       notes: [],
       routines: [],
@@ -679,6 +679,49 @@ describe('<App /> daily loop', () => {
     expect(
       await panelQueries().findByRole('button', { name: 'Edit "Renamed with notes"' }),
     ).toBeTruthy();
+  });
+
+  it('edits waiting-on text, shows a chip, and filters open waiting tasks', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const backend = await seedToday(['Chase invoice', 'Send file']);
+    render(<App backend={backend} />);
+    await panelQueries().findByRole('button', { name: 'Edit "Chase invoice"' });
+
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Edit "Chase invoice"' }));
+    const titleInput = screen.getByLabelText('Edit task title');
+    const waitingInput = screen.getByLabelText('Waiting on') as HTMLInputElement;
+    expect(waitingInput.value).toBe('');
+    fireEvent.change(waitingInput, { target: { value: '  Alex  ' } });
+    fireEvent.submit(titleInput.closest('form') as HTMLFormElement);
+
+    expect(await panelQueries().findByText('Waiting on Alex')).toBeTruthy();
+    await waitFor(
+      async () => {
+        const stored = (await backend.listTasks(todayIso)).find(
+          (task) => task.title === 'Chase invoice',
+        );
+        expect(stored?.waitingOn).toBe('Alex');
+      },
+      { timeout: 4000 },
+    );
+
+    const filter = panelQueries().getByRole('button', { name: 'Waiting on others (1)' });
+    expect(filter.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(filter);
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    expect(panelQueries().getByText('Chase invoice')).toBeTruthy();
+    expect(panelQueries().queryByText('Send file')).toBeNull();
+
+    // Completing the task removes its chip and clears the waiting-only view.
+    fireEvent.click(taskCheckbox('Chase invoice', false));
+    await waitFor(() =>
+      expect(panelQueries().queryByText('Waiting on Alex')).toBeNull(),
+    );
+    expect(
+      await panelQueries().findByText('No open tasks waiting on someone else.'),
+    ).toBeTruthy();
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Waiting on others (0)' }));
+    expect(await panelQueries().findByText('Send file')).toBeTruthy();
   });
 
   it('supports keyboard shortcuts and opens the lazy shortcut sheet outside inputs', async () => {

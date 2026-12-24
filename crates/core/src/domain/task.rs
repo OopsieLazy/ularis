@@ -20,6 +20,10 @@ pub struct Task {
     /// Optional longer notes attached to this task. Empty string when unused.
     #[serde(default)]
     pub notes: String,
+    /// Optional "waiting on / delegated to" text (empty when unused). Trimmed
+    /// and capped at 120 characters; shown as a chip and included in exports.
+    #[serde(default)]
+    pub waiting_on: String,
     /// The local day this task belongs to (`YYYY-MM-DD`).
     pub task_date: NaiveDate,
     /// When the task was completed, stored in UTC. `None` means still open.
@@ -56,6 +60,7 @@ mod tests {
             id,
             title: "Write project rules".to_owned(),
             notes: String::new(),
+            waiting_on: String::new(),
             task_date,
             completed_at: None,
             routine_id: None,
@@ -84,5 +89,6 @@ mod tests {
         assert_eq!(json["taskDate"], "2026-12-18");
         assert_eq!(json["createdAt"], "2026-12-18T08:00:00Z");
         assert!(json["completedAt"].is_null());
+        assert_eq!(json["waitingOn"], "");
     }
 }

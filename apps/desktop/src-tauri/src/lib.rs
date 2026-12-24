@@ -469,18 +469,19 @@ fn create_task(
     Ok(db.create_task(&title, notes.as_deref().unwrap_or_default(), date)?)
 }
 
-/// Edit a task's title and optionally its notes (leaving notes alone when
-/// `notes` is omitted).
+/// Edit a task's title and optionally its notes or waiting-on text (leaving
+/// omitted fields untouched).
 #[tauri::command]
 fn update_task(
     state: State<'_, AppState>,
     id: String,
     title: String,
     notes: Option<String>,
+    waiting_on: Option<String>,
 ) -> Result<Task, CommandError> {
     let id = parse_task_id(&id)?;
     let mut db = state.lock()?;
-    Ok(db.update_task(id, &title, notes.as_deref())?)
+    Ok(db.update_task(id, &title, notes.as_deref(), waiting_on.as_deref())?)
 }
 
 /// Move a one-off task to another local calendar day (M4.5 phase 2).

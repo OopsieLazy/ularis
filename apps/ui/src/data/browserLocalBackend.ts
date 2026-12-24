@@ -3,9 +3,10 @@
  *
  * This module is lazy-loaded only when the app runs in browser-local mode, so
  * the IndexedDB + snapshot code never counts against the initial JS budget.
- * It stores one canonical schema-v4 snapshot (the same shape as the desktop
+ * It stores one canonical schema-v5 snapshot (the same shape as the desktop
  * and server JSON backup) in IndexedDB and validates imports before replacing
- * any saved data.
+ * any saved data. Schema-v4 backups are upgraded on import by defaulting
+ * `waitingOn` to an empty string, matching the core compatibility policy.
  *
  * The behaviour mirrors the Rust core / demo backend: trimmed task titles,
  * soft deletes and tombstones, daily-note clear/revive, routine occurrence
@@ -15,7 +16,11 @@
  */
 import { addDaysIso, levelForCompleted, yearDates } from '../features/heatmap/heatmap';
 import { BackendError } from './errors';
-import { DAY_NOTE_MAX_CHARS, TASK_NOTES_MAX_CHARS } from './types';
+import {
+  DAY_NOTE_MAX_CHARS,
+  TASK_NOTES_MAX_CHARS,
+  TASK_WAITING_ON_MAX_CHARS,
+} from './types';
 import type {
   CreateRoutineInput,
   CreateTaskInput,
@@ -36,7 +41,8 @@ import type {
 
 const TITLE_MAX_CHARS = 200;
 const DAY_TAG_LABEL_MAX_CHARS = 80;
-const SYNC_SCHEMA_VERSION = 4;
+const SYNC_SCHEMA_VERSION = 5;
+const PREVIOUS_BACKUP_SCHEMA_VERSION = 4;
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const NOTE_CLEAR_MESSAGE =
   'An active daily note cannot be empty; clear it with an empty body.';
@@ -51,6 +57,7 @@ interface SnapshotTask {
   routineId: string | null;
   title: string;
   notes: string;
+  waitingOn: string;
 }
 
 interface SnapshotNote {
@@ -82,7 +89,7 @@ interface SnapshotDayTag {
 }
 
 interface Snapshot {
-  schemaVersion: 4;
+  schemaVersion: 5;
   tasks: SnapshotTask[];
   notes: SnapshotNote[];
   routines: SnapshotRoutine[];
@@ -319,6 +326,16 @@ function validateNotes(raw: string): string {
   return raw;
 }
 
+function validateWaitingOn(raw: string): string {
+  const trimmed = raw.trim();
+  if ([...trimmed].length > TASK_WAITING_ON_MAX_CHARS) {
+    throw validationError(
+      `Waiting on must be ${TASK_WAITING_ON_MAX_CHARS} characters or fewer.`,
+    );
+  }
+  return trimmed;
+}
+
 function validateDayNoteBody(raw: string): string {
   if ([...raw].length > DAY_NOTE_MAX_CHARS) {
     throw validationError(
@@ -373,12 +390,16 @@ function parseSnapshot(raw: unknown): Snapshot {
   if (!isRecord(raw)) {
     throw invalidBackup('the file must contain a JSON object.');
   }
-  if (raw.schemaVersion !== SYNC_SCHEMA_VERSION) {
-    if (raw.schemaVersion === undefined) {
+  const incomingVersion = raw.schemaVersion;
+  if (
+    incomingVersion !== SYNC_SCHEMA_VERSION &&
+    incomingVersion !== PREVIOUS_BACKUP_SCHEMA_VERSION
+  ) {
+    if (incomingVersion === undefined) {
       throw invalidBackup('schemaVersion is missing.');
     }
     throw validationError(
-      `Unsupported backup schema version ${String(raw.schemaVersion)} (this app supports ${SYNC_SCHEMA_VERSION}). Update Ularis before restoring this backup.`,
+      `Unsupported backup schema version ${String(incomingVersion)} (this app supports ${SYNC_SCHEMA_VERSION} and can upgrade ${PREVIOUS_BACKUP_SCHEMA_VERSION}). Update Ularis before restoring this backup.`,
     );
   }
 
@@ -420,6 +441,10 @@ function parseSnapshot(raw: unknown): Snapshot {
       routineId: nullableUuidField(entry, 'routineId', detail),
       title: validateTitle(requireStringField(entry, 'title', detail)),
       notes: validateNotes(requireStringField(entry, 'notes', detail)),
+      waitingOn:
+        incomingVersion === PREVIOUS_BACKUP_SCHEMA_VERSION
+          ? ''
+          : validateWaitingOn(requireStringField(entry, 'waitingOn', detail)),
     };
   });
 
@@ -624,6 +649,7 @@ function toTask(row: SnapshotTask): Task {
     id: row.id,
     title: row.title,
     notes: row.notes,
+    waitingOn: row.waitingOn,
     taskDate: row.taskDate,
     completedAt: row.completedAt,
     routineId: row.routineId,
@@ -720,6 +746,7 @@ function materializeRoutinesFor(state: Snapshot, date: string): number {
       routineId: routine.id,
       title: routine.title,
       notes: '',
+      waitingOn: '',
     });
     created += 1;
   }
@@ -947,6 +974,7 @@ export async function createBrowserLocalBackendWithPersistence(
           routineId: null,
           title,
           notes,
+          waitingOn: '',
         };
         const draft = cloneSnapshot(state);
         draft.tasks.push(row);
@@ -965,6 +993,10 @@ export async function createBrowserLocalBackendWithPersistence(
             input.notes === undefined
               ? existing.notes
               : validateNotes(input.notes),
+          waitingOn:
+            input.waitingOn === undefined
+              ? existing.waitingOn
+              : validateWaitingOn(input.waitingOn),
           updatedAt: nextTimestamp(existing.updatedAt),
         };
         draft.tasks = draft.tasks.map((row) =>

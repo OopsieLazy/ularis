@@ -16,6 +16,8 @@ export interface Task {
   id: string;
   title: string;
   notes: string;
+  /** Optional "waiting on / delegated to" text; empty string when unused. */
+  waitingOn: string;
   taskDate: string;
   completedAt: string | null;
   /** Set when this task is a scheduled occurrence of a daily routine. */
@@ -48,6 +50,9 @@ export const DAY_NOTE_MAX_CHARS = 10_000;
 
 /** Maximum task-note length, mirroring `NOTES_MAX_CHARS` in core. */
 export const TASK_NOTES_MAX_CHARS = 4_000;
+
+/** Maximum "waiting on" length, mirroring `WAITING_ON_MAX_CHARS` in core. */
+export const TASK_WAITING_ON_MAX_CHARS = 120;
 
 /** A recurring task definition. Mirrors `Routine` in core. */
 export interface Routine {
@@ -141,6 +146,7 @@ export interface UpdateTaskInput {
   id: string;
   title: string;
   notes?: string;
+  waitingOn?: string;
 }
 
 /**

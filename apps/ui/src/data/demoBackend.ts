@@ -12,7 +12,7 @@
  */
 import { addDaysIso, levelForCompleted, yearDates } from '../features/heatmap/heatmap';
 import { BackendError } from './errors';
-import { DAY_NOTE_MAX_CHARS } from './types';
+import { DAY_NOTE_MAX_CHARS, TASK_WAITING_ON_MAX_CHARS } from './types';
 import type {
   CreateRoutineInput,
   CreateTaskInput,
@@ -141,6 +141,17 @@ function makeId(): string {
   return `demo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+function validateWaitingOn(raw: string): string {
+  const trimmed = raw.trim();
+  if ([...trimmed].length > TASK_WAITING_ON_MAX_CHARS) {
+    throw new BackendError(
+      'validation',
+      `Waiting on must be ${TASK_WAITING_ON_MAX_CHARS} characters or fewer.`,
+    );
+  }
+  return trimmed;
+}
+
 function validateTitle(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -233,6 +244,7 @@ export function createDemoBackend(): TaskBackend {
         id: makeId(),
         title: routine.title,
         notes: '',
+        waitingOn: '',
         taskDate: date,
         completedAt: null,
         routineId: routine.id,
@@ -416,6 +428,7 @@ export function createDemoBackend(): TaskBackend {
         id: makeId(),
         title,
         notes: input.notes ?? '',
+        waitingOn: '',
         taskDate: input.taskDate,
         completedAt: null,
         routineId: null,
@@ -432,6 +445,10 @@ export function createDemoBackend(): TaskBackend {
         ...existing,
         title: validateTitle(input.title),
         notes: input.notes ?? existing.notes,
+        waitingOn:
+          input.waitingOn === undefined
+            ? existing.waitingOn
+            : validateWaitingOn(input.waitingOn),
         updatedAt: nextTimestamp(existing.updatedAt),
       };
       tasks.set(existing.id, updated);

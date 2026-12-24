@@ -77,7 +77,24 @@ describe('demo backend (browser-only preview transport)', () => {
     const updated = await backend.updateTask({ id: task.id, title: 'New' });
     expect(updated.title).toBe('New');
     expect(updated.notes).toBe('Keep me');
+    expect(updated.waitingOn).toBe('');
     expect(updated.updatedAt >= task.updatedAt).toBe(true);
+
+    const waiting = await backend.updateTask({
+      id: task.id,
+      title: 'New',
+      waitingOn: '  Sam  ',
+    });
+    expect(waiting.waitingOn).toBe('Sam');
+    const titleOnly = await backend.updateTask({ id: task.id, title: 'Newer' });
+    expect(titleOnly.waitingOn).toBe('Sam');
+    await expect(
+      backend.updateTask({
+        id: task.id,
+        title: 'Newer',
+        waitingOn: 'x'.repeat(121),
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
   });
 
   it('saves, edits, clears, and revives a daily note like the core', async () => {

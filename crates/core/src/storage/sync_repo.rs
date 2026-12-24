@@ -26,6 +26,7 @@ use crate::domain::{weekdays_from_mask, weekdays_to_mask};
 use crate::error::CoreError;
 use crate::validation::{
     validate_day_note_body, validate_day_tag_label, validate_notes, validate_title,
+    validate_waiting_on,
 };
 
 use super::codec::{format_date, format_timestamp, parse_stored_date, parse_stored_timestamp};
@@ -45,7 +46,7 @@ fn parse_routine_id(value: Option<String>) -> Result<Option<Uuid>, CoreError> {
 fn load_tasks(conn: &Connection) -> Result<Vec<SyncTask>, CoreError> {
     let mut statement = conn.prepare(
         "SELECT id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
-                routine_id
+                routine_id, waiting_on
          FROM tasks ORDER BY id ASC",
     )?;
     let mut rows = statement.query([])?;
@@ -74,6 +75,7 @@ fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
         .map(|value| parse_stored_timestamp(value, "deleted_at"))
         .transpose()?;
     let routine_id = parse_routine_id(row.get::<_, Option<String>>(8)?)?;
+    let waiting_on: String = row.get(9)?;
     Ok(SyncTask {
         updated_at,
         created_at,
@@ -84,6 +86,7 @@ fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
         routine_id,
         title,
         notes,
+        waiting_on,
     })
 }
 
@@ -187,6 +190,7 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
         tasks.push(SyncTask {
             title: validate_title(&row.title)?,
             notes: validate_notes(&row.notes)?,
+            waiting_on: validate_waiting_on(&row.waiting_on)?,
             ..row.clone()
         });
     }
@@ -372,8 +376,8 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
         tx.execute(
             "INSERT INTO tasks
                 (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
-                 routine_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 routine_id, waiting_on)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 task.id.to_string(),
                 task.title,
@@ -384,6 +388,7 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
                 format_timestamp(task.updated_at),
                 format_opt_timestamp(task.deleted_at),
                 task.routine_id.map(|id| id.to_string()),
+                task.waiting_on,
             ],
         )?;
     }
@@ -397,15 +402,26 @@ impl Database {
         Ok(load_snapshot(&self.conn)?.sorted())
     }
 
-    /// Reject snapshots from another wire/schema version before touching rows.
-    fn ensure_supported_sync_schema(incoming: &SyncSnapshot) -> Result<(), CoreError> {
-        if incoming.schema_version != SYNC_SCHEMA_VERSION {
-            return Err(CoreError::Validation(format!(
-                "Unsupported sync schema version {} (this app supports {}). Update Ularis on both devices.",
-                incoming.schema_version, SYNC_SCHEMA_VERSION
-            )));
+    /// Convert a supported snapshot version to the current wire schema.
+    ///
+    /// v4 backups/sync snapshots predate `waiting_on`; they upgrade losslessly
+    /// by defaulting that field to empty (see docs/backup-compatibility.md).
+    /// Older or future versions are rejected before any row is touched.
+    fn upgrade_supported_sync_schema(incoming: &SyncSnapshot) -> Result<SyncSnapshot, CoreError> {
+        match incoming.schema_version {
+            SYNC_SCHEMA_VERSION => Ok(incoming.clone()),
+            4 => {
+                let mut upgraded = incoming.clone();
+                upgraded.schema_version = SYNC_SCHEMA_VERSION;
+                for task in &mut upgraded.tasks {
+                    task.waiting_on = String::new();
+                }
+                Ok(upgraded)
+            }
+            version => Err(CoreError::Validation(format!(
+                "Unsupported sync schema version {version} (this app supports {SYNC_SCHEMA_VERSION} and can upgrade 4). Update Ularis on both devices."
+            ))),
         }
-        Ok(())
     }
 
     /// Merge an incoming snapshot with the local database using deterministic
@@ -414,8 +430,8 @@ impl Database {
         &mut self,
         incoming: &SyncSnapshot,
     ) -> Result<SyncSnapshot, CoreError> {
-        Self::ensure_supported_sync_schema(incoming)?;
-        let incoming = sanitize_incoming(incoming)?;
+        let incoming = Self::upgrade_supported_sync_schema(incoming)?;
+        let incoming = sanitize_incoming(&incoming)?;
         let existing = load_snapshot(&self.conn)?;
         let merged = merge_snapshots(&existing, &incoming);
         replace_snapshot(&mut self.conn, &merged)?;
@@ -431,8 +447,8 @@ impl Database {
         &mut self,
         incoming: &SyncSnapshot,
     ) -> Result<SyncSnapshot, CoreError> {
-        Self::ensure_supported_sync_schema(incoming)?;
-        let restored = sanitize_incoming(incoming)?.sorted();
+        let incoming = Self::upgrade_supported_sync_schema(incoming)?;
+        let restored = sanitize_incoming(&incoming)?.sorted();
         replace_snapshot(&mut self.conn, &restored)?;
         Ok(restored)
     }
@@ -467,6 +483,7 @@ mod tests {
                 routine_id: None,
                 title: title.to_owned(),
                 notes: String::new(),
+                waiting_on: String::new(),
             }],
             vec![],
             vec![],
@@ -482,11 +499,13 @@ mod tests {
     fn merge_is_symmetric_idempotent_and_lww_by_updated_at() {
         let id = Uuid::now_v7();
         let older = snapshot_with_task(id, "Old title", 2000);
-        let newer = snapshot_with_task(id, "New title", 3000);
+        let mut newer = snapshot_with_task(id, "New title", 3000);
+        newer.tasks[0].waiting_on = "Alex".to_owned();
         let ab = merge_snapshots(&older, &newer);
         let ba = merge_snapshots(&newer, &older);
         assert_eq!(ab, ba, "merge must be symmetric");
         assert_eq!(ab.tasks[0].title, "New title");
+        assert_eq!(ab.tasks[0].waiting_on, "Alex");
         assert_eq!(merge_snapshots(&ab, &ab), ab, "idempotent");
 
         // Equal timestamps use deterministic field tiebreak.

@@ -239,6 +239,7 @@ export function createHttpBackend(): TaskBackend {
         body: jsonBody({
           title: input.title,
           notes: input.notes ?? null,
+          ...(input.waitingOn !== undefined ? { waiting_on: input.waitingOn } : {}),
         }),
       }),
 
