@@ -6,6 +6,76 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.31.0] - 2026-12-23
+
+### Added
+
+- **Static-PWA browser-local backend (IndexedDB, ADR 0019):** Ularis can now
+  run as a real offline-capable static web app without a Ularis server. New
+  lazy-loaded `browser` backend mode (`apps/ui/src/data/browserLocalBackend.ts`,
+  **5.11 KB gzip** chunk) stores a canonical **schema-v4 JSON snapshot** in
+  IndexedDB (`ularis-browser` -> `kv` -> `snapshot`), validates imports
+  before replacing data, serializes mutations, and rolls back in-memory state
+  when a storage write fails. Supports tasks, notes, routines (including
+  weekday schedule editing), heatmap summaries, year exports, day tags
+  (resolve imported tags for `?tag=`), and JSON backup/restore. No new runtime
+  dependency, schema bump, sync wire change, or Rust change.
+- **Browser-mode selection + honest UI:** unreachable-server gate now offers
+  **Use this browser only** (explicit, separate-store warning) in addition to
+  Retry; `?local=1` opens browser-local directly and remembers
+  `ularis.storageMode=browser`, `?local=0` clears it; `?demo=1` stays
+  in-memory. Browser-local mode shows a **Browser only** header badge and
+  Backup dialog copy warning that site-data clearing can erase browser data.
+  Tauri desktop ignores the preference and remains local SQLite.
+- **Disability accessibility pass added to the roadmap/backlog list**
+  (owner-requested 2026-12-23) alongside the existing manual screen-reader
+  and contrast evidence work.
+- **New tests:** `browserLocalBackend.test.ts` (7 tests: reload persistence,
+  shared v4 fixture import/canonical export/exact restore, invalid backup
+  rejection without data loss, storage write failure rollback, concurrent
+  queue writes, routine schedule/archive semantics, corrupt-store/note
+  clear-revive), `browserMode.test.ts` (1), Root browser-local flow tests
+  (+3), App browser-only badge/Backup dialog test (+1) => **163 UI tests / 17
+  files**.
+
+### Changed
+
+- Version bumped to **0.31.0**; full `npm run check` exit 0 on Windows:
+  **163 UI tests / 17 files**, **77 core unit + 2 core `backup_compat`
+  integration + 14 desktop + 23 server lib + 1 server main + 3 doctests**;
+  lint/typecheck/fmt/clippy clean.
+- Bundle budgets still pass: initial JS **98.33 KB Vite gzip**
+  (`index-BUDmocR-.js`, raw 327.10 KB; **97.15 KB check:bundle** / 2.85 KB
+  headroom), CSS **8.02/7.94 KB** (`index-B76EYM4G.css`), HTML 0.49 KB; lazy
+  `browserLocalBackend-H9ODTf9B.js` 5.11 KB, `builders-BbqRtbK4.js` 4.63 KB,
+  `ShareCardDialog-CFuiT9F5.js` 3.88 KB, `TagsDialog-BwQowv8D.js` 3.18 KB,
+  `BackupDialog-BhDVIrq7.js` 1.78 KB, `MoveTaskDialog-CXEJ66Iv.js` 1.02 KB,
+  `ShortcutsDialog-CxoEczV9.js` 0.80 KB.
+- Real Chrome static smoke on the production build: unreachable gate ->
+  Use this browser only -> Browser only badge -> create task -> reload
+  persisted -> Settings -> Backup downloaded v4 JSON -> axe-core **0
+  violations** (28 passes) -> offline reload served cached shell with
+  persisted task; zero exceptions.
+- Rebuilt v0.31.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,981,504 bytes** SHA-256
+  `0020dda2853122552b96d0f511141689db940068abc2a47717a23e5acc59d3db`
+  (`SHA256SUMS.txt` **19/19** verified, FileVersion/ProductVersion 0.31.0;
+  new `browserLocalBackend-H9ODTf9B.js` included), Desktop `Ularis.lnk`
+  verified; NSIS `Ularis_0.31.0_x64-setup.exe` **6,553,491 bytes** SHA-256
+  `573ad729051b233b849070e00aaf5c469b10e85673698a45b46eea40462a688b`
+  (unsigned; old 0.30 installer removed); `release:verify` passed;
+  `clean:debug` freed **6.51 GB** after final builds; desktop release CDP
+  smoke verified no mode badge, Overview/Settings/Backup live axe **0
+  violations**, zero exceptions. Linux v0.31 not rebuilt (WSL removed;
+  `release/linux/` remains v0.24 manifest 2/2 with expected note).
+- Added `docs/decisions/0019-browser-local-static-pwa.md` and review
+  `docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md`; updated
+  README/ARCHITECTURE/UX/development/install/release/maintenance-audit/
+  product-research/roadmap/HANDOFF. Remaining limits: browser-local data is
+  per browser profile/origin and erased by clearing site data unless backed
+  up; no browser-to-server sync yet; static app hub deployment and Disability
+  accessibility pass remain future work.
+
 ## [0.30.0] - 2026-12-23
 
 ### Added

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { clearStoredToken, getStoredToken, storeToken } from './data/httpBackend';
+import { createBrowserLocalBackend } from './data/browserLocalBackend';
 import Root from './Root';
 
 vi.mock('./App', () => ({
@@ -15,6 +16,12 @@ vi.mock('./data/backend', () => ({
     error instanceof Error && error.message.trim() ? error.message : fallback,
 }));
 
+// The real browser-local module needs IndexedDB, so Root tests substitute a
+// tiny backend object and assert it is lazy-selected in browser-local mode.
+vi.mock('./data/browserLocalBackend', () => ({
+  createBrowserLocalBackend: vi.fn(async () => ({ mode: 'browser' })),
+}));
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -26,12 +33,17 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   clearStoredToken();
+  window.localStorage.removeItem('ularis.storageMode');
+  window.history.replaceState({}, '', '/');
+  vi.mocked(createBrowserLocalBackend).mockClear();
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
 });
 
 afterEach(() => {
   clearStoredToken();
+  window.localStorage.removeItem('ularis.storageMode');
+  window.history.replaceState({}, '', '/');
   vi.unstubAllGlobals();
 });
 
@@ -111,5 +123,44 @@ describe('Root token gate', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByText('app-mounted')).toBeTruthy());
+  });
+
+  it('opens browser-local storage when no server answers and remembers the choice', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    render(<Root />);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Could not reach the Ularis server',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Use this browser only' }));
+
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(window.localStorage.getItem('ularis.storageMode')).toBe('browser');
+    expect(createBrowserLocalBackend).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens browser-local mode directly from ?local=1 without probing the server', async () => {
+    window.history.replaceState({}, '', '/?local=1');
+    render(<Root />);
+
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('ularis.storageMode')).toBe('browser');
+    expect(createBrowserLocalBackend).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses a saved browser-local preference without probing and clears it with ?local=0', async () => {
+    window.localStorage.setItem('ularis.storageMode', 'browser');
+    const first = render(<Root />);
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    first.unmount();
+
+    window.history.replaceState({}, '', '/?local=0');
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: false }));
+    render(<Root />);
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem('ularis.storageMode')).toBeNull();
   });
 });

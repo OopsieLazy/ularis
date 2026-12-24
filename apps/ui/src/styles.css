@@ -419,8 +419,9 @@ html.desktop-shell .app.app--desktop .brand:active {
   max-width: 100%;
 }
 
-/* Shown ONLY when the in-memory browser demo is active (never on desktop,
-   never with real hosted-API data). Warm amber so it reads as a notice. */
+/* Shown for the in-memory browser demo and browser-local (IndexedDB) mode,
+   never on desktop or with real hosted-API data. Warm amber so it reads as a
+   notice that data is local to this browser and should be backed up. */
 .mode-badge {
   display: inline-flex;
   align-items: center;

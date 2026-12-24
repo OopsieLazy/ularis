@@ -30,6 +30,7 @@ export default function BackupDialog({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [autoStatus, setAutoStatus] = useState<BackupStatus | null>(null);
+  const isBrowserLocal = backend.mode === 'browser';
   const [pending, setPending] = useState<{
     fileName: string;
     snapshot: unknown;
@@ -171,9 +172,9 @@ export default function BackupDialog({
           </button>
         </header>
         <p className="phone-host-copy">
-          Download a complete JSON backup of all tasks, task notes, daily
-          notes, routines, and day tags, or restore a backup file. Restoring
-          replaces all current data on this device/server and cannot be undone.
+          {isBrowserLocal
+            ? 'Download a complete JSON backup of all tasks, task notes, daily notes, routines, and day tags, or restore a backup file. Restoring replaces all current data saved in this browser and cannot be undone. Clearing this browser\'s site data can erase browser-local tasks, so keep JSON backups.'
+            : 'Download a complete JSON backup of all tasks, task notes, daily notes, routines, and day tags, or restore a backup file. Restoring replaces all current data on this device/server and cannot be undone.'}
         </p>
         {autoStatus ? (
           <div className="backup-auto-status">

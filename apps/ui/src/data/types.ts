@@ -144,11 +144,12 @@ export interface UpdateTaskInput {
 }
 
 /**
- * `local` = real desktop storage (Tauri IPC);
+ * `local` = real desktop SQLite storage (Tauri IPC);
  * `http` = hosted server `/api/v1` (web/PWA);
- * `demo` = in-memory browser preview for dev/tests (not saved).
+ * `demo` = in-memory browser preview for dev/tests (not saved);
+ * `browser` = durable browser-local IndexedDB storage (static PWA mode).
  */
-export type BackendMode = 'local' | 'http' | 'demo';
+export type BackendMode = 'local' | 'http' | 'demo' | 'browser';
 
 /** Desktop-only automatic rolling backup state (v0.25.0). */
 export interface BackupStatus {

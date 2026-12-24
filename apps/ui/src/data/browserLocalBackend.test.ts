@@ -1,0 +1,293 @@
+import { describe, expect, it } from 'vitest';
+import fixtureText from '../../../../crates/core/tests/fixtures/backup-v4.json?raw';
+import {
+  createBrowserLocalBackendWithPersistence,
+  type BrowserLocalPersistence,
+} from './browserLocalBackend';
+
+function memoryPersistence(initial: string | null = null) {
+  let stored = initial;
+  let failWrites = false;
+  let writes = 0;
+  return {
+    load: async (): Promise<string | null> => stored,
+    save: async (serializedSnapshot: string): Promise<void> => {
+      if (failWrites) {
+        throw new Error('quota');
+      }
+      writes += 1;
+      stored = serializedSnapshot;
+    },
+    failWrites: (value: boolean) => {
+      failWrites = value;
+    },
+    peek: () => stored,
+    writes: () => writes,
+  } satisfies BrowserLocalPersistence & {
+    failWrites(value: boolean): void;
+    peek(): string | null;
+    writes(): number;
+  };
+}
+
+function fixtureSnapshot(): unknown {
+  return JSON.parse(fixtureText) as unknown;
+}
+
+describe('browser-local IndexedDB backend', () => {
+  it('persists tasks, notes, routines and summaries across reloads', async () => {
+    const persistence = memoryPersistence();
+    const backend = await createBrowserLocalBackendWithPersistence(persistence);
+    expect(backend.mode).toBe('browser');
+
+    const task = await backend.createTask({
+      title: '  Browser task  ',
+      notes: 'Saved in IndexedDB',
+      taskDate: '2026-12-18',
+    });
+    expect(task.title).toBe('Browser task');
+    await backend.toggleTask(task.id);
+    const savedNote = await backend.saveDayNote('2026-12-18', 'Browser note');
+    expect(savedNote?.body).toBe('Browser note');
+    const routine = await backend.createRoutine({
+      title: 'Stretch',
+      startDate: '2026-12-14',
+      weekdays: [1, 3, 5],
+    });
+
+    // Simulate closing/reopening the tab: a fresh backend reads the same store.
+    const reopened = await createBrowserLocalBackendWithPersistence(persistence);
+    const tasks = await reopened.listTasks('2026-12-18');
+    expect(tasks.map((row) => row.title).sort()).toEqual([
+      'Browser task',
+      'Stretch',
+    ]);
+    expect((await reopened.getDayNote('2026-12-18'))?.body).toBe('Browser note');
+    const board = await reopened.listRoutineHeatmaps({
+      year: 2026,
+      today: '2026-12-18',
+    });
+    expect(board[0]?.routine.id).toBe(routine.id);
+    expect(board[0]?.routine.weekdays).toEqual([1, 3, 5]);
+    const summaries = await reopened.listDaySummaries(2026);
+    expect(summaries).toEqual([
+      { date: '2026-12-18', completed: 1, heatLevel: 1 },
+    ]);
+  });
+
+  it('imports the shared v4 backup fixture and exports canonical tombstones', async () => {
+    const persistence = memoryPersistence();
+    const backend = await createBrowserLocalBackendWithPersistence(persistence);
+    await backend.importBackup(fixtureSnapshot());
+
+    const exported = (await backend.exportBackup()) as {
+      schemaVersion: number;
+      tasks: Array<{ id: string; deletedAt: string | null }>;
+      notes: Array<{ date: string; body: string; deletedAt: string | null }>;
+      routines: Array<{ id: string; weekdays: number[] }>;
+      dayTags: Array<{ id: string; label: string }>;
+    };
+    expect(exported.schemaVersion).toBe(4);
+    expect(exported.tasks).toHaveLength(3);
+    expect(exported.tasks.map((row) => row.id)).toEqual([
+      '0193a5b0-0000-7000-8000-000000000201',
+      '0193a5b0-0000-7000-8000-000000000202',
+      '0193a5b0-0000-7000-8000-000000000203',
+    ]);
+    expect(exported.tasks[2]?.deletedAt).not.toBeNull();
+    expect(exported.notes.map((row) => row.date)).toEqual([
+      '2026-12-18',
+      '2026-12-20',
+    ]);
+    expect(exported.notes[0]).toMatchObject({ body: '', deletedAt: expect.any(String) });
+    expect(exported.routines[0]?.weekdays).toEqual([1, 3, 5]);
+    expect(exported.dayTags).toHaveLength(2);
+
+    const activeTag = await backend.resolveDayTag(
+      '0193a5b0-0000-7000-8000-000000000301',
+    );
+    expect(activeTag).toMatchObject({
+      label: 'Week 51',
+      assignedDate: '2026-12-20',
+    });
+    expect(
+      await backend.resolveDayTag('0193a5b0-0000-7000-8000-000000000302'),
+    ).toBeNull();
+
+    // Restoring the exported snapshot into a fresh store is an exact round-trip.
+    const other = await createBrowserLocalBackendWithPersistence(memoryPersistence());
+    expect(await other.importBackup(exported)).toEqual(exported);
+    expect(await other.exportBackup()).toEqual(exported);
+  });
+
+  it('rejects invalid backups without changing current data', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    const created = await backend.createTask({
+      title: 'Keep me',
+      taskDate: '2026-12-18',
+    });
+    const before = await backend.exportBackup();
+
+    await expect(backend.importBackup({ schemaVersion: 999 })).rejects.toMatchObject({
+      code: 'validation',
+    });
+    await expect(
+      backend.importBackup({
+        schemaVersion: 4,
+        tasks: [],
+        notes: [{ date: '2026-12-18', body: '   ' }],
+        routines: [],
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      backend.importBackup({
+        schemaVersion: 4,
+        tasks: [],
+        notes: [],
+        routines: [
+          {
+            id: '0193a5b0-0000-7000-8000-000000000101',
+            title: 'Bad weekdays',
+            startDate: '2026-12-18',
+            archivedOn: null,
+            weekdays: [],
+            createdAt: '2026-12-18T00:00:00Z',
+            updatedAt: '2026-12-18T00:00:00Z',
+            deletedAt: null,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      backend.importBackup({
+        schemaVersion: 4,
+        tasks: [
+          {
+            id: 'not-a-uuid',
+            title: 'Bad',
+            notes: '',
+            taskDate: '2026-12-18',
+            completedAt: null,
+            routineId: null,
+            createdAt: '2026-12-18T00:00:00Z',
+            updatedAt: '2026-12-18T00:00:00Z',
+            deletedAt: null,
+          },
+        ],
+        notes: [],
+        routines: [],
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    expect(await backend.exportBackup()).toEqual(before);
+    expect((await backend.listTasks('2026-12-18')).map((row) => row.id)).toEqual([
+      created.id,
+    ]);
+  });
+
+  it('keeps in-memory state unchanged when a storage write fails', async () => {
+    const persistence = memoryPersistence();
+    const backend = await createBrowserLocalBackendWithPersistence(persistence);
+    const created = await backend.createTask({
+      title: 'Survive failure',
+      taskDate: '2026-12-18',
+    });
+    const writesBefore = persistence.writes();
+    persistence.failWrites(true);
+
+    await expect(backend.toggleTask(created.id)).rejects.toMatchObject({
+      code: 'storage',
+    });
+    expect(await backend.listTasks('2026-12-18')).toMatchObject([
+      { id: created.id, completedAt: null },
+    ]);
+    expect(persistence.writes()).toBe(writesBefore);
+
+    persistence.failWrites(false);
+    const completed = await backend.toggleTask(created.id);
+    expect(completed.completedAt).not.toBeNull();
+  });
+
+  it('serializes concurrent mutations without losing writes', async () => {
+    const persistence = memoryPersistence();
+    const backend = await createBrowserLocalBackendWithPersistence(persistence);
+    const created = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        backend.createTask({
+          title: `Concurrent ${index}`,
+          taskDate: '2026-12-18',
+        }),
+      ),
+    );
+    expect(new Set(created.map((row) => row.id)).size).toBe(8);
+    const reopened = await createBrowserLocalBackendWithPersistence(persistence);
+    expect(await reopened.listTasks('2026-12-18')).toHaveLength(8);
+  });
+
+  it('supports routine schedule editing and archive semantics', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    const monday = '2026-12-14';
+    const tuesday = '2026-12-15';
+    const routine = await backend.createRoutine({
+      title: 'Gym',
+      startDate: monday,
+      weekdays: [1],
+    });
+    const mondayTask = (await backend.listTasks(monday))[0]!;
+    await backend.toggleTask(mondayTask.id);
+    expect(await backend.listTasks(tuesday)).toEqual([]);
+
+    const moved = await backend.updateRoutineSchedule({
+      id: routine.id,
+      weekdays: [3, 2],
+      today: tuesday,
+    });
+    expect(moved.weekdays).toEqual([2, 3]);
+    expect(await backend.listTasks(tuesday)).toHaveLength(1);
+    const board = await backend.listRoutineHeatmaps({
+      year: 2026,
+      today: tuesday,
+    });
+    expect(board[0]?.stats).toMatchObject({
+      scheduledDays: 1,
+      completedDays: 0,
+      consistencyPercent: 0,
+    });
+
+    await backend.updateRoutineSchedule({
+      id: routine.id,
+      weekdays: [1, 3],
+      today: tuesday,
+    });
+    expect(await backend.listTasks(tuesday)).toEqual([]);
+
+    await backend.archiveRoutine({ id: routine.id, onDate: tuesday });
+    await expect(
+      backend.updateRoutineSchedule({
+        id: routine.id,
+        weekdays: [1],
+        today: tuesday,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+  });
+
+  it('rejects corrupt saved JSON on startup and cleans up daily notes', async () => {
+    await expect(
+      createBrowserLocalBackendWithPersistence(memoryPersistence('{not json')),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    const saved = await backend.saveDayNote('2026-12-18', 'First');
+    expect(saved?.body).toBe('First');
+    expect(await backend.saveDayNote('2026-12-18', '   ')).toBeNull();
+    expect(await backend.getDayNote('2026-12-18')).toBeNull();
+    const revived = await backend.saveDayNote('2026-12-18', 'Revived');
+    expect(revived?.createdAt).toBe(saved?.createdAt);
+  });
+});

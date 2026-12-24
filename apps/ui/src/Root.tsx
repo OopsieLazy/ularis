@@ -1,22 +1,29 @@
 /**
  * Root — runtime entry point that sits in front of `App`.
  *
- * In the Tauri window and browser demo it renders the app immediately. In a
- * production browser/PWA build it talks to the hosted server and, when the
- * server requires authentication, shows a small token gate before any data
- * request is attempted:
- *   1. probe public `/api/v1/health` for `authRequired`;
- *   2. if required and no token is saved in this browser, ask for the token;
- *   3. validate with the protected `/api/v1/auth/check` endpoint, save the token
- *      to this browser's localStorage, then mount the real app.
+ * Runtime selection:
+ * - Tauri desktop window: local SQLite via IPC (rendered immediately).
+ * - Vite dev / `?demo=1`: in-memory demo backend (badged, not saved).
+ * - Production browser/PWA with a reachable server: hosted HTTP backend with
+ *   the token gate below when authentication is required.
+ * - Static/browser-local mode (`?local=1` or the "Use this browser only"
+ *   choice remembered in localStorage): lazy-loaded IndexedDB backend. No
+ *   network request is needed; data stays in this browser profile.
  *
- * If the server is unreachable the gate offers a retry instead of a blank page.
- * Access tokens are never logged and never placed in URLs.
+ * If no server answers, the gate offers Retry plus the explicit browser-local
+ * choice instead of silently creating a separate store. Access tokens are
+ * never logged and never placed in URLs.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import App from './App';
 import { toUserMessage } from './data/backend';
 import { createBackend } from './data/backend';
+import {
+  forgetBrowserLocal,
+  hasDemoRequest,
+  rememberBrowserLocal,
+  shouldUseBrowserLocal,
+} from './data/browserMode';
 import {
   checkToken,
   clearStoredToken,
@@ -24,18 +31,85 @@ import {
   getStoredToken,
   storeToken,
 } from './data/httpBackend';
+import { isTauriRuntime } from './data/tauriBackend';
+import type { TaskBackend } from './data/types';
 
-const backend = createBackend();
-
-type GateState = 'checking' | 'ready' | 'token' | 'unreachable';
+type GateState =
+  | 'checking'
+  | 'ready'
+  | 'token'
+  | 'unreachable'
+  | 'opening-browser'
+  | 'browser-error';
 
 export default function Root() {
-  const isHttp = backend.mode === 'http';
-  const [state, setState] = useState<GateState>(isHttp ? 'checking' : 'ready');
+  const [preferBrowserLocal] = useState(() => {
+    if (isTauriRuntime() || hasDemoRequest(window.location.search)) {
+      return false;
+    }
+    return shouldUseBrowserLocal(window.location.search);
+  });
+  const [serverBackend, setServerBackend] = useState<TaskBackend | null>(() =>
+    preferBrowserLocal ? null : createBackend(),
+  );
+  const [browserBackend, setBrowserBackend] = useState<TaskBackend | null>(null);
+  const backend = browserBackend ?? serverBackend;
+  const isHttp = backend?.mode === 'http';
+  const [state, setState] = useState<GateState>(() => {
+    if (!backend) {
+      return 'opening-browser';
+    }
+    return backend.mode === 'http' ? 'checking' : 'ready';
+  });
   const [retryToken, setRetryToken] = useState(0);
   const [tokenInput, setTokenInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // `?local=1` / `?local=0` explicitly choose or leave browser-local mode.
+  // Ignored by the desktop shell and when `?demo=1` asks for the in-memory demo.
+  useEffect(() => {
+    if (isTauriRuntime() || hasDemoRequest(window.location.search)) {
+      return;
+    }
+    const localParam = new URLSearchParams(window.location.search).get('local');
+    if (localParam === '1') {
+      rememberBrowserLocal();
+    } else if (localParam === '0') {
+      forgetBrowserLocal();
+    }
+  }, []);
+
+  // Lazy-load the IndexedDB backend so it never enters the initial JS bundle.
+  useEffect(() => {
+    if (state !== 'opening-browser' || browserBackend) {
+      return;
+    }
+    let cancelled = false;
+    void import('./data/browserLocalBackend')
+      .then((module) => module.createBrowserLocalBackend())
+      .then((opened) => {
+        if (!cancelled) {
+          setBrowserBackend(opened);
+          setError(null);
+          setState('ready');
+        }
+      })
+      .catch((openError: unknown) => {
+        if (!cancelled) {
+          setError(
+            toUserMessage(
+              openError,
+              'Could not open browser storage. Allow site data for this page, then try again.',
+            ),
+          );
+          setState('browser-error');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [state, browserBackend]);
 
   useEffect(() => {
     if (!isHttp) {
@@ -91,7 +165,7 @@ export default function Root() {
     };
   }, [isHttp, retryToken]);
 
-  if (!isHttp || state === 'ready') {
+  if (state === 'ready' && backend) {
     return <App backend={backend} />;
   }
 
@@ -123,6 +197,26 @@ export default function Root() {
     }
   }
 
+  function handleUseBrowser() {
+    rememberBrowserLocal();
+    setError(null);
+    setState('opening-browser');
+  }
+
+  function handleUseServer() {
+    forgetBrowserLocal();
+    const nextBackend = createBackend();
+    setBrowserBackend(null);
+    setServerBackend(nextBackend);
+    setError(null);
+    if (nextBackend.mode === 'http') {
+      setRetryToken((value) => value + 1);
+      setState('checking');
+    } else {
+      setState('ready');
+    }
+  }
+
   return (
     <main className="gate-screen">
       <section className="gate-card" aria-labelledby="gate-title">
@@ -140,7 +234,9 @@ export default function Root() {
         <h1 id="gate-title">Ularis</h1>
 
         {state === 'checking' ? (
-          <p className="gate-copy">Connecting to your Ularis server…</p>
+          <p className="gate-copy">Connecting to your Ularis server...</p>
+        ) : state === 'opening-browser' ? (
+          <p className="gate-copy">Opening browser storage...</p>
         ) : state === 'token' ? (
           <>
             <p className="gate-copy">
@@ -168,13 +264,37 @@ export default function Root() {
                 className="gate-button"
                 disabled={!tokenInput.trim() || submitting}
               >
-                {submitting ? 'Checking…' : 'Unlock'}
+                {submitting ? 'Checking...' : 'Unlock'}
               </button>
             </form>
             <p className="gate-hint">
               The token is stored only in this browser and sent only to this
               server. It is never shown in the address bar.
             </p>
+          </>
+        ) : state === 'browser-error' ? (
+          <>
+            <p className="gate-copy">
+              Ularis could not open this browser's local storage. Allow site
+              data for this page, then try again, or connect to a Ularis server.
+            </p>
+            <button
+              type="button"
+              className="gate-button gate-button--wide"
+              onClick={() => {
+                setError(null);
+                setState('opening-browser');
+              }}
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              className="gate-button gate-button--wide"
+              onClick={handleUseServer}
+            >
+              Use a Ularis server instead
+            </button>
           </>
         ) : (
           <>
@@ -193,6 +313,18 @@ export default function Root() {
             >
               Try again
             </button>
+            <button
+              type="button"
+              className="gate-button gate-button--wide"
+              onClick={handleUseBrowser}
+            >
+              Use this browser only
+            </button>
+            <p className="gate-hint">
+              Tasks are saved in this browser profile, separate from any
+              server data. Download a JSON backup in Settings -&gt; Backup
+              before clearing site data.
+            </p>
           </>
         )}
 

@@ -157,6 +157,32 @@ describe('<App /> shell', () => {
     await screen.findByText('Nothing here yet.');
     expect(screen.queryByText(/demo · not saved/i)).toBeNull();
   });
+
+  it('shows browser-only copy and backup guidance for the browser-local backend', async () => {
+    const backend = wrapBackend({
+      mode: 'browser',
+      exportBackup: vi.fn(async () => ({
+        schemaVersion: 4,
+        tasks: [],
+        notes: [],
+        routines: [],
+        dayTags: [],
+      })),
+    });
+    render(<App backend={backend} />);
+
+    expect(await screen.findByText('Browser only')).toBeTruthy();
+    expect(screen.queryByText(/demo · not saved/i)).toBeNull();
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Backup/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Backup & restore' });
+    expect(
+      within(dialog).getByText(/saved in this browser and cannot be undone/i),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByText(/Clearing this browser's site data can erase/i),
+    ).toBeTruthy();
+  });
 });
 
 describe('<App /> exports (M3.8)', () => {

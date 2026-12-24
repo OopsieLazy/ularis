@@ -1358,6 +1358,13 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
             >
               Demo · not saved
             </span>
+          ) : backend.mode === 'browser' ? (
+            <span
+              className="mode-badge"
+              title="Saved only in this browser's local storage. Download a JSON backup in Settings -> Backup before clearing site data."
+            >
+              Browser only
+            </span>
           ) : null}
 
           <div className="year-nav" role="group" aria-label="Choose year">
