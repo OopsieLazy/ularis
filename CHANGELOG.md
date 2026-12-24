@@ -6,6 +6,68 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.30.0] - 2026-12-23
+
+### Added
+
+- **Performance evidence pass (M6):** measured the release portable on the
+  available reference machine (Ryzen 5 2600, 16 GB RAM, Windows 10 Home 22H2
+  build 19045, WebView2 159.0.4402.72) and recorded methods/limits in
+  `docs/performance-a11y-evidence.md`. Passing budgets: cold fresh-profile
+  process spawn to `loadEventEnd` **625.1 ms** (<=1.5 s); warm 5-run median
+  **521.9 ms**, max 584.5 ms (<=800 ms); initial JS **97.81 KB** Vite / **96.65
+  KB** check (<=100 KB), CSS **8.02 / 7.94 KB** (<=20 KB); release server idle
+  **10.16 MB** working set / 1.79 MB private commit (<=30 MB); checkbox click to
+  today-cell `data-level` update **4.6 ms**. **Not met:** desktop idle memory is
+  **334.3 MB** summed working set / **187.4 MB** private commit at 20 s idle
+  (Ularis + 6 WebView2 processes) versus the 120 MB budget; options to revise
+  the budget or fund optimization are recorded for the owner (the budget was
+  not silently changed).
+- **Accessibility audit fix (WCAG 2.1 2.5.3 Label in Name):** live axe-core
+  4.14.1 audit of the release WebView2 UI across six states found a serious
+  `label-content-name-mismatch` on all seven desktop Settings menu items
+  (custom `aria-label`s omitted the visible metadata text). Menu items now use
+  accessible names that include the visible label and metadata with explicit
+  whitespace text nodes (`Phone access Off`, `Day tags QR / NFC`, `Sync Off`,
+  `Year overview HTML · print to PDF`, `Tasks CSV Spreadsheet`, `Share card
+  SVG / HTML`, `Backup JSON`; `Keyboard shortcuts` unchanged). Unconfigured
+  Sync menu metadata now shows **Off** instead of repeating **Sync**. Added a
+  desktop Settings menu accessible-name + axe test in `a11y.test.tsx` and
+  updated App/SyncControls menu queries => **151 UI tests / 15 files**. Live
+  axe re-run after the fix reports **0 violations** across Overview
+  empty/task, Settings menu, Backup dialog, Tasks routine card and Shortcuts
+  dialog, with zero browser exceptions.
+
+### Changed
+
+- Version bumped to **0.30.0**; full `npm run check` exit 0 on Windows:
+  **151 UI tests / 15 files**, **77 core unit + 2 core `backup_compat`
+  integration + 14 desktop + 23 server lib + 1 server main + 3 doctests**.
+  Bundle: initial JS **97.81 KB gzip** (`index-Bs_B4At_.js`, raw 324.77 KB;
+  check 96.65 KB / 3.35 KB headroom), CSS **8.02 KB** (`index-B76EYM4G.css`;
+  check 7.94 KB), HTML 0.50 KB; lazy `builders-Bhf2SKTE.js` 4.63 KB,
+  `ShareCardDialog-Bu4PJyBh.js` 3.87 KB, `TagsDialog-CoPJ_tao.js` 3.18 KB,
+  `BackupDialog-DXRV8PUk.js` 1.70 KB, `MoveTaskDialog-w-JDAp0Z.js` 1.02 KB,
+  `ShortcutsDialog-CPtZyUVC.js` 0.80 KB.
+- Rebuilt v0.30.0 Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **16,977,408 bytes** SHA-256
+  `59f61075340a05da275d9bd39308ef1d941b7629c08b379a90a398f167d2d31a`
+  (`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.30.0);
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.30.0_x64-setup.exe`
+  **6,548,977 bytes** SHA-256
+  `888607fec8f0ebe227c6389938b623397cd89b3571eb0251ecb89989e910dde0`
+  (unsigned; old 0.29 removed); `npm run release:verify` passed (Linux v0.24
+  manifest 2/2 with expected no-v0.30 note; WSL removed). `npm run clean:debug`
+  freed **6.72 GB** after final builds. Clean v0.30.0 release launched without
+  CDP and left running **PID 12844** with 61,440-byte schema-v4 DB + 89-byte
+  auto backups 2026-12-22/23.
+- Added `docs/performance-a11y-evidence.md` and review
+  `docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md`; updated
+  README/ARCHITECTURE/UX/development/release/install/maintenance-audit/
+  product-research/roadmap/CONTRIBUTING/HANDOFF. M6 remains partial pending
+  the desktop memory budget decision, manual screen-reader pass, native-mobile
+  decision and v1 tag.
+
 ## [0.29.0] - 2026-12-23
 
 ### Added

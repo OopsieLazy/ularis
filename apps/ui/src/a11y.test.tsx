@@ -118,6 +118,26 @@ describe('accessibility (axe-core, jsdom)', () => {
     await expectNoAxeViolations(document.body);
   }, 60_000);
 
+  it('keeps desktop Settings menu accessible names aligned with visible labels', async () => {
+    const backend = { ...createDemoBackend(), mode: 'local' as const };
+    render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const menu = await screen.findByRole('menu', { name: 'Settings' });
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.getAttribute('aria-label'))).toEqual([
+      'Phone access Off',
+      'Day tags QR / NFC',
+      'Sync Off',
+      `Year overview HTML · print to PDF`,
+      'Tasks CSV Spreadsheet',
+      'Share card SVG / HTML',
+      'Backup JSON',
+      'Keyboard shortcuts',
+    ]);
+    await expectNoAxeViolations(document.body);
+  }, 60_000);
+
   it('has no axe violations in the desktop widget frame with titlebar and window controls', async () => {
     const backend = { ...createDemoBackend(), mode: 'local' as const };
     render(<App backend={backend} />);

@@ -220,7 +220,7 @@ describe('<App /> exports (M3.8)', () => {
 
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Download year overview' }),
+      await screen.findByRole('menuitem', { name: /^Year overview/ }),
     );
     await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
     const [filename, content, mime] = vi.mocked(downloadTextFile).mock.calls[0]!;
@@ -245,7 +245,7 @@ describe('<App /> exports (M3.8)', () => {
 
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Download tasks CSV' }),
+      await screen.findByRole('menuitem', { name: /^Tasks CSV/ }),
     );
     await waitFor(() => expect(vi.mocked(downloadTextFile)).toHaveBeenCalled());
     const [filename, content, mime] = vi.mocked(downloadTextFile).mock.calls[0]!;
@@ -270,7 +270,7 @@ describe('<App /> exports (M3.8)', () => {
 
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Share progress card' }),
+      await screen.findByRole('menuitem', { name: /^Share card/ }),
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Share progress card',
@@ -322,7 +322,7 @@ describe('<App /> exports (M3.8)', () => {
 
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Backup and restore' }),
+      await screen.findByRole('menuitem', { name: /^Backup/ }),
     );
     const dialog = await screen.findByRole('dialog', { name: 'Backup & restore' });
 
@@ -375,7 +375,7 @@ describe('<App /> exports (M3.8)', () => {
 
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Backup and restore' }),
+      await screen.findByRole('menuitem', { name: /^Backup/ }),
     );
     const dialog = await screen.findByRole('dialog', { name: 'Backup & restore' });
     await within(dialog).findByText(
@@ -987,11 +987,11 @@ describe('<App /> desktop shell frame', () => {
     expect(headerQueries().getByRole('button', { name: 'Settings' })).toBeTruthy();
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
     expect(
-      screen.getByRole('menuitem', { name: 'Download year overview' }),
+      screen.getByRole('menuitem', { name: /^Year overview/ }),
     ).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Phone access' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Day tags' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Sync settings/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Phone access/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Day tags/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Sync/ })).toBeNull();
     expect(document.querySelector('.desktop-resize-handle')).toBeNull();
     expect(
       document.querySelector('.app-header')?.getAttribute('data-tauri-drag-region'),
@@ -1034,17 +1034,17 @@ describe('<App /> desktop shell frame', () => {
     const settingsButton = headerQueries().getByRole('button', { name: 'Settings' });
     fireEvent.click(settingsButton);
     expect(
-      await screen.findByRole('menuitem', { name: 'Phone access' }),
+      await screen.findByRole('menuitem', { name: /^Phone access/ }),
     ).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Day tags' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: /Sync settings/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /^Day tags/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /^Sync/ })).toBeTruthy();
     expect(
-      screen.getByRole('menuitem', { name: 'Download year overview' }),
+      screen.getByRole('menuitem', { name: /^Year overview/ }),
     ).toBeTruthy();
     // Arrow keys cycle menu items; Escape closes and returns focus to Settings.
     fireEvent.keyDown(document, { key: 'ArrowDown' });
     expect(
-      screen.getByRole('menuitem', { name: 'Day tags' }),
+      screen.getByRole('menuitem', { name: /^Day tags/ }),
     ).toBe(document.activeElement);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(settingsButton.getAttribute('aria-expanded')).toBe('false');
@@ -1052,7 +1052,7 @@ describe('<App /> desktop shell frame', () => {
     // Outside the real Tauri runtime the host wrapper is a safe no-op.
     fireEvent.click(settingsButton);
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Phone access' }),
+      await screen.findByRole('menuitem', { name: /^Phone access/ }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     desktopView.unmount();

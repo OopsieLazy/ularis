@@ -59,7 +59,7 @@ describe('desktop sync controls', () => {
     render(<App backend={localBackend()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Sync settings: Sync' }),
+      await screen.findByRole('menuitem', { name: 'Sync Off' }),
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Sync' });
@@ -87,7 +87,7 @@ describe('desktop sync controls', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(
-      await screen.findByRole('menuitem', { name: 'Sync settings: Synced' }),
+      await screen.findByRole('menuitem', { name: 'Sync Synced' }),
     ).toBeTruthy();
   });
 
@@ -109,7 +109,7 @@ describe('desktop sync controls', () => {
     const desktop = render(<App backend={localBackend()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Sync settings: Pending' }),
+      await screen.findByRole('menuitem', { name: 'Sync Pending' }),
     );
     const dialog = screen.getByRole('dialog', { name: 'Sync' });
     fireEvent.change(within(dialog).getByLabelText('Server URL'), {
@@ -127,7 +127,7 @@ describe('desktop sync controls', () => {
 
     render(<App backend={createDemoBackend()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(screen.queryByRole('menuitem', { name: /Sync settings/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Sync/ })).toBeNull();
   });
 
   it('auto-syncs configured desktop data after local changes settle', async () => {
@@ -158,7 +158,7 @@ describe('desktop sync controls', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(
-      await screen.findByRole('menuitem', { name: 'Sync settings: Synced' }),
+      await screen.findByRole('menuitem', { name: 'Sync Synced' }),
     ).toBeTruthy();
   });
 });

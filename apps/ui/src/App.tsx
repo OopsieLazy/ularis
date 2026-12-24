@@ -228,6 +228,19 @@ const SYNC_LABELS: Record<SyncUiStatus, string> = {
   error: 'Error',
 };
 
+/** Header Settings menu meta text: "Off" reads better than repeating "Sync". */
+function menuSyncStatusLabel(status: SyncUiStatus): string {
+  return status === 'unconfigured' ? 'Off' : SYNC_LABELS[status];
+}
+
+/** Header Settings menu meta text for the desktop Phone host state. */
+function menuPhoneStatusLabel(host: PhoneHostInfo | null, busy: boolean): string {
+  if (host) {
+    return 'On — open link';
+  }
+  return busy ? 'Starting…' : 'Off';
+}
+
 interface AppProps {
   /** Override the runtime transport, used by tests. */
   backend?: TaskBackend;
@@ -1257,6 +1270,8 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
 
   const isFirstYear = year <= EARLIEST_YEAR;
   const isLastYear = year >= LATEST_YEAR;
+  const phoneMenuMeta = menuPhoneStatusLabel(phoneHost, phoneHostBusy);
+  const syncMenuMeta = menuSyncStatusLabel(syncStatus);
 
   let todayStat;
   if (year !== currentYear) {
@@ -1428,49 +1443,49 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               >
                 {isDesktopShell ? (
                   <>
-                    <button
+                                        <button
                       type="button"
                       role="menuitem"
                       className="settings-menu-item"
-                      aria-label="Phone access"
+                      aria-label={`Phone access ${phoneMenuMeta}`}
                       disabled={phoneHostBusy}
                       onClick={() => {
                         setSettingsOpen(false);
                         void handlePhoneButton();
                       }}
                     >
-                      <span>Phone access</span>
+                      <span>Phone access</span>{' '}
                       <span className="settings-menu-meta">
-                        {phoneHost ? 'On — open link' : phoneHostBusy ? 'Starting…' : 'Off'}
+                        {phoneMenuMeta}
                       </span>
                     </button>
-                    <button
+                                        <button
                       type="button"
                       role="menuitem"
                       className="settings-menu-item"
-                      aria-label="Day tags"
+                      aria-label="Day tags QR / NFC"
                       onClick={() => {
                         setSettingsOpen(false);
                         setTagsOpen(true);
                       }}
                     >
-                      <span>Day tags</span>
+                      <span>Day tags</span>{' '}
                       <span className="settings-menu-meta">QR / NFC</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
                       className="settings-menu-item"
-                      aria-label={`Sync settings: ${SYNC_LABELS[syncStatus]}`}
+                      aria-label={`Sync ${syncMenuMeta}`}
                       title={syncMessage || 'Sync settings'}
                       onClick={() => {
                         setSettingsOpen(false);
                         openSyncDialog();
                       }}
                     >
-                      <span>Sync</span>
+                      <span>Sync</span>{' '}
                       <span className="settings-menu-meta">
-                        {SYNC_LABELS[syncStatus]}
+                        {syncMenuMeta}
                       </span>
                     </button>
                     <div
@@ -1479,61 +1494,61 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                     />
                   </>
                 ) : null}
-                <button
+                                <button
                   type="button"
                   role="menuitem"
                   className="settings-menu-item"
-                  aria-label="Download year overview"
+                  aria-label="Year overview HTML · print to PDF"
                   title="Download a printable year overview (HTML; print to PDF)"
                   onClick={() => {
                     setSettingsOpen(false);
                     void handleExportYear();
                   }}
                 >
-                  <span>Year overview</span>
+                  <span>Year overview</span>{' '}
                   <span className="settings-menu-meta">HTML · print to PDF</span>
                 </button>
-                <button
+                                <button
                   type="button"
                   role="menuitem"
                   className="settings-menu-item"
-                  aria-label="Download tasks CSV"
+                  aria-label="Tasks CSV Spreadsheet"
                   title="Download this year's active tasks as a CSV spreadsheet"
                   onClick={() => {
                     setSettingsOpen(false);
                     void handleExportTasksCsv();
                   }}
                 >
-                  <span>Tasks CSV</span>
+                  <span>Tasks CSV</span>{' '}
                   <span className="settings-menu-meta">Spreadsheet</span>
                 </button>
-                <button
+                                <button
                   type="button"
                   role="menuitem"
                   className="settings-menu-item"
-                  aria-label="Share progress card"
+                  aria-label="Share card SVG / HTML"
                   title="Create a shareable progress card (SVG or standalone HTML)"
                   onClick={() => {
                     setSettingsOpen(false);
                     setShareCardOpen(true);
                   }}
                 >
-                  <span>Share card</span>
+                  <span>Share card</span>{' '}
                   <span className="settings-menu-meta">SVG / HTML</span>
                 </button>
                 {isBackupAvailable ? (
-                  <button
+                                    <button
                     type="button"
                     role="menuitem"
                     className="settings-menu-item"
-                    aria-label="Backup and restore"
+                    aria-label="Backup JSON"
                     title="Download a full JSON backup or restore a backup file"
                     onClick={() => {
                       setSettingsOpen(false);
                       setBackupOpen(true);
                     }}
                   >
-                    <span>Backup</span>
+                    <span>Backup</span>{' '}
                     <span className="settings-menu-meta">JSON</span>
                   </button>
                 ) : null}
@@ -1548,7 +1563,7 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                     setShortcutsOpen(true);
                   }}
                 >
-                  <span>Shortcuts</span>
+                  <span>Shortcuts</span>{' '}
                   <span className="settings-menu-meta">?</span>
                 </button>
               </div>
