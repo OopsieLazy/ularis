@@ -1,6 +1,7 @@
 # Architecture
 
-> **Status:** Current through **v0.29.0 server scheduled JSON backups + corrupt-DB recovery guidance (opt-in `ULARIS_BACKUP_DIR` scheduler, schema-v4 snapshots, `docs/hosting.md` recovery; 2026-12-23)** and
+> **Status:** Current through **v0.30.0 M6 performance/accessibility evidence (measured startup/memory/RSS/bundle/toggle + live axe audit) and Settings menu label-in-name fix (2026-12-23)** and
+> **v0.29.0 server scheduled JSON backups + corrupt-DB recovery guidance (opt-in `ULARIS_BACKUP_DIR` scheduler, schema-v4 snapshots, `docs/hosting.md` recovery; 2026-12-23)** and
 > **v0.28.0 recurring routine schedule editing
 > (Edit schedule inline Mon-Sun weekday picker, core `set_routine_weekdays`,
 > Tauri/HTTP/demo parity, stale open-occurrence cleanup, no schema bump,
@@ -166,7 +167,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.29 build) | Initial **97.77 KB gzipped JS** (`index-C6-J8F_6.js`; 96.62 KB by `check:bundle` zlib level-9 metric) + lazy `builders` 4.63 KB (`builders-aCO-NjSj.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-CxrMRQyi.js`), `TagsDialog` 3.18 KB (`TagsDialog-ENbqkEy_.js`), `BackupDialog` 1.70 KB (`BackupDialog-Cq_sSIxB.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-DURY2O8A.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-DuDv6PaG.js`); 8.02 KB gzipped CSS (`index-B76EYM4G.css`; 7.94 KB check metric), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.23 KB Vite headroom) |
+| Size (v0.30 build) | Initial **97.81 KB gzipped JS** (`index-Bs_B4At_.js`; 96.65 KB by `check:bundle` zlib level-9 metric) + lazy `builders` 4.63 KB (`builders-Bhf2SKTE.js`), `ShareCardDialog` 3.87 KB (`ShareCardDialog-Bu4PJyBh.js`), `TagsDialog` 3.18 KB (`TagsDialog-CoPJ_tao.js`), `BackupDialog` 1.70 KB (`BackupDialog-DXRV8PUk.js`), `MoveTaskDialog` 1.02 KB (`MoveTaskDialog-w-JDAp0Z.js`), `ShortcutsDialog` 0.80 KB (`ShortcutsDialog-CPtZyUVC.js`); 8.02 KB gzipped CSS (`index-B76EYM4G.css`; 7.94 KB check metric), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` (~2.19 KB Vite headroom) |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -235,6 +236,16 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   and focuses `.quick-add-input`; `T` returns to Today; `1`/`2` switch
   Overview/Tasks; `?` opens `features/help/ShortcutsDialog` (lazy 0.80 KB
   chunk); `Esc` closes that sheet. Settings -> Shortcuts also opens it.
+- **Settings menu accessible names (v0.30.0):** desktop header Settings
+  menu items include visible label + metadata in their accessible names
+  (`Phone access Off`, `Day tags QR / NFC`, `Sync Off`, `Year overview HTML
+  ? print to PDF`, `Tasks CSV Spreadsheet`, `Share card SVG / HTML`,
+  `Backup JSON`; `Keyboard shortcuts` unchanged). Visible spans have explicit
+  whitespace text nodes (`{' '}`) so axe's visible-text tokenizer and assistive
+  tech read label and meta separately; unconfigured Sync menu meta is `Off`
+  instead of repeating `Sync`. Covered by `a11y.test.tsx` and live axe audit
+  (0 violations); evidence/budget status is in
+  `docs/performance-a11y-evidence.md`.
 - **Backup/sync compatibility fixture & policy (v0.26.0):** the portable
   snapshot format (`SYNC_SCHEMA_VERSION = 4`) has a checked-in fixture at
   `crates/core/tests/fixtures/backup-v4.json` exercised by
@@ -363,7 +374,7 @@ Key files:
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **150 tests across 15 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/rescheduling/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/schedule edit/future task date/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 4 axe scans) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **151 tests across 15 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path, hooks, heatmap component sizing + schedule marker, backend HTTP/demo incl. weekday routines/rescheduling/future tasks/year export, Root token gate, DesktopFrame, App flows incl. size/layout persistence/desktop shell/weekday picker/schedule edit/future task date/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name test) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.

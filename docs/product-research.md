@@ -211,7 +211,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | 9 | **Recurring-routine schedule editing/moving** - weekday schedule editing **done v0.28.0** | Weekdays are now editable on active routine cards (inline picker, core/Tauri/HTTP/demo, no schema bump); routine occurrences still cannot be moved individually | Done: v0.28.0 card Edit schedule, open-occurrence cleanup/today materialization, no migration; per-occurrence moving remains future |
 | 10 | **Rolling local backups + corrupt-DB guidance** - desktop **done v0.25.0**, server scheduled JSON backups + recovery guidance **done v0.29.0** | Server data safety; automatic scheduled JSON snapshot at startup + interval with retention | Server: opt-in `ULARIS_BACKUP_DIR` + interval/keep env, schema-v4 snapshots, private atomic writes, canonical pruning, `docs/hosting.md` ?7 recovery; remaining off-machine/encrypted copies + restore drills |
 | 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
-| 12 | **Performance + accessibility evidence pass** | M6 budgets (cold/warm start, idle memory, server RSS), screen-reader/keyboard run, contrast; honest numbers build trust | Medium; mostly measurement + fixes |
+| 12 | **Performance + accessibility evidence pass** - **done v0.30.0** | M6 budgets measured/documented; live axe-core found and fixed Settings menu WCAG 2.1 label-in-name violation; startup/bundle/server-RSS/toggle pass, desktop idle memory vs 120 MB budget needs owner decision | Done: `docs/performance-a11y-evidence.md`, 151 UI tests, live axe 0 violations across six states; native screen-reader pass/manual contrast remains |
 
 Other small polish ideas: clearer "Add task" placeholder for today vs future
 date, task-note preview in day panel, bulk-complete on past days, local
@@ -278,10 +278,10 @@ GitHub Pages if desired.
 3. **Delegation-lite + polish batch:** `waitingOn`/`delegatedTo` field + chip/
    filter; undo delete toast; task notes UI; keyboard shortcuts; QR sync
    pairing (opt-in/one-time).
-4. **M6 measurement/audit pass:** record desktop cold/warm start, idle memory,
-   server RSS, bundle sizes on reference hardware; screen-reader/keyboard/
-   contrast audit (server scheduled backups + corrupt-DB/backup guidance done
-   v0.29.0).
+4. **M6 measurement/audit pass:** measurement/evidence + automated axe/menu fix
+   done v0.30.0 (`docs/performance-a11y-evidence.md`); remaining owner decision
+   on desktop idle-memory budget, native screen-reader pass and final v1
+   known-issues/tag.
 5. **Promotion/growth loop:** shareable year progress card (privacy-safe) +
    README/GitHub Pages/Cloudflare hub; collect feedback before considering any
    hosted SaaS tier. M4.5 physical hardware remains deferred until owner funds.

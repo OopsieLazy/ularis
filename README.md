@@ -83,21 +83,25 @@ people with ADHD.
 > Ularity) and [`docs/rename-plan.md`](docs/rename-plan.md) for the recorded
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
-> **License:** [MIT](LICENSE) (v0.29.0; owner will not pursue trademark
+> **License:** [MIT](LICENSE) (v0.30.0; owner will not pursue trademark
 > registration and may host project pages under nottco/Cloudflare). Current
-> release v0.29.0 adds **opt-in scheduled server JSON backups**
-> (`ULARIS_BACKUP_DIR` / `ULARIS_BACKUP_INTERVAL_HOURS` / `ULARIS_BACKUP_KEEP`;
-> schema-v4 snapshots at startup + every interval with safe retention) and
-> written **corrupt-database recovery guidance** for desktop and server
-> (`docs/hosting.md` ?7) plus clearer server startup errors. On top of v0.28.0
-> recurring task weekday schedule editing, v0.27.0 Tasks CSV export, v0.26.0
-> maintenance hardening (v4 backup/sync compatibility fixture + policy,
-> `check:bundle`, `audit:deps`, `version:bump`, `release:verify`, Cargo.lock
-> check), v0.25.0 rolling desktop backups + `npm run clean:debug`, v0.24.0
-> keyboard shortcuts, v0.23.0 portable JSON backup & restore, v0.22.0 task notes
-> + lazy export builders, v0.21.0 Share card, v0.20.0 MIT license/NSIS config,
-> verified Windows install/upgrade/uninstall behavior, and Linux
-> `.deb`/AppImage launch-smoke checks (unsigned; details in `docs/release.md`).
+> release v0.30.0 fixes desktop Settings menu accessible names (visible labels
+> plus metadata are now in each accessible name, e.g. `Phone access Off`,
+> `Sync Off`, `Backup JSON`; live axe-core now reports 0 violations across
+> six release-UI states) and records the M6 performance/accessibility evidence
+> pass (`docs/performance-a11y-evidence.md`: cold 625 ms, warm median 522 ms,
+> JS 97.81 KB gzip / 96.65 KB check, server idle 10.16 MB, toggle 4.6 ms pass;
+> desktop idle memory 334 MB working set / 187 MB private commit vs 120 MB
+> budget needs owner decision). On top of v0.29.0 opt-in scheduled server JSON
+> backups + corrupt-DB recovery guidance, v0.28.0 recurring task schedule
+> editing, v0.27.0 Tasks CSV export, v0.26.0 maintenance hardening (v4
+> backup/sync compatibility fixture + policy, `check:bundle`, `audit:deps`,
+> `version:bump`, `release:verify`, Cargo.lock check), v0.25.0 rolling desktop
+> backups + `npm run clean:debug`, v0.24.0 keyboard shortcuts, v0.23.0
+> portable JSON backup & restore, v0.22.0 task notes + lazy export builders,
+> v0.21.0 Share card, v0.20.0 MIT license/NSIS config, verified Windows
+> install/upgrade/uninstall behavior, and Linux `.deb`/AppImage launch-smoke
+> checks (unsigned; details in `docs/release.md`).
 
 ![Ularis desktop app with the Day panel open beside the adaptive contribution heatmap](docs/assets/today-panel.png)
 
@@ -213,6 +217,15 @@ in [`docs/assets/`](docs/assets/)._
     or `PUT /api/v1/backup`. `docs/hosting.md` documents server/desktop
     corrupt-DB recovery, raw SQLite backup/restore, schema-too-new handling,
     and restore drills.
+  - **Performance/accessibility evidence + accessible Settings names (v0.30.0):**
+    live axe-core audit of the release WebView2 UI found and fixed a serious
+    WCAG 2.1 label-in-name mismatch on all desktop Settings menu items (names
+    now include visible metadata such as `Phone access Off`, `Sync Off`,
+    `Backup JSON`); rerun reports 0 violations across six states. Measured
+    evidence in `docs/performance-a11y-evidence.md`: startup, bundle, server
+    RSS and heatmap-toggle budgets pass; desktop idle memory (334 MB working set
+    / 187 MB private commit vs 120 MB budget) needs owner revision/optimization
+    decision.
   - **Portable JSON backup & restore (v0.23.0):** `Settings -> Backup`
     (desktop + hosted server; hidden in the non-persistent demo) downloads a
     complete JSON snapshot (`ularis-backup-YYYY-MM-DD.json`: tasks, task notes,
@@ -489,7 +502,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.29.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.30.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -500,7 +513,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4 fixture (`crates/core/tests/fixtures/backup-v4.json`).
 
-Current version: **0.29.0**. Release process, artifact checksums, and the
+Current version: **0.30.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -508,18 +521,18 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (150 tests across 15 files; includes 4 axe-core scans)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (151 tests across 15 files; includes 5 axe-core scans)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (77 core + 2 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.77 KB gzip initial JS** (`index-C6-J8F_6.js`)
-+ lazy **4.63 KB gzip** `builders-aCO-NjSj.js`, **3.87 KB** `ShareCardDialog-CxrMRQyi.js`,
-**3.18 KB** `TagsDialog-ENbqkEy_.js`, **1.70 KB** `BackupDialog-Cq_sSIxB.js`,
-**1.02 KB** `MoveTaskDialog-DURY2O8A.js`, and **0.80 KB** `ShortcutsDialog-DuDv6PaG.js`,
+Current production UI build: **97.81 KB gzip initial JS** (`index-Bs_B4At_.js`)
++ lazy **4.63 KB gzip** `builders-Bhf2SKTE.js`, **3.87 KB** `ShareCardDialog-Bu4PJyBh.js`,
+**3.18 KB** `TagsDialog-CoPJ_tao.js`, **1.70 KB** `BackupDialog-DXRV8PUk.js`,
+**1.02 KB** `MoveTaskDialog-w-JDAp0Z.js`, and **0.80 KB** `ShortcutsDialog-CPtZyUVC.js`,
 **8.02 KB gzip CSS** (`index-B76EYM4G.css`), **0.50 KB gzip HTML** (budgets:
-100 KB JS / 20 KB CSS; ~2.23 KB initial JS Vite headroom / 3.38 KB
+100 KB JS / 20 KB CSS; ~2.19 KB initial JS Vite headroom / 3.35 KB
 `check:bundle` headroom). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -605,6 +618,8 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-22-tasks-csv-v0.27-review.md`](docs/reviews/2026-12-22-tasks-csv-v0.27-review.md) - senior review of v0.27.0 Tasks CSV export, escaping/formula guards, menu scroll fit, runtime download, artifacts, and limits
 - [`docs/reviews/2026-12-22-routine-schedule-editing-v0.28-review.md`](docs/reviews/2026-12-22-routine-schedule-editing-v0.28-review.md) - senior review of v0.28.0 recurring routine schedule editing, occurrence/stat semantics, runtime CDP verification, refreshed portable README, artifacts, and limits
 - [`docs/reviews/2026-12-23-server-backups-v0.29-review.md`](docs/reviews/2026-12-23-server-backups-v0.29-review.md) - senior review of v0.29.0 scheduled server JSON backups, corrupt-DB recovery guidance, runtime smokes, artifacts, and limits
+- [`docs/performance-a11y-evidence.md`](docs/performance-a11y-evidence.md) - M6 measured performance/accessibility evidence (environment, startup, memory, RSS, bundle, toggle, live axe audit, limits) and budget decisions needed
+- [`docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md`](docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md) - senior review of v0.30.0 evidence pass, Settings menu label-in-name fix, live axe results, artifacts, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

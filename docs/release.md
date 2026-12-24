@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.29.0`). Every
+The app version lives in **root `package.json`** (currently `0.30.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,31 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.30.0 Performance/a11y evidence + Settings menu label fix (2026-12-23):**
+version bumped with `npm run version:bump -- 0.30.0`; desktop Settings menu
+accessible names now include visible labels/metadata (fixing the live axe
+WCAG 2.1 2.5.3 label-in-name violation; Sync unconfigured meta appears as
+`Off`), with updated App/SyncControls queries and a new desktop menu
+accessible-name/axe test. Full `npm run check` exit 0: **151 UI tests/15
+files** + 77 core unit + 2 backup-compat integration + 14 desktop + 23 server
+lib + 1 server main + 3 doctests; `check:bundle` PASS (entry JS 96.65 KB /
+CSS 7.94 KB gzip; Vite 97.81 KB / 8.02 KB, HTML 0.50 KB; initial
+`index-Bs_B4At_.js`, CSS `index-B76EYM4G.css`). M6 evidence in
+`docs/performance-a11y-evidence.md`: cold 625.1 ms, warm median 521.9 ms,
+server idle 10.16 MB, toggle 4.6 ms pass; desktop idle memory 334.3 MB working
+set / 187.4 MB private commit vs 120 MB budget **not met** (owner decision
+needed); live axe after fix 0 violations across six states. Rebuilt Windows
+artifacts: portable `release/Ularis/Ularis.exe` **16,977,408 bytes** SHA-256
+`59f61075340a05da275d9bd39308ef1d941b7629c08b379a90a398f167d2d31a`
+(`SHA256SUMS.txt` 18/18 verified, FileVersion/ProductVersion 0.30.0), Desktop
+`Ularis.lnk` verified, NSIS `Ularis_0.30.0_x64-setup.exe` **6,548,977 bytes**
+SHA-256
+`888607fec8f0ebe227c6389938b623397cd89b3571eb0251ecb89989e910dde0`
+(unsigned; old 0.29 removed). `npm run release:verify` passed (Linux manifest
+v0.24 2/2 verified with expected no-v0.30 note). `npm run clean:debug` freed
+6.72 GB; clean release launched without CDP as **PID 12844** left running.
+Linux v0.30 artifacts not rebuilt (WSL removed).
 
 **v0.29.0 Server scheduled backups (2026-12-23):** version bumped with
 `npm run version:bump -- 0.29.0`; added opt-in scheduled server JSON backups

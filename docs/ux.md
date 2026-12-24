@@ -1,9 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.29.0** adds server-only opt-in scheduled JSON
-> backups + corrupt-DB recovery guidance (no UI layout changes; hosted
-> `Settings -> Backup` can restore server JSON snapshots). **v0.28.0** added
+> **Current feature state: v0.30.0** improves Settings menu accessible
+> names (visible labels + metadata included, fixing a live WCAG 2.1
+> label-in-name violation) and records M6 performance/a11y evidence (startup,
+> bundle, server RSS and toggle latency pass; desktop idle memory versus the
+> 120 MB budget needs an owner decision). **v0.29.0** adds server-only opt-in
+> scheduled JSON backups + corrupt-DB recovery guidance; **v0.28.0** added
 > active routine card **Edit schedule** inline weekday editing (plus v0.27.0
 > Tasks CSV export, v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON
 > backup/restore, v0.22.0 task notes).
@@ -160,24 +163,35 @@ Header controls, left to right at the right edge:
   outside closes. Panel is right-aligned beneath the header (232px wide,
   inside viewport, calm card styling, subtle shadow, faded metadata on the
   right of each row).
-- Desktop items: **Phone access** (meta `Off` / `On — open link` / `Starting…`;
-  disabled while busy; starts embedded PWA/API server or reopens its dialog),
-  **Day tags** (meta `QR / NFC`; opens Tags dialog), **Sync** (meta
-  `Sync`/`Pending`/`Syncing…`/`Synced`/`Offline`/`Error`, `aria-label="Sync
-  settings: <status>"`, title last message; opens Sync dialog), separator, and
-  **Year overview** (meta `HTML · print to PDF`; downloads printable year HTML).
-  Browser/PWA renders only **Year overview** inside Settings (no desktop-only
-  items/dialogs).
+- Desktop items (visible text + meta = accessible name; WCAG 2.1 2.5.3):
+  **Phone access** (meta `Off` / `On — open link` / `Starting…`;
+  accessible name `Phone access <meta>`; disabled while busy; starts embedded
+  PWA/API server or reopens its dialog), **Day tags** (meta `QR / NFC`;
+  accessible name `Day tags QR / NFC`; opens Tags dialog), **Sync** (meta
+  `Off` / `Pending` / `Syncing…` / `Synced` / `Offline` / `Error`;
+  accessible name `Sync <status>`, title last status message; opens Sync
+  dialog), separator, **Year overview** (meta `HTML · print to PDF`;
+  accessible name `Year overview HTML · print to PDF`; downloads
+  printable year HTML), **Tasks CSV** (meta `Spreadsheet`; accessible name
+  `Tasks CSV Spreadsheet`), **Share card** (meta `SVG / HTML`; accessible
+  name `Share card SVG / HTML`), **Backup** (meta `JSON`; accessible name
+  `Backup JSON`; hidden in demo), **Shortcuts** (meta `?`; accessible name
+  `Keyboard shortcuts`). Visible label/meta spans have explicit whitespace so
+  assistive tech and label-in-name checks read both parts. Browser/PWA renders
+  Year overview, Tasks CSV, Share card, Backup and Shortcuts only (no
+  desktop-only items/dialogs).
+
 - Compact desktop 844×328: header still fits with Settings 85×34 (brand gap 17,
   headerFits true, no overflow); footer is 746×27 legends-only.
 
 ### Desktop Phone host dialog (Tauri only — ADR 0013)
 
-- The desktop-only **Settings → Phone access** item (meta reflects Off/On,
-  disabled while starting/stopping) starts the embedded token-protected PWA/API
-  server on the first free port in 4173–4182 bound to all interfaces. Choosing
-  it when off opens the labelled modal dialog (`role="dialog"
-  aria-modal="true"`); choosing it while on reopens the dialog.
+- The desktop-only **Settings → Sync** menu item (hidden in browser/PWA)
+  shows the current status as its meta label: **Off** (not configured),
+  **Pending**, **Syncing…**, **Synced**, **Offline**, or **Error**; its
+  accessible name is `Sync <status>` and `title` carries the last status
+  message. Choosing it opens the modal dialog (`role="dialog"
+  aria-modal="true"` labelled **Sync**).
 - Dialog contents: title **Phone access** with close icon (autofocus), copy
   explaining the local server is running, a list of detected URLs (Tailscale
   100.x first when routed, then LAN IPv4, then `http://127.0.0.1:{port}/`), a
@@ -417,7 +431,7 @@ Sunday at the top, 53 or 54 columns per year.
 | Selected past day | 1.5 px white gap + 2 px green halo (`--accent`) outside the cell. Selecting today does **not** add a second halo. |
 | Hover / focus | Cell scales to 1.3, gets a 2 px green focus outline (when keyboard-focused), and the single tooltip appears |
 | Tooltip | Dark pill: weekday + full date (`Thursday, January 1, 2026 · Today` when current), count (`3 tasks completed` / `No completed tasks`), and when relevant a schedule line (`2 scheduled recurring tasks, 1 completed` / `upcoming` / `none completed yet` / `all completed`). Flips below cells near the top edge, clamps horizontally, hides on blur/leave/scroll/selection. `aria-hidden` — button labels carry the same info. |
-| Schedule marker (ADR 0009) | Days with scheduled recurring tasks get a 5 px teal-blue corner dot inside the cell (with white halo): solid = all scheduled routines done, half-filled = some done, hollow = missed/open, faint hollow = upcoming. Shape + tooltip + legend + extended aria label mean colour is never the only cue; green heat fill still shows completion count. Footer adds a `Scheduled` dot legend alongside `Less → More` and a **Year overview** download button (`aria-label="Download year overview"`, downloads self-contained printable HTML with heatmap/stats/routines/day log + notes; print/Save as PDF for a PDF copy). |
+| Schedule marker (ADR 0009) | Days with scheduled recurring tasks get a 5 px teal-blue corner dot inside the cell (with white halo): solid = all scheduled routines done, half-filled = some done, hollow = missed/open, faint hollow = upcoming. Shape + tooltip + legend + extended aria label mean colour is never the only cue; green heat fill still shows completion count. Footer keeps the `Scheduled` dot legend alongside `Less → More`; the **Year overview** download lives in `Settings -> Year overview` (self-contained printable HTML with heatmap/stats/routines/day log + notes; print/Save as PDF for a PDF copy). |
 | Cell count | One real calendar day per button: 365, or 366 in leap years (53 or 54 weeks) |
 | Data source | Loaded days come from core `list_day_summaries(year)` (`heatLevel` authoritative). Today's square is merged from the live task list so optimistic toggles recolour instantly. Schedule marker data comes from routine heatmap day flags (loaded on Overview too) with today's scheduled/completed counts taken from the live task list and refreshed after routine occurrence toggles. |
 
@@ -670,13 +684,17 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   autofocus is suppressed on that transition). Desktop window controls follow
   the other header controls in tab order at the right end of the same line;
   maximize↔restore updates the middle button's accessible label.
-- **Remaining limits:** native screen-reader session and real-device phone pass
-  are still recommended (M5/M6); past-day tasks are completion-toggled and
-  one-off tasks can be moved via the Move task dialog (no inline edit/delete;
-  routine weekdays can be edited on active cards v0.28.0, while moving a single
-  routine occurrence remains out of scope); note autosave debounce means a
-  hard process kill within 500 ms of the last keystroke
-  before blur/flush can lose those keystrokes.
+- **Remaining limits:** automated axe-core + live release-browser checks pass
+  with 0 violations after the v0.30.0 label-in-name fix; a native
+  screen-reader session and real-device phone pass are still recommended (see
+  `docs/performance-a11y-evidence.md`, which records passing startup, bundle,
+  server-RSS and heatmap-toggle measurements, the 120 MB desktop idle-memory
+  budget overrun needing an owner decision, and contrast/a11y caveats).
+  Past-day tasks are completion-toggled and one-off tasks can be moved via the
+  Move task dialog (no inline edit/delete; routine weekdays can be edited on
+  active cards since v0.28.0, while moving a single routine occurrence remains
+  out of scope); note autosave debounce means a hard process kill within 500 ms
+  of the last keystroke before blur/flush can lose those keystrokes.
 
 ## 7. Copy tone
 

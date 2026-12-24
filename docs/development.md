@@ -200,18 +200,54 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.29.0 server scheduled backups +
-v0.28.0 routine schedule editing + v0.27.0 Tasks CSV export + v0.26.0
-maintenance hardening + v0.25.0 automatic rolling backups/debug cleanup +
-v0.24.0 keyboard shortcuts + maintenance audit + v0.23.0 JSON backup/restore +
-v0.22.0 task notes/lazy exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux;
-version `0.29.0` single-source metadata incl. MIT/LICENSE and Cargo.lock
-checks; 2026-12-23): `npm run check` exit 0 on Windows - **150 UI tests**
-across 15 files, **77 core unit + 2 core backup-compat integration + 14 desktop
-+ 23 server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes
-(entry JS 96.62 KB / CSS 7.94 KB gzip by its zlib level-9 metric; Vite prints
-97.77 KB / 8.02 KB). Additional evidence:
+`docs/HANDOFF.md`. Latest full run (v0.30.0 performance/a11y evidence +
+Settings menu label fix + v0.29.0 server scheduled backups + v0.28.0 routine
+schedule editing + v0.27.0 Tasks CSV export + v0.26.0 maintenance hardening +
+v0.25.0 automatic rolling backups/debug cleanup + v0.24.0 keyboard shortcuts +
+maintenance audit + v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy
+exports + v0.21.0 share card + v0.20.0 MIT/NSIS/Linux; version `0.30.0`
+single-source metadata incl. MIT/LICENSE and Cargo.lock checks; 2026-12-23):
+`npm run check` exit 0 on Windows - **151 UI tests** across 15 files, **77 core
+unit + 2 core backup-compat integration + 14 desktop + 23 server lib + 1 server
+main** tests, **3 doctests**; `check:bundle` passes (entry JS 96.65 KB / CSS
+7.94 KB gzip by its zlib level-9 metric; Vite prints 97.81 KB / 8.02 KB).
+Additional evidence:
 
+- **v0.30.0 Performance/accessibility evidence + Settings menu label-in-name fix:**
+  live axe-core 4.14.1 audit of the release WebView2 UI across six states found
+  a serious WCAG 2.1 2.5.3 `label-content-name-mismatch` on all seven desktop
+  Settings menu items (custom `aria-label`s omitted visible metadata). Menu
+  item accessible names now include visible label + metadata (explicit
+  `{' '}` text nodes: `Phone access Off`, `Day tags QR / NFC`, `Sync Off`,
+  `Year overview HTML ? print to PDF`, `Tasks CSV Spreadsheet`, `Share card
+  SVG / HTML`, `Backup JSON`; `Keyboard shortcuts` unchanged); unconfigured
+  Sync menu meta now shows `Off` instead of repeating `Sync`. Updated
+  App/SyncControls queries + new desktop Settings menu accessible-name and axe
+  test in `a11y.test.tsx` => **151 UI/15 files**. Live axe rerun on rebuilt
+  release: **0 violations** across Overview empty/task, Settings menu, Backup
+  dialog, Tasks routine card and Shortcuts dialog, zero exceptions. Measured
+  M6 evidence in `docs/performance-a11y-evidence.md`: cold fresh-profile
+  spawn-to-load 625.1 ms (<=1.5 s); warm 5-run median 521.9 ms / max 584.5 ms
+  (<=800 ms); JS 97.81 KB Vite / 96.65 KB check, CSS 8.02/7.94 KB; release
+  server idle 10.16 MB working set / 1.79 MB private (<=30 MB); click-to-heatmap
+  update 4.6 ms; desktop idle memory 334.3 MB working set / 187.4 MB private
+  commit at 20 s vs 120 MB budget **not met** (owner decision needed to revise
+  budget or fund optimization). Build: initial JS **97.81 KB gzip**
+  (`index-Bs_B4At_.js`, raw 324.77 KB, ~2.19 KB Vite headroom; check 96.65 KB),
+  lazy `builders-Bhf2SKTE.js` 4.63 KB, `ShareCardDialog-Bu4PJyBh.js` 3.87 KB,
+  `TagsDialog-CoPJ_tao.js` 3.18 KB, `BackupDialog-DXRV8PUk.js` 1.70 KB,
+  `MoveTaskDialog-w-JDAp0Z.js` 1.02 KB, `ShortcutsDialog-CPtZyUVC.js` 0.80 KB;
+  CSS `index-B76EYM4G.css` 8.02 KB/7.94 check; HTML 0.50 KB. Rebuilt Windows
+  artifacts: portable 16,977,408 bytes SHA-256 `59f61075...d31a` (18/18
+  checksums, FileVersion/ProductVersion 0.30.0), Desktop shortcut verified,
+  NSIS `Ularis_0.30.0_x64-setup.exe` 6,548,977 bytes SHA-256
+  `888607fe...10dde0` (unsigned; old 0.29 removed); `release:verify` passed;
+  `clean:debug` freed 6.72 GB; Linux v0.30 not rebuilt (WSL removed;
+  `release/linux/` v0.24.0). Clean release launched without CDP PID **12844**
+  left running (61,440-byte schema-v4 DB + 89-byte auto backups 2026-12-22/23).
+  New review `docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md`;
+  README/CHANGELOG/ARCHITECTURE/UX/install/release/maintenance-audit/
+  product-research/roadmap/CONTRIBUTING/HANDOFF updated.
 - **v0.29.0 Server scheduled JSON backups + recovery guidance:** new
   `crates/server/src/backup.rs` (re-exported from lib) adds an opt-in backup
   scheduler: `ULARIS_BACKUP_DIR` (unset disables), `ULARIS_BACKUP_INTERVAL_HOURS`
@@ -461,16 +497,16 @@ across 15 files, **77 core unit + 2 core backup-compat integration + 14 desktop
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.29.0; unchanged from v0.28.0): initial **97.77 KB gzip JS** (raw
-  324.64 KB, `index-C6-J8F_6.js`; `check:bundle` level-9 metric **96.62 KB**) +
-  lazy **builders 4.63 KB gzip** (`builders-aCO-NjSj.js`),
-  **ShareCardDialog 3.87 KB** (`ShareCardDialog-CxrMRQyi.js`),
-  **TagsDialog 3.18 KB** (`TagsDialog-ENbqkEy_.js`), **BackupDialog 1.70 KB**
-  (`BackupDialog-Cq_sSIxB.js`), **MoveTaskDialog 1.02 KB**
-  (`MoveTaskDialog-DURY2O8A.js`), **ShortcutsDialog 0.80 KB**
-  (`ShortcutsDialog-DuDv6PaG.js`) / **8.02 KB gzip CSS**
+- UI production bundle sizes (v0.30.0): initial **97.81 KB gzip JS** (raw
+  324.77 KB, `index-Bs_B4At_.js`; `check:bundle` level-9 metric **96.65 KB**) +
+  lazy **builders 4.63 KB gzip** (`builders-Bhf2SKTE.js`),
+  **ShareCardDialog 3.87 KB** (`ShareCardDialog-Bu4PJyBh.js`),
+  **TagsDialog 3.18 KB** (`TagsDialog-CoPJ_tao.js`), **BackupDialog 1.70 KB**
+  (`BackupDialog-DXRV8PUk.js`), **MoveTaskDialog 1.02 KB**
+  (`MoveTaskDialog-w-JDAp0Z.js`), **ShortcutsDialog 0.80 KB**
+  (`ShortcutsDialog-CPtZyUVC.js`) / **8.02 KB gzip CSS**
   (`index-B76EYM4G.css`; check 7.94 KB) / **0.50 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~2.23 KB Vite-report headroom (3.38 KB
+  100 KB initial JS / 20 KB CSS met; ~2.19 KB Vite-report headroom (3.35 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
@@ -690,7 +726,7 @@ full release steps/checklist: [`docs/release.md`](release.md).
 
 - **Build folder + shortcut:** `npm run package:windows` runs the Tauri release
   build without installers and writes git-ignored `release/Ularis/` containing
-  `Ularis.exe` (version 0.29.0), `web/` PWA assets, `README.txt` (version,
+  `Ularis.exe` (version 0.30.0), `web/` PWA assets, `README.txt` (version,
   current Settings list incl. Tasks CSV/Share card/Backup/Shortcuts, recurring
   schedule edit, phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
   legacy-Tabular-upgrade notes; portable README refreshed in v0.28.0), `SHA256SUMS.txt` (SHA-256 for exe + web assets), and
