@@ -47,7 +47,7 @@ Keep the `apps/ui/dist` folder next to the binary (or point
 | `ULARIS_DB_PATH` | `ularis.db` (working directory) | SQLite file to open/create and migrate at startup. Point this at a persistent data folder, not the repo. |
 | `ULARIS_WEB_DIR` | `apps/ui/dist` (working directory) | Folder with the built UI/PWA assets. |
 | `ULARIS_AUTH_TOKEN` | unset | Shared access token. Required for non-loopback binds; strongly recommended for any phone/network use. After trimming, must be **at least 16 characters**; use a long random token (32+ random bytes hex/base64). |
-| `ULARIS_BACKUP_DIR` | unset (disabled) | Folder for automatic scheduled server JSON backups (v0.29.0). When set, the server writes a complete schema-v4 snapshot at startup and every interval; keep this folder private. |
+| `ULARIS_BACKUP_DIR` | unset (disabled) | Folder for automatic scheduled server JSON backups (v0.29.0). When set, the server writes a complete schema-v5 snapshot (v0.33.0; v4 backups still restore) at startup and every interval; keep this folder private. |
 | `ULARIS_BACKUP_INTERVAL_HOURS` | `24` | Hours between automatic server backups (whole number 1?168; invalid values fail startup with exit 2). |
 | `ULARIS_BACKUP_KEEP` | `7` | Number of newest automatic server backups kept (whole number 1?365; older canonical files are pruned, manual/unrelated files are untouched). |
 | `RUST_LOG` | `info` | Optional tracing filter, e.g. `ularis_server=debug`. |
@@ -428,7 +428,7 @@ ULARIS_BACKUP_KEEP=7
 
 - The server writes one backup at startup and then every interval while it is
   running. Files are named `ularis-server-YYYY-MM-DDTHH-MM-SS-mmmZ.json` in UTC
-  and contain the complete schema-v4 JSON snapshot (tasks, task notes, daily
+  and contain the complete schema-v5 JSON snapshot (tasks, task notes, waiting-on, daily
   notes, routines, day tags incl. tombstones) - the same format as
   `Settings -> Backup` / `GET /api/v1/backup`.
 - Files are written through a private temp file + rename (0600; new folder 0700
@@ -472,7 +472,7 @@ Desktop automatic backups live in `%APPDATA%\com.ularis.desktop\backups\`
 `ularis-auto-YYYY-MM-DD.json` (newest 7 daily copies). `Settings -> Backup`
 shows that folder/latest date/count; manual backups downloaded there or elsewhere
 are never pruned. `sync-settings.json` holds local credentials/config and need
-not be backed up. Physical day-tag mappings are in DB `day_tags` (schema v4)
+not be backed up. Physical day-tag mappings are in DB `day_tags` (migration 0004)
 and sync; printed QR labels/NFC tags only hold opaque IDs and can be
 re-provisioned/reassigned if labels are lost.
 
@@ -495,7 +495,7 @@ Do not delete the only copy of the database or hand-edit migration tables.
    `ularis.db` (and any `-wal`/`-shm` sidecars) aside with a timestamped name so
    you can inspect/retry later. Do not overwrite known-good backups.
 2. **Server:** move the corrupt DB aside, start `ularis-server` on a fresh
-   database at the same `ULARIS_DB_PATH` (it creates schema v4), then restore the
+   database at the same `ULARIS_DB_PATH` (it creates schema v5), then restore the
    newest JSON backup through the hosted **Settings -> Backup** or the `curl`
    command above. Verify `/api/v1/health` and your tasks; alternatively stop the
    server and place a raw SQLite backup copy at `ULARIS_DB_PATH` (removing stale
@@ -505,7 +505,7 @@ Do not delete the only copy of the database or hand-edit migration tables.
    today and would replace today's same-day automatic copy. Move the corrupt
    `ularis.db` aside, launch Ularis so it creates a fresh database, then use
    **Settings -> Backup -> Restore from a backup file** with the newest JSON
-   backup (desktop or server backup; schema v4). Verify tasks/heatmap and keep
+   backup (desktop or server backup; schema v5, v4 backups upgrade). Verify tasks/heatmap and keep
    the corrupt file aside until you are confident.
 4. **Schema too new:** if core refuses to open a DB because its schema version
    is newer than the binary, restore a backup matching this binary or upgrade

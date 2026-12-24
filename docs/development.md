@@ -93,10 +93,10 @@ the VM disk image too.
 
 Before changing fields covered by `SyncSnapshot` (tasks/notes/routines/day tags),
 follow [`docs/backup-compatibility.md`](backup-compatibility.md). The checked-in
-fixture `crates/core/tests/fixtures/backup-v4.json` is exercised by
-`crates/core/tests/backup_compat.rs`; a schema bump must add explicit conversion
-or rejection tests and preserve old-backup guidance rather than silently
-changing the fixture.
+fixtures `crates/core/tests/fixtures/backup-v4.json` and `backup-v5.json` are
+exercised by `crates/core/tests/backup_compat.rs`; a schema bump must add
+explicit conversion or rejection tests (v4→v5 defaults `waitingOn` to empty)
+and preserve old-backup guidance rather than silently changing old fixtures.
 
 ### Server smoke test (M3 API + PWA)
 
@@ -169,8 +169,8 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
   - Linux: `~/.local/share/com.ularis.desktop/ularis.db`
   - **Automatic rolling backups (desktop, v0.25.0):** on each launch Ularis
     writes/refreshes `<app data>/backups/ularis-auto-YYYY-MM-DD.json` (plain
-    JSON `SyncSnapshot` schema v4, private 0600 perms on Unix) and keeps the
-    newest **7 daily** auto files. Only `ularis-auto-YYYY-MM-DD.json` names are
+    JSON `SyncSnapshot` schema v5 (v4 copies still restore/upgrade), private
+    0600 perms on Unix) and keeps the newest **7 daily** auto files. Only `ularis-auto-YYYY-MM-DD.json` names are
     pruned; manual backups/unrelated files are untouched. Settings -> Backup
     shows the folder/latest date/retained count; select a file from that folder
     to restore. These files contain personal tasks/notes (not encrypted, no
@@ -186,8 +186,8 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
     `sync-settings.json` (local-only, Unix mode 600; not synced; delete/resave
     in the Sync dialog to rotate a token). Phone host token lives in
     `phone-host-token.txt` (same private creation permissions).
-  - Physical day-tag mappings live in the DB `day_tags` table (schema v4, sync
-    schemaVersion 4); desktop tag URL base is stored only in WebView2
+  - Physical day-tag mappings live in the DB `day_tags` table (schema v5,
+    migration 0004); desktop tag URL base is stored only in WebView2
     localStorage `ularis.tagBaseUrl` (legacy `tabular.tagBaseUrl` is migrated
     on read; not secret). Printable QR labels include only
     `{base}/?tag={uuid}` + label/date/ID, never task data/token.
@@ -200,19 +200,55 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.32.0 Disability accessibility pass + v0.31.0
-browser-local static PWA + v0.30.0 performance/a11y evidence + Settings menu
-label fix + v0.29.0 server scheduled backups + v0.28.0 routine schedule
-editing + v0.27.0 Tasks CSV export + v0.26.0 maintenance hardening + v0.25.0
-rolling backups/debug cleanup + v0.24.0 keyboard shortcuts/maintenance audit +
-v0.23.0 JSON backup/restore + v0.22.0 task notes/lazy exports + v0.21.0 share
-card + v0.20.0 MIT/NSIS/Linux; version `0.32.0` single-source metadata incl.
+`docs/HANDOFF.md`. Latest full run (v0.33.0 "waiting on / delegated to"
+metadata + schema v5; on top of v0.32.0 Disability accessibility pass, v0.31.0
+browser-local static PWA, v0.30.0 performance/a11y evidence, v0.29.0 server
+scheduled backups, v0.28.0 routine schedule editing, v0.27.0 Tasks CSV,
+v0.26.0 maintenance hardening, v0.25.0 rolling backups, v0.24.0 shortcuts,
+v0.23.0 JSON backup/restore, v0.22.0 task notes/lazy exports, v0.21.0 share
+card, v0.20.0 MIT/NSIS/Linux; version `0.33.0` single-source metadata incl.
 MIT/LICENSE and Cargo.lock checks; 2026-12-23): `npm run check` exit 0 on
-Windows - **168 UI tests** across 18 files, **77 core unit + 2 core
+Windows - **171 UI tests** across 18 files, **79 core unit + 4 core
 backup-compat integration + 14 desktop + 23 server lib + 1 server main** tests,
-**3 doctests**; `check:bundle` passes (entry JS 97.76 KB / CSS 8.24 KB gzip by
-its zlib level-9 metric; Vite prints 98.92 KB / 8.31 KB).
+**3 doctests**; `check:bundle` passes (entry JS 98.28 KB / CSS 8.40 KB gzip by
+its zlib level-9 metric; Vite prints 99.45 KB / 8.48 KB).
 Additional evidence:
+
+- **v0.33.0 waiting-on/delegated-to metadata + schema v5 (ADR 0021):** optional
+  `waitingOn` task field (trimmed, ≤120 chars); inline editor field, open-row
+  **Waiting on …** chip, `Waiting on others (N)` filter (resets on day switch,
+  hides completed chips but keeps saved text), task/day Markdown, printable
+  Year overview HTML tag, trailing Tasks CSV `waiting_on` column, and HTTP/
+  Tauri/demo/browser-local adapters. Migration 0005 adds `tasks.waiting_on`;
+  `SYNC_SCHEMA_VERSION = 5`, with explicit v4→v5 upgrade (defaults waitingOn
+  empty) for core restore/merge, backup endpoints/desktop import, and saved
+  browser-local IndexedDB stores; v3/v6+ reject atomically. Tests: `waiting_on`
+  validation/trim/bounds + migration v4→v5 + core `set/clear` (79 core unit),
+  `backup_compat.rs` 4 (v4 upgrade, v5 exact roundtrip, active/tombstone
+  waitingOn coverage, merge v4 + atomic rejection), browser-local v5 fixture
+  validation + saved-v4 store load/upgrade + v5 payload tests, builders
+  CSV/HTML/Markdown waiting-on assertions, App edit/chip/filter/complete flow
+  => **171 UI/18 files**. Release WebView2 CDP smoke: added two tasks, edited
+  waiting text to `Alex`, chip + filter (1), Tauri `export_backup` returned
+  schemaVersion 5 + waitingOn, axe 0 violations active filter (28 passes) and
+  empty view (26), forced-colors pressed filter Highlight/black, completing
+  cleared chip/count, zero exceptions. Build: initial JS **99.45 KB gzip**
+  (`index-B4cgoZ4u.js`; check 98.28 KB / 1.73 KB headroom), lazy
+  `browserLocalBackend-De2p6922.js` 5.25 KB, `builders-BSUwTNmd.js` 4.75 KB,
+  `ShareCardDialog-Cp0b0jBq.js` 3.93 KB, `TagsDialog-B_v4E624.js` 3.26 KB,
+  `BackupDialog-BS3o5o5Z.js` 1.86 KB, `MoveTaskDialog-DqsswZtS.js` 1.09 KB,
+  `ShortcutsDialog-DJ8AFuY9.js` 0.87 KB, CSS `index-CEFr42z3.css` 8.48/8.40 KB,
+  HTML 0.49 KB. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **17,038,848 bytes** SHA-256
+  `18b155774c210a83f9d1dbe5faa7daa560782f10dbae798125ce2360c93c0da0` (19/19,
+  FileVersion/ProductVersion 0.33.0), Desktop `Ularis.lnk` verified; NSIS
+  `Ularis_0.33.0_x64-setup.exe` **6,565,430 bytes** SHA-256
+  `e6afda025046c8679a124668d9667f4727b36c88b69ceae8139217c0a5c48212` (unsigned;
+  old 0.32 removed); `release:verify` passed; `clean:debug` freed **9.18 GB**;
+  Linux v0.33 not rebuilt (WSL removed; v0.24 manifest 2/2 with expected note).
+  Clean v0.33.0 release left running PID **13784** (61,440-byte migrated
+  schema-v5 DB + 89-byte auto backups; legacy folder untouched). Human
+  Disability accessibility pass + heatmap target-size decision remain open.
 
 - **v0.32.0 Disability accessibility pass (assisted/automated portion, ADR 0020):**
   baseline live Chrome/WebView2 audit found Backup dialog opened with focus on
@@ -578,17 +614,17 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.32.0): initial **98.92 KB gzip JS** (raw
-  329.18 KB, `index-DLi5b3AK.js`; `check:bundle` level-9 metric **97.76 KB**) +
-  lazy **browserLocalBackend 5.13 KB gzip** (`browserLocalBackend-CXVxfSqM.js`),
-  **builders 4.64 KB** (`builders-BCJkyWcj.js`), **ShareCardDialog 3.93 KB**
-  (`ShareCardDialog-u0gD8IjD.js`), **TagsDialog 3.27 KB**
-  (`TagsDialog-Bl-7fOtK.js`), **BackupDialog 1.86 KB**
-  (`BackupDialog-B7srcNtX.js`), **MoveTaskDialog 1.09 KB**
-  (`MoveTaskDialog-uSEzSW05.js`), **ShortcutsDialog 0.87 KB**
-  (`ShortcutsDialog-VpkVcPSP.js`) / **8.31 KB gzip CSS**
-  (`index-C2FuXCM7.css`; check 8.24 KB) / **0.50 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~1.08 KB Vite-report headroom (2.24 KB
+- UI production bundle sizes (v0.33.0): initial **99.45 KB gzip JS** (raw
+  331.45 KB, `index-B4cgoZ4u.js`; `check:bundle` level-9 metric **98.28 KB**) +
+  lazy **browserLocalBackend 5.25 KB gzip** (`browserLocalBackend-De2p6922.js`),
+  **builders 4.75 KB** (`builders-BSUwTNmd.js`), **ShareCardDialog 3.93 KB**
+  (`ShareCardDialog-Cp0b0jBq.js`), **TagsDialog 3.26 KB**
+  (`TagsDialog-B_v4E624.js`), **BackupDialog 1.86 KB**
+  (`BackupDialog-BS3o5o5Z.js`), **MoveTaskDialog 1.09 KB**
+  (`MoveTaskDialog-DqsswZtS.js`), **ShortcutsDialog 0.87 KB**
+  (`ShortcutsDialog-DJ8AFuY9.js`) / **8.48 KB gzip CSS**
+  (`index-CEFr42z3.css`; check 8.40 KB) / **0.49 KB gzip HTML**; budgets:
+  100 KB initial JS / 20 KB CSS met; ~0.55 KB Vite-report headroom (1.73 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
@@ -972,8 +1008,9 @@ full release steps/checklist: [`docs/release.md`](release.md).
   builds; `Root.tsx` gates HTTP with token/unreachable screens and also
   handles static browser-local mode (`?local=1`, remembered
   `ularis.storageMode=browser`, or explicit **Use this browser only**),
-  dynamically importing `browserLocalBackend.ts` (IndexedDB schema-v4
-  snapshot) only when selected. Tauri ignores the browser preference.
+  dynamically importing `browserLocalBackend.ts` (IndexedDB schema-v5
+  snapshot; saved v4 stores upgrade on load/write) only when selected. Tauri
+  ignores the browser preference.
 - JS argument names to Tauri commands are camelCase (`taskDate`) and map to
   snake_case Rust parameters (`task_date`). Command names stay snake_case.
 - **Adaptive heatmap rendering:** `App` merges loaded summaries with today's
@@ -1149,17 +1186,17 @@ summaries, notes, routines, panel resize). To add another:
   resync in `useToday.ts`. App uses `pickedDate === null` to mean "follow
   Today" and `viewedYear === null` to mean "follow current year"; preserve those
   meanings when editing App state.
-- **Browser-local storage (v0.31.0, ADR 0019):** `browserLocalBackend.ts`
-  stores one canonical schema-v4 JSON snapshot in IndexedDB database
-  `ularis-browser` (store `kv`, key `snapshot`); imports validate before
-  replacing data and mutations serialize through a queue with rollback on
-  failed writes. `browserMode.ts` owns the `ularis.storageMode=browser`
-  preference and `?local=1`/`?local=0` overrides. Extend
-  `browserLocalBackend.test.ts` (in-memory persistence adapter) for engine
-  changes and use the real Chrome static smoke for IndexedDB/service-worker
-  behavior; keep the backend lazy so the 100 KB initial JS budget passes. Data
-  is per browser profile/origin - backup export/import uses the shared v4
-  fixture/policy.
+- **Browser-local storage (v0.31.0, ADR 0019; schema v5 since v0.33.0):**
+  `browserLocalBackend.ts` stores one canonical schema-v5 JSON snapshot in
+  IndexedDB database `ularis-browser` (store `kv`, key `snapshot`); imports
+  validate before replacing data, saved v4 stores upgrade with empty
+  `waitingOn`, and mutations serialize through a queue with rollback on failed
+  writes. `browserMode.ts` owns the `ularis.storageMode=browser` preference and
+  `?local=1`/`?local=0` overrides. Extend `browserLocalBackend.test.ts`
+  (in-memory persistence adapter) for engine changes and use the real Chrome
+  static smoke for IndexedDB/service-worker behavior; keep the backend lazy so
+  the 100 KB initial JS budget passes. Data is per browser profile/origin -
+  backup export/import uses the shared v4/v5 fixture policy.
 - **Accessibility checks:** `src/a11y.test.tsx` runs axe-core on Today + day
   detail (`color-contrast` disabled in jsdom). If you add controls, extend that
   test and update measured contrast/CVD notes in `docs/ux.md`.

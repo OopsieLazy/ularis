@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.32.0`). Every
+The app version lives in **root `package.json`** (currently `0.33.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,35 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.33.0 "Waiting on / delegated to" metadata + schema v5 (2026-12-23, ADR 0021):**
+optional `waitingOn` task field (≤120 chars, trimmed), inline edit input, open-row
+**Waiting on …** chip, `Waiting on others (N)` filter, Markdown/HTML/CSV export
+support, and schema v5 migration 0005 with lossless v4 backup/sync/browser-local
+upgrade (defaults waitingOn empty; old v0.32 sync peers must update both sides;
+v3/v6+ reject atomically). Full `npm run check` exit 0: **171 UI tests/18 files**
++ **79 core unit + 4 backup-compat + 14 desktop + 23 server lib + 1 server main +
+3 doctests**; `check:bundle` PASS (entry JS 98.28 KB / CSS 8.40 KB gzip; Vite
+99.45 KB / 8.48 KB, HTML 0.49 KB; initial `index-B4cgoZ4u.js`, CSS
+`index-CEFr42z3.css`; lazy `browserLocalBackend-De2p6922.js` 5.25 KB,
+`builders-BSUwTNmd.js` 4.75 KB, `ShareCardDialog-Cp0b0jBq.js` 3.93 KB,
+`TagsDialog-B_v4E624.js` 3.26 KB, `BackupDialog-BS3o5o5Z.js` 1.86 KB,
+`MoveTaskDialog-DqsswZtS.js` 1.09 KB, `ShortcutsDialog-DJ8AFuY9.js` 0.87 KB).
+Release WebView2 CDP smoke: added two tasks, edited waiting text to `Alex`, chip
++ filter (1), Tauri `export_backup` returned schemaVersion 5 + `waitingOn: "Alex"`,
+axe-core 0 violations on active waiting filter (28 passes) and waiting-only empty
+state (26), forced-colors pressed filter Highlight/black, completing removed chip
+and count to 0, zero exceptions. Rebuilt Windows artifacts: portable
+`release/Ularis/Ularis.exe` **17,038,848 bytes** SHA-256
+`18b155774c210a83f9d1dbe5faa7daa560782f10dbae798125ce2360c93c0da0`
+(`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.33.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.33.0_x64-setup.exe` **6,565,430 bytes**
+SHA-256 `e6afda025046c8679a124668d9667f4727b36c88b69ceae8139217c0a5c48212`
+(unsigned; old 0.32 removed); `release:verify` passed; `clean:debug` freed
+**9.18 GB**; Linux v0.33 not rebuilt (WSL removed; v0.24 manifest 2/2 with
+expected note); clean v0.33.0 release left running PID **13784** (61,440-byte
+migrated schema-v5 DB + 89-byte auto backups, legacy folder untouched). ADR 0021
++ review `docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md`.
 
 **v0.32.0 Disability accessibility pass — assisted/automated portion (2026-12-23):**
 version bumped to 0.32.0; added shared `features/a11y/modalFocus.ts` hook

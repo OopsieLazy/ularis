@@ -1,16 +1,18 @@
 # Maintenance audit — human-intervention burden and failure risks
 
-- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.32.0)
+- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.33.0)
 - **Scope:** What a maintainer must do to keep Ularis healthy, what is likely to
   break or drift, and how to streamline recurring human work. No runtime behavior
   is changed by this audit.
-- **Overall finding (updated v0.32.0):** product/code hygiene is strong for a
+- **Overall finding (updated v0.33.0):** product/code hygiene is strong for a
   solo open-source project (single-source version check incl. `Cargo.lock`,
-  **168 UI tests + 117 Rust test functions + 3 doctests**, offline first,
+  **171 UI tests + 121 Rust test functions + 3 doctests**, offline first,
   documented release/install/hosting, MIT, manual JSON backup + automatic
   rolling desktop backups, scheduled server JSON backups + corrupt-DB recovery
-  guidance, v4 backup fixture/policy, bundle-budget/audit/version-bump/
-  release-verify scripts, CSV task export, routine schedule editing, measured
+  guidance, v4/v5 backup fixtures + policy with lossless v4→v5 upgrade,
+  bundle-budget/audit/version-bump/release-verify scripts, CSV task export,
+  routine schedule editing, "waiting on / delegated to" task metadata
+  (schema v5, ADR 0021), measured
   performance/a11y evidence, browser-local IndexedDB static PWA mode with
   validated JSON backup/restore and offline shell, assisted/automated Disability
   accessibility pass fixes — modal focus/Escape/trap/restore, forced-colors
@@ -18,8 +20,8 @@
   startup, bundle, server RSS and toggle latency; **desktop idle memory
   (334.3 MB working set / 187.4 MB private commit) passes the owner-revised
   ≤350 MB / ≤250 MB budget (ADR 0018); the original pre-measurement 120 MB
-  budget was not met**; initial JS remains within budget at **98.92 KB Vite /
-  97.76 KB check** after lazy-loading the browser backend (CSS 8.31/8.24 KB). Other biggest
+  budget was not met**; initial JS remains within budget at **99.45 KB Vite /
+  98.28 KB check** (CSS 8.48/8.40 KB). Other biggest
   remaining risks are **Node/toolchain currency (Node 22 LTS)**, **local-only
   CI/audit workflows**, **unverified real Linux-desktop/clean-VM packaging**,
   the `chrono` unmaintained advisory warning, owner decisions on
@@ -69,6 +71,23 @@
   screen-reader session, heatmap 10–24 px target-size owner decision, other
   backlog/Linux checks. Evidence `docs/disability-accessibility-pass.md`.
 
+- **Update 2026-12-23 (v0.33.0):** added the approved **"waiting on /
+  delegated to" task metadata** (ADR 0021): optional `waitingOn` field (≤120
+  chars, trimmed), inline edit input, open-row chip, `Waiting on others (N)`
+  filter, task/day Markdown + Year overview HTML + trailing Tasks CSV
+  `waiting_on` column, and migrations/adapters/tests across core/desktop/server/
+  demo/browser-local. Schema bumped to **v5** (`tasks.waiting_on`); v4 backups,
+  sync snapshots, and saved browser-local stores upgrade losslessly with empty
+  `waitingOn`, v3/v6+ reject atomically, and `backup-v5.json` joins the kept v4
+  fixture. Tests: **171 UI/18 files** + **79 core + 4 backup-compat + 14 desktop
+  + 23 server lib + 1 server main + 3 doctests**; release WebView2 smoke verified
+  chip/filter/v5 backup/axe 0 (28/26 passes)/forced colors/zero exceptions;
+  initial JS **99.45 KB Vite / 98.28 KB check** (1.73 KB headroom), CSS
+  8.48/8.40 KB; rebuilt Windows portable/NSIS + `clean:debug` 9.18 GB; clean app
+  PID 13784. Remaining: human Disability accessibility pass + heatmap 10–24 px
+  decision, real Linux desktop/clean-VM, Node 22, signing/hosted-sync decisions,
+  browser-to-server sync/off-device backup follow-ups, final v1 tag.
+
 - **Update 2026-12-23 (v0.31.0):** added the lazy browser-local IndexedDB
   backend (schema-v4 snapshot in `ularis-browser`, validated import/export,
   serialized queue/rollback, `?local=1`/remembered choice/unreachable-gate
@@ -117,14 +136,14 @@
 | Version bump/release | `scripts/check-version.mjs` (`npm run version:check`, incl. Cargo.lock), `scripts/bump-version.mjs` (`npm run version:bump -- <version>`), `scripts/verify-release-artifacts.mjs` (`npm run release:verify`), `CHANGELOG.md`, packaging scripts, docs checklists | Automated manifest/lock/Tauri/Cargo/CHANGELOG updates + release artifact verification (hashes, exe version, shortcut, NSIS, optional Linux manifest); humans still write release notes/docs evidence and rebuild Linux where needed |
 | Tests/checks | `npm run check` = version + UI lint/typecheck/Vitest/build + `check:bundle` (100 KB JS / 20 KB CSS gzip guard) + Rust fmt/clippy/tests; manual verification + CDP in handoff | Requires local Node/Rust; no automatic PR/push CI; UI suite takes ~30-55s; time/locale/async races have been fixed in prior chunks |
 | Dependency/security updates | Locked `package-lock.json`/`Cargo.lock`; `npm run audit:deps` (npm prod audit + RustSec `cargo audit` when installed; currently 1 allowed warning: chrono unmaintained RUSTSEC-2026-0543); `.github/workflows/` local-only/git-ignored | No Dependabot/Renovate or automatic advisory alerts in the public repo; Rust toolchain/Node/WebView/WebKitGTK updates are manual; RustSec warning not yet addressed |
-| Data/storage | SQLite schema migrations 0001-0004; sync/backup snapshot `SYNC_SCHEMA_VERSION = 4` (v4 fixture + compatibility policy v0.26.0); manual JSON backup/restore (v0.23.0), automatic rolling desktop backups (v0.25.0), scheduled server JSON backups (v0.29.0) and corrupt-DB recovery guidance (`docs/hosting.md` ?7) | Off-machine/encrypted copies, backup status API/UI and periodic restore drills remain manual; server HTTP restore is capped at 4 MiB (raw SQLite fallback documented); backups are plain JSON (not encrypted); schema bumps must follow `docs/backup-compatibility.md` |
+| Data/storage | SQLite schema migrations 0001-0005; sync/backup snapshot `SYNC_SCHEMA_VERSION = 5` (v4/v5 fixtures + compatibility policy v0.26.0/v0.33.0; v4 snapshots upgrade with empty `waitingOn`); manual JSON backup/restore (v0.23.0), automatic rolling desktop backups (v0.25.0), scheduled server JSON backups (v0.29.0) and corrupt-DB recovery guidance (`docs/hosting.md` ?7) | Off-machine/encrypted copies, backup status API/UI and periodic restore drills remain manual; server HTTP restore is capped at 4 MiB (raw SQLite fallback documented); backups are plain JSON (not encrypted); schema bumps must follow `docs/backup-compatibility.md` |
 | Legacy rename compatibility | Desktop copies legacy `com.tabular.desktop` once; server `TABULAR_*`/`tabular.db` fallbacks; UI `tabular.*` localStorage migration | Compatibility code/tests live indefinitely unless an owner-approved cleanup date is set; old personal data remains in older git history |
 | Windows packaging | `npm run package:windows` portable exe + `.cmd` + Desktop `Ularis.lnk` + `SHA256SUMS.txt`; `package:windows:installer` NSIS current-user installer (unsigned) | Local release build + hash/manual verification; NSIS v0.21+ rebuilt but not reinstalled each time; unsigned SmartScreen warning; no MSI/auto-update/signing/clean-VM check |
 | Linux packaging | Earlier WSL Ubuntu 24.04 builds produced `.deb`/AppImage v0.20-v0.24; clean Linux `PATH` needed for `linuxdeploy`; launch smoke under Xvfb+openbox. WSL distro was removed after disk cleanup; `release/linux/` holds v0.24.0 artifacts. | Current v0.29.0 has no Linux artifacts built locally; no real Linux desktop compositor/frameless/resize check, no clean-VM `apt install`, no CI runner; WSL setup is machine-specific and not reproducible from repo alone |
 | Server/hosting | Rust Axum server, token auth, rate limit, 4 MiB `/sync` and `/backup` routes, static PWA, opt-in scheduled JSON backups (v0.29.0; env interval/retention, private files, canonical-only pruning) + corrupt-DB recovery guide; deploy templates/tutorials | Shared token/no per-device revocation; backups stay on-host/plaintext unless copied off; no backup status UI; global rate limit; HTTP allowed over trusted LAN/VPN; TLS/systemd reverse proxy is owner ops |
 | CI/audits | `.github/workflows/` exists only locally and is git-ignored (repo purity decision 2026-12-21) | **No GitHub Actions/checks/security scans run on push.** A contributor cloning the public repo has no workflow files and must run `npm run check` manually; CI comes back only if owner wires local workflow files to a repo/private runner |
 | Docs/agent handoff | README, CHANGELOG, docs/development, release, install, hosting, roadmap, HANDOFF, product-research, reviews, ADRs, skill (local-only) | Very high documentation volume; repeated stale facts (PIDs/paths/hashes) previously; every release touches many docs; handoff history is long; public repo has no CONTRIBUTING guide (now added) |
-| Bundle budget | Initial JS 98.92 KB gzip / 100 KB (~1.08 KB Vite headroom; 2.24 KB by `check:bundle`); CSS 8.31/20 KB (8.24 check); new UI lazy-loaded (browserLocalBackend 5.13, builders 4.64, Backup/share/tags/dialogs; v0.32.0) | New UI must be lazily split or budget re-negotiated; easy to exceed with one more eager import; `npm run check:bundle` (in `check:ui`/`check`) fails over 100 KB JS / 20 KB CSS |
+| Bundle budget | Initial JS 99.45 KB gzip / 100 KB (~0.55 KB Vite headroom; 1.73 KB by `check:bundle`); CSS 8.48/20 KB (8.40 check); new UI lazy-loaded (browserLocalBackend 5.25, builders 4.75, Backup/share/tags/dialogs; v0.33.0) | New UI must be lazily split or budget re-negotiated; easy to exceed with one more eager import; `npm run check:bundle` (in `check:ui`/`check`) fails over 100 KB JS / 20 KB CSS |
 | Build/debug disk growth | Repeated Tauri builds accumulate duplicate hashed `target/*/build` outputs (including ~1 GB `.lib` copies), debug artifacts, PDBs; reached **~42.4 GB** on 2026-12-22; WSL Ubuntu build image used another 21.7 GB | `npm run clean:debug` (`scripts/clean-debug.mjs`) removes `target/debug`, `target/release/build`, incremental cache, PDBs, old `tabular-*` files; preserves `release/`, release executables, and NSIS installer; supports `--dry-run`; run when `target/` grows or after heavy builds/releases. WSL distro was removed after confirming only Ularis build/test data |
 | Security posture | CSP/COOP/CORP/security headers, constant-time token check, Origin guard, rate limit, local DB validation; security audit/review docs | Residual risks from security audit (global rate limit, shared token, plain HTTP option, no external scan auto); dependency vulnerabilities rely on manual audits; backup files contain plaintext notes/tasks |
 | Repo hygiene | `release/`, `target/`, `node_modules/`, DBs, `.env`, local agent/workflow files ignored; MIT license; GitHub repo public | History still contains earlier personal paths/private IPs (sanitized in HEAD only); local ignored `.opencode`/AGENTS/deepseek not in public repo so future contributors can't read original agent rules; future contributors may add secrets by mistake without pre-commit scans |
@@ -133,17 +152,17 @@
 
 | Risk | What could happen | Current mitigation | Streamlining / next action |
 | --- | --- | --- | --- |
-| **Schema/backup compatibility drift** (High) | Adding a task field/sync schema v5 makes v0.23 backups (schemaVersion 4) fail restore and old clients fail sync; silent data loss if someone assumes restore merges/upgrades. | `SYNC_SCHEMA_VERSION = 4` exact check; restore rejects mismatched versions atomically; tests cover invalid rows. | **Fixture + policy added v0.26.0:** `crates/core/tests/fixtures/backup-v4.json`, integration tests in `crates/core/tests/backup_compat.rs`, and `docs/backup-compatibility.md` (keep fixtures, explicit conversion or clear rejection, tested migration path, two-bump deprecation window, sync-peer guidance). On any future schema bump follow the policy and add conversion tests. |
+| **Schema/backup compatibility drift** (High) | Adding a task field/sync schema v5 makes older v0.23/v0.32 backups or old clients fail if not converted; silent data loss if someone assumes restore merges/upgrades. | `SYNC_SCHEMA_VERSION = 5`; core restore/merge and browser-local load/import explicitly accept v4 and default `waitingOn` empty; v3/v6+ reject atomically; migration 0005 defaults `waiting_on` empty; tests cover invalid rows and v4 conversion. | **Fixtures + policy:** `crates/core/tests/fixtures/backup-v4.json` and `backup-v5.json`, `backup_compat.rs` (v4→v5 restore/merge, v5 exact roundtrip, active/tombstone + waitingOn coverage, atomic rejection), and `docs/backup-compatibility.md` (keep fixtures, explicit conversion, two-bump deprecation window, sync-peer-first update warning: v0.32 peers reject v5 responses clearly). |
 | **No automatic backups / data loss** (High) | User's database is corrupted/deleted, disk fails, or wrong machine restored; users may never click manual backup. | Manual JSON backup/restore (v0.23.0); desktop rolling backups v0.25.0 (launch refresh, 7 daily copies, Settings -> Backup status/folder, private perms); server scheduled JSON backups v0.29.0 (opt-in env folder/interval/retention, atomic private writes, startup + interval); corrupt-DB recovery guidance + clearer server open error. | Keep desktop/server backup folders private and copy off-machine periodically; periodic restore drill from both JSON and raw SQLite copies; consider optional encryption/backup status UI; schema/backup fixture policy remains. |
 | **Public repo has no CI** (High/Medium) | A breaking change or vulnerable dependency lands because no GitHub Actions checks run; contributor has no workflow file; only maintainer local `npm run check` catches issues. | Local `npm run check` + manual audits; workflows exist locally ignored; `audit:deps` and `check:bundle` now part of local gates. | Keep public repo pure per owner, but document the **local gate** in `CONTRIBUTING.md` (done); add optional pre-push hook/script; if automation is desired later, use a separate private CI repo or explicitly re-track a minimal workflow. Never assume GitHub green. |
 | **Manual version/release drift** (Medium) | Version mismatch, stale CHANGELOG heading, wrong hash, old NSIS/Linux artifact left in `target/release/bundle`, Desktop shortcut pointing old folder, release notes wrong. | `check-version.mjs` (incl. Cargo.lock), CHANGELOG requirement, package scripts, release checklist, handoff evidence; `version:bump` + `release:verify` added v0.26.0. | Use `npm run version:bump -- <ver>` then fill CHANGELOG; after packaging run `npm run release:verify` (hashes, README version, exe metadata, shortcut, NSIS, Linux manifest if present). Still update docs/evidence manually. |
 | **Node/toolchain lifecycle** (Medium) | Windows dev machine uses Node 20.20.2 while Node 20 is past LTS/EOL (Apr 2026); new Vite/Tauri/Rust may require Node 22+ or newer Rust; WSL and Windows have different Node versions. | `engines.node >= 20.19.0`; README/development document minimums; lockfiles pin deps; Rust 1.92 MSRV. | Raise `engines.node` to 22 LTS after installing/verifying Node 22 locally; document a single toolchain file (`.nvmrc`/`.node-version` or mise/asdf notes) and periodic `cargo update`/`npm outdated` review; keep Rust MSRV note synced. |
 | **Dependency/security advisory blind spots** (Medium) | Vulnerable transitive npm/Rust crate or Tauri/WebKit update ships unnoticed; `cargo audit` not run automatically; no Dependabot alerts in repo. | `npm run audit:deps` runs npm production audit + RustSec `cargo audit` when installed; locked dependencies; CSP/headers. | Run `npm run audit:deps` monthly/quarterly with `npm outdated`/`cargo update` in a branch + full check; review advisories manually (current: 0 npm vulns, 1 allowed RustSec warning chrono unmaintained RUSTSEC-2026-0543). |
-| **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30-60s on a busy machine. | 168 UI/18 files + unit/integration tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
+| **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30-60s on a busy machine. | 171 UI/18 files + unit/integration tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation, task-title lookup instead of same-ms UUID order); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
 | **Bundle budget exceeded** (Medium) | Only ~2.23 KB initial JS headroom (Vite report; 3.38 KB by check:bundle zlib level-9 metric); next UI improvement imported eagerly pushes >100 KB; CSS also grows. | Lazy dialogs (`ShareCardDialog`, `BackupDialog`, `ShortcutsDialog`, builders), Vite chunk report, `npm run check:bundle` enforced in `check:ui`/`check` (v0.26.0). | Keep new UI lazy; `check:bundle` fails over 100 KB initial JS / 20 KB CSS; trim/revisit budget with owner when needed. |
 | **Linux/desktop packaging reality gap** (Medium) | Linux `.deb`/AppImage was smoke-tested only under WSL Xvfb/openbox (latest local artifacts v0.24.0); real compositor frameless/transparency/resize, tray/desktop integration, clean VM install, or future WebKitGTK updates may fail; WSL `linuxdeploy` PATH gotcha; AppImage FUSE/exec permission. | v0.24 artifacts/notes retained; docs/install/review document limits; clean PATH note; `release:verify` flags missing current-version Linux artifacts as a note (`--require-linux` to fail). | Reinstall Linux/WSL or use Linux CI to build current artifacts, test a real Linux VM/desktop once (compositor + `apt install ./*.deb`), record result; watch Tauri/WebKitGTK release notes; decide signing/auto-update later. |
 | **Windows installer trust/support** (Medium) | Unsigned NSIS triggers SmartScreen; users question warnings; no auto-update means manual upgrades; clean-VM/interactive wizard visual not tested; installer rebuilt each release but only v0.20 was installed/uninstalled. | NSIS currentUser, embedded WebView2 bootstrapper, license page, publisher `Ularis`, silent flow verified v0.20; portable exe provides fallback. | Decide on code signing (cost) or clearly label unsigned in release notes; re-run silent install/upgrade/uninstall on clean VM before v1; document upgrade steps in install/release docs. |
-| **Server ops/data risk** (Medium) | Self-hosted server disk/database lost, token leaked, exposed over plain HTTP, or token rotation breaks sync/phone. | Token auth (min 16 chars), rate limit, Origin guard, CSP/headers, sync/backup routes 4 MiB limit, opt-in scheduled schema-v4 JSON backups with pruning/private writes (v0.29.0), corrupt-DB recovery guide, hosting docs/systemd/nginx/Caddy templates. | Copy server backups off-host + periodic restore drill; token rotation + per-device token/per-IP limiter follow-ups; HSTS/reverse proxy checklist; optional backup status endpoint/encryption; use raw SQLite copy for snapshots over the 4 MiB API restore cap. |
+| **Server ops/data risk** (Medium) | Self-hosted server disk/database lost, token leaked, exposed over plain HTTP, or token rotation breaks sync/phone. | Token auth (min 16 chars), rate limit, Origin guard, CSP/headers, sync/backup routes 4 MiB limit, opt-in scheduled schema-v5 JSON backups with pruning/private writes (v0.29.0), corrupt-DB recovery guide, hosting docs/systemd/nginx/Caddy templates. | Copy server backups off-host + periodic restore drill; token rotation + per-device token/per-IP limiter follow-ups; HSTS/reverse proxy checklist; optional backup status endpoint/encryption; use raw SQLite copy for snapshots over the 4 MiB API restore cap. |
 | **Docs/handoff drift & volume** (Medium) | Conflicting “current” facts across README/roadmap/HANDOFF/release/reviews; stale PIDs/hashes/old gaps; a new contributor or maintainer can't tell canonical current state from history; heavy editing per release. | HANDOFF/release/roadmap updates, changelog; `CONTRIBUTING.md` now documents public workflow; product-research/maintenance docs. | Keep **one canonical current-state page** (`HANDOFF` or trimmed `README` pointers), archive old handoff rows/reviews out of day-to-day docs, move version-specific hashes to release notes only, add a “last verified” date/evidence table, and use scripted release evidence to avoid manual copy errors. |
 | **Single-maintainer / bus factor** (Medium) | Owner unavailable or forgets yearly/quarterly tasks; release/signing keys (future) lost; community contributions have no review guide. | MIT license, thorough docs, skill/rules (local), deterministic checks, tests, simple architecture. | Add public `CONTRIBUTING.md` (done), issue/PR templates, documented maintainer calendar (below), shared/escrowed signing credentials if ever used, keep architecture/ADR decisions up to date; consider a second maintainer/contributor review for security-sensitive changes. |
 | **Legacy Tabular compatibility cleanup** (Low/Medium) | Old migration/fallback code/tests linger forever; new contributors confused why `com.tabular.desktop`/`TABULAR_*` exist; security surface (legacy tokens/paths). | Documented v0.19 migration; tests; legacy database untouched; fallbacks only when new names absent. | Set a deprecation/cleanup milestone (e.g., v1.x or after 6–12 months of v0.19+ use) and document criteria; keep a legacy fixture test until removal. |
@@ -168,15 +187,16 @@
    desktop writes automatic rolling local backups on launch
    (`<app data>/backups/ularis-auto-YYYY-MM-DD.json`, newest 7 kept, same-day
    refresh, status/folder in Settings -> Backup); server writes opt-in
-   scheduled schema-v4 JSON backups (`ULARIS_BACKUP_DIR`, interval/keep env,
+   scheduled schema-v5 JSON backups (`ULARIS_BACKUP_DIR`, interval/keep env,
    atomic private writes, canonical-only pruning, v0.29.0) and
    `docs/hosting.md` covers corrupt-DB recovery for both. Remaining: periodic
    restore drill, copying backups off-machine, optional encryption/status UI.
 2. **Schema/backup compatibility policy (High, done v0.26.0):** implemented in
-   `docs/backup-compatibility.md` with checked-in v4 fixture
-   `crates/core/tests/fixtures/backup-v4.json` and integration tests
-   `crates/core/tests/backup_compat.rs`. Next schema bump must add conversion/
-   rejection tests per policy instead of merely updating the fixture.
+   `docs/backup-compatibility.md` with checked-in v4/v5 fixtures
+   (`backup-v4.json`, `backup-v5.json`) and integration tests
+   `crates/core/tests/backup_compat.rs`. The v0.33.0 v4→v5 conversion (default
+   `waitingOn` empty + reject v3/v6+) followed it; keep old fixtures convertible
+   and add conversion/rejection tests per policy on any future bump.
 3. **Local CI/audit helper (High, done v0.26.0 + optional pre-push hook):**
    `npm run audit:deps` (npm prod audit + RustSec `cargo audit`) and
    `npm run check:bundle` (100 KB JS / 20 KB CSS gzip gate in `check:ui`) are
@@ -233,10 +253,15 @@
   after the final build; repo back to ~323 MB).
 - [x] Add backup/sync schema compatibility fixture + policy (v0.26.0:
   `crates/core/tests/fixtures/backup-v4.json`, `backup_compat.rs`,
-  `docs/backup-compatibility.md`).
+  `docs/backup-compatibility.md`; v0.33.0 added `backup-v5.json` + v4→v5 upgrade).
 - [x] Add `bump-version` / `verify-release-artifacts` scripts (v0.26.0:
   `npm run version:bump`, `npm run release:verify`); `check:bundle` and
   `audit:deps` also added and documented.
+- [x] **"Waiting on / delegated to" chip/filter + schema v5 compatibility**
+  (v0.33.0, ADR 0021: optional `waitingOn`, inline editor, chip/filter,
+  Markdown/HTML/CSV exports, migration 0005, lossless v4 backup/sync/
+  browser-local upgrade, `backup-v5.json`; 171 UI/18 + 79 core + 4
+  backup-compat tests, live release WebView2 smoke/axe 0/forced colors).
 - [ ] Node 22 LTS verification + toolchain file.
 - [ ] Clean Windows VM + real Linux desktop/package-manager smoke tests.
 - [x] Measure performance budgets + live axe audit + fix label-in-name

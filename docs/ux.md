@@ -1,7 +1,16 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.32.0** completes the assisted/automated portion
+> **Current feature state: v0.33.0** adds the approved **"waiting on /
+> delegated to" task metadata** (ADR 0021): an optional 120-character
+> **Waiting on** field in the inline task edit form; a compact **Waiting on …**
+> chip on open rows; a **Waiting on others (N)** filter toggle showing open
+> waiting tasks only (resets when switching days; completed tasks hide the chip
+> but keep the saved text); the value is included in task/day Markdown,
+> printable Year overview HTML, Tasks CSV (`waiting_on` trailing column), JSON
+> backups and sync. Schema **v5** upgrades v4 snapshots/stores with empty
+> waiting-on values (old v0.32 sync peers must update both sides).
+> **v0.32.0** completes the assisted/automated portion
 > of the owner-added **Disability accessibility pass** (ADR 0020): all modal
 > dialogs trap Tab, close on Escape (unless busy) and restore focus to their
 > trigger; forced-colors mode keeps heat levels/schedule/routine states and
@@ -316,9 +325,10 @@ The panel has one DOM container and two views:
 | Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; export-day icon button (`Export day`, disabled until loaded; downloads tasks + daily note Markdown and flushes pending note draft) and close icon button (`Hide task panel`) |
 | Quick-add | Text input (max 200) + square "+" button, plus a compact `Day` date row below (native date input defaulting to Today and following midnight while untouched, `min=today`; past dates are rejected in the panel). Enter/click adds for the chosen day; input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. Today's list shows only tasks whose date is today; a future date creates a task for that day (status "Task added for December 25, 2026.", date resets to Today) that stays off Today and appears read-only in that day's detail until its date arrives. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
 | Empty state | Dashed card: "Nothing here yet. / Add one small thing to start the day." after loading completes. |
-| Task row | Checkbox (16 px, accent green) · title button · Move arrow button (24 px, `Move "…" to another day`, opens the **Move task** dialog; one-off tasks only — hidden for recurring ROUTINE occurrences) · export button (24 px, `Export task "…"`, downloads Markdown with title/date/status/type/task notes; day-detail read-only rows also keep it) · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
+| Task row | Checkbox (16 px, accent green) · title button · **Waiting on …** chip (static, ellipsized, full-value tooltip) when an open task has waiting-on text · Move arrow button (24 px, `Move "…" to another day`, opens the **Move task** dialog; one-off tasks only — hidden for recurring ROUTINE occurrences) · export button (24 px, `Export task "…"`, downloads Markdown with title/date/status/type/task notes and any waiting-on line; day-detail read-only rows also keep it) · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
+| Waiting filter (v0.33.0) | When any open task on the viewed day has waiting-on text, a compact `Waiting on others (N)` toggle (`aria-pressed`, 24 px) sits above the list. Pressing it shows only open tasks with waiting-on text; completing the last one shows a calm "No open tasks waiting on someone else." state and count 0 while the toggle remains available. Opening another day resets the filter. |
 | Completed row | Checked box, muted + strike-through title (continuous line); stays in place |
-| Inline edit | Clicking the title opens a focused, selected input + green check button. Enter/check saves; Escape cancels; blank titles error and keep the input open. Notes are preserved. |
+| Inline edit | Clicking the title opens a focused, selected input + green check button, a **Task notes** textarea (≤4,000 chars), and an optional **Waiting on** text input (≤120 chars; trimmed; empty clears it). Enter/check saves title, notes, and waiting-on together; Escape cancels; blank titles error and keep the form open. Existing notes/waiting-on reopen prefilled. |
 | Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task. |
 | Task list | Scrolls inside its region; many tasks never grow the window. |
 
@@ -327,7 +337,7 @@ The panel has one DOM container and two views:
 | Area | Behaviour |
 | --- | --- |
 | Header | Back pill `‹ Today` (`aria-label="Back to today"`), the full date heading (e.g., "January 1, 2026"), subtitle `Thursday · no tasks` / `Thursday · 1 of 2 done`, and close button |
-| Tasks | **Past dates:** completion checkbox + title (+ ROUTINE badge for routine occurrences) + Move arrow (one-off tasks only) + export icon; toggling calls backend, updates that day's completion count, refreshes heatmap summaries/routine stats (retroactive completion updates that date's history), disables while pending; no inline edit/delete. **Future dates:** read-only list with visual state box + accessible "Completed: "/"Open: " prefix, no checkbox/edit/delete/move. Titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
+| Tasks | **Past dates:** completion checkbox + title (+ ROUTINE badge for routine occurrences; open tasks with waiting-on text also show the **Waiting on …** chip and use the same `Waiting on others (N)` filter) + Move arrow (one-off tasks only) + export icon; toggling calls backend, updates that day's completion count, refreshes heatmap summaries/routine stats (retroactive completion updates that date's history), disables while pending; no inline edit/delete. **Future dates:** read-only list with visual state box + accessible "Completed: "/"Open: " prefix, no checkbox/edit/delete/move. Titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
 | Returning | Back pill returns to Today; hiding the panel also resets to Today; selecting today's square returns to Today. Selecting a day while the panel is hidden opens the panel. Opening a `?tag=` deep link selects its linked day and opens Overview/Large + panel. |
 | Scope | Tasks scheduled for a future date become normal interactive Today tasks when that date arrives; past tasks can be completed/uncompleted here (M4.5) and one-off tasks can be moved to a current/future day via the Move arrow/Move task dialog (M4.5 phase 2); inline edit/delete remain out of scope for this view. Routine occurrences stay on their scheduled days. Future tasks stay read-only until their date.
 
@@ -755,11 +765,18 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
     NVDA/JAWS/Narrator/VoiceOver/TalkBack, switch/voice control, real phone
     hardware, Firefox/Safari/mobile screen readers, and routine-grid
     forced-colors capture.
+- **Waiting-on metadata (v0.33.0, ADR 0021):** edit input labelled "Waiting
+  on" (maxLength 120, Escape cancels); filter is a named `aria-pressed` button
+  with count; chip is plain text with tooltip; forced-colors styles use
+  Canvas/CanvasText/Highlight pressed states and the filter meets the 24 px
+  target. Release WebView2 axe-core rerun: 0 violations on the active filter
+  (28 passes) and waiting-only empty state (26 passes).
 - **Remaining limits:** automated axe-core + live release-browser checks pass
   with 0 violations after the v0.30.0 label-in-name fix (v0.31.0 adds 0
   violations in a real Chrome browser-local smoke; v0.32.0 assisted/automated
   disability pass fixes modal focus, forced colors and non-heatmap target
-  sizes). A human disabled-user/native screen-reader session and real-device
+  sizes; v0.33.0 waiting-on filter ran 0 violations in release WebView2). A
+  human disabled-user/native screen-reader session and real-device
   phone pass are still needed to finish the owner-added **Disability
   accessibility pass** (see
   `docs/disability-accessibility-pass.md`; see
