@@ -1,11 +1,13 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.35.0** is a code-growth simplification pass
-> with no visual or feature change: offline demo/browser-local helpers are shared,
-> the in-memory demo backend is lazy-loaded for Vite dev/`?demo=1` (brief
-> "Opening the in-memory demo…" gate with retry on failure), and initial JS
-> dropped to 97.47 KB Vite / 96.36 KB check. **v0.34.0** adds the desktop-only
+> **Current feature state: v0.36.0** adds delete/Undo polish: a successful
+> Undo shows a 4 s "Task restored." status (role="status"); a failed restore
+> keeps the Undo bar available for retry and shows the sanitized error. Today
+> and day-detail empty states now explain what to do next and how completions
+> turn the grid green. **v0.35.0** was a code-growth simplification pass
+> (shared offline helpers, lazy demo backend/retry gate, no new feature).
+> **v0.34.0** adds the desktop-only
 > **Always on top** pin (ADR 0022): `Settings -> Always on top` (`Off`/`On`) keeps the widget above
 > ordinary windows, stays open with the updated state/focus visible, remembers
 > `ularis.alwaysOnTop` in WebView2 localStorage across relaunches, and is hidden
@@ -345,12 +347,12 @@ The panel has one DOM container and two views:
 | --- | --- |
 | Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; export-day icon button (`Export day`, disabled until loaded; downloads tasks + daily note Markdown and flushes pending note draft) and close icon button (`Hide task panel`) |
 | Quick-add | Text input (max 200) + square "+" button, plus a compact `Day` date row below (native date input defaulting to Today and following midnight while untouched, `min=today`; past dates are rejected in the panel). Enter/click adds for the chosen day; input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. Today's list shows only tasks whose date is today; a future date creates a task for that day (status "Task added for December 25, 2026.", date resets to Today) that stays off Today and appears read-only in that day's detail until its date arrives. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
-| Empty state | Dashed card: "Nothing here yet. / Add one small thing to start the day." after loading completes. |
+| Empty state | Dashed card after loading completes: "Nothing here yet. / Add one small thing above to start the day. Completed tasks turn the grid green." (clearer first-run/empty guidance, v0.36.0). |
 | Task row | Checkbox (16 px, accent green) · title button · **Waiting on …** chip (static, ellipsized, full-value tooltip) when an open task has waiting-on text · Move arrow button (24 px, `Move "…" to another day`, opens the **Move task** dialog; one-off tasks only — hidden for recurring ROUTINE occurrences) · export button (24 px, `Export task "…"`, downloads Markdown with title/date/status/type/task notes and any waiting-on line; day-detail read-only rows also keep it) · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
 | Waiting filter (v0.33.0) | When any open task on the viewed day has waiting-on text, a compact `Waiting on others (N)` toggle (`aria-pressed`, 24 px) sits above the list. Pressing it shows only open tasks with waiting-on text; completing the last one shows a calm "No open tasks waiting on someone else." state and count 0 while the toggle remains available. Opening another day resets the filter. |
 | Completed row | Checked box, muted + strike-through title (continuous line); stays in place |
 | Inline edit | Clicking the title opens a focused, selected input + green check button, a **Task notes** textarea (≤4,000 chars), and an optional **Waiting on** text input (≤120 chars; trimmed; empty clears it). Enter/check saves title, notes, and waiting-on together; Escape cancels; blank titles error and keep the form open. Existing notes/waiting-on reopen prefilled. |
-| Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task. |
+| Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task; success shows a 4 s "Task restored." status in the same slot. A failed restore keeps the Undo bar available (fresh 6 s) for retry and shows the sanitized error in the alert banner; Undo disables only while restoring. |
 | Task list | Scrolls inside its region; many tasks never grow the window. |
 
 #### Day detail (any other date selected from the heatmap)
@@ -358,7 +360,7 @@ The panel has one DOM container and two views:
 | Area | Behaviour |
 | --- | --- |
 | Header | Back pill `‹ Today` (`aria-label="Back to today"`), the full date heading (e.g., "January 1, 2026"), subtitle `Thursday · no tasks` / `Thursday · 1 of 2 done`, and close button |
-| Tasks | **Past dates:** completion checkbox + title (+ ROUTINE badge for routine occurrences; open tasks with waiting-on text also show the **Waiting on …** chip and use the same `Waiting on others (N)` filter) + Move arrow (one-off tasks only) + export icon; toggling calls backend, updates that day's completion count, refreshes heatmap summaries/routine stats (retroactive completion updates that date's history), disables while pending; no inline edit/delete. **Future dates:** read-only list with visual state box + accessible "Completed: "/"Open: " prefix, no checkbox/edit/delete/move. Titles may wrap to show full text. Empty copy: "No tasks on this day. / You can still leave a note below." |
+| Tasks | **Past dates:** completion checkbox + title (+ ROUTINE badge for routine occurrences; open tasks with waiting-on text also show the **Waiting on …** chip and use the same `Waiting on others (N)` filter) + Move arrow (one-off tasks only) + export icon; toggling calls backend, updates that day's completion count, refreshes heatmap summaries/routine stats (retroactive completion updates that date's history), disables while pending; no inline edit/delete. **Future dates:** read-only list with visual state box + accessible "Completed: "/"Open: " prefix, no checkbox/edit/delete/move. Titles may wrap to show full text. Empty copy (v0.36.0): "No tasks on this day. / Pick another date on the grid, or leave a note below." |
 | Returning | Back pill returns to Today; hiding the panel also resets to Today; selecting today's square returns to Today. Selecting a day while the panel is hidden opens the panel. Opening a `?tag=` deep link selects its linked day and opens Overview/Large + panel. |
 | Scope | Tasks scheduled for a future date become normal interactive Today tasks when that date arrives; past tasks can be completed/uncompleted here (M4.5) and one-off tasks can be moved to a current/future day via the Move arrow/Move task dialog (M4.5 phase 2); inline edit/delete remain out of scope for this view. Routine occurrences stay on their scheduled days. Future tasks stay read-only until their date.
 
@@ -658,6 +660,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 | `--danger` on white | `#7d2d25` / `#ffffff` | **9.23:1** | Note error status / Retry text (8.36:1 on the banner tint `#fdf1ef`) |
 | Demo badge | `#6d531e` / `#fbf3e2` | **6.54:1** | "Demo · not saved" |
 | Undo bar text | `#f2f6f2` / `#17241c` | **14.74:1** | "Task deleted." |
+| Restored bar text | `#f2f6f2` / `#145a32` | **7.58:1** | "Task restored." (v0.36.0) |
 | Tooltip strong / secondary | `#ffffff` / `#cfe0d3` on `#17241c` | **16.09:1 / 11.69:1** | Date line / count line |
 | `--accent` on white | `#1c7a44` / `#ffffff` | **5.36:1** | Focus rings, selected halo, links-style action hover (≥ 3:1 for UI graphics) |
 
@@ -826,8 +829,9 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 
 - Encouraging, brief, never guilt-inducing.
 - Examples: "Nothing here yet. Add one
-  small thing to start the day.", "No tasks on this day. You can still leave a
-  note below.", "A line about today, a win, or something to remember…", "Today:
+  small thing above to start the day. Completed tasks turn the grid green.",
+  "No tasks on this day. Pick another date on the grid, or leave a note below.",
+  "Task restored.", "A line about today, a win, or something to remember…", "Today:
   1 of 2 tasks done",   "Saved", "Demo · not saved", "Browser only", "Use this browser only", "Opening browser storage…", "Opening the in-memory demo…", "One consistency grid per
   recurring task. Green means done.", "Stop tracking future days? History stays
   visible.", "Task added for December 25, 2026.", "This server is protected.

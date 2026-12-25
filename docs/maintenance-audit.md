@@ -1,12 +1,12 @@
 # Maintenance audit — human-intervention burden and failure risks
 
-- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.35.0)
+- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.36.0)
 - **Scope:** What a maintainer must do to keep Ularis healthy, what is likely to
   break or drift, and how to streamline recurring human work. No runtime behavior
   is changed by this audit.
-- **Overall finding (updated v0.35.0):** product/code hygiene is strong for a
+- **Overall finding (updated v0.36.0):** product/code hygiene is strong for a
   solo open-source project (single-source version check incl. `Cargo.lock`,
-  **178 UI tests + 121 Rust test functions + 3 doctests**, offline first,
+  **180 UI tests + 121 Rust test functions + 3 doctests**, offline first,
   documented release/install/hosting, MIT, manual JSON backup + automatic
   rolling desktop backups, scheduled server JSON backups + corrupt-DB recovery
   guidance, v4/v5 backup fixtures + policy with lossless v4→v5 upgrade,
@@ -14,16 +14,17 @@
   routine schedule editing, "waiting on / delegated to" task metadata
   (schema v5, ADR 0021), desktop Always on top pin (ADR 0022), code-growth
   simplification pass (shared offline helpers, lazy demo transport, dead/internal
-  cleanup, v0.35.0), measured performance/a11y evidence, browser-local IndexedDB
-  static PWA mode with
+  cleanup, v0.35.0), delete/Undo restore feedback + clearer empty hints
+  (v0.36.0), measured performance/a11y evidence, browser-local IndexedDB static
+  PWA mode with
   validated JSON backup/restore and offline shell, assisted/automated Disability
   accessibility pass fixes — modal focus/Escape/trap/restore, forced-colors
   heat/routine states, 24 px non-heatmap targets). Measured budgets pass for
   startup, bundle, server RSS and toggle latency; **desktop idle memory
   (334.3 MB working set / 187.4 MB private commit) passes the owner-revised
   ≤350 MB / ≤250 MB budget (ADR 0018); the original pre-measurement 120 MB
-  budget was not met**; initial JS improved to **97.47 KB Vite / 96.36 KB
-  check** (3.64 KB check headroom; CSS 8.48/8.40 KB). Other biggest
+  budget was not met**; initial JS **97.67 KB Vite / 96.58 KB check**
+  (3.42 KB check headroom; CSS 8.52/8.44 KB). Other biggest
   remaining risks are **Node/toolchain currency (Node 22 LTS)**, **local-only
   CI/audit workflows**, **unverified real Linux-desktop/clean-VM packaging**,
   the `chrono` unmaintained advisory warning, owner decisions on
@@ -72,6 +73,24 @@
   `docs/assets/forced-colors-v0.32.png`. Remaining: human disabled-user/native
   screen-reader session, heatmap 10–24 px target-size owner decision, other
   backlog/Linux checks. Evidence `docs/disability-accessibility-pass.md`.
+
+- **Update 2026-12-24 (v0.36.0):** completed approved simple-improvement #4
+  (delete/Undo polish + clearer empty hints): successful Undo shows a 4 s
+  accessible "Task restored." status; failed restore keeps/restarts the Undo
+  bar for retry with the sanitized error alert; Undo disables only while
+  restoring; Today/day-detail empty copy explains the next action and green
+  grid reward; accent-strong restore bar 7.58:1 + forced-colors border. No
+  dependency/schema/sync/backend change. Tests: **180 UI/19 files** (restore
+  failure/retry, restored-notice replacement, empty-copy assertions) + same
+  Rust counts; `npm run check` exit 0 at 0.36.0; initial JS **97.67 KB Vite /
+  96.58 KB check** (3.42 KB headroom), CSS 8.52/8.44 KB. Chrome static +
+  release WebView2 smokes passed (empty hint, delete bar axe 0 26 passes,
+  restored notice, schemaVersion 5 backup, axe 0 default/menu 28 passes,
+  relaunch persistence, zero exceptions); portable `Ularis.exe` 17,043,456
+  bytes SHA-256 `33f1ad2e…489a1` (21/21), NSIS `Ularis_0.36.0_x64-setup.exe`
+  6,565,019 bytes SHA-256 `862223f7…c7835` (unsigned; old 0.35 removed);
+  `release:verify` pass; `clean:debug` freed 8.93 GB; clean release PID 36624.
+  Review `docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`.
 
 - **Update 2026-12-24 (v0.35.0):** code-growth simplification pass (owner
   request): audited source size/duplication/dead code; kept all approved
@@ -182,7 +201,7 @@
 | Server/hosting | Rust Axum server, token auth, rate limit, 4 MiB `/sync` and `/backup` routes, static PWA, opt-in scheduled JSON backups (v0.29.0; env interval/retention, private files, canonical-only pruning) + corrupt-DB recovery guide; deploy templates/tutorials | Shared token/no per-device revocation; backups stay on-host/plaintext unless copied off; no backup status UI; global rate limit; HTTP allowed over trusted LAN/VPN; TLS/systemd reverse proxy is owner ops |
 | CI/audits | `.github/workflows/` exists only locally and is git-ignored (repo purity decision 2026-12-21) | **No GitHub Actions/checks/security scans run on push.** A contributor cloning the public repo has no workflow files and must run `npm run check` manually; CI comes back only if owner wires local workflow files to a repo/private runner |
 | Docs/agent handoff | README, CHANGELOG, docs/development, release, install, hosting, roadmap, HANDOFF, product-research, reviews, ADRs, skill (local-only) | Very high documentation volume; repeated stale facts (PIDs/paths/hashes) previously; every release touches many docs; handoff history is long; public repo has no CONTRIBUTING guide (now added) |
-| Bundle budget | Initial JS 96.36 KB gzip / 100 KB (3.64 KB by `check:bundle`; 2.53 KB Vite headroom at 97.47 KB); CSS 8.48/20 KB (8.40 check); new UI lazy-loaded (shared `backendHelpers` 1.10, `demoBackend` 1.91, `browserLocalBackend` 4.57, `builders` 4.73, Backup/Share/Tags/Move/Shortcuts dialogs; v0.35.0) | New UI must be lazily split or budget re-negotiated; `npm run check:bundle` (in `check:ui`/`check`) fails over 100 KB JS / 20 KB CSS |
+| Bundle budget | Initial JS 96.58 KB gzip / 100 KB (3.42 KB by `check:bundle`; 2.33 KB Vite headroom at 97.67 KB); CSS 8.52/20 KB (8.44 check); new UI lazy-loaded (shared `backendHelpers` 1.10, `demoBackend` 1.92, `browserLocalBackend` 4.57, `builders` 4.73, Backup/Share/Tags/Move/Shortcuts dialogs; v0.36.0) | New UI must be lazily split or budget re-negotiated; `npm run check:bundle` (in `check:ui`/`check`) fails over 100 KB JS / 20 KB CSS |
 | Build/debug disk growth | Repeated Tauri builds accumulate duplicate hashed `target/*/build` outputs (including ~1 GB `.lib` copies), debug artifacts, PDBs; reached **~42.4 GB** on 2026-12-22; WSL Ubuntu build image used another 21.7 GB | `npm run clean:debug` (`scripts/clean-debug.mjs`) removes `target/debug`, `target/release/build`, incremental cache, PDBs, old `tabular-*` files; preserves `release/`, release executables, and NSIS installer; supports `--dry-run`; run when `target/` grows or after heavy builds/releases. WSL distro was removed after confirming only Ularis build/test data |
 | Security posture | CSP/COOP/CORP/security headers, constant-time token check, Origin guard, rate limit, local DB validation; security audit/review docs | Residual risks from security audit (global rate limit, shared token, plain HTTP option, no external scan auto); dependency vulnerabilities rely on manual audits; backup files contain plaintext notes/tasks |
 | Repo hygiene | `release/`, `target/`, `node_modules/`, DBs, `.env`, local agent/workflow files ignored; MIT license; GitHub repo public | History still contains earlier personal paths/private IPs (sanitized in HEAD only); local ignored `.opencode`/AGENTS/deepseek not in public repo so future contributors can't read original agent rules; future contributors may add secrets by mistake without pre-commit scans |
@@ -198,7 +217,7 @@
 | **Manual version/release drift** (Medium) | Version mismatch, stale CHANGELOG heading, wrong hash, old NSIS/Linux artifact left in `target/release/bundle`, Desktop shortcut pointing old folder, release notes wrong. | `check-version.mjs` (incl. Cargo.lock), CHANGELOG requirement, package scripts, release checklist, handoff evidence; `version:bump` + `release:verify` added v0.26.0. | Use `npm run version:bump -- <ver>` then fill CHANGELOG; after packaging run `npm run release:verify` (hashes, README version, exe metadata, shortcut, NSIS, Linux manifest if present). Still update docs/evidence manually. |
 | **Node/toolchain lifecycle** (Medium) | Windows dev machine uses Node 20.20.2 while Node 20 is past LTS/EOL (Apr 2026); new Vite/Tauri/Rust may require Node 22+ or newer Rust; WSL and Windows have different Node versions. | `engines.node >= 20.19.0`; README/development document minimums; lockfiles pin deps; Rust 1.92 MSRV. | Raise `engines.node` to 22 LTS after installing/verifying Node 22 locally; document a single toolchain file (`.nvmrc`/`.node-version` or mise/asdf notes) and periodic `cargo update`/`npm outdated` review; keep Rust MSRV note synced. |
 | **Dependency/security advisory blind spots** (Medium) | Vulnerable transitive npm/Rust crate or Tauri/WebKit update ships unnoticed; `cargo audit` not run automatically; no Dependabot alerts in repo. | `npm run audit:deps` runs npm production audit + RustSec `cargo audit` when installed; locked dependencies; CSP/headers. | Run `npm run audit:deps` monthly/quarterly with `npm outdated`/`cargo update` in a branch + full check; review advisories manually (current: 0 npm vulns, 1 allowed RustSec warning chrono unmaintained RUSTSEC-2026-0543). |
-| **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30-60s on a busy machine. | 178 UI/19 files + unit/integration tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation, task-title lookup instead of same-ms UUID order); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
+| **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30-60s on a busy machine. | 180 UI/19 files + unit/integration tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation, task-title lookup instead of same-ms UUID order); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
 | **Bundle budget exceeded** (Medium) | Next UI change could push initial JS over 100 KB or CSS over 20 KB. | v0.35.0 lazy demo/shared helpers cut initial JS to 96.36 KB check (3.64 KB headroom); lazy dialogs/builders/browser-local; `npm run check:bundle` enforced in `check:ui`/`check`. | Keep new UI lazy; `check:bundle` fails over 100 KB initial JS / 20 KB CSS; re-run size/unused-code audit before large features. |
 | **Linux/desktop packaging reality gap** (Medium) | Linux `.deb`/AppImage was smoke-tested only under WSL Xvfb/openbox (latest local artifacts v0.24.0); real compositor frameless/transparency/resize, tray/desktop integration, clean VM install, or future WebKitGTK updates may fail; WSL `linuxdeploy` PATH gotcha; AppImage FUSE/exec permission. | v0.24 artifacts/notes retained; docs/install/review document limits; clean PATH note; `release:verify` flags missing current-version Linux artifacts as a note (`--require-linux` to fail). | Reinstall Linux/WSL or use Linux CI to build current artifacts, test a real Linux VM/desktop once (compositor + `apt install ./*.deb`), record result; watch Tauri/WebKitGTK release notes; decide signing/auto-update later. |
 | **Windows installer trust/support** (Medium) | Unsigned NSIS triggers SmartScreen; users question warnings; no auto-update means manual upgrades; clean-VM/interactive wizard visual not tested; installer rebuilt each release but only v0.20 was installed/uninstalled. | NSIS currentUser, embedded WebView2 bootstrapper, license page, publisher `Ularis`, silent flow verified v0.20; portable exe provides fallback. | Decide on code signing (cost) or clearly label unsigned in release notes; re-run silent install/upgrade/uninstall on clean VM before v1; document upgrade steps in install/release docs. |
@@ -312,6 +331,11 @@
   initial bundle (-2.14 KB check JS), dead/internal helper cleanup, no dead CSS
   found, stale schema-v4 comments fixed; Chrome static + WebView2 smokes; review
   `docs/reviews/2026-12-24-simplification-pass-v0.35-review.md`).
+- [x] Undo restore feedback + clearer empty/first-run hints (v0.36.0: 4 s
+  "Task restored." status, restore-failure retry keeping Undo, clearer
+  Today/day-detail empty copy, accent-strong/forced-colors checks; 180 UI/19 +
+  Chrome static + WebView2 smokes; review
+  `docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`).
 - [ ] Node 22 LTS verification + toolchain file.
 - [ ] Clean Windows VM + real Linux desktop/package-manager smoke tests.
 - [x] Measure performance budgets + live axe audit + fix label-in-name

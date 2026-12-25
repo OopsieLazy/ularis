@@ -1,8 +1,10 @@
 # Architecture
 
-> **Status:** Current through **v0.35.0 code-growth simplification pass
-> (shared offline backend helpers, lazy in-memory demo transport, dead/internal
-> cleanup; initial JS 97.47 KB Vite / 96.36 KB check; 2026-12-24)** and
+> **Status:** Current through **v0.36.0 Undo restore feedback + clearer empty
+> hints (accessible "Task restored."/retry, clearer Today/day-detail guidance;
+> initial JS 97.67 KB Vite / 96.58 KB check; 2026-12-24)** and
+> **v0.35.0 code-growth simplification pass (shared offline backend helpers,
+> lazy in-memory demo transport, dead/internal cleanup; 2026-12-24)** and
 > **v0.34.0 desktop Always on top pin toggle
 > (ADR 0022: desktop-only `Settings -> Always on top`, two core window
 > permissions, localStorage `ularis.alwaysOnTop` restored on launch, no new
@@ -196,7 +198,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.35 build) | Initial **97.47 KB gzipped JS** (`index-CRUefY2d.js`; 96.36 KB by `check:bundle` zlib level-9 metric; 3.64 KB check headroom) + lazy shared `backendHelpers` 1.10 KB (`backendHelpers-DY67DlCx.js`), `demoBackend` 1.91 KB (`demoBackend-D3TNJ4jj.js`, demo only), `browserLocalBackend` 4.57 KB (`browserLocalBackend-DOBnquxS.js`), `builders` 4.73 KB (`builders-BHTLhmIl.js`), `ShareCardDialog` 3.93 KB (`ShareCardDialog-RvcqLB0M.js`), `TagsDialog` 3.27 KB (`TagsDialog-Dav_koAb.js`), `BackupDialog` 1.86 KB (`BackupDialog-XeqyGFxS.js`), `MoveTaskDialog` 1.08 KB (`MoveTaskDialog-Cw9wJmv-.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-amt4rHW0.js`); 8.48 KB gzipped CSS (`index-CEFr42z3.css`; 8.40 KB check metric; 11.60 KB headroom), ~0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
+| Size (v0.36 build) | Initial **97.67 KB gzipped JS** (`index-BIIy2FDQ.js`; 96.58 KB by `check:bundle` zlib level-9 metric; 3.42 KB check headroom) + lazy shared `backendHelpers` 1.10 KB (`backendHelpers-Di58b5An.js`), `demoBackend` 1.92 KB (`demoBackend-DIiuhMcp.js`, demo only), `browserLocalBackend` 4.57 KB (`browserLocalBackend-jNCyzhAf.js`), `builders` 4.73 KB (`builders-BS6iZkHf.js`), `ShareCardDialog` 3.93 KB (`ShareCardDialog-BudBM3Ez.js`), `TagsDialog` 3.27 KB (`TagsDialog-CvU2EcFg.js`), `BackupDialog` 1.86 KB (`BackupDialog-71vWRvm8.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-DayxUdJa.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-BfpUaKle.js`); 8.52 KB gzipped CSS (`index-MwVOWHwC.css`; 8.44 KB check metric; 11.56 KB headroom), ~0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -430,9 +432,9 @@ Key files:
 | `src/features/help/ShortcutsDialog.tsx` | v0.24.0 lazy **Keyboard shortcuts** sheet opened by `?` or Settings -> Shortcuts; lists global keys + heatmap grid keys; Escape/backdrop/Close closes |
 | `apps/desktop/src-tauri/src/lib.rs` automatic backup helpers | v0.25.0 `create_rolling_backup`/`backup_status`/`get_backup_status` (7 daily JSON copies, same safe snapshot schema, canonical-name pruning, 0600 Unix permissions, launch best-effort); local scripts `clean-debug.mjs`, `check-bundle-budget.mjs`, `audit-deps.mjs`, `bump-version.mjs`, `verify-release-artifacts.mjs` preserve release deliverables and enforce maintenance gates (v0.25.0-v0.26.0) |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/updateSchedule (v0.28, passes caller today)/reload/refresh |
-| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control |
+| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, restored "Task restored." status v0.36.0, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control; clearer empty guidance |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
-| `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, undo timer, merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
+| `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, Undo timer, restore notice timer/retry guard (v0.36.0), merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
 | `src/features/tasks/usePastDayTasks.ts` | Keyed read-only task fetch for a selected non-today day |
 | `src/features/tasks/useDayNote.ts` | Note load/autosave (500 ms debounce), serialized saves, flush/retry/clear |
 | `src/features/notes/DayNoteEditor.tsx` | Collapsible "Daily note" row, textarea, status/retry, collapsed preview |
@@ -449,7 +451,7 @@ Key files:
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **178 tests across 19 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + lazy demo load/retry + browser-local choice/lazy selection, modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **180 tests across 19 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + lazy demo load/retry + browser-local choice/lazy selection, modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move/delete-Undo restore notice + failure retry/empty hints, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -856,7 +858,8 @@ Edit:   click title ──inline input──▶ Enter / Save ──updateTask(id
                                     Escape cancels; blank titles are rejected and input stays open
 
 Delete: trash ──optimistic removal──▶ deleteTask(id) (soft delete) ──▶ 6 s "Task deleted · Undo"
-        Undo ──restoreTask(id)──▶ original id + completion state restored
+        Undo ──restoreTask(id)──▶ original id + completion state restored ──▶ 4 s "Task restored."
+             └─ failure: keep/restart Undo bar + sanitized error alert (retry)
 
 Panel:  header Today toggle / panel close ──setTaskPanelOpen(open)──▶ window 1140×420 ↔ 820×304
 ```
@@ -870,7 +873,9 @@ Panel:  header Today toggle / panel close ──setTaskPanelOpen(open)──▶ 
 - **Rapid double-toggles are ignored** while a task's toggle is in flight.
 - Delete is optimistic, but the Undo bar only appears after the soft delete is
   confirmed, avoiding an undo/delete race. The bar sits in normal flow between
-  the list and the note section (it never covers the editor).
+  the list and the note section (it never covers the editor). Undo success
+  replaces it with a 4 s `role="status"` "Task restored." notice; a failed
+  restore keeps the Undo bar available for retry.
 - `useTaskData` keeps today's mutations in one hook; `DayPanel` is presentational.
 
 ### Milestone 2 — notes, day detail, keyboard heatmap (implemented)

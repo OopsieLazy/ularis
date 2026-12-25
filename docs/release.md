@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.35.0`). Every
+The app version lives in **root `package.json`** (currently `0.36.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,39 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.36.0 Undo restore feedback + clearer empty hints (2026-12-24):**
+approved simple-improvement #4, UI-only over the existing soft-delete/restore
+contract. Successful Undo shows an accessible "Task restored." status for 4 s;
+failed restore keeps/restarts the Undo bar for retry and shows the sanitized
+error; Undo disables only while restoring. Today/day-detail empty copy now
+guides the next action and explains that completed tasks turn the grid green.
+No dependency/schema/sync/backend-contract change. Full `npm run check` exit 0:
+**180 UI tests/19 files** + 79 core unit + 4 backup-compat + 14 desktop + 23
+server lib + 1 server main + 3 doctests; `check:bundle` PASS (entry JS
+**96.58 KB** / CSS **8.44 KB** gzip; Vite **97.67/8.52 KB**, HTML 0.50 KB;
+initial `index-BIIy2FDQ.js`, CSS `index-MwVOWHwC.css`; lazy
+`backendHelpers-Di58b5An.js` 1.10 KB, `demoBackend-DIiuhMcp.js` 1.92 KB,
+`browserLocalBackend-jNCyzhAf.js` 4.57 KB, `builders-BS6iZkHf.js` 4.73 KB,
+`ShareCardDialog-BudBM3Ez.js` 3.93 KB, `TagsDialog-CvU2EcFg.js` 3.27 KB,
+`BackupDialog-71vWRvm8.js` 1.86 KB, `MoveTaskDialog-DayxUdJa.js` 1.09 KB,
+`ShortcutsDialog-BfpUaKle.js` 0.87 KB). Chrome static smoke (`?demo=1`/`?local=1`
+lazy chunks, empty hints, delete/Undo restored notice, persistence,
+schemaVersion 5 backup, offline reload, axe 0, gate) and release WebView2 smoke
+(hashed entry only, empty hint, delete bar axe 0 26 passes, restored notice,
+task + schemaVersion 5 backup, Settings menu, axe 0 default/menu 28 passes,
+relaunch persistence) passed with zero exceptions. Rebuilt Windows artifacts:
+portable `release/Ularis/Ularis.exe` **17,043,456 bytes** SHA-256
+`33f1ad2e1dc92dcb37c7ff1891a6b1902f1b41520b6d1e3e822645687c1489a1`
+(`SHA256SUMS.txt` 21/21 verified, FileVersion/ProductVersion 0.36.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.36.0_x64-setup.exe` **6,565,019 bytes**
+SHA-256
+`862223f7a23a83c5f6382e141717e2af85a29eced088bd23e8e5f1e6856c7835`
+(unsigned; old 0.35 removed); `release:verify` passed; `clean:debug` freed
+**8.93 GB**; Linux v0.36 not rebuilt (WSL removed; v0.24 manifest 2/2 with
+expected note); clean release left running PID **36624** (schema-v5 DB +
+89-byte backup 2026-12-24). Review
+`docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`.
 
 **v0.35.0 Code-growth simplification pass (2026-12-24):** no new feature,
 dependency, schema, or sync change. Shared offline backend helpers

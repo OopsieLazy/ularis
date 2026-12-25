@@ -89,7 +89,10 @@ people with ADHD.
 > widget above ordinary windows, remembers the preference in WebView2
 > localStorage (`ularis.alwaysOnTop`) across launches, and stays hidden in
 > browser/PWA; it uses only two core window permissions and adds no dependency.
-> Tray/reminder/global quick-add hotkey still remain future. **v0.35.0** is a
+> Tray/reminder/global quick-add hotkey still remain future. **v0.36.0** adds
+> delete/Undo polish (accessible "Task restored." confirmation, retry when
+> restore fails, clearer Today/day-detail empty helpers) with no schema or
+> dependency change. **v0.35.0** is a
 > code-growth simplification pass: shared offline backend helpers, a lazy-loaded
 > in-memory demo transport kept out of the initial production bundle (initial
 > JS 97.47 KB Vite / 96.36 KB check, 3.64 KB headroom), dead/internal code
@@ -313,6 +316,8 @@ in [`docs/assets/`](docs/assets/)._
     with rollback + calm error banner if saving fails);
   - click a title to edit inline (Enter/Save, Escape cancels);
   - delete with a six-second **Undo** (soft delete + restore, same task ID);
+    a successful Undo confirms "Task restored." for four seconds; a failed
+    restore keeps the Undo bar available to retry;
   - routine occurrences show a small **ROUTINE** badge and are toggled like any
     task (rename/archive on Tasks tab, no per-copy edit/delete).
 - **Tasks tab — per-task consistency (owner-directed M2.5 + M3.7):**
@@ -573,7 +578,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.35.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.36.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -584,7 +589,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`).
 
-Current version: **0.35.0**. Release process, artifact checksums, and the
+Current version: **0.36.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -592,21 +597,21 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (178 tests across 19 files; includes 5 axe-core scans + modal-focus tests)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (180 tests across 19 files; includes 5 axe-core scans + modal-focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (79 core + 4 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.47 KB gzip initial JS** (`index-CRUefY2d.js`;
-**96.36 KB** by `check:bundle` zlib level-9) + lazy **1.10 KB gzip** shared
-`backendHelpers-DY67DlCx.js`, **1.91 KB** `demoBackend-D3TNJ4jj.js` (demo only),
-**4.57 KB** `browserLocalBackend-DOBnquxS.js`, **4.73 KB** `builders-BHTLhmIl.js`,
-**3.93 KB** `ShareCardDialog-RvcqLB0M.js`, **3.27 KB** `TagsDialog-Dav_koAb.js`,
-**1.86 KB** `BackupDialog-XeqyGFxS.js`, **1.08 KB** `MoveTaskDialog-Cw9wJmv-.js`,
-and **0.87 KB** `ShortcutsDialog-amt4rHW0.js`, **8.48 KB gzip CSS**
-(`index-CEFr42z3.css`; 8.40 KB check), **0.50 KB gzip HTML** (budgets: 100 KB JS /
-20 KB CSS; 2.53 KB initial JS Vite headroom / 3.64 KB `check:bundle` headroom).
+Current production UI build: **97.67 KB gzip initial JS** (`index-BIIy2FDQ.js`;
+**96.58 KB** by `check:bundle` zlib level-9) + lazy **1.10 KB gzip** shared
+`backendHelpers-Di58b5An.js`, **1.92 KB** `demoBackend-DIiuhMcp.js` (demo only),
+**4.57 KB** `browserLocalBackend-jNCyzhAf.js`, **4.73 KB** `builders-BS6iZkHf.js`,
+**3.93 KB** `ShareCardDialog-BudBM3Ez.js`, **3.27 KB** `TagsDialog-CvU2EcFg.js`,
+**1.86 KB** `BackupDialog-71vWRvm8.js`, **1.09 KB** `MoveTaskDialog-DayxUdJa.js`,
+and **0.87 KB** `ShortcutsDialog-BfpUaKle.js`, **8.52 KB gzip CSS**
+(`index-MwVOWHwC.css`; 8.44 KB check), **0.50 KB gzip HTML** (budgets: 100 KB JS /
+20 KB CSS; 2.33 KB initial JS Vite headroom / 3.42 KB `check:bundle` headroom).
 The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -706,6 +711,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md`](docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md) - senior review of v0.33.0 waiting-on/delegated-to metadata, schema v5/v4 compatibility, exports, live WebView2 smoke, artifacts, and limits
 - [`docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md`](docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md) - senior review of v0.34.0 desktop Always on top toggle, permissions, relaunch persistence, axe/smoke, artifacts, and remaining tray/reminder/hotkey limits
 - [`docs/reviews/2026-12-24-simplification-pass-v0.35-review.md`](docs/reviews/2026-12-24-simplification-pass-v0.35-review.md) - senior review of v0.35.0 code-growth simplification pass, shared offline helpers, lazy demo transport, bundle/test/artifact evidence, and limits
+- [`docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`](docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md) - senior review of v0.36.0 Undo restore feedback, failure retry, clearer empty hints, smokes, and artifacts
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License
