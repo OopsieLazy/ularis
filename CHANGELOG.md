@@ -6,6 +6,65 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.36.0] - 2026-12-24
+
+### Added
+
+- **Clearer delete/Undo feedback (approved simple-improvement #4):**
+  - A successful Undo now shows an accessible `role="status"` "Task restored."
+    confirmation in the same in-flow status slot for 4 s; the restored task
+    keeps its original ID and completion state.
+  - If restore fails, the sanitized error appears in the alert banner and the
+    Undo bar stays available with a fresh 6 s window so the user can retry;
+    Undo is guarded against double clicks and disables only while restoring.
+  - The restored bar uses `--accent-strong` (7.58:1 contrast), and forced-colors
+    gives the status bar and Undo button a visible border.
+- **Clearer empty/first-run hints:** Today empty state now reads "Nothing here
+  yet. Add one small thing above to start the day. Completed tasks turn the
+  grid green."; day-detail empty state reads "No tasks on this day. Pick another
+  date on the grid, or leave a note below."
+
+### Changed
+
+- No schema, sync, backend-contract, or dependency change.
+- Version bumped to **0.36.0**; full `npm run check` exit 0 on Windows:
+  **180 UI tests / 19 files** (new restore-failure/retry, restored-notice
+  replacement, and empty-copy assertions), **79 core unit + 4 core
+  `backup_compat` + 14 desktop + 23 server lib + 1 server main + 3 doctests**;
+  lint/typecheck/fmt/clippy clean.
+- Bundle budgets still pass: initial JS **97.67 KB Vite / 96.58 KB
+  check:bundle** (3.42 KB check headroom; `index-BIIy2FDQ.js`), CSS **8.52 KB
+  Vite / 8.44 KB check** (`index-MwVOWHwC.css`; 11.56 KB headroom), HTML
+  0.50 KB; lazy `backendHelpers-Di58b5An.js` 1.10 KB,
+  `demoBackend-DIiuhMcp.js` 1.92 KB, `browserLocalBackend-jNCyzhAf.js`
+  4.57 KB, `builders-BS6iZkHf.js` 4.73 KB, `ShareCardDialog-BudBM3Ez.js`
+  3.93 KB, `TagsDialog-CvU2EcFg.js` 3.27 KB, `BackupDialog-71vWRvm8.js`
+  1.86 KB, `MoveTaskDialog-DayxUdJa.js` 1.09 KB, and
+  `ShortcutsDialog-BfpUaKle.js` 0.87 KB.
+- Verification: production static Chrome smoke (`?demo=1`/`?local=1` lazy
+  chunks, empty hints, delete/Undo "Task restored." notice, persistence,
+  schemaVersion 5 backup, offline reload, axe 0, unreachable gate; zero
+  exceptions) and release WebView2 smoke (fresh profile loads hashed entry only,
+  no offline chunks; empty hint; delete bar axe 0 26 passes; "Task restored."
+  notice; task + `export_backup` schemaVersion 5; Settings menu; axe 0
+  default/menu 28 passes; relaunch persistence; zero exceptions). Rebuilt
+  Windows artifacts: portable `release/Ularis/Ularis.exe` **17,043,456 bytes**
+  SHA-256 `33f1ad2e1dc92dcb37c7ff1891a6b1902f1b41520b6d1e3e822645687c1489a1`
+  (`SHA256SUMS.txt` 21/21 verified, FileVersion/ProductVersion 0.36.0), Desktop
+  `Ularis.lnk` verified; NSIS `Ularis_0.36.0_x64-setup.exe` **6,565,019
+  bytes** SHA-256
+  `862223f7a23a83c5f6382e141717e2af85a29eced088bd23e8e5f1e6856c7835`
+  (unsigned; old 0.35 removed); `release:verify` passed; `clean:debug` freed
+  **8.93 GB**; clean v0.36.0 release left running **PID 36624** (61,440-byte
+  schema-v5 DB + 89-byte auto backup 2026-12-24; legacy folder untouched);
+  Linux v0.36 not rebuilt (WSL removed). Review
+  `docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`.
+- Remaining limits unchanged: human Disability accessibility pass + heatmap
+  10-24 px target-size decision, tray/reminders/global quick-add hotkey, real
+  Linux desktop/clean-VM checks, Node 22 LTS, signing/auto-update/hosted-sync
+  decisions, browser-to-server sync/off-device backups, native mobile vs PWA
+  decision, final known-issues list and v1.0.0 tag.
+
 ## [0.35.0] - 2026-12-24
 
 ### Changed

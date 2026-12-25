@@ -2085,6 +2085,20 @@ html.desktop-shell .app.app--desktop .brand:active {
   background: #ffffff;
 }
 
+.undo-button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* Success confirmation after Undo. Same in-flow status slot, calm accent
+   background, no button; disappears after a few seconds. */
+.undo-bar--restored {
+  justify-content: flex-start;
+  padding: 5px 11px;
+  background: var(--accent-strong);
+  color: #f2f6f2;
+}
+
 /* --------------------------------------------------------------------------
    Collapsible daily note (shared by Today and day detail)
    -------------------------------------------------------------------------- */
@@ -3473,6 +3487,10 @@ html.desktop-shell .app.app--desktop .brand:active {
   }
   .task-edit-waiting {
     border-color: CanvasText;
+  }
+  .undo-bar,
+  .undo-button {
+    border: 1px solid CanvasText;
   }
   .routine-cell.is-today {
     background: Canvas;

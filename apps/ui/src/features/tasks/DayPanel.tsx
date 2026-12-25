@@ -33,6 +33,10 @@ interface DayPanelProps {
   tasksLoaded: boolean;
   pendingIds: ReadonlySet<string>;
   undoTarget: Task | null;
+  /** True while an Undo restore is in flight. */
+  undoBusy: boolean;
+  /** Brief "Task restored." confirmation after Undo, or null. */
+  restoreNotice: string | null;
   /** Add a task for `taskDate` (today by default, or a future day). */
   onAddTask: (title: string, taskDate: string) => Promise<boolean>;
   onToggleTask: (task: Task) => void;
@@ -424,6 +428,8 @@ export function DayPanel({
   tasksLoaded,
   pendingIds,
   undoTarget,
+  undoBusy,
+  restoreNotice,
   onAddTask,
   onToggleTask,
   onUpdateTask,
@@ -665,7 +671,8 @@ export function DayPanel({
             {tasksLoaded && tasks.length === 0 ? (
               <p className="empty-state">
                 <strong>Nothing here yet.</strong>
-                Add one small thing to start the day.
+                Add one small thing above to start the day. Completed tasks turn
+                the grid green.
               </p>
             ) : null}
 
@@ -727,9 +734,18 @@ export function DayPanel({
           {undoTarget ? (
             <div className="undo-bar" role="status">
               <span className="undo-text">Task deleted.</span>
-              <button type="button" className="undo-button" onClick={onUndoDelete}>
+              <button
+                type="button"
+                className="undo-button"
+                disabled={undoBusy}
+                onClick={onUndoDelete}
+              >
                 Undo
               </button>
+            </div>
+          ) : restoreNotice ? (
+            <div className="undo-bar undo-bar--restored" role="status">
+              <span className="undo-text">{restoreNotice}</span>
             </div>
           ) : null}
         </>
@@ -738,7 +754,7 @@ export function DayPanel({
           {pastTasksLoaded && pastTasks.length === 0 ? (
             <p className="empty-state">
               <strong>No tasks on this day.</strong>
-              You can still leave a note below.
+              Pick another date on the grid, or leave a note below.
             </p>
           ) : null}
 

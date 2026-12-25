@@ -32,6 +32,9 @@ import { sortTasks } from './sortTasks';
 /** How long the "Task deleted · Undo" bar stays available. */
 const UNDO_TIMEOUT_MS = 6000;
 
+/** How long the non-blocking "Task restored." confirmation stays visible. */
+const RESTORE_NOTICE_MS = 4000;
+
 export interface TaskData {
   /** Active tasks for today, oldest first. */
   tasks: Task[];
@@ -45,6 +48,10 @@ export interface TaskData {
   pendingIds: ReadonlySet<string>;
   /** Task that was just deleted and can still be restored, or `null`. */
   undoTarget: Task | null;
+  /** True while a successful delete is being restored through Undo. */
+  undoBusy: boolean;
+  /** Brief "Task restored." feedback after Undo, or `null`. */
+  restoreNotice: string | null;
   dismissError: () => void;
   /** Show a user-safe message in the shared error banner (used by sibling hooks). */
   reportError: (message: string) => void;
@@ -107,11 +114,15 @@ export function useTaskData(
   const [error, setError] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [undoTarget, setUndoTarget] = useState<Task | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
 
   // Refs are used for values that must be read synchronously inside handlers
   // (guards against double clicks) or that must survive re-renders (timer id).
   const pendingRef = useRef<Set<string>>(new Set());
   const undoTimerRef = useRef<number | null>(null);
+  const undoBusyRef = useRef(false);
+  const restoreNoticeTimerRef = useRef<number | null>(null);
 
   // Derive the visible data from state only when it matches the current key.
   // This avoids clearing state synchronously inside effects (a React anti-pattern).
@@ -143,8 +154,25 @@ export function useTaskData(
     }
   }, []);
 
-  // Clear a pending Undo timer if the component unmounts.
-  useEffect(() => clearUndoTimer, [clearUndoTimer]);
+  const clearRestoreNotice = useCallback(() => {
+    if (restoreNoticeTimerRef.current !== null) {
+      window.clearTimeout(restoreNoticeTimerRef.current);
+      restoreNoticeTimerRef.current = null;
+    }
+    setRestoreNotice(null);
+  }, []);
+
+  // Clear pending timers if the component unmounts.
+  useEffect(
+    () => () => {
+      clearUndoTimer();
+      if (restoreNoticeTimerRef.current !== null) {
+        window.clearTimeout(restoreNoticeTimerRef.current);
+        restoreNoticeTimerRef.current = null;
+      }
+    },
+    [clearUndoTimer],
+  );
 
   const markPending = useCallback((id: string, pending: boolean) => {
     if (pending) {
@@ -388,16 +416,26 @@ export function useTaskData(
     [backend, tasks, updateTasks],
   );
 
+  const showRestoreNotice = useCallback(() => {
+    clearRestoreNotice();
+    setRestoreNotice('Task restored.');
+    restoreNoticeTimerRef.current = window.setTimeout(() => {
+      setRestoreNotice(null);
+      restoreNoticeTimerRef.current = null;
+    }, RESTORE_NOTICE_MS);
+  }, [clearRestoreNotice]);
+
   const showUndoBar = useCallback(
     (task: Task) => {
       clearUndoTimer();
+      clearRestoreNotice();
       setUndoTarget(task);
       undoTimerRef.current = window.setTimeout(() => {
         setUndoTarget(null);
         undoTimerRef.current = null;
       }, UNDO_TIMEOUT_MS);
     },
-    [clearUndoTimer],
+    [clearRestoreNotice, clearUndoTimer],
   );
 
   const deleteTask = useCallback(
@@ -419,21 +457,36 @@ export function useTaskData(
   );
 
   const undoDelete = useCallback(async (): Promise<void> => {
-    if (!undoTarget) {
+    if (!undoTarget || undoBusyRef.current) {
       return;
     }
     const task = undoTarget;
+    undoBusyRef.current = true;
+    setUndoBusy(true);
     clearUndoTimer();
-    setUndoTarget(null);
 
     try {
       const restored = await backend.restoreTask(task.id);
       updateTasks((previous) => upsertSorted(previous, restored));
+      setUndoTarget(null);
       setError(null);
+      showRestoreNotice();
     } catch (restoreError: unknown) {
+      // Keep the Undo bar available so a transient restore failure can retry.
+      showUndoBar(task);
       setError(toUserMessage(restoreError, 'Could not restore that task.'));
+    } finally {
+      undoBusyRef.current = false;
+      setUndoBusy(false);
     }
-  }, [backend, clearUndoTimer, undoTarget, updateTasks]);
+  }, [
+    backend,
+    clearUndoTimer,
+    showRestoreNotice,
+    showUndoBar,
+    undoTarget,
+    updateTasks,
+  ]);
 
   const dismissError = useCallback(() => setError(null), []);
   const reportError = useCallback((message: string) => setError(message), []);
@@ -466,6 +519,8 @@ export function useTaskData(
     error,
     pendingIds,
     undoTarget,
+    undoBusy,
+    restoreNotice,
     dismissError,
     reportError,
     addTask,

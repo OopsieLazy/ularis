@@ -129,6 +129,7 @@ describe('<App /> shell', () => {
     const panel = screen.getByRole('complementary', { name: 'Today' });
     expect(panel.id).toBe('today-panel');
     expect(await screen.findByText('Nothing here yet.')).toBeTruthy();
+    expect(panel.textContent).toContain('Completed tasks turn the grid green.');
 
     // The M0 preview fixture and its badge are gone.
     expect(screen.queryByText(/preview data/i)).toBeNull();
@@ -813,7 +814,62 @@ describe('<App /> daily loop', () => {
       expect(todayCell(container).dataset.level).toBe('1');
     });
     expect(taskCheckbox('Keep me', true).checked).toBe(true);
-    expect(screen.queryByRole('status')).toBeNull();
+    expect((await screen.findByRole('status')).textContent).toBe('Task restored.');
+    expect(panelQueries().queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('keeps Undo available when restore fails and retries successfully', async () => {
+    const backend = await seedToday(['Retry me']);
+    let failRestore = true;
+    const wrapped = wrapBackend(
+      {
+        async restoreTask(id: string) {
+          if (failRestore) {
+            failRestore = false;
+            throw new BackendError('storage', 'Temporary storage failure.');
+          }
+          return backend.restoreTask(id);
+        },
+      },
+      backend,
+    );
+    render(<App backend={wrapped} />);
+    await panelQueries().findByRole('button', { name: 'Edit "Retry me"' });
+
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Delete "Retry me"' }));
+    expect((await screen.findByRole('status')).textContent).toContain('Task deleted.');
+
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Undo' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Temporary storage failure.',
+    );
+    expect(panelQueries().queryByRole('button', { name: 'Edit "Retry me"' })).toBeNull();
+    const retryButton = panelQueries().getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+    await waitFor(() => expect(retryButton.disabled).toBe(false));
+
+    fireEvent.click(retryButton);
+    expect(
+      await panelQueries().findByRole('button', { name: 'Edit "Retry me"' }),
+    ).toBeTruthy();
+    expect((await screen.findByRole('status')).textContent).toBe('Task restored.');
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('replaces a restored notice when another task is deleted', async () => {
+    const backend = await seedToday(['First', 'Second']);
+    render(<App backend={backend} />);
+    await panelQueries().findByRole('button', { name: 'Edit "First"' });
+
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Delete "First"' }));
+    expect((await screen.findByRole('status')).textContent).toContain('Task deleted.');
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Undo' }));
+    expect(await panelQueries().findByRole('button', { name: 'Edit "First"' })).toBeTruthy();
+    expect((await screen.findByRole('status')).textContent).toBe('Task restored.');
+
+    fireEvent.click(panelQueries().getByRole('button', { name: 'Delete "Second"' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Task deleted.');
+    });
   });
 
   it('keeps quick-add enabled while tasks load and merges the delayed list', async () => {
@@ -1470,6 +1526,7 @@ describe('<App /> day detail', () => {
     );
     await waitFor(() => expect(backend.panelCalls).toEqual([false, true]));
     expect(await screen.findByText('No tasks on this day.')).toBeTruthy();
+    expect(panelQueries().getByText(/Pick another date on the grid/)).toBeTruthy();
   });
 
   it('returns to the Today view when the panel is hidden and reopened from day detail', async () => {

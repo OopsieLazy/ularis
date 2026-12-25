@@ -1,6 +1,6 @@
 {
   "name": "@ularis/desktop",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "private": true,
   "description": "Tauri 2 desktop shell for Ularis (Windows and Linux).",
   "license": "MIT",

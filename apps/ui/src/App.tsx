@@ -381,6 +381,8 @@ export default function App({ backend }: AppProps) {
     error,
     pendingIds,
     undoTarget,
+    undoBusy,
+    restoreNotice,
     dismissError,
     reportError,
     addTask,
@@ -1729,6 +1731,8 @@ export default function App({ backend }: AppProps) {
               tasksLoaded={tasksLoaded}
               pendingIds={pendingIds}
               undoTarget={undoTarget}
+              undoBusy={undoBusy}
+              restoreNotice={restoreNotice}
               onAddTask={addTask}
               onToggleTask={(task) => {
                 void handleToggleTask(task);
