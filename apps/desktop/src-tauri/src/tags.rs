@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::CommandError;
 
-pub fn build_tag_url(base_url: &str, tag_id: &str) -> Result<String, CommandError> {
+fn build_tag_url(base_url: &str, tag_id: &str) -> Result<String, CommandError> {
     let raw = base_url.trim();
     let parsed = Url::parse(raw).map_err(|_| {
         CommandError::validation("Enter a tag URL base starting with http:// or https://.")

@@ -133,7 +133,7 @@ export type HeatmapWeek = ReadonlyArray<HeatmapDay | null>;
  * 25/50/75% bands land on 2 / 4 / 6 completed tasks — the original fixed
  * thresholds for low-volume years.
  */
-export const HEAT_BASELINE_PEAK = 8;
+const HEAT_BASELINE_PEAK = 8;
 
 /** Effective scale denominator for a year: its peak day, but never below 8. */
 export function heatScale(yearPeak: number): number {

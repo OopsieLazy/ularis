@@ -54,11 +54,6 @@ impl Routine {
                 .weekdays
                 .contains(&(date.weekday().number_from_monday() as u8))
     }
-
-    /// True when this routine is scheduled every day of the week.
-    pub fn is_daily(&self) -> bool {
-        self.weekdays.len() == ALL_WEEKDAYS.len()
-    }
 }
 
 /// Validate UI/API weekdays and convert them to a 7-bit mask

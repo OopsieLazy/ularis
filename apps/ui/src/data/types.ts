@@ -51,8 +51,14 @@ export const DAY_NOTE_MAX_CHARS = 10_000;
 /** Maximum task-note length, mirroring `NOTES_MAX_CHARS` in core. */
 export const TASK_NOTES_MAX_CHARS = 4_000;
 
+/** Maximum task-title length, mirroring `TITLE_MAX_CHARS` in core. */
+export const TASK_TITLE_MAX_CHARS = 200;
+
 /** Maximum "waiting on" length, mirroring `WAITING_ON_MAX_CHARS` in core. */
 export const TASK_WAITING_ON_MAX_CHARS = 120;
+
+/** Maximum day-tag label length, mirroring `DAY_TAG_LABEL_MAX_CHARS` in core. */
+export const DAY_TAG_LABEL_MAX_CHARS = 80;
 
 /** A recurring task definition. Mirrors `Routine` in core. */
 export interface Routine {

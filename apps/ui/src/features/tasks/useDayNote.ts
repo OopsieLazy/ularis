@@ -26,7 +26,7 @@ import { toUserMessage } from '../../data/backend';
 import type { TaskBackend } from '../../data/types';
 
 /** Debounce between the last keystroke and the autosave write. */
-export const NOTE_AUTOSAVE_MS = 500;
+const NOTE_AUTOSAVE_MS = 500;
 
 /** Combined status for the editor's small status line. */
 export type NoteUiStatus =

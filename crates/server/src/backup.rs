@@ -1,6 +1,6 @@
 //! Opt-in scheduled JSON backups for the self-hosted server.
 //!
-//! When `ULARIS_BACKUP_DIR` is set, the server writes a complete schema-v4
+//! When `ULARIS_BACKUP_DIR` is set, the server writes a complete schema-v5
 //! snapshot (`Database::export_sync_snapshot`) shortly after startup and then
 //! every `ULARIS_BACKUP_INTERVAL_HOURS` hours (default 24, max 168). Only the
 //! newest `ULARIS_BACKUP_KEEP` canonical files (default 7, max 365) are kept;
@@ -34,9 +34,9 @@ pub const DEFAULT_BACKUP_INTERVAL_HOURS: u64 = 24;
 /// Default number of scheduled server backups kept.
 pub const DEFAULT_BACKUP_KEEP: usize = 7;
 /// Upper bound for the interval to catch config typos early.
-pub const MAX_BACKUP_INTERVAL_HOURS: u64 = 168;
+const MAX_BACKUP_INTERVAL_HOURS: u64 = 168;
 /// Upper bound for retention to avoid unbounded backup folders.
-pub const MAX_BACKUP_KEEP: usize = 365;
+const MAX_BACKUP_KEEP: usize = 365;
 
 const BACKUP_PREFIX: &str = "ularis-server-";
 const BACKUP_SUFFIX: &str = ".json";
@@ -198,7 +198,7 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Write one complete schema-v4 JSON backup for `timestamp` into the configured
+/// Write one complete schema-v5 JSON backup for `timestamp` into the configured
 /// folder, then prune older canonical backups beyond `retention`.
 ///
 /// A write to the same timestamp refreshes that day/second's file (useful for
@@ -438,7 +438,7 @@ mod tests {
         assert_eq!(
             backup["schemaVersion"],
             ularis_core::SYNC_SCHEMA_VERSION,
-            "server backups use the portable schema-v4 snapshot"
+            "server backups use the portable schema-v5 snapshot"
         );
         assert_eq!(backup["tasks"][0]["title"], "Server backup task");
         assert_eq!(backup["tasks"][0]["notes"], "Backup notes");

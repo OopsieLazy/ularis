@@ -30,7 +30,7 @@ import {
 import { sortTasks } from './sortTasks';
 
 /** How long the "Task deleted · Undo" bar stays available. */
-export const UNDO_TIMEOUT_MS = 6000;
+const UNDO_TIMEOUT_MS = 6000;
 
 export interface TaskData {
   /** Active tasks for today, oldest first. */

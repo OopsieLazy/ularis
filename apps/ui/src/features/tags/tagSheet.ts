@@ -38,7 +38,7 @@ export function saveTagBaseUrl(value: string): void {
   }
 }
 
-export function urlBaseText(baseUrl: string): string {
+function urlBaseText(baseUrl: string): string {
   return `${baseUrl.trim().replace(/\/+$/, '')}/`;
 }
 

@@ -9,7 +9,7 @@
 const STORAGE_KEY = 'ularis.storageMode';
 const BROWSER_VALUE = 'browser';
 
-/** True when the query explicitly requests demo, local, or stored local mode. */
+/** True when the query explicitly asks for the in-memory demo (`?demo`). */
 export function hasDemoRequest(search: string): boolean {
   return new URLSearchParams(search).has('demo');
 }

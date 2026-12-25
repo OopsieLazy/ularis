@@ -28,11 +28,7 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import {
-  createBackend,
-  toUserMessage,
-  type TaskBackend,
-} from './data/backend';
+import { toUserMessage, type TaskBackend } from './data/backend';
 import type { Task } from './data/types';
 import { downloadTextFile } from './features/export/download';
 import { useModalFocus } from './features/a11y/modalFocus';
@@ -98,11 +94,6 @@ import {
 const EARLIEST_YEAR = 2000;
 const LATEST_YEAR = 2100;
 
-/**
- * One transport per page load. Tauri is detected before React mounts, so this
- * never switches mid-session.
- */
-const defaultBackend = createBackend();
 const TagsDialog = lazy(() => import('./features/tags/TagsDialog'));
 const MoveTaskDialog = lazy(() => import('./features/tasks/MoveTaskDialog'));
 const ShareCardDialog = lazy(() => import('./features/share/ShareCardDialog'));
@@ -234,6 +225,46 @@ const SYNC_LABELS: Record<SyncUiStatus, string> = {
   error: 'Error',
 };
 
+interface SettingsMenuItemProps {
+  /** Visible label; the accessible name is label + meta unless overridden. */
+  label: string;
+  /** Right-aligned secondary text that is part of the visible label. */
+  meta: string;
+  /** Optional custom accessible name (used when it intentionally differs). */
+  accessibleName?: string;
+  title?: string;
+  disabled?: boolean;
+  ariaDisabled?: boolean;
+  onSelect: () => void;
+}
+
+/** One consistent header Settings menu row (visible label + meta). */
+function SettingsMenuItem({
+  label,
+  meta,
+  accessibleName,
+  title,
+  disabled,
+  ariaDisabled,
+  onSelect,
+}: SettingsMenuItemProps) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="settings-menu-item"
+      aria-label={accessibleName ?? `${label} ${meta}`}
+      aria-disabled={ariaDisabled || undefined}
+      title={title}
+      disabled={disabled}
+      onClick={onSelect}
+    >
+      <span>{label}</span>{' '}
+      <span className="settings-menu-meta">{meta}</span>
+    </button>
+  );
+}
+
 /** Header Settings menu meta text: "Off" reads better than repeating "Sync". */
 function menuSyncStatusLabel(status: SyncUiStatus): string {
   return status === 'unconfigured' ? 'Off' : SYNC_LABELS[status];
@@ -248,11 +279,11 @@ function menuPhoneStatusLabel(host: PhoneHostInfo | null, busy: boolean): string
 }
 
 interface AppProps {
-  /** Override the runtime transport, used by tests. */
-  backend?: TaskBackend;
+  /** Transport chosen once by `Root.tsx` (or injected by tests). */
+  backend: TaskBackend;
 }
 
-export default function App({ backend = defaultBackend }: AppProps = {}) {
+export default function App({ backend }: AppProps) {
   // Only the real Tauri shell uses the custom rounded desktop frame/titlebar
   // (ADR 0008); browser dev, hosted PWA, token gate, and tests keep the plain
   // page layout.
@@ -1505,147 +1536,94 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
               >
                 {isDesktopShell ? (
                   <>
-                                        <button
-                      type="button"
-                      role="menuitem"
-                      className="settings-menu-item"
-                      aria-label={`Phone access ${phoneMenuMeta}`}
+                    <SettingsMenuItem
+                      label="Phone access"
+                      meta={phoneMenuMeta}
                       disabled={phoneHostBusy}
-                      onClick={() => {
+                      onSelect={() => {
                         setSettingsOpen(false);
                         void handlePhoneButton();
                       }}
-                    >
-                      <span>Phone access</span>{' '}
-                      <span className="settings-menu-meta">
-                        {phoneMenuMeta}
-                      </span>
-                    </button>
-                                        <button
-                      type="button"
-                      role="menuitem"
-                      className="settings-menu-item"
-                      aria-label="Day tags QR / NFC"
-                      onClick={() => {
+                    />
+                    <SettingsMenuItem
+                      label="Day tags"
+                      meta="QR / NFC"
+                      onSelect={() => {
                         setSettingsOpen(false);
                         setTagsOpen(true);
                       }}
-                    >
-                      <span>Day tags</span>{' '}
-                      <span className="settings-menu-meta">QR / NFC</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="settings-menu-item"
-                      aria-label={`Sync ${syncMenuMeta}`}
+                    />
+                    <SettingsMenuItem
+                      label="Sync"
+                      meta={syncMenuMeta}
                       title={syncMessage || 'Sync settings'}
-                      onClick={() => {
+                      onSelect={() => {
                         setSettingsOpen(false);
                         openSyncDialog();
                       }}
-                    >
-                      <span>Sync</span>{' '}
-                      <span className="settings-menu-meta">
-                        {syncMenuMeta}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="settings-menu-item"
-                      aria-label={`Always on top ${alwaysOnTop ? 'On' : 'Off'}`}
-                      aria-disabled={alwaysOnTopBusy || undefined}
+                    />
+                    <SettingsMenuItem
+                      label="Always on top"
+                      meta={alwaysOnTop ? 'On' : 'Off'}
                       title="Keep the Ularis window above other windows"
-                      onClick={() => {
+                      ariaDisabled={alwaysOnTopBusy}
+                      onSelect={() => {
                         // Keep the menu open so focus stays on the toggle and
                         // the updated On/Off meta is immediately visible.
                         void handleToggleAlwaysOnTop();
                       }}
-                    >
-                      <span>Always on top</span>{' '}
-                      <span className="settings-menu-meta">
-                        {alwaysOnTop ? 'On' : 'Off'}
-                      </span>
-                    </button>
-                    <div
-                      className="settings-menu-separator"
-                      role="separator"
                     />
+                    <div className="settings-menu-separator" role="separator" />
                   </>
                 ) : null}
-                                <button
-                  type="button"
-                  role="menuitem"
-                  className="settings-menu-item"
-                  aria-label="Year overview HTML · print to PDF"
+                <SettingsMenuItem
+                  label="Year overview"
+                  meta="HTML · print to PDF"
                   title="Download a printable year overview (HTML; print to PDF)"
-                  onClick={() => {
+                  onSelect={() => {
                     setSettingsOpen(false);
                     void handleExportYear();
                   }}
-                >
-                  <span>Year overview</span>{' '}
-                  <span className="settings-menu-meta">HTML · print to PDF</span>
-                </button>
-                                <button
-                  type="button"
-                  role="menuitem"
-                  className="settings-menu-item"
-                  aria-label="Tasks CSV Spreadsheet"
+                />
+                <SettingsMenuItem
+                  label="Tasks CSV"
+                  meta="Spreadsheet"
                   title="Download this year's active tasks as a CSV spreadsheet"
-                  onClick={() => {
+                  onSelect={() => {
                     setSettingsOpen(false);
                     void handleExportTasksCsv();
                   }}
-                >
-                  <span>Tasks CSV</span>{' '}
-                  <span className="settings-menu-meta">Spreadsheet</span>
-                </button>
-                                <button
-                  type="button"
-                  role="menuitem"
-                  className="settings-menu-item"
-                  aria-label="Share card SVG / HTML"
+                />
+                <SettingsMenuItem
+                  label="Share card"
+                  meta="SVG / HTML"
                   title="Create a shareable progress card (SVG or standalone HTML)"
-                  onClick={() => {
+                  onSelect={() => {
                     setSettingsOpen(false);
                     setShareCardOpen(true);
                   }}
-                >
-                  <span>Share card</span>{' '}
-                  <span className="settings-menu-meta">SVG / HTML</span>
-                </button>
+                />
                 {isBackupAvailable ? (
-                                    <button
-                    type="button"
-                    role="menuitem"
-                    className="settings-menu-item"
-                    aria-label="Backup JSON"
+                  <SettingsMenuItem
+                    label="Backup"
+                    meta="JSON"
                     title="Download a full JSON backup or restore a backup file"
-                    onClick={() => {
+                    onSelect={() => {
                       setSettingsOpen(false);
                       setBackupOpen(true);
                     }}
-                  >
-                    <span>Backup</span>{' '}
-                    <span className="settings-menu-meta">JSON</span>
-                  </button>
+                  />
                 ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="settings-menu-item"
-                  aria-label="Keyboard shortcuts"
+                <SettingsMenuItem
+                  label="Shortcuts"
+                  meta="?"
+                  accessibleName="Keyboard shortcuts"
                   title="Show keyboard shortcuts"
-                  onClick={() => {
+                  onSelect={() => {
                     setSettingsOpen(false);
                     setShortcutsOpen(true);
                   }}
-                >
-                  <span>Shortcuts</span>{' '}
-                  <span className="settings-menu-meta">?</span>
-                </button>
+                />
               </div>
             ) : null}
           </div>

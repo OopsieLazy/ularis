@@ -3,7 +3,7 @@
  *
  * Runtime selection:
  * - Tauri desktop window: local SQLite via IPC (rendered immediately).
- * - Vite dev / `?demo=1`: in-memory demo backend (badged, not saved).
+ * - Vite dev / `?demo=1`: lazy-loaded in-memory demo backend (badged, not saved).
  * - Production browser/PWA with a reachable server: hosted HTTP backend with
  *   the token gate below when authentication is required.
  * - Static/browser-local mode (`?local=1` or the "Use this browser only"
@@ -16,11 +16,13 @@
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import App from './App';
-import { toUserMessage } from './data/backend';
-import { createBackend } from './data/backend';
+import {
+  createBackend,
+  shouldUseDemoBackend,
+  toUserMessage,
+} from './data/backend';
 import {
   forgetBrowserLocal,
-  hasDemoRequest,
   rememberBrowserLocal,
   shouldUseBrowserLocal,
 } from './data/browserMode';
@@ -40,22 +42,28 @@ type GateState =
   | 'token'
   | 'unreachable'
   | 'opening-browser'
-  | 'browser-error';
+  | 'opening-demo'
+  | 'browser-error'
+  | 'demo-error';
 
 export default function Root() {
+  const demoRequested = shouldUseDemoBackend(window.location.search);
   const [preferBrowserLocal] = useState(() => {
-    if (isTauriRuntime() || hasDemoRequest(window.location.search)) {
+    if (isTauriRuntime() || demoRequested) {
       return false;
     }
     return shouldUseBrowserLocal(window.location.search);
   });
   const [serverBackend, setServerBackend] = useState<TaskBackend | null>(() =>
-    preferBrowserLocal ? null : createBackend(),
+    preferBrowserLocal || demoRequested ? null : createBackend(),
   );
-  const [browserBackend, setBrowserBackend] = useState<TaskBackend | null>(null);
-  const backend = browserBackend ?? serverBackend;
+  const [lazyBackend, setLazyBackend] = useState<TaskBackend | null>(null);
+  const backend = lazyBackend ?? serverBackend;
   const isHttp = backend?.mode === 'http';
   const [state, setState] = useState<GateState>(() => {
+    if (demoRequested) {
+      return 'opening-demo';
+    }
     if (!backend) {
       return 'opening-browser';
     }
@@ -69,7 +77,7 @@ export default function Root() {
   // `?local=1` / `?local=0` explicitly choose or leave browser-local mode.
   // Ignored by the desktop shell and when `?demo=1` asks for the in-memory demo.
   useEffect(() => {
-    if (isTauriRuntime() || hasDemoRequest(window.location.search)) {
+    if (isTauriRuntime() || demoRequested) {
       return;
     }
     const localParam = new URLSearchParams(window.location.search).get('local');
@@ -78,19 +86,28 @@ export default function Root() {
     } else if (localParam === '0') {
       forgetBrowserLocal();
     }
-  }, []);
+  }, [demoRequested]);
 
-  // Lazy-load the IndexedDB backend so it never enters the initial JS bundle.
+  // Lazy-load offline transports (IndexedDB browser-local or in-memory demo)
+  // so neither enters the initial JS bundle.
   useEffect(() => {
-    if (state !== 'opening-browser' || browserBackend) {
+    if (state !== 'opening-browser' && state !== 'opening-demo') {
       return;
     }
+    if (lazyBackend) {
+      return;
+    }
+    const openingDemo = state === 'opening-demo';
     let cancelled = false;
-    void import('./data/browserLocalBackend')
-      .then((module) => module.createBrowserLocalBackend())
+    const opening = openingDemo
+      ? import('./data/demoBackend').then((module) => module.createDemoBackend())
+      : import('./data/browserLocalBackend').then((module) =>
+          module.createBrowserLocalBackend(),
+        );
+    void opening
       .then((opened) => {
         if (!cancelled) {
-          setBrowserBackend(opened);
+          setLazyBackend(opened);
           setError(null);
           setState('ready');
         }
@@ -100,16 +117,18 @@ export default function Root() {
           setError(
             toUserMessage(
               openError,
-              'Could not open browser storage. Allow site data for this page, then try again.',
+              openingDemo
+                ? 'Could not load the in-memory demo.'
+                : 'Could not open browser storage. Allow site data for this page, then try again.',
             ),
           );
-          setState('browser-error');
+          setState(openingDemo ? 'demo-error' : 'browser-error');
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [state, browserBackend]);
+  }, [state, lazyBackend]);
 
   useEffect(() => {
     if (!isHttp) {
@@ -206,7 +225,7 @@ export default function Root() {
   function handleUseServer() {
     forgetBrowserLocal();
     const nextBackend = createBackend();
-    setBrowserBackend(null);
+    setLazyBackend(null);
     setServerBackend(nextBackend);
     setError(null);
     if (nextBackend.mode === 'http') {
@@ -237,6 +256,25 @@ export default function Root() {
           <p className="gate-copy">Connecting to your Ularis server...</p>
         ) : state === 'opening-browser' ? (
           <p className="gate-copy">Opening browser storage...</p>
+        ) : state === 'opening-demo' ? (
+          <p className="gate-copy">Opening the in-memory demo...</p>
+        ) : state === 'demo-error' ? (
+          <>
+            <p className="gate-copy">
+              Ularis could not load the in-memory demo. Reload the page to try
+              again.
+            </p>
+            <button
+              type="button"
+              className="gate-button gate-button--wide"
+              onClick={() => {
+                setError(null);
+                setState('opening-demo');
+              }}
+            >
+              Try again
+            </button>
+          </>
         ) : state === 'token' ? (
           <>
             <p className="gate-copy">

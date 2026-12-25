@@ -14,13 +14,21 @@
  * sent over the network; data stays in this browser profile until the user
  * clears site data. Download JSON backups from Settings -> Backup.
  */
-import { addDaysIso, levelForCompleted, yearDates } from '../features/heatmap/heatmap';
-import { BackendError } from './errors';
+import { levelForCompleted } from '../features/heatmap/heatmap';
 import {
-  DAY_NOTE_MAX_CHARS,
-  TASK_NOTES_MAX_CHARS,
-  TASK_WAITING_ON_MAX_CHARS,
-} from './types';
+  ALL_WEEKDAYS,
+  isRoutineScheduled,
+  nextTimestamp,
+  routineHeatmapData,
+  toDayNote,
+  toRoutine,
+  validateDayNoteBody,
+  validateNotes,
+  validateTitle,
+  validateWaitingOn,
+} from './backendHelpers';
+import { BackendError } from './errors';
+import { DAY_TAG_LABEL_MAX_CHARS } from './types';
 import type {
   CreateRoutineInput,
   CreateTaskInput,
@@ -29,9 +37,7 @@ import type {
   DayTag,
   RenameRoutineInput,
   Routine,
-  RoutineDay,
   RoutineHeatmap,
-  RoutineStats,
   Task,
   TaskBackend,
   UpdateRoutineScheduleInput,
@@ -39,11 +45,8 @@ import type {
   YearExport,
 } from './types';
 
-const TITLE_MAX_CHARS = 200;
-const DAY_TAG_LABEL_MAX_CHARS = 80;
 const SYNC_SCHEMA_VERSION = 5;
 const PREVIOUS_BACKUP_SCHEMA_VERSION = 4;
-const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const NOTE_CLEAR_MESSAGE =
   'An active daily note cannot be empty; clear it with an empty body.';
 
@@ -304,47 +307,6 @@ function nullableUuidField(
   return value;
 }
 
-function validateTitle(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    throw validationError('Task title cannot be empty.');
-  }
-  if ([...trimmed].length > TITLE_MAX_CHARS) {
-    throw validationError(
-      `Task title must be ${TITLE_MAX_CHARS} characters or fewer.`,
-    );
-  }
-  return trimmed;
-}
-
-function validateNotes(raw: string): string {
-  if ([...raw].length > TASK_NOTES_MAX_CHARS) {
-    throw validationError(
-      `Task notes must be ${TASK_NOTES_MAX_CHARS} characters or fewer.`,
-    );
-  }
-  return raw;
-}
-
-function validateWaitingOn(raw: string): string {
-  const trimmed = raw.trim();
-  if ([...trimmed].length > TASK_WAITING_ON_MAX_CHARS) {
-    throw validationError(
-      `Waiting on must be ${TASK_WAITING_ON_MAX_CHARS} characters or fewer.`,
-    );
-  }
-  return trimmed;
-}
-
-function validateDayNoteBody(raw: string): string {
-  if ([...raw].length > DAY_NOTE_MAX_CHARS) {
-    throw validationError(
-      `Daily note must be ${DAY_NOTE_MAX_CHARS} characters or fewer.`,
-    );
-  }
-  return raw;
-}
-
 function validateDayTagLabel(raw: string): string {
   const trimmed = raw.trim();
   if ([...trimmed].length > DAY_TAG_LABEL_MAX_CHARS) {
@@ -563,17 +525,6 @@ function timestampMs(value: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-function nextTimestamp(previous?: string): string {
-  let millis = Date.now();
-  if (previous !== undefined) {
-    const previousMillis = Date.parse(previous);
-    if (Number.isFinite(previousMillis) && millis <= previousMillis) {
-      millis = previousMillis + 1;
-    }
-  }
-  return new Date(millis).toISOString();
-}
-
 function makeUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -592,58 +543,6 @@ function makeUuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function isoWeekdayOf(date: string): number {
-  const [year, month, day] = date.split('-').map(Number);
-  const jsDay = new Date(
-    Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1),
-  ).getUTCDay();
-  return jsDay === 0 ? 7 : jsDay;
-}
-
-function isRoutineScheduled(row: SnapshotRoutine, date: string): boolean {
-  return (
-    date >= row.startDate &&
-    (row.archivedOn === null || date < row.archivedOn) &&
-    row.weekdays.includes(isoWeekdayOf(date))
-  );
-}
-
-function previousScheduledDate(row: SnapshotRoutine, date: string): string | null {
-  for (let offset = 1; offset <= 7; offset += 1) {
-    const candidate = addDaysIso(date, -offset);
-    if (candidate !== null && row.weekdays.includes(isoWeekdayOf(candidate))) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-function lastScheduledOnOrBefore(row: SnapshotRoutine, date: string): string | null {
-  if (row.weekdays.includes(isoWeekdayOf(date))) {
-    return date;
-  }
-  return previousScheduledDate(row, date);
-}
-
-function scheduledDaysBetween(
-  row: SnapshotRoutine,
-  start: string,
-  end: string,
-): number {
-  if (end < start) {
-    return 0;
-  }
-  let count = 0;
-  let cursor: string | null = start;
-  while (cursor !== null && cursor <= end) {
-    if (row.weekdays.includes(isoWeekdayOf(cursor))) {
-      count += 1;
-    }
-    cursor = addDaysIso(cursor, 1);
-  }
-  return count;
-}
-
 function toTask(row: SnapshotTask): Task {
   return {
     id: row.id,
@@ -653,27 +552,6 @@ function toTask(row: SnapshotTask): Task {
     taskDate: row.taskDate,
     completedAt: row.completedAt,
     routineId: row.routineId,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-function toDayNote(row: SnapshotNote): DayNote {
-  return {
-    date: row.date,
-    body: row.body,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-function toRoutine(row: SnapshotRoutine): Routine {
-  return {
-    id: row.id,
-    title: row.title,
-    startDate: row.startDate,
-    archivedOn: row.archivedOn,
-    weekdays: [...row.weekdays],
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -791,88 +669,8 @@ function computeRoutineHeatmap(
       completedDates.add(task.taskDate);
     }
   }
-
-  const start = row.startDate;
-  const archivedOn = row.archivedOn;
-  const cutoff = archivedOn
-    ? (() => {
-        const dayBefore = addDaysIso(archivedOn, -1) ?? archivedOn;
-        return today < dayBefore ? today : dayBefore;
-      })()
-    : today;
-  const scheduledDays = cutoff >= start ? scheduledDaysBetween(row, start, cutoff) : 0;
-  const completedInRange = [...completedDates].filter(
-    (date) =>
-      scheduledDays > 0 &&
-      date >= start &&
-      date <= cutoff &&
-      row.weekdays.includes(isoWeekdayOf(date)),
-  );
-  const completedDays = completedInRange.length;
-  const consistencyPercent =
-    scheduledDays === 0
-      ? 0
-      : Math.min(100, Math.round((completedDays * 100) / scheduledDays));
-
-  let currentStreak = 0;
-  if (archivedOn === null && scheduledDays > 0) {
-    const lastScheduled = lastScheduledOnOrBefore(row, cutoff);
-    if (lastScheduled !== null) {
-      let cursor: string | null =
-        lastScheduled === cutoff && !completedDates.has(lastScheduled)
-          ? previousScheduledDate(row, lastScheduled)
-          : lastScheduled;
-      while (cursor !== null && cursor >= start && completedDates.has(cursor)) {
-        currentStreak += 1;
-        cursor = previousScheduledDate(row, cursor);
-      }
-    }
-  }
-
-  let bestStreak = 0;
-  let run = 0;
-  let previous: string | null = null;
-  const sortedCompleted = [...completedInRange].sort(compareText);
-  for (const date of sortedCompleted) {
-    const consecutive =
-      previous !== null && previousScheduledDate(row, date) === previous;
-    run = consecutive ? run + 1 : 1;
-    bestStreak = Math.max(bestStreak, run);
-    previous = date;
-  }
-
-  const windowStart = addDaysIso(today, -29) ?? today;
-  const effectiveStart = windowStart > start ? windowStart : start;
-  let last30ScheduledDays = 0;
-  let last30CompletedDays = 0;
-  if (scheduledDays > 0 && cutoff >= effectiveStart) {
-    last30ScheduledDays = scheduledDaysBetween(row, effectiveStart, cutoff);
-    last30CompletedDays = sortedCompleted.filter(
-      (date) => date >= effectiveStart && date <= cutoff,
-    ).length;
-  }
-
-  const days: RoutineDay[] = yearDates(year).map((date) => ({
-    date,
-    scheduled: isRoutineScheduled(row, date),
-    completed:
-      completedDates.has(date) && row.weekdays.includes(isoWeekdayOf(date)),
-  }));
-  const stats: RoutineStats = {
-    scheduledDays,
-    completedDays,
-    consistencyPercent,
-    currentStreak,
-    bestStreak,
-    last30ScheduledDays,
-    last30CompletedDays,
-  };
-  return {
-    routine: toRoutine(row),
-    year,
-    days,
-    stats,
-  };
+  const { days, stats } = routineHeatmapData(row, completedDates, year, today);
+  return { routine: toRoutine(row), year, days, stats };
 }
 
 /**

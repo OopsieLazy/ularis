@@ -6,6 +6,62 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.35.0] - 2026-12-24
+
+### Changed
+
+- **Code-growth simplification pass (no new feature, dependency, schema, or
+  sync change):**
+  - Shared offline transport helpers in
+    `apps/ui/src/data/backendHelpers.ts` (validation, weekday scheduling,
+    routine consistency formulas, note/routine projectors) replace duplicated
+    code in `demoBackend.ts` and `browserLocalBackend.ts`; demo reuses the UI
+    `sortTasks` helper and now also validates note length like core.
+  - The in-memory demo backend is lazy-loaded by `Root.tsx` for Vite dev /
+    `?demo=1` with an explicit loading/retry gate, keeping it and its shared
+    helper chunk out of the initial production bundle; `App` receives its
+    backend from `Root` or tests instead of a module-level default. Desktop
+    and hosted HTTP startup are unchanged.
+  - Removed dead `Routine::is_daily` in core, made internal-only helpers
+    private in TypeScript and Rust, collapsed repeated header Settings menu
+    rows into `SettingsMenuItem`, and corrected stale schema-v4 comments to v5.
+- Version bumped to **0.35.0**; full `npm run check` exit 0 on Windows:
+  **178 UI tests / 19 files** (2 new Root lazy-demo/retry tests),
+  **79 core unit + 4 core `backup_compat` + 14 desktop + 23 server lib + 1
+  server main + 3 doctests**; lint/typecheck/fmt/clippy clean.
+- Bundle budgets improved: initial JS **97.47 KB Vite / 96.36 KB check:bundle**
+  (3.64 KB check headroom; `index-CRUefY2d.js`; -2.14 KB check vs v0.34.0),
+  CSS unchanged **8.48/8.40 KB** (`index-CEFr42z3.css`; 11.60 KB headroom),
+  HTML ~0.50 KB. Lazy chunks: shared `backendHelpers-DY67DlCx.js` 1.10 KB
+  gzip, `demoBackend-D3TNJ4jj.js` 1.91 KB, `browserLocalBackend-DOBnquxS.js`
+  4.57 KB, `builders-BHTLhmIl.js` 4.73 KB, `ShareCardDialog-RvcqLB0M.js`
+  3.93 KB, `TagsDialog-Dav_koAb.js` 3.27 KB, `BackupDialog-XeqyGFxS.js`
+  1.86 KB, `MoveTaskDialog-Cw9wJmv-.js` 1.08 KB, and
+  `ShortcutsDialog-amt4rHW0.js` 0.87 KB.
+- Verification evidence: production static Chrome smoke (`?demo=1` lazy
+  chunks/badge/task/axe 0; `?local=1` lazy chunks/persistence/v5 backup/
+  offline reload/axe 0; unreachable gate intact; zero exceptions) and release
+  WebView2 smoke (fresh profile loads hashed entry only, no offline chunks;
+  task + `export_backup` schemaVersion 5; `Always on top Off` menu item
+  intact; axe 0 default + Settings menu; graceful relaunch persists task).
+  Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **17,043,456 bytes** SHA-256
+  `0d4c4a3dd95cbaf0ac55e0fd2f6c85c3c0070e35e71a0171d514a5921c59fd29`
+  (`SHA256SUMS.txt` 21/21 verified, FileVersion/ProductVersion 0.35.0),
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.35.0_x64-setup.exe`
+  **6,564,843 bytes** SHA-256
+  `ae45033b3a7f591f3971540dddb4c643f6119951e79154aab298a16907450188`
+  (unsigned; old 0.34 removed); `release:verify` passed; `clean:debug` freed
+  **8.97 GB**; clean v0.35.0 release left running **PID 4492** (61,440-byte
+  schema-v5 DB + 89-byte auto backups 2026-12-22/23/24; legacy folder
+  untouched); Linux v0.35 not rebuilt (WSL removed). Review
+  `docs/reviews/2026-12-24-simplification-pass-v0.35-review.md`.
+- Remaining limits unchanged: human Disability accessibility pass + heatmap
+  10-24 px target-size owner decision, tray/reminders/global quick-add
+  hotkey, real Linux desktop/clean-VM checks, Node 22 LTS, signing/auto-update/
+  hosted-sync decisions, browser-to-server sync/off-device backups, native
+  mobile vs PWA decision, final known-issues list and v1.0.0 tag.
+
 ## [0.34.0] - 2026-12-24
 
 ### Added
