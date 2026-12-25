@@ -1,6 +1,6 @@
 {
   "name": "ularis",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "private": true,
   "description": "A local-first, contribution-heatmap daily task tracker.",
   "license": "MIT",
@@ -42,6 +42,6 @@
     "server:release": "cargo run --release -p ularis-server"
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.12.0"
   }
 }

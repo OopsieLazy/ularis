@@ -6,6 +6,47 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.39.0] - 2026-12-25
+
+### Changed
+
+- **Node 22 LTS toolchain verified and pinned (maintenance-audit follow-up /
+  approved backlog item):**
+  - `package.json` and `package-lock.json` now require **Node ≥ 22.12.0** (Node
+    20 reached end-of-life in April 2026); added `.nvmrc` and `.node-version`
+    pinned to the verified **22.24.0** LTS release.
+  - Verified locally with nvm-windows on **Node v22.24.0 / npm 10.9.9**: clean
+    `npm ci` exit 0 (248 packages, 251 audited, 0 vulnerabilities, no engine
+    warnings) and full `npm run check` exit 0 at **0.39.0** — **195 UI tests /
+    21 files**, 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1
+    server main + 3 doctests; lint/typecheck/fmt/clippy clean.
+  - Bundle is unchanged from v0.38.0: initial JS **98.76 KB Vite / 97.62 KB
+    check** (`index-qpgwB43A.js`; 2.38 KB headroom), CSS **8.54/8.47 KB**
+    (`index-C7BUn_6A.css`; 11.53 KB headroom), HTML 0.49 KB; identical asset
+    hashes confirm no app drift.
+  - Static demo/browser-local smoke, release Windows WebView2 smoke (delete/
+    Undo focus, Always on top `menuitemcheckbox`, axe 0 26/28/28, relaunch) and
+    real `ularis-server` 0.39.0 hosted offline/reconnect smoke (axe 0 28/28)
+    passed with zero exceptions.
+  - Rebuilt Windows artifacts under Node 22.24.0: portable
+    `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+    `3881cc1c6f2e94e827d4efa6a59ecf5b9a7310aab165b9b424aca4c28ab7d29a`
+    (`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.39.0);
+    Desktop `Ularis.lnk` verified; NSIS `Ularis_0.39.0_x64-setup.exe`
+    **6,568,483 bytes** SHA-256
+    `d6b43ec963708682d0c027ad3d6ebb5d1b00636c9851363996c6331831ac736d`
+    (unsigned; old 0.38 removed); `release:verify` passed; `clean:debug` freed
+    **6.72 GB**; clean release left running **PID 31176** (DB 61,440 bytes;
+    backups 2026-12-24 + 2026-12-25; legacy untouched); Linux v0.39 not rebuilt
+    (WSL removed; v0.24 manifest 2/2 expected note). No app behavior, schema,
+    server route, runtime dependency, or UX change.
+- Docs updated: README/CONTRIBUTING/development/release prerequisites now Node
+  ≥ 22.12 (Node 22 LTS; `.nvmrc`/`.node-version`), maintenance audit risk/
+  recommendation/checklist marks Node 22 done, performance evidence notes the
+  historical Node 20 run plus Node 22 verification, and roadmap/HANDOFF/
+  install/ARCHITECTURE/product-research/UX updated. Review
+  `docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`.
+
 ## [0.38.0] - 2026-12-25
 
 ### Added
