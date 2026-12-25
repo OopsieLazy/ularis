@@ -1,19 +1,21 @@
 # Product, delegation, market, and static-hosting research
 
-- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-24 after v0.36.0)
+- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-24 after v0.37.0)
 - **Question:** research task delegation and simple Ularis improvements, assess
   whether Ularis is a full web app and whether there is a market/SaaS/donation
   model, and plan for hosting all apps from a simple static GitHub Pages /
   Cloudflare website.
-- **Bottom line (updated v0.36.0):** Ularis is a complete **desktop app**, a
+- **Bottom line (updated v0.37.0):** Ularis is a complete **desktop app**, a
   complete **self-hosted web/PWA** when paired with its Rust server, and since
   v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
   lazy backend, schema-v5 JSON snapshot with lossless v4 upgrade, validated
   backup/restore, explicit "Use this browser only"/`?local=1` selection, offline
-  shell; no server or account needed). **v0.36.0** completed simple-improvement
-  #4: delete/Undo now shows an accessible "Task restored." confirmation with
-  retry when restore fails, and Today/day-detail empty hints are clearer. No
-  schema/dependency change. **v0.35.0** was a code-growth simplification pass
+  shell; no server or account needed). **v0.37.0** completed simple-improvement
+  #8 for hosted phone/PWA mode: separate `ularis-hosted-cache` IndexedDB cache,
+  local-first offline writes/reload, and sync via existing `/api/v1/sync`
+  (ADR 0023); owner moved QR pairing to last. **v0.36.0** completed
+  simple-improvement #4 (delete/Undo "Task restored." confirmation, retry on
+  failure, clearer empty hints). **v0.35.0** was a code-growth simplification pass
   (shared offline backend helpers, lazy demo transport out of the initial
   bundle, dead/internal cleanup). **v0.34.0** added the desktop-only **Always on top** pin
   (ADR 0022) as the first slice of the reminder/tray/hotkey idea. **v0.33.0**
@@ -43,11 +45,15 @@
 Evidence in code:
 - `apps/ui/src/data/backend.ts`: Tauri -> `tauriBackend`; production browser
   -> `httpBackend` (same-origin API) when a server answers; `Root.tsx`
-  lazy-imports `demoBackend` for Vite dev/`?demo=1`.
-- `apps/ui/src/Root.tsx`: probes `/api/v1/health`; if unreachable shows a
-  retry gate plus **Use this browser only**; `?local=1`/remembered preference
-  lazy-imports `browserLocalBackend.ts` (IndexedDB) and mounts the app with a
-  **Browser only** badge; protected servers show the token gate. Offline
+  lazy-imports `demoBackend` for Vite dev/`?demo=1` and
+  `hostedOfflineBackend` for hosted HTTP mode (separate
+  `ularis-hosted-cache` IndexedDB + debounced `POST /api/v1/sync`; direct
+  HTTP fallback).
+- `apps/ui/src/Root.tsx`: probes `/api/v1/health`; if unreachable reopens a
+  saved hosted offline copy (`ularis.hostedCache=ready`) or shows a retry gate
+  plus **Use this browser only**; `?local=1`/remembered preference lazy-imports
+  `browserLocalBackend.ts` (IndexedDB `ularis-browser`) and mounts the app with
+  a **Browser only** badge; protected servers show the token gate. Offline
   adapters share `backendHelpers.ts`.
 - `apps/ui/vite.config.ts` already builds relative assets for subpath hosting,
   and the server supports unique `/ularis/` path deployment, so the **static
@@ -214,15 +220,15 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | 2 | **Task notes editor UI** — **done v0.22.0** | Notes already exist in core/schema/export; inline title+notes form closes the gap | Done: Today one-off edit form now has title + optional multi-line Task notes (4,000 chars), saved/cleared with title, tests added |
 | 3 | **Daily reminder / local notification + tray / always-on-top / quick-add hotkey** - **always-on-top done v0.34.0** | ADHD momentum depends on showing up; a compact always-visible widget + reminder increases daily retention; Tauri-side (Rust), low JS budget impact | Done: desktop Settings **Always on top** Off/On pin (ADR 0022, `ularis.alwaysOnTop` localStorage, two core window permissions, no new dependency; 176 UI/19 tests, release WebView2 smoke). Remaining: daily reminder notification, tray/minimize-to-tray, global quick-add hotkey (new Tauri plugins/owner platform decisions; respect quiet defaults, user opt-in) |
 | 4 | **Undo delete / restore toast + clearer empty/first-run hints** — **done v0.36.0** | Delete safety and onboarding clarity; small UX confidence wins | Done: 4 s "Task restored." `role="status"` confirmation after Undo, restore-failure retry keeps/restarts Undo bar + sanitized alert, clearer Today/day-detail empty copy; 180 UI/19 + Chrome static/WebView2 smokes axe 0; no schema/dependency change |
-| 5 | **QR pairing for Sync/Phone**: scan a server QR containing URL + pairing code/token or copy button | Typing URL+64-char token on a phone is the biggest setup friction; QR code renderer already exists | Small-medium; security: token in QR must be opt-in/one-time/short-lived; don't leak in logs/history |
 | 6 | **"Waiting on / delegated to" chip + filter** - **done v0.33.0** | Adds delegation-lite value without a backend; natural for household/freelance/school tasks | Done: optional 120-char `waitingOn` (ADR 0021), inline edit input, open-row chip, `Waiting on others (N)` filter, Markdown/HTML/CSV exports, schema v5 migration 0005 with v4 backup/sync/browser-local upgrade, live release WebView2 smoke/axe 0; 171 UI/18 + 79 core + 4 backup-compat tests |
 | 7 | **Keyboard shortcuts/help** (`N` focus quick-add, `T` today, `1/2` views, `Esc` close, `?` shortcut sheet) — **done v0.24.0** | Power-user speed; tiny code | Done: global shortcuts + lazy sheet (0.80 KB), input/dialog guards, Settings item; tested + CDP verified |
-| 8 | **Offline phone writes / local-first PWA** | Static browser-local mode is now persistent/offline (v0.31.0, ADR 0019); hosted phone PWA still needs the server online for writes | Medium-large for hosted phone sync queue / optional browser-to-server sync; browser-local IndexedDB + schema-v5 snapshot/backup foundation done |
+| 8 | **Offline phone writes / local-first PWA** — **done v0.37.0** | Static browser-local mode is persistent/offline (v0.31.0, ADR 0019); hosted phone PWA now works offline too | Done: hosted `ularis-hosted-cache` IndexedDB snapshot, local-first mutations/reload, debounced `POST /api/v1/sync` merge with in-flight guard, offline reopen/direct-HTTP fallback, status badge/live refresh (ADR 0023; real server offline/reconnect smoke; 188 UI/20 tests). Static `?local=1` arbitrary-server sync/off-device backups remain future |
 | 9 | **Recurring-routine schedule editing/moving** - weekday schedule editing **done v0.28.0** | Weekdays are now editable on active routine cards (inline picker, core/Tauri/HTTP/demo, no schema bump); routine occurrences still cannot be moved individually | Done: v0.28.0 card Edit schedule, open-occurrence cleanup/today materialization, no migration; per-occurrence moving remains future |
 | 10 | **Rolling local backups + corrupt-DB guidance** - desktop **done v0.25.0**, server scheduled JSON backups + recovery guidance **done v0.29.0** | Server data safety; automatic scheduled JSON snapshot at startup + interval with retention | Server: opt-in `ULARIS_BACKUP_DIR` + interval/keep env, schema-v5 snapshots (v4 restore), private atomic writes, canonical pruning, `docs/hosting.md` ?7 recovery; remaining off-machine/encrypted copies + restore drills |
 | 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
 | 12 | **Performance + accessibility evidence pass** - **done v0.30.0** | M6 budgets measured/documented; live axe-core found and fixed Settings menu WCAG 2.1 label-in-name violation; startup/bundle/server-RSS/toggle pass; owner revised desktop idle-memory budget to <=350 MB working set / <=250 MB private commit (ADR 0018), measured 334.3 / 187.4 MB passes | Done: `docs/performance-a11y-evidence.md`, 163 UI/17 tests after v0.31.0, live axe 0 violations across six states + browser-local Chrome smoke; native screen-reader pass/manual contrast, Linux desktop memory, and owner-added **Disability accessibility pass** remain |
 | 13 | **Disability accessibility pass** - **assisted/automated portion done v0.32.0; human disabled-user/native screen-reader portion remains** | Move beyond automated axe/live checks to lived disability experience: avoid shipping barriers for screen-reader, keyboard/switch, voice-control, low-vision, motor, cognitive/ADHD, and reduced-motion users | Done v0.32.0 (ADR 0020): modal focus/Escape/trap/restore across all dialogs, forced-colors heat/routine/focus states, 24 px non-heatmap targets, AX tree 384 interactive/0 empty names, 320 px reflow, reduced-motion, Chrome/WebView2 axe 0; evidence `docs/disability-accessibility-pass.md`. Remaining: real disabled participants, NVDA/JAWS/Narrator/VoiceOver/TalkBack, switch/voice/phone hardware, heatmap 10-24 px 2.5.8 decision |
+| **Last** | **QR pairing for Sync/Phone** — **decision moved to last by owner 2026-12-24** | Typing URL+64-char token on a phone is the biggest setup friction; QR code renderer already exists | Deferred to last per owner (2026-12-24); when revisited, token in QR must still be opt-in/short-lived and never leak in logs/history |
 
 Other small polish ideas: clearer "Add task" placeholder for today vs future
 date, task-note preview in day panel, bulk-complete on past days, local

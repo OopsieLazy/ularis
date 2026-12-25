@@ -1,11 +1,14 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.36.0** adds delete/Undo polish: a successful
-> Undo shows a 4 s "Task restored." status (role="status"); a failed restore
-> keeps the Undo bar available for retry and shows the sanitized error. Today
-> and day-detail empty states now explain what to do next and how completions
-> turn the grid green. **v0.35.0** was a code-growth simplification pass
+> **Current feature state: v0.37.0** adds the **hosted offline cache**
+> (ADR 0023): hosted phone/PWA stores a separate schema-v5 IndexedDB snapshot,
+> saves writes locally when offline, reopens the cached copy when the server is
+> unreachable, and syncs via existing `POST /api/v1/sync` with a neutral
+> header badge (`Syncing…` / `Offline · saved here` / `Sync error`; hidden when
+> synced) plus live refresh after remote merges. **v0.36.0** added delete/Undo
+> polish (4 s "Task restored." status, retry on failure, clearer empty copy;
+> role="status"). **v0.35.0** was a code-growth simplification pass
 > (shared offline helpers, lazy demo backend/retry gate, no new feature).
 > **v0.34.0** adds the desktop-only
 > **Always on top** pin (ADR 0022): `Settings -> Always on top` (`Off`/`On`) keeps the widget above
@@ -469,10 +472,21 @@ The panel has one DOM container and two views:
 - Vite dev builds and `?demo=1` lazy-load the in-memory demo backend; the gate
   shows "Opening the in-memory demo…" and a retryable error card if that chunk
   fails to load. Production desktop/server startup never downloads it.
-- Offline reload of the cached PWA shell shows the hosted unreachable gate, or
-  opens the browser-local app fully with its IndexedDB tasks/notes when
-  browser-local mode is active. No silent switch between server and browser
-  data stores.
+- Hosted offline cache (v0.37.0): after a successful hosted sync, writes save
+  to the separate `ularis-hosted-cache` IndexedDB snapshot immediately and
+  return even when offline. While not fully synced the header shows a calm
+  neutral badge: "Syncing…", "Offline · saved here", or "Sync error" (hidden
+  once synced) with a title explaining local save/retry. If the server is
+  unreachable, the gate reopens the saved hosted copy (marker
+  `ularis.hostedCache=ready`) with "Opening the saved offline copy..."; it
+  retries on online/focus and clears the badge after merging. Backup restore
+  requires a connection. Static `?local=1` Browser-only mode is separate and
+  never mixed with hosted cache data.
+- Offline reload of the cached PWA shell opens the hosted offline copy when the
+  server is unreachable, shows the hosted unreachable gate when no saved copy
+  exists, or opens the browser-local app fully with its IndexedDB tasks/notes
+  when browser-local mode is active. No silent switch between server and
+  browser data stores.
 
 
 
@@ -661,6 +675,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 | Demo badge | `#6d531e` / `#fbf3e2` | **6.54:1** | "Demo · not saved" |
 | Undo bar text | `#f2f6f2` / `#17241c` | **14.74:1** | "Task deleted." |
 | Restored bar text | `#f2f6f2` / `#145a32` | **7.58:1** | "Task restored." (v0.36.0) |
+| Hosted sync badge | `--muted` `#586a5e` on white `#ffffff` | **5.77:1** | Neutral "Syncing… / Offline · saved here / Sync error" pill (v0.37.0; reuses muted pair) |
 | Tooltip strong / secondary | `#ffffff` / `#cfe0d3` on `#17241c` | **16.09:1 / 11.69:1** | Date line / count line |
 | `--accent` on white | `#1c7a44` / `#ffffff` | **5.36:1** | Focus rings, selected halo, links-style action hover (≥ 3:1 for UI graphics) |
 
@@ -831,6 +846,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 - Examples: "Nothing here yet. Add one
   small thing above to start the day. Completed tasks turn the grid green.",
   "No tasks on this day. Pick another date on the grid, or leave a note below.",
+  "Syncing…", "Offline · saved here", "Sync error", "Opening the saved offline copy...",
   "Task restored.", "A line about today, a win, or something to remember…", "Today:
   1 of 2 tasks done",   "Saved", "Demo · not saved", "Browser only", "Use this browser only", "Opening browser storage…", "Opening the in-memory demo…", "One consistency grid per
   recurring task. Green means done.", "Stop tracking future days? History stays

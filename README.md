@@ -89,7 +89,12 @@ people with ADHD.
 > widget above ordinary windows, remembers the preference in WebView2
 > localStorage (`ularis.alwaysOnTop`) across launches, and stays hidden in
 > browser/PWA; it uses only two core window permissions and adds no dependency.
-> Tray/reminder/global quick-add hotkey still remain future. **v0.36.0** adds
+> Tray/reminder/global quick-add hotkey still remain future. **v0.37.0** adds
+> hosted offline cache + offline PWA writes (ADR 0023): the hosted browser/PWA
+> saves a separate schema-v5 IndexedDB cache, works offline, reopens the cached
+> copy when the server is unreachable, and merges through existing
+> `POST /api/v1/sync` with a status badge; no new dependency/schema/server
+> route. QR pairing was moved to last in the backlog by the owner. **v0.36.0** adds
 > delete/Undo polish (accessible "Task restored." confirmation, retry when
 > restore fails, clearer Today/day-detail empty helpers) with no schema or
 > dependency change. **v0.35.0** is a
@@ -269,7 +274,7 @@ in [`docs/assets/`](docs/assets/)._
   - **Browser-local static PWA mode (v0.31.0, ADR 0019):** a production
     browser with no Ularis server can choose **Use this browser only** (or
     open `?local=1`) to run on a lazy-loaded IndexedDB backend
-    (`browserLocalBackend`, 4.57 KB gzip lazy chunk plus a shared 1.10 KB
+    (`browserLocalBackend`, 4.58 KB gzip lazy chunk plus a shared 1.10 KB
     `backendHelpers` chunk) storing a canonical
     schema-v5 JSON snapshot (saved v4 stores upgrade on load/write). The header shows a **Browser only** badge; tasks,
     notes, routines/schedules, summaries, year exports, and `Settings -> Backup`
@@ -432,6 +437,15 @@ in [`docs/assets/`](docs/assets/)._
   choice, `?local=0` clears it. Vite dev and `?demo=1` use the in-memory demo
   backend badged **"Demo · not saved"** (tasks/notes live only in that tab).
   Static hosting requires no API server in browser-local mode.
+- **Hosted offline cache (v0.37.0, ADR 0023):** in the self-hosted/hosted
+  browser/PWA, after the first successful sync tasks, notes, routines, and
+  schedules are cached in a separate IndexedDB database
+  (`ularis-hosted-cache`). Writes save locally first and merge through the
+  existing authenticated `POST /api/v1/sync` (schema-v5 LWW snapshot) with a
+  status badge while offline/pending; an unreachable reload reopens the saved
+  copy and syncs when the connection returns. Backup restore still requires the
+  server; static `?local=1` Browser-only data remains separate in
+  `ularis-browser`.
 - **No telemetry, no accounts, no third-party analytics.**
 
 ## Architecture in one minute
@@ -578,7 +592,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.36.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.37.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -589,7 +603,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`).
 
-Current version: **0.36.0**. Release process, artifact checksums, and the
+Current version: **0.37.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -597,21 +611,22 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (180 tests across 19 files; includes 5 axe-core scans + modal-focus tests)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (188 tests across 20 files; includes 5 axe-core scans + modal-focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (79 core + 4 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **97.67 KB gzip initial JS** (`index-BIIy2FDQ.js`;
-**96.58 KB** by `check:bundle` zlib level-9) + lazy **1.10 KB gzip** shared
-`backendHelpers-Di58b5An.js`, **1.92 KB** `demoBackend-DIiuhMcp.js` (demo only),
-**4.57 KB** `browserLocalBackend-jNCyzhAf.js`, **4.73 KB** `builders-BS6iZkHf.js`,
-**3.93 KB** `ShareCardDialog-BudBM3Ez.js`, **3.27 KB** `TagsDialog-CvU2EcFg.js`,
-**1.86 KB** `BackupDialog-71vWRvm8.js`, **1.09 KB** `MoveTaskDialog-DayxUdJa.js`,
-and **0.87 KB** `ShortcutsDialog-BfpUaKle.js`, **8.52 KB gzip CSS**
-(`index-MwVOWHwC.css`; 8.44 KB check), **0.50 KB gzip HTML** (budgets: 100 KB JS /
-20 KB CSS; 2.33 KB initial JS Vite headroom / 3.42 KB `check:bundle` headroom).
+Current production UI build: **98.18 KB gzip initial JS** (`index-B2FRALnv.js`;
+**97.04 KB** by `check:bundle` zlib level-9) + lazy **1.68 KB gzip**
+`hostedOfflineBackend-DVEWhzI5.js`, **1.10 KB** shared
+`backendHelpers-BzXWKqCM.js`, **1.93 KB** `demoBackend-B_2KCoTa.js` (demo only),
+**4.58 KB** `browserLocalBackend-oNsH3LDp.js`, **4.74 KB** `builders-BP-3iizj.js`,
+**3.94 KB** `ShareCardDialog-SotEHoYu.js`, **3.27 KB** `TagsDialog-DmE5Wkru.js`,
+**1.86 KB** `BackupDialog-CUMNzKHu.js`, **1.09 KB** `MoveTaskDialog--RkaZyfW.js`,
+and **0.87 KB** `ShortcutsDialog-tNZL_D3A.js`, **8.53 KB gzip CSS**
+(`index-BPtgMTDS.css`; 8.46 KB check), **0.50 KB gzip HTML** (budgets: 100 KB JS /
+20 KB CSS; 1.82 KB initial JS Vite headroom / 2.96 KB `check:bundle` headroom).
 The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -676,6 +691,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0020-disability-accessibility-pass.md`](docs/decisions/0020-disability-accessibility-pass.md) - v0.32.0 modal focus/Escape/restore, forced-colors heat/routine states, 24 px non-heatmap targets, remaining human accessibility limits
 - [`docs/decisions/0021-waiting-on-task-metadata.md`](docs/decisions/0021-waiting-on-task-metadata.md) - v0.33.0 waiting-on/delegated-to chip + filter, schema v5 migration, lossless v4 backup/sync/browser-local upgrade, exports and limits
 - [`docs/decisions/0022-desktop-always-on-top-toggle.md`](docs/decisions/0022-desktop-always-on-top-toggle.md) - v0.34.0 desktop Always on top pin toggle, two core window permissions, localStorage preference, scope limits (no tray/reminders/global hotkey yet)
+- [`docs/decisions/0023-hosted-offline-cache.md`](docs/decisions/0023-hosted-offline-cache.md) - v0.37.0 hosted offline IndexedDB cache + snapshot sync via existing `POST /api/v1/sync`, offline reload, status badge, backup restore limits
 - [`docs/disability-accessibility-pass.md`](docs/disability-accessibility-pass.md) - assisted/automated Disability accessibility pass evidence, fixes, and remaining human/native screen-reader work
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
@@ -712,6 +728,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md`](docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md) - senior review of v0.34.0 desktop Always on top toggle, permissions, relaunch persistence, axe/smoke, artifacts, and remaining tray/reminder/hotkey limits
 - [`docs/reviews/2026-12-24-simplification-pass-v0.35-review.md`](docs/reviews/2026-12-24-simplification-pass-v0.35-review.md) - senior review of v0.35.0 code-growth simplification pass, shared offline helpers, lazy demo transport, bundle/test/artifact evidence, and limits
 - [`docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`](docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md) - senior review of v0.36.0 Undo restore feedback, failure retry, clearer empty hints, smokes, and artifacts
+- [`docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`](docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md) - senior review of v0.37.0 hosted offline cache + offline PWA writes, sync races, real server offline/reconnect smoke, artifacts, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

@@ -200,21 +200,55 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.36.0 Undo restore feedback +
-clearer empty hints; on top of v0.35.0 simplification/lazy demo, v0.34.0
-desktop Always on top pin, v0.33.0 waiting-on metadata + schema v5, v0.32.0
-Disability accessibility pass, v0.31.0 browser-local static PWA, v0.30.0
-performance/a11y evidence, v0.29.0 server scheduled backups, v0.28.0 routine
-schedule editing, v0.27.0 Tasks CSV, v0.26.0 maintenance hardening, v0.25.0
-rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task
-notes/lazy exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version
-`0.36.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
-2026-12-24): `npm run check` exit 0 on Windows - **180 UI tests** across 19
+`docs/HANDOFF.md`. Latest full run (v0.37.0 hosted offline cache + offline
+PWA writes; on top of v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy
+demo, v0.34.0 desktop Always on top pin, v0.33.0 waiting-on metadata + schema
+v5, v0.32.0 Disability accessibility pass, v0.31.0 browser-local static PWA,
+v0.30.0 performance/a11y evidence, v0.29.0 server scheduled backups, v0.28.0
+routine schedule editing, v0.27.0 Tasks CSV, v0.26.0 maintenance hardening,
+v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0
+task notes/lazy exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version
+`0.37.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
+2026-12-24): `npm run check` exit 0 on Windows - **188 UI tests** across 20
 files, **79 core unit + 4 core backup-compat integration + 14 desktop + 23
 server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes
-(entry JS **96.58 KB** / CSS **8.44 KB** gzip by its zlib level-9 metric; Vite
-prints **97.67 KB** / 8.52 KB; 3.42 KB JS headroom).
+(entry JS **97.04 KB** / CSS **8.46 KB** gzip by its zlib level-9 metric; Vite
+prints **98.18 KB** / 8.53 KB; 2.96 KB JS headroom).
 Additional evidence:
+
+- **v0.37.0 Hosted offline cache + offline PWA writes (ADR 0023):**
+  `data/hostedOfflineBackend.ts` wraps the browser snapshot engine in separate
+  IndexedDB database `ularis-hosted-cache`: local-first mutations, 350 ms
+  debounced `POST /api/v1/sync` merge, in-flight edit/version guard,
+  online/focus/visibility retry, status subscription, and online-only backup
+  restore; `Root.tsx` opens it after hosted health/token checks (fallback to
+  direct HTTP on setup failure) and reopens `ularis.hostedCache=ready` offline
+  copies; `App.tsx` shows a neutral `mode-badge--sync` status and refreshes
+  on `ularis-hosted-synced`. Tests: new
+  `hostedOfflineBackend.test.ts` 5 (pull/persist, offline write/reconnect,
+  failure retry, in-flight edit protection, backup restore) + Root +2 + App +1
+  => **188 UI/20 files**. Bundle: initial JS **98.18 KB Vite / 97.04 KB check**
+  (2.96 KB check headroom; `index-B2FRALnv.js`), CSS **8.53/8.46 KB**
+  (`index-BPtgMTDS.css`), HTML 0.50 KB; lazy hostedOfflineBackend 1.68 KB,
+  backendHelpers 1.10 KB, demoBackend 1.93 KB, browserLocalBackend 4.58 KB,
+  builders 4.74 KB, ShareCardDialog 3.94 KB, TagsDialog 3.27 KB, BackupDialog
+  1.86 KB, MoveTaskDialog 1.09 KB, ShortcutsDialog 0.87 KB. Real
+  `ularis-server` 0.37.0 Chrome smoke (token gate, online sync, offline write
+  + "Offline · saved here", offline reload with both tasks, server still only
+  online task, reconnect merge both tasks schemaVersion 5/clear badge; axe 0
+  online/offline; zero exceptions), static demo/browser-local smoke, and
+  release Windows WebView2 smoke (same 0.37 checks, axe 0 delete bar/default/
+  menu) passed. Rebuilt Windows artifacts: portable
+  `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+  `49094d3d00ad17e82102ac765d17489946e244faedbeabd5fea55c254cea1afe`
+  (22/22 checksums, FileVersion/ProductVersion 0.37.0), Desktop `Ularis.lnk`
+  verified; NSIS `Ularis_0.37.0_x64-setup.exe` **6,566,008 bytes** SHA-256
+  `e337f6512a4c1644c2448232d9c63066657c99c457e00f088c8a26002ab1f1e6`
+  (unsigned; old 0.36 removed); `release:verify` passed; `clean:debug` freed
+  **6.73 GB**; clean release PID **34480** left running (schema-v5 DB +
+  89-byte auto backup 2026-12-24; legacy untouched). Linux v0.37 not rebuilt
+  (WSL removed; v0.24 manifest 2/2 expected note). Owner moved QR pairing to
+  last.
 
 - **v0.36.0 Undo restore feedback + clearer empty/first-run hints:** delete/Undo
   keeps the soft-delete + `restoreTask` contract; `useTaskData` adds guarded
@@ -720,20 +754,21 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.36.0): initial **97.67 KB gzip JS** (raw
-  325.06 KB, `index-BIIy2FDQ.js`; `check:bundle` level-9 metric **96.58 KB**,
-  3.42 KB headroom) + lazy shared **backendHelpers 1.10 KB** gzip
-  (`backendHelpers-Di58b5An.js`), **demoBackend 1.92 KB**
-  (`demoBackend-DIiuhMcp.js`, demo only), **browserLocalBackend 4.57 KB**
-  (`browserLocalBackend-jNCyzhAf.js`), **builders 4.73 KB**
-  (`builders-BS6iZkHf.js`), **ShareCardDialog 3.93 KB**
-  (`ShareCardDialog-BudBM3Ez.js`), **TagsDialog 3.27 KB**
-  (`TagsDialog-CvU2EcFg.js`), **BackupDialog 1.86 KB**
-  (`BackupDialog-71vWRvm8.js`), **MoveTaskDialog 1.09 KB**
-  (`MoveTaskDialog-DayxUdJa.js`), **ShortcutsDialog 0.87 KB**
-  (`ShortcutsDialog-BfpUaKle.js`) / **8.52 KB gzip CSS**
-  (`index-MwVOWHwC.css`; check 8.44 KB) / **0.50 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~2.33 KB Vite-report headroom (3.42 KB
+- UI production bundle sizes (v0.37.0): initial **98.18 KB gzip JS** (raw
+  326.71 KB, `index-B2FRALnv.js`; `check:bundle` level-9 metric **97.04 KB**,
+  2.96 KB headroom) + lazy **hostedOfflineBackend 1.68 KB** gzip
+  (`hostedOfflineBackend-DVEWhzI5.js`), shared **backendHelpers 1.10 KB**
+  (`backendHelpers-BzXWKqCM.js`), **demoBackend 1.93 KB**
+  (`demoBackend-B_2KCoTa.js`, demo only), **browserLocalBackend 4.58 KB**
+  (`browserLocalBackend-oNsH3LDp.js`), **builders 4.74 KB**
+  (`builders-BP-3iizj.js`), **ShareCardDialog 3.94 KB**
+  (`ShareCardDialog-SotEHoYu.js`), **TagsDialog 3.27 KB**
+  (`TagsDialog-DmE5Wkru.js`), **BackupDialog 1.86 KB**
+  (`BackupDialog-CUMNzKHu.js`), **MoveTaskDialog 1.09 KB**
+  (`MoveTaskDialog--RkaZyfW.js`), **ShortcutsDialog 0.87 KB**
+  (`ShortcutsDialog-tNZL_D3A.js`) / **8.53 KB gzip CSS**
+  (`index-BPtgMTDS.css`; check 8.46 KB) / **0.50 KB gzip HTML**; budgets:
+  100 KB initial JS / 20 KB CSS met; ~1.82 KB Vite-report headroom (2.96 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
@@ -1114,13 +1149,13 @@ full release steps/checklist: [`docs/release.md`](release.md).
 - `createBackend()` in `apps/ui/src/data/backend.ts` picks Tauri IPC
   (`tauriBackend.ts`) or hosted HTTP (`httpBackend.ts`) synchronously;
   `shouldUseDemoBackend()` detects Vite dev/`?demo=1` and `Root.tsx`
-  dynamically imports `demoBackend.ts` for that path (and
-  `browserLocalBackend.ts` for static browser-local mode: `?local=1`,
-  remembered `ularis.storageMode=browser`, or explicit **Use this browser
-  only**). The demo and browser-local modules share `backendHelpers.ts`; keep
-  both lazy. `Root.tsx` gates HTTP with token/unreachable screens and handles
-  the lazy demo/browser loading and retry states. Tauri ignores the browser
-  preference.
+  dynamically imports `demoBackend.ts` for that path, `hostedOfflineBackend.ts`
+  for hosted HTTP mode (separate `ularis-hosted-cache` IndexedDB + debounced
+  `POST /api/v1/sync`; direct-HTTP fallback if setup fails, cached reopen when
+  unreachable), and `browserLocalBackend.ts` for static browser-local mode
+  (`?local=1`, remembered `ularis.storageMode=browser`, or explicit **Use this
+  browser only**). Offline transport modules share `backendHelpers.ts`; keep
+  them lazy. Tauri ignores the browser preference.
 - JS argument names to Tauri commands are camelCase (`taskDate`) and map to
   snake_case Rust parameters (`task_date`). Command names stay snake_case.
 - **Adaptive heatmap rendering:** `App` merges loaded summaries with today's

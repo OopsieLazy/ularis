@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.36.0`). Every
+The app version lives in **root `package.json`** (currently `0.37.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,45 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.37.0 Hosted offline cache + offline PWA writes (2026-12-24, ADR 0023):**
+approved simple-improvement #8 (QR pairing moved to last by owner). Hosted
+browser/phone mode keeps a separate schema-v5 snapshot in IndexedDB
+`ularis-hosted-cache`, performs all TaskBackend mutations locally first, and
+merges through existing authenticated `POST /api/v1/sync` with a 350 ms
+debounce + version/lock guard so in-flight edits are never lost; failures keep
+local data and retry on online/focus/visibility/next edit. `Root.tsx` opens it
+after hosted health/token checks with direct-HTTP fallback and reopens a saved
+copy when unreachable (`ularis.hostedCache=ready`); header shows neutral
+`Syncing…` / `Offline · saved here` / `Sync error` badge and refreshes on
+remote merges; backup export local, restore online server PUT + local replace.
+No dependency/server-route/schema/sync-wire change; static `?local=1` store
+isolated. Full `npm run check` exit 0: **188 UI tests/20 files** (new
+`hostedOfflineBackend.test.ts` 5, Root +2, App +1) + 79 core + 4 backup-compat
++ 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS
+(entry JS **97.04 KB** / CSS **8.46 KB** gzip; Vite **98.18/8.53 KB**, HTML
+0.50 KB; `index-B2FRALnv.js`, `index-BPtgMTDS.css`; lazy
+`hostedOfflineBackend-DVEWhzI5.js` 1.68 KB, `backendHelpers-BzXWKqCM.js`
+1.10 KB, `demoBackend-B_2KCoTa.js` 1.93 KB,
+`browserLocalBackend-oNsH3LDp.js` 4.58 KB, `builders-BP-3iizj.js` 4.74 KB,
+`ShareCardDialog-SotEHoYu.js` 3.94 KB, `TagsDialog-DmE5Wkru.js` 3.27 KB,
+`BackupDialog-CUMNzKHu.js` 1.86 KB, `MoveTaskDialog--RkaZyfW.js` 1.09 KB,
+`ShortcutsDialog-tNZL_D3A.js` 0.87 KB). Real `ularis-server` 0.37.0 Chrome
+smoke: token gate, online task synced, offline write saved + badge, offline
+reload restored both tasks while server only had online task, reconnect merged
+offline task into schemaVersion 5 and cleared badge, axe 0 online/offline, zero
+exceptions. Static demo/browser-local smoke and release WebView2 smoke passed.
+Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **17,047,552
+bytes** SHA-256
+`49094d3d00ad17e82102ac765d17489946e244faedbeabd5fea55c254cea1afe`
+(`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.37.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.37.0_x64-setup.exe` **6,566,008 bytes**
+SHA-256
+`e337f6512a4c1644c2448232d9c63066657c99c457e00f088c8a26002ab1f1e6`
+(unsigned; old 0.36 removed); `release:verify` passed; `clean:debug` freed
+**6.73 GB**; Linux v0.37 not rebuilt (WSL removed; v0.24 manifest 2/2 expected
+note); clean release PID **34480** (schema-v5 DB + 89-byte backup 2026-12-24).
+Review `docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`.
 
 **v0.36.0 Undo restore feedback + clearer empty hints (2026-12-24):**
 approved simple-improvement #4, UI-only over the existing soft-delete/restore
