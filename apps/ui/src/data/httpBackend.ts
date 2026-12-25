@@ -212,6 +212,24 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+/**
+ * Merge a full sync snapshot with the server (ADR 0014). Used by the hosted
+ * offline cache wrapper to push local edits and pull other-device changes in
+ * one authenticated request; returns the winning merged snapshot.
+ */
+export function syncServerSnapshot(snapshot: unknown): Promise<unknown> {
+  return request('/sync', { method: 'POST', body: jsonBody(snapshot) });
+}
+
+/**
+ * Replace all server rows with a validated snapshot (exact backup restore).
+ * The hosted offline wrapper keeps this online-only because an offline exact
+ * replace cannot be reconciled safely with a later LWW merge.
+ */
+export function importServerBackup(snapshot: unknown): Promise<unknown> {
+  return request('/backup', { method: 'PUT', body: jsonBody(snapshot) });
+}
+
 /** Create the hosted HTTP transport (web/PWA production builds). */
 export function createHttpBackend(): TaskBackend {
   return {

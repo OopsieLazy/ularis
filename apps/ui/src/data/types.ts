@@ -163,6 +163,18 @@ export interface UpdateTaskInput {
  */
 export type BackendMode = 'local' | 'http' | 'demo' | 'browser';
 
+/** Status of the hosted browser offline cache + server sync (v0.37.0). */
+export type HostedSyncState = 'synced' | 'syncing' | 'offline' | 'error';
+
+/** Snapshot of the hosted offline sync state shown in the header badge. */
+export interface HostedSyncInfo {
+  state: HostedSyncState;
+  /** True while local changes have not yet been confirmed by the server. */
+  pending: boolean;
+  /** ISO timestamp of the last successful merge, or null before the first. */
+  lastSyncedAt: string | null;
+}
+
 /** Desktop-only automatic rolling backup state (v0.25.0). */
 export interface BackupStatus {
   /** Folder holding daily automatic JSON snapshots on this PC. */
@@ -229,4 +241,10 @@ export interface TaskBackend {
    * A no-op in the browser demo and harmless in the HTTP adapter.
    */
   setTaskPanelOpen(open: boolean): Promise<void>;
+  /** Optional hosted offline-cache status (v0.37.0; absent on other modes). */
+  getHostedSyncInfo?(): HostedSyncInfo;
+  /** Optional hosted offline-cache status subscription; returns unsubscribe. */
+  subscribeHostedSync?(listener: (info: HostedSyncInfo) => void): () => void;
+  /** Attempt a hosted snapshot sync now (initial/mutations/online trigger it). */
+  syncHostedNow?(): Promise<void>;
 }

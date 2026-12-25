@@ -4,8 +4,10 @@
  * Runtime selection:
  * - Tauri desktop window: local SQLite via IPC (rendered immediately).
  * - Vite dev / `?demo=1`: lazy-loaded in-memory demo backend (badged, not saved).
- * - Production browser/PWA with a reachable server: hosted HTTP backend with
- *   the token gate below when authentication is required.
+ * - Production browser/PWA with a reachable server: hosted HTTP backend backed
+ *   by a lazy offline IndexedDB cache merged with `POST /api/v1/sync`, with the
+ *   token gate below when authentication is required. If the server becomes
+ *   unreachable, a saved offline copy reopens automatically.
  * - Static/browser-local mode (`?local=1` or the "Use this browser only"
  *   choice remembered in localStorage): lazy-loaded IndexedDB backend. No
  *   network request is needed; data stays in this browser profile.
@@ -22,6 +24,7 @@ import {
   toUserMessage,
 } from './data/backend';
 import {
+  canOpenHostedOfflineCache,
   forgetBrowserLocal,
   rememberBrowserLocal,
   shouldUseBrowserLocal,
@@ -38,6 +41,8 @@ import type { TaskBackend } from './data/types';
 
 type GateState =
   | 'checking'
+  | 'opening-hosted'
+  | 'opening-offline'
   | 'ready'
   | 'token'
   | 'unreachable'
@@ -73,6 +78,47 @@ export default function Root() {
   const [tokenInput, setTokenInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * Lazy-load the hosted offline cache wrapper. Initial hosted use falls back
+   * to direct HTTP if IndexedDB or the first sync is unavailable; reopening a
+   * saved copy returns false so the caller can show the unreachable gate.
+   */
+  async function openHostedBackend(
+    requireInitialSync: boolean,
+    isCancelled: () => boolean = () => false,
+  ): Promise<boolean> {
+    if (!isCancelled()) {
+      setState(requireInitialSync ? 'opening-hosted' : 'opening-offline');
+    }
+    try {
+      const module = await import('./data/hostedOfflineBackend');
+      const hosted = await module.createHostedOfflineBackend({
+        requireInitialSync,
+        initialOffline: !requireInitialSync,
+      });
+      if (isCancelled()) {
+        return false;
+      }
+      setLazyBackend(hosted);
+      setError(null);
+      setState('ready');
+      return true;
+    } catch {
+      if (isCancelled()) {
+        return false;
+      }
+      if (requireInitialSync) {
+        // Keep the hosted PWA usable online when offline storage or the
+        // optional sync endpoint is unavailable, matching pre-v0.37 behavior.
+        setLazyBackend(null);
+        setError(null);
+        setState('ready');
+        return true;
+      }
+      return false;
+    }
+  }
 
   // `?local=1` / `?local=0` explicitly choose or leave browser-local mode.
   // Ignored by the desktop shell and when `?demo=1` asks for the in-memory demo.
@@ -142,7 +188,7 @@ export default function Root() {
           return;
         }
         if (!info.authRequired) {
-          setState('ready');
+          await openHostedBackend(true, () => cancelled);
           return;
         }
 
@@ -160,22 +206,31 @@ export default function Root() {
           return;
         }
         if (valid) {
-          setState('ready');
+          await openHostedBackend(true, () => cancelled);
         } else {
           clearStoredToken();
           setError('Your saved access token is no longer accepted. Enter the new token to continue.');
           setState('token');
         }
       } catch (infoError: unknown) {
-        if (!cancelled) {
-          setError(
-            toUserMessage(
-              infoError,
-              'Could not reach the Ularis server. Check that it is running, then try again.',
-            ),
-          );
-          setState('unreachable');
+        if (cancelled) {
+          return;
         }
+        // Local-first: reopen a previously synced copy when the server cannot
+        // be reached, then let the wrapper sync when connectivity returns.
+        if (canOpenHostedOfflineCache()) {
+          const opened = await openHostedBackend(false, () => cancelled);
+          if (opened || cancelled) {
+            return;
+          }
+        }
+        setError(
+          toUserMessage(
+            infoError,
+            'Could not reach the Ularis server. Check that it is running, then try again.',
+          ),
+        );
+        setState('unreachable');
       }
     }
     void checkServer();
@@ -203,7 +258,7 @@ export default function Root() {
         return;
       }
       storeToken(candidate);
-      setState('ready');
+      await openHostedBackend(true);
     } catch (submitError: unknown) {
       setError(
         toUserMessage(
@@ -254,6 +309,10 @@ export default function Root() {
 
         {state === 'checking' ? (
           <p className="gate-copy">Connecting to your Ularis server...</p>
+        ) : state === 'opening-hosted' ? (
+          <p className="gate-copy">Preparing offline access...</p>
+        ) : state === 'opening-offline' ? (
+          <p className="gate-copy">Opening the saved offline copy...</p>
         ) : state === 'opening-browser' ? (
           <p className="gate-copy">Opening browser storage...</p>
         ) : state === 'opening-demo' ? (

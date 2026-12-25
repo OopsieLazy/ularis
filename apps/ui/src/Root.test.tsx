@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { clearStoredToken, getStoredToken, storeToken } from './data/httpBackend';
 import { createBrowserLocalBackend } from './data/browserLocalBackend';
 import { createDemoBackend } from './data/demoBackend';
+import { createHostedOfflineBackend } from './data/hostedOfflineBackend';
 import Root from './Root';
 
 vi.mock('./App', () => ({
@@ -10,6 +11,7 @@ vi.mock('./App', () => ({
 }));
 
 const demoMode = vi.hoisted(() => ({ enabled: false }));
+const hostedMode = vi.hoisted(() => ({ failInit: false }));
 
 // Root decides whether to show its token gate from `backend.mode`. Mock just
 // the backend selector so Root exercises the real HTTP auth helpers + fetch.
@@ -32,6 +34,17 @@ vi.mock('./data/browserLocalBackend', () => ({
   createBrowserLocalBackend: vi.fn(async () => ({ mode: 'browser' })),
 }));
 
+// The hosted offline wrapper also needs IndexedDB; substitute and assert the
+// hosted ready/fallback paths without opening a real database.
+vi.mock('./data/hostedOfflineBackend', () => ({
+  createHostedOfflineBackend: vi.fn(async () => {
+    if (hostedMode.failInit) {
+      throw new Error('IndexedDB unavailable');
+    }
+    return { mode: 'http' };
+  }),
+}));
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -44,10 +57,13 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   clearStoredToken();
   window.localStorage.removeItem('ularis.storageMode');
+  window.localStorage.removeItem('ularis.hostedCache');
   window.history.replaceState({}, '', '/');
   vi.mocked(createBrowserLocalBackend).mockClear();
   vi.mocked(createDemoBackend).mockClear();
+  vi.mocked(createHostedOfflineBackend).mockClear();
   demoMode.enabled = false;
+  hostedMode.failInit = false;
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -55,8 +71,10 @@ beforeEach(() => {
 afterEach(() => {
   clearStoredToken();
   window.localStorage.removeItem('ularis.storageMode');
+  window.localStorage.removeItem('ularis.hostedCache');
   window.history.replaceState({}, '', '/');
   demoMode.enabled = false;
+  hostedMode.failInit = false;
   vi.unstubAllGlobals();
 });
 
@@ -176,6 +194,29 @@ describe('Root token gate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('app-mounted')).toBeTruthy();
     expect(createDemoBackend).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a saved hosted offline copy when the server is unreachable', async () => {
+    window.localStorage.setItem('ularis.hostedCache', 'ready');
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<Root />);
+
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(createHostedOfflineBackend).toHaveBeenCalledWith(
+      expect.objectContaining({ requireInitialSync: false }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to direct hosted HTTP when offline cache setup fails', async () => {
+    hostedMode.failInit = true;
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: false }));
+    render(<Root />);
+
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(createHostedOfflineBackend).toHaveBeenCalledWith(
+      expect.objectContaining({ requireInitialSync: true }),
+    );
   });
 
   it('opens browser-local mode directly from ?local=1 without probing the server', async () => {

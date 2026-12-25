@@ -6,6 +6,77 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.37.0] - 2026-12-24
+
+### Added
+
+- **Hosted offline cache + offline PWA writes (ADR 0023, approved
+  simple-improvement #8):**
+  - Hosted browser/phone mode now keeps a separate schema-v5 sync snapshot in
+    IndexedDB database `ularis-hosted-cache` and runs every TaskBackend
+    operation against it locally, so task, note, routine, schedule, and tag
+    edits save instantly and survive connection loss.
+  - A lazy `hostedOfflineBackend` wrapper pushes/pulls through the existing
+    authenticated `POST /api/v1/sync` full-snapshot LWW merge with a 350 ms
+    debounce. Local edits landing during an in-flight sync are never
+    overwritten (version/lock guard triggers another merge); failures keep
+    local data and retry on online/focus/visibility or the next edit.
+  - `Root` initializes the hosted cache after the health/token checks and falls
+    back to direct HTTP if IndexedDB or initial sync is unavailable. If the
+    server is unreachable later, a saved `ularis.hostedCache=ready` marker
+    reopens the offline copy instead of only showing the gate.
+  - Header shows a neutral status badge while not synced (`Syncing…`,
+    `Offline · saved here`, `Sync error`); a sync that merges remote changes
+    dispatches `ularis-hosted-synced` so live views refresh.
+  - Backup export uses the local snapshot; restore requires connectivity,
+    validates locally, calls existing `PUT /api/v1/backup`, updates the local
+    cache, and empties the cache on an ambiguous network failure so stale rows
+    are never pushed back later.
+- No new dependency, server route, schema, or sync wire change; static
+  `?local=1` Browser-only mode and its `ularis-browser` database stay isolated.
+  Owner moved **QR pairing for Sync/Phone** to last in the backlog (not
+  implemented; future design must keep token-in-QR opt-in/short-lived).
+
+### Changed
+
+- Version bumped to **0.37.0**; full `npm run check` exit 0 on Windows:
+  **188 UI tests / 20 files** (new `hostedOfflineBackend.test.ts` 5 tests,
+  Root +2 online-cache/offline-copy tests, App +1 sync badge/live refresh test),
+  **79 core unit + 4 core `backup_compat` + 14 desktop + 23 server lib + 1
+  server main + 3 doctests**; lint/typecheck/fmt/clippy clean.
+- Bundle budgets still pass: initial JS **98.18 KB Vite / 97.04 KB
+  check:bundle** (2.96 KB check headroom; `index-B2FRALnv.js`), CSS **8.53 KB
+  Vite / 8.46 KB check** (`index-BPtgMTDS.css`; 11.54 KB headroom), HTML
+  0.50 KB; new lazy `hostedOfflineBackend-DVEWhzI5.js` 1.68 KB gzip, shared
+  `backendHelpers-BzXWKqCM.js` 1.10 KB, `demoBackend-B_2KCoTa.js` 1.93 KB,
+  `browserLocalBackend-oNsH3LDp.js` 4.58 KB, `builders-BP-3iizj.js` 4.74 KB,
+  `ShareCardDialog-SotEHoYu.js` 3.94 KB, `TagsDialog-DmE5Wkru.js` 3.27 KB,
+  `BackupDialog-CUMNzKHu.js` 1.86 KB, `MoveTaskDialog--RkaZyfW.js` 1.09 KB,
+  `ShortcutsDialog-tNZL_D3A.js` 0.87 KB.
+- Verification: real `ularis-server` 0.37.0 Chrome smoke (token gate, online
+  task sync, offline task saved with "Offline · saved here" badge, offline
+  reload restored both tasks from IndexedDB while server still had only the
+  online task, reconnect merged offline task into server schemaVersion 5 and
+  cleared badge; axe 0 online/offline; zero exceptions), static demo/browser-
+  local smoke, and release Windows WebView2 smoke all passed. Rebuilt Windows
+  artifacts: portable `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+  `49094d3d00ad17e82102ac765d17489946e244faedbeabd5fea55c254cea1afe`
+  (`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.37.0), Desktop
+  `Ularis.lnk` verified; NSIS `Ularis_0.37.0_x64-setup.exe` **6,566,008
+  bytes** SHA-256
+  `e337f6512a4c1644c2448232d9c63066657c99c457e00f088c8a26002ab1f1e6`
+  (unsigned; old 0.36 removed); `release:verify` passed; `clean:debug` freed
+  **6.73 GB**; clean v0.37.0 release left running **PID 34480** (61,440-byte
+  schema-v5 DB + 89-byte auto backup 2026-12-24; legacy folder untouched);
+  Linux v0.37 not rebuilt (WSL removed). ADR 0023 + review
+  `docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`.
+- Remaining limits unchanged: human Disability accessibility pass + heatmap
+  10-24 px target-size decision, tray/reminders/global quick-add hotkey, QR
+  pairing (moved last by owner), static browser-local arbitrary-server sync,
+  real Linux/clean-VM checks, Node 22 LTS, signing/auto-update/hosted-sync
+  decisions, browser-local off-device backups, native mobile vs PWA decision,
+  final known-issues list and v1.0.0 tag.
+
 ## [0.36.0] - 2026-12-24
 
 ### Added

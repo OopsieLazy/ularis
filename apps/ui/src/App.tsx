@@ -29,7 +29,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { toUserMessage, type TaskBackend } from './data/backend';
-import type { Task } from './data/types';
+import type { HostedSyncInfo, Task } from './data/types';
 import { downloadTextFile } from './features/export/download';
 import { useModalFocus } from './features/a11y/modalFocus';
 import {
@@ -288,6 +288,17 @@ export default function App({ backend }: AppProps) {
   // (ADR 0008); browser dev, hosted PWA, token gate, and tests keep the plain
   // page layout.
   const isDesktopShell = backend.mode === 'local';
+  // Hosted offline-cache sync status (present only for the hosted wrapper).
+  const [hostedSync, setHostedSync] = useState<HostedSyncInfo | null>(
+    () => backend.getHostedSyncInfo?.() ?? null,
+  );
+  useEffect(() => {
+    const subscribe = backend.subscribeHostedSync;
+    if (!subscribe) {
+      return;
+    }
+    return subscribe((info) => setHostedSync(info));
+  }, [backend]);
   const [windowMaximized, setWindowMaximized] = useState(false);
   // Desktop-only "Always on top" pin (remembered in localStorage).
   const [alwaysOnTop, setAlwaysOnTop] = useState(false);
@@ -535,6 +546,33 @@ export default function App({ backend }: AppProps) {
       }
     }
   }, [
+    noteDirty,
+    refreshPastDay,
+    refreshRoutineData,
+    refreshSummaries,
+    refreshTasks,
+    reloadNote,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !backend.getHostedSyncInfo) {
+      return;
+    }
+    const handleSynced = () => {
+      // A hosted merge brought in changes from another device or an initial
+      // pull; refresh the live views without restarting the app.
+      void refreshTasks();
+      refreshSummaries();
+      void refreshRoutineData();
+      refreshPastDay();
+      if (!noteDirty) {
+        reloadNote();
+      }
+    };
+    window.addEventListener('ularis-hosted-synced', handleSynced);
+    return () => window.removeEventListener('ularis-hosted-synced', handleSynced);
+  }, [
+    backend,
     noteDirty,
     refreshPastDay,
     refreshRoutineData,
@@ -1452,6 +1490,20 @@ export default function App({ backend }: AppProps) {
               title="Saved only in this browser's local storage. Download a JSON backup in Settings -> Backup before clearing site data."
             >
               Browser only
+            </span>
+          ) : null}
+
+          {hostedSync && hostedSync.state !== 'synced' ? (
+            <span
+              className="mode-badge mode-badge--sync"
+              role="status"
+              title="Changes are saved in this browser and will sync with the server when it is reachable."
+            >
+              {hostedSync.state === 'syncing'
+                ? 'Syncing…'
+                : hostedSync.state === 'offline'
+                  ? 'Offline · saved here'
+                  : 'Sync error'}
             </span>
           ) : null}
 

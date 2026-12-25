@@ -1107,6 +1107,7 @@ export async function createBrowserLocalBackendWithPersistence(
 
 // --- IndexedDB persistence (one canonical snapshot record) ------------------
 
+/** Default database for standalone browser-local mode (static PWA). */
 const DB_NAME = 'ularis-browser';
 const DB_VERSION = 1;
 const STORE_NAME = 'kv';
@@ -1119,7 +1120,7 @@ function openStorageError(): BackendError {
   );
 }
 
-function openDatabase(): Promise<IDBDatabase> {
+function openDatabase(databaseName: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(
@@ -1132,7 +1133,7 @@ function openDatabase(): Promise<IDBDatabase> {
     }
     let request: IDBOpenDBRequest;
     try {
-      request = indexedDB.open(DB_NAME, DB_VERSION);
+      request = indexedDB.open(databaseName, DB_VERSION);
     } catch {
       reject(openStorageError());
       return;
@@ -1213,16 +1214,26 @@ function saveSnapshotString(
   });
 }
 
-async function createIndexedDbPersistence(): Promise<BrowserLocalPersistence> {
-  const db = await openDatabase();
+async function createIndexedDbPersistence(
+  databaseName: string,
+): Promise<BrowserLocalPersistence> {
+  const db = await openDatabase(databaseName);
   return {
     load: () => loadSnapshotString(db),
     save: (serializedSnapshot) => saveSnapshotString(db, serializedSnapshot),
   };
 }
 
-/** Open the durable browser-local backend (lazy-loaded from Root). */
-export async function createBrowserLocalBackend(): Promise<TaskBackend> {
-  const persistence = await createIndexedDbPersistence();
+/**
+ * Open the durable browser-local backend (lazy-loaded from Root).
+ *
+ * `databaseName` defaults to the standalone `ularis-browser` store; the hosted
+ * offline cache uses a separate `ularis-hosted-cache` database so server data
+ * and a static browser-only store can never mix.
+ */
+export async function createBrowserLocalBackend(
+  databaseName = DB_NAME,
+): Promise<TaskBackend> {
+  const persistence = await createIndexedDbPersistence(databaseName);
   return createBrowserLocalBackendWithPersistence(persistence);
 }

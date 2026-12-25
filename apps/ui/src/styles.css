@@ -438,6 +438,13 @@ html.desktop-shell .app.app--desktop .brand:active {
   white-space: nowrap;
 }
 
+/* Hosted offline cache status: calm neutral pill while pending/offline. */
+.mode-badge--sync {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+
 /* Year switcher: a compact pill with two icon buttons around the year. */
 .year-nav {
   display: inline-flex;

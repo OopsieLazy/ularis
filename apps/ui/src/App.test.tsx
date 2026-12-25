@@ -8,6 +8,7 @@ import {
   type TaskBackend,
 } from './data/backend';
 import { createDemoBackend } from './data/demoBackend';
+import type { HostedSyncInfo } from './data/types';
 import * as desktopWindow from './data/desktopWindow';
 import { ALWAYS_ON_TOP_STORAGE_KEY } from './features/window/alwaysOnTopPreference';
 import {
@@ -187,6 +188,58 @@ describe('<App /> shell', () => {
     expect(
       within(dialog).getByText(/Clearing this browser's site data can erase/i),
     ).toBeTruthy();
+  });
+
+  it('shows hosted offline sync status and refreshes after a hosted merge', async () => {
+    const base = createDemoBackend();
+    let listTaskCalls = 0;
+    let currentInfo: HostedSyncInfo = {
+      state: 'offline',
+      pending: true,
+      lastSyncedAt: null,
+    };
+    const listeners = new Set<(info: HostedSyncInfo) => void>();
+    const backend = wrapBackend(
+      {
+        mode: 'http',
+        getHostedSyncInfo: () => currentInfo,
+        subscribeHostedSync: (listener) => {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+        async listTasks(date) {
+          listTaskCalls += 1;
+          return base.listTasks(date);
+        },
+      },
+      base,
+    );
+    render(<App backend={backend} />);
+
+    expect(await screen.findByText('Offline · saved here')).toBeTruthy();
+    await screen.findByText('Nothing here yet.');
+    const callsBeforeSync = listTaskCalls;
+
+    act(() => {
+      currentInfo = {
+        state: 'synced',
+        pending: false,
+        lastSyncedAt: '2026-12-24T10:00:00.000Z',
+      };
+      for (const listener of listeners) {
+        listener(currentInfo);
+      }
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('Offline · saved here')).toBeNull(),
+    );
+
+    act(() => {
+      window.dispatchEvent(new Event('ularis-hosted-synced'));
+    });
+    await waitFor(() => expect(listTaskCalls).toBeGreaterThan(callsBeforeSync));
   });
 });
 
