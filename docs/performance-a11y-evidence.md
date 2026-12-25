@@ -10,6 +10,12 @@ private commit** on the Windows 10/11 WebView2 reference. The original 120 MB
 budget and the measured evidence that motivated the change remain recorded
 below; the 120 MB figure was set before measurement and was not met.
 
+**Toolchain update (v0.39.0, 2026-12-25):** the measurements below were
+originally taken with Node 20.20.2. Node 22.24.0 LTS + npm 10.9.9 were later
+verified on the same app code and bundle (clean `npm ci`, full `npm run check`
+exit 0, identical UI asset hashes, Node 22-built release smokes); recorded
+budget numbers and historical environment rows are left unchanged.
+
 ## Environment
 
 | Item | Value |

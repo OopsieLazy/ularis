@@ -1,6 +1,9 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
+> **v0.39.0 toolchain-only release:** Node 22 LTS verified and pinned (Node
+> 22.24.0 / npm 10.9.9; `engines.node >=22.12.0`; `.nvmrc`/`.node-version`);
+> no UI, interaction, layout, or accessibility behavior changed.
 > **Current feature state: v0.38.0** adds the **Disability accessibility
 > quick pass** (ADR 0024): owner chose documented exception + alternatives for
 > heatmap 10–24 px WCAG 2.2 2.5.8 (keep dense grid; keyboard/day-detail/Day

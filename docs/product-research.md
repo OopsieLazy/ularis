@@ -1,16 +1,19 @@
 # Product, delegation, market, and static-hosting research
 
-- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-25 after v0.38.0)
+- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-25 after v0.39.0)
 - **Question:** research task delegation and simple Ularis improvements, assess
   whether Ularis is a full web app and whether there is a market/SaaS/donation
   model, and plan for hosting all apps from a simple static GitHub Pages /
   Cloudflare website.
-- **Bottom line (updated v0.38.0):** Ularis is a complete **desktop app**, a
+- **Bottom line (updated v0.39.0):** Ularis is a complete **desktop app**, a
   complete **self-hosted web/PWA** when paired with its Rust server, and since
   v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
   lazy backend, schema-v5 JSON snapshot with lossless v4 upgrade, validated
   backup/restore, explicit "Use this browser only"/`?local=1` selection, offline
-  shell; no server or account needed). **v0.38.0** completed the accessibility
+  shell; no server or account needed). **v0.39.0** verified and pinned the
+  Node 22 LTS toolchain (Node 22.24.0 / npm 10.9.9; `engines.node >=22.12.0`;
+  `.nvmrc`/`.node-version`; full check + Windows/hosted smokes and artifacts
+  under Node 22; identical UI bundle; no app behavior change). **v0.38.0** completed the accessibility
   quick pass (ADR 0024): owner chose documented exception + alternatives for
   heatmap 10–24 px WCAG 2.2 2.5.8 (keep dense grid; keyboard/day-detail/Day
   alternatives); fixed 24 px weekday/Undo/routine-confirm targets, inline/

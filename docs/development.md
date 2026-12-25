@@ -5,12 +5,18 @@ Everything here is runnable from the repository root.
 
 ## 1. Toolchain
 
-| Tool | Minimum | Verified with (2026-12-18) |
+| Tool | Minimum | Verified with (2026-12-25) |
 | --- | --- | --- |
-| Node.js | 20.19 (Vite 8 requirement) | 20.20.2 |
-| npm | 10 | 10.8.2 |
+| Node.js | 22.12 (Node 22 LTS; Vite 8 Node 22 requirement) | **22.24.0** (pinned in `.nvmrc`/`.node-version`) |
+| npm | 10 | **10.9.9** (bundled with Node 22.24.0) |
 | Rust / Cargo | 1.92 (Tauri 2.13 + rusqlite 0.44 MSRV) | 1.100.1 |
 | Git | any recent | 2.45.1 |
+
+Use **Node 22 LTS**: `package.json` `engines.node` requires `>=22.12.0`, and
+`.nvmrc` / `.node-version` pin the verified **22.24.0** release. With nvm or
+nvm-windows run `nvm install 22.24.0` then `nvm use 22.24.0` (or `nvm install`
+/ `nvm use` in the repo directory); fnm/asdf/mise can read `.node-version`.
+Node 20 reached end-of-life in April 2026 and is no longer supported.
 
 Platform prerequisites:
 
@@ -29,11 +35,12 @@ Platform prerequisites:
 ```bash
 git clone <repo-url> ularis
 cd ularis
-npm install          # installs UI + Tauri CLI and links workspaces
+nvm use              # reads .nvmrc (22.24.0); install it first if needed
+npm ci               # clean install from package-lock (UI + Tauri CLI + workspaces)
 ```
 
-`npm install` creates `node_modules/` and uses the committed
-`package-lock.json`. `cargo` downloads Rust crates on the first check/build.
+`npm ci` creates `node_modules/` from the committed `package-lock.json` (248
+packages, 0 vulnerabilities at v0.39.0). `cargo` downloads Rust crates on the first check/build.
 
 ## 3. Everyday commands
 
@@ -200,21 +207,43 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.38.0 accessibility quick pass; on top of v0.37.0 hosted
-offline cache, v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy demo,
-v0.34.0 desktop Always on top pin, v0.33.0 waiting-on metadata + schema v5,
-v0.32.0 Disability accessibility pass, v0.31.0 browser-local static PWA, v0.30.0
-performance/a11y evidence, v0.29.0 server scheduled backups, v0.28.0 routine
-schedule editing, v0.27.0 Tasks CSV, v0.26.0 maintenance hardening, v0.25.0
-rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task
-notes/lazy exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version
-`0.38.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
-2026-12-25): `npm run check` exit 0 on Windows - **195 UI tests** across 21
-files, **79 core unit + 4 core backup-compat integration + 14 desktop + 23
-server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes
-(entry JS **97.62 KB** / CSS **8.47 KB** gzip by its zlib level-9 metric; Vite
-prints **98.76 KB** / 8.54 KB; 2.38 KB JS headroom).
+`docs/HANDOFF.md`. Latest full run (v0.39.0 Node 22 LTS toolchain verification;
+on top of v0.38.0 accessibility quick pass, v0.37.0 hosted offline cache,
+v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy demo, v0.34.0 desktop
+Always on top pin, v0.33.0 waiting-on metadata + schema v5, v0.32.0 Disability
+accessibility pass, v0.31.0 browser-local static PWA, v0.30.0 performance/a11y
+evidence, v0.29.0 server scheduled backups, v0.28.0 routine schedule editing,
+v0.27.0 Tasks CSV, v0.26.0 maintenance hardening, v0.25.0 rolling backups,
+v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task notes/lazy exports,
+v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version `0.39.0` single-source
+metadata incl. MIT/LICENSE and Cargo.lock checks; 2026-12-25): clean `npm ci`
+under **Node 22.24.0 / npm 10.9.9** (248 packages, 0 vulnerabilities) and
+`npm run check` exit 0 on Windows - **195 UI tests** across 21 files, **79 core
+unit + 4 core backup-compat integration + 14 desktop + 23 server lib + 1 server
+main** tests, **3 doctests**; `check:bundle` passes (entry JS **97.62 KB** /
+CSS **8.47 KB** gzip by its zlib level-9 metric; Vite prints **98.76 KB** /
+8.54 KB; 2.38 KB JS headroom); identical asset hashes to v0.38.0.
+
 Additional evidence:
+
+- **v0.39.0 Node 22 LTS toolchain verification:** installed/switched to Node
+  v22.24.0 LTS via nvm-windows, added `.nvmrc`/`.node-version` (22.24.0), moved
+  `engines.node` + root lock metadata to `>=22.12.0`, and updated docs.
+  `npm ci` exit 0 (248 packages, 0 vulnerabilities); full `npm run check`
+  exit 0 with 195 UI/21 and same Rust counts; identical UI bundle hashes
+  (`index-qpgwB43A.js` 98.76 KB Vite / 97.62 KB check, `index-C7BUn_6A.css` 8.54/8.47
+  KB); static/WebView2/hosted 0.39.0 smokes passed with axe 0/zero exceptions.
+  Rebuilt Windows artifacts under Node 22.24.0: portable
+  `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+  `3881cc1c6f2e94e827d4efa6a59ecf5b9a7310aab165b9b424aca4c28ab7d29a`
+  (22/22 checksums, FileVersion/ProductVersion 0.39.0), Desktop `Ularis.lnk`
+  verified; NSIS `Ularis_0.39.0_x64-setup.exe` **6,568,483 bytes** SHA-256
+  `d6b43ec963708682d0c027ad3d6ebb5d1b00636c9851363996c6331831ac736d`
+  (unsigned; old 0.38 removed); `release:verify` passed; `clean:debug` freed
+  **6.72 GB**; clean release PID **31176** left running (DB 61,440 bytes;
+  backups 2026-12-24 + 2026-12-25; legacy untouched); Linux v0.39 not rebuilt
+  (WSL removed; v0.24 manifest 2/2 expected note). No app/dependency/UX change;
+  review `docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`.
 
 - **v0.38.0 Accessibility quick pass (ADR 0024):** owner chose live
 owner-guided pass (keyboard + Narrator first, safe test tasks; centered on
@@ -794,7 +823,7 @@ assistive-tech sessions remain open. ADR 0024 + review
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.38.0): initial **98.76 KB gzip JS** (raw
+- UI production bundle sizes (v0.39.0, unchanged from v0.38.0; Node 22.24.0 verified): initial **98.76 KB gzip JS** (raw
   329.18 KB, `index-qpgwB43A.js`; `check:bundle` level-9 metric **97.62 KB**,
   2.38 KB headroom) + lazy **hostedOfflineBackend 1.67 KB** gzip
   (`hostedOfflineBackend-CPl9CSyr.js`), shared **backendHelpers 1.10 KB**

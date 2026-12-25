@@ -1,11 +1,15 @@
 # Architecture
 
-> **Status:** Current through **v0.38.0 accessibility quick pass (ADR 0024:
-> owner heatmap 2.5.8 documented exception + alternatives; 24 px targets,
-> inline/modal/routine focus return, completed-title contrast, gate status/
-> focus, Always on top `menuitemcheckbox`, Share preview role, quick-add live
-> announcement; 195 UI tests / 21 files; initial JS 98.76 KB Vite / 97.62 KB
-> check; 2026-12-25)** and **v0.37.0 hosted offline cache + offline PWA
+> **Status:** Current through **v0.39.0 Node 22 LTS toolchain verification
+> (Node 22.24.0 / npm 10.9.9 verified; `engines.node >=22.12.0`;
+> `.nvmrc`/`.node-version` 22.24.0; full check + Windows/hosted smokes passed;
+> identical bundle hashes; no app behavior change; 2026-12-25)** and
+> **v0.38.0 accessibility quick pass (ADR 0024: owner heatmap 2.5.8 documented
+> exception + alternatives; 24 px targets, inline/modal/routine focus return,
+> completed-title contrast, gate status/focus, Always on top
+> `menuitemcheckbox`, Share preview role, quick-add live announcement; 195 UI
+> tests / 21 files; initial JS 98.76 KB Vite / 97.62 KB check; 2026-12-25)**
+> and **v0.37.0 hosted offline cache + offline PWA
 > writes (ADR 0023: separate `ularis-hosted-cache` IndexedDB, local-first
 > mutations, debounced `POST /api/v1/sync` merge, offline reopen, status badge;
 > 2026-12-24)** and
@@ -202,10 +206,10 @@ queue).
 
 | Item | Value |
 | --- | --- |
-| Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
+| Stack | React 19, TypeScript 6, Vite 8, Node 22 LTS (`engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.38 build) | Initial **98.76 KB gzipped JS** (`index-qpgwB43A.js`; 97.62 KB by `check:bundle` zlib level-9 metric; 2.38 KB check headroom) + lazy `hostedOfflineBackend` 1.67 KB (`hostedOfflineBackend-CPl9CSyr.js`), shared `backendHelpers` 1.10 KB (`backendHelpers-CVOTVXdo.js`), `demoBackend` 1.93 KB (`demoBackend-Ce5OR-J8.js`, demo only), `browserLocalBackend` 4.58 KB (`browserLocalBackend-BfrEEOsA.js`), `builders` 4.74 KB (`builders-CcXu4KjH.js`), `ShareCardDialog` 3.95 KB (`ShareCardDialog-nLb8H8no.js`), `TagsDialog` 3.28 KB (`TagsDialog-BhumyoZk.js`), `BackupDialog` 1.86 KB (`BackupDialog-DpvQWcO_.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CpaGSgWV.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-CcVoZoEp.js`); 8.54 KB gzipped CSS (`index-C7BUn_6A.css`; 8.47 KB check metric; 11.53 KB headroom), ~0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
+| Size (v0.39 build, unchanged from v0.38.0) | Initial **98.76 KB gzipped JS** (`index-qpgwB43A.js`; 97.62 KB by `check:bundle` zlib level-9 metric; 2.38 KB check headroom) + lazy `hostedOfflineBackend` 1.67 KB (`hostedOfflineBackend-CPl9CSyr.js`), shared `backendHelpers` 1.10 KB (`backendHelpers-CVOTVXdo.js`), `demoBackend` 1.93 KB (`demoBackend-Ce5OR-J8.js`, demo only), `browserLocalBackend` 4.58 KB (`browserLocalBackend-BfrEEOsA.js`), `builders` 4.74 KB (`builders-CcXu4KjH.js`), `ShareCardDialog` 3.95 KB (`ShareCardDialog-nLb8H8no.js`), `TagsDialog` 3.28 KB (`TagsDialog-BhumyoZk.js`), `BackupDialog` 1.86 KB (`BackupDialog-DpvQWcO_.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CpaGSgWV.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-CcVoZoEp.js`); 8.54 KB gzipped CSS (`index-C7BUn_6A.css`; 8.47 KB check metric; 11.53 KB headroom), ~0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 

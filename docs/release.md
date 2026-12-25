@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.38.0`). Every
+The app version lives in **root `package.json`** (currently `0.39.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -106,7 +106,7 @@ npm run release:verify             # hashes, README/exe version, shortcut, NSIS 
 
 On a Linux host (or WSL) with the Tauri WebKitGTK dependencies installed
 (`libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
-libssl-dev libgtk-3-dev patchelf file`; Node 20.19+ and Rust stable):
+libssl-dev libgtk-3-dev patchelf file`; Node 22.12+ LTS (see `.nvmrc`/`.node-version`) and Rust stable):
 
 ```bash
 npm ci
@@ -118,6 +118,32 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.39.0 Node 22 LTS toolchain verification (2026-12-25):** approved
+maintenance-audit follow-up (Node 20 EOL Apr 2026). Added `.nvmrc` and
+`.node-version` pinned to **22.24.0**, moved `engines.node` + root lock
+metadata to `>=22.12.0`, updated README/CONTRIBUTING/development/release/docs.
+Local nvm-windows switched to **Node 22.24.0 / npm 10.9.9**: clean `npm ci`
+exit 0 (248 packages, 251 audited, 0 vulnerabilities, no engine warnings);
+full `npm run check` exit 0 at 0.39.0 with **195 UI/21 files** + 79 core + 4
+backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests;
+bundle unchanged (entry JS **97.62 KB** check / 98.76 KB Vite, CSS **8.47/8.54
+KB**, HTML 0.49 KB; `index-qpgwB43A.js`, `index-C7BUn_6A.css`). Static demo/
+browser-local, WebView2 (delete/Undo focus, Always on top menuitemcheckbox,
+axe 0 26/28/28, relaunch) and real `ularis-server` 0.39.0 hosted offline/
+reconnect (axe 0 28/28) smokes passed with zero exceptions. Rebuilt Windows
+artifacts under Node 22.24.0: portable `release/Ularis/Ularis.exe`
+**17,047,552 bytes** SHA-256
+`3881cc1c6f2e94e827d4efa6a59ecf5b9a7310aab165b9b424aca4c28ab7d29a`
+(`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.39.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.39.0_x64-setup.exe` **6,568,483 bytes**
+SHA-256
+`d6b43ec963708682d0c027ad3d6ebb5d1b00636c9851363996c6331831ac736d`
+(unsigned; old 0.38 removed); `release:verify` passed; `clean:debug` freed
+**6.72 GB**; Linux v0.39 not rebuilt (WSL removed; v0.24 manifest 2/2 expected
+note); clean release PID **31176** (DB 61,440 bytes; backups 2026-12-24 +
+2026-12-25). No app behavior/schema/server/dependency change. Review
+`docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`.
 
 **v0.38.0 Accessibility quick pass + owner heatmap decision (2026-12-25, ADR 0024):**
 owner chose documented exception + alternatives for heatmap 10–24 px WCAG 2.2

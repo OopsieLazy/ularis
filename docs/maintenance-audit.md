@@ -1,10 +1,10 @@
 # Maintenance audit — human-intervention burden and failure risks
 
-- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.38.0)
+- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.39.0)
 - **Scope:** What a maintainer must do to keep Ularis healthy, what is likely to
   break or drift, and how to streamline recurring human work. No runtime behavior
   is changed by this audit.
-- **Overall finding (updated v0.38.0):** product/code hygiene is strong for a
+- **Overall finding (updated v0.39.0):** product/code hygiene is strong for a
   solo open-source project (single-source version check incl. `Cargo.lock`,
   **195 UI tests + 121 Rust test functions + 3 doctests**, offline first,
   documented release/install/hosting, MIT, manual JSON backup + automatic
@@ -17,6 +17,9 @@
   cleanup, v0.35.0), delete/Undo restore feedback + clearer empty hints
   (v0.36.0), hosted offline cache + offline PWA writes (ADR 0023, v0.37.0),
   accessibility quick pass + owner heatmap 2.5.8 decision (ADR 0024, v0.38.0),
+  Node 22 LTS toolchain verified/pinned (Node 22.24.0 / npm 10.9.9;
+  `engines.node >=22.12.0`; `.nvmrc`/`.node-version`; clean `npm ci` + full
+  check + Windows/hosted smokes/artifacts under Node 22, v0.39.0),
   measured performance/a11y evidence, browser-local IndexedDB static PWA mode with
   validated JSON backup/restore and offline shell, assisted/automated Disability
   accessibility pass fixes — modal focus/Escape/trap/restore, forced-colors
@@ -26,8 +29,8 @@
   ≤350 MB / ≤250 MB budget (ADR 0018); the original pre-measurement 120 MB
   budget was not met**; initial JS **98.76 KB Vite / 97.62 KB check**
   (2.38 KB check headroom; CSS 8.54/8.47 KB). Other biggest
-  remaining risks are **Node/toolchain currency (Node 22 LTS)**, **local-only
-  CI/audit workflows**, **unverified real Linux-desktop/clean-VM packaging**,
+  remaining risks are **local-only CI/audit workflows**, **unverified real
+  Linux-desktop/clean-VM packaging**,
   the `chrono` unmaintained advisory warning, owner decisions on
   signing/auto-update/hosted sync, the remaining human **Disability
   accessibility pass** (owner live Narrator/keyboard session deferred to
@@ -76,6 +79,23 @@
   `docs/assets/forced-colors-v0.32.png`. Remaining: human disabled-user/native
   screen-reader session, heatmap 10–24 px target-size owner decision, other
   backlog/Linux checks. Evidence `docs/disability-accessibility-pass.md`.
+
+- **Update 2026-12-25 (v0.39.0):** approved maintenance-audit follow-up
+  (Node 22 LTS) completed after "continue as needed": moved
+  `engines.node`/root lock metadata to **>=22.12.0**, added `.nvmrc` and
+  `.node-version` pinned to verified **22.24.0**, installed/switched via
+  nvm-windows from EOL Node 20.20.2 to Node 22.24.0 / npm 10.9.9. Clean
+  `npm ci` exit 0 (248 packages, 251 audited, 0 vulnerabilities); full
+  `npm run check` exit 0 at 0.39.0 (**195 UI/21 files** + 79 core + 4
+  backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests;
+  identical bundle 98.76 KB Vite / 97.62 KB check, CSS 8.54/8.47 KB, hashes
+  `index-qpgwB43A.js`/`index-C7BUn_6A.css`). Static/WebView2/hosted 0.39.0
+  smokes passed axe 0/zero exceptions. Rebuilt Windows artifacts under Node
+  22.24.0: portable `Ularis.exe` 17,047,552 bytes SHA-256
+  `3881cc1c…7d29a` (22/22); NSIS `Ularis_0.39.0_x64-setup.exe` 6,568,483 bytes
+  SHA-256 `d6b43ec9…736d` (unsigned; old 0.38 removed); `release:verify` pass;
+  `clean:debug` freed 6.72 GB; clean release PID 31176. Review
+  `docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`.
 
 - **Update 2026-12-25 (v0.38.0):** owner said "Awesome lets rock the
   disability pass, ask defining questions as we go." Asked defining questions;
@@ -265,7 +285,7 @@
 | **No automatic backups / data loss** (High) | User's database is corrupted/deleted, disk fails, or wrong machine restored; users may never click manual backup. | Manual JSON backup/restore (v0.23.0); desktop rolling backups v0.25.0 (launch refresh, 7 daily copies, Settings -> Backup status/folder, private perms); server scheduled JSON backups v0.29.0 (opt-in env folder/interval/retention, atomic private writes, startup + interval); corrupt-DB recovery guidance + clearer server open error. | Keep desktop/server backup folders private and copy off-machine periodically; periodic restore drill from both JSON and raw SQLite copies; consider optional encryption/backup status UI; schema/backup fixture policy remains. |
 | **Public repo has no CI** (High/Medium) | A breaking change or vulnerable dependency lands because no GitHub Actions checks run; contributor has no workflow file; only maintainer local `npm run check` catches issues. | Local `npm run check` + manual audits; workflows exist locally ignored; `audit:deps` and `check:bundle` now part of local gates. | Keep public repo pure per owner, but document the **local gate** in `CONTRIBUTING.md` (done); add optional pre-push hook/script; if automation is desired later, use a separate private CI repo or explicitly re-track a minimal workflow. Never assume GitHub green. |
 | **Manual version/release drift** (Medium) | Version mismatch, stale CHANGELOG heading, wrong hash, old NSIS/Linux artifact left in `target/release/bundle`, Desktop shortcut pointing old folder, release notes wrong. | `check-version.mjs` (incl. Cargo.lock), CHANGELOG requirement, package scripts, release checklist, handoff evidence; `version:bump` + `release:verify` added v0.26.0. | Use `npm run version:bump -- <ver>` then fill CHANGELOG; after packaging run `npm run release:verify` (hashes, README version, exe metadata, shortcut, NSIS, Linux manifest if present). Still update docs/evidence manually. |
-| **Node/toolchain lifecycle** (Medium) | Windows dev machine uses Node 20.20.2 while Node 20 is past LTS/EOL (Apr 2026); new Vite/Tauri/Rust may require Node 22+ or newer Rust; WSL and Windows have different Node versions. | `engines.node >= 20.19.0`; README/development document minimums; lockfiles pin deps; Rust 1.92 MSRV. | Raise `engines.node` to 22 LTS after installing/verifying Node 22 locally; document a single toolchain file (`.nvmrc`/`.node-version` or mise/asdf notes) and periodic `cargo update`/`npm outdated` review; keep Rust MSRV note synced. |
+| **Node/toolchain lifecycle** (Resolved v0.39.0; watch future LTS) | Node 20 was past LTS/EOL (Apr 2026); new Vite/Tauri/Rust may require newer Node/Rust; Windows/WSL versions can diverge. | **Node 22.24.0 LTS / npm 10.9.9 verified (v0.39.0):** `engines.node >=22.12.0` in package/lock, `.nvmrc`/`.node-version` pin 22.24.0, clean `npm ci` 0 vulnerabilities + full check + smokes/artifacts under Node 22; Rust 1.100.1 verified. | Keep Node 22 pin refreshed with security patches; when Node 22 approaches maintenance end (Apr 2027) or dependencies require it, repeat verification on the next active LTS (Node 24 already installed on this PC); keep Rust MSRV synced and run `npm outdated`/`cargo update` periodically. |
 | **Dependency/security advisory blind spots** (Medium) | Vulnerable transitive npm/Rust crate or Tauri/WebKit update ships unnoticed; `cargo audit` not run automatically; no Dependabot alerts in repo. | `npm run audit:deps` runs npm production audit + RustSec `cargo audit` when installed; locked dependencies; CSP/headers. | Run `npm run audit:deps` monthly/quarterly with `npm outdated`/`cargo update` in a branch + full check; review advisories manually (current: 0 npm vulns, 1 allowed RustSec warning chrono unmaintained RUSTSEC-2026-0543). |
 | **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30-60s on a busy machine. | 195 UI/21 files + unit/integration tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation, task-title lookup instead of same-ms UUID order); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
 | **Bundle budget exceeded** (Medium) | Next UI change could push initial JS over 100 KB or CSS over 20 KB. | v0.38.0 initial JS 97.62 KB check (2.38 KB headroom); lazy dialogs/builders/browser-local/hosted-offline; `npm run check:bundle` enforced in `check:ui`/`check`. | Keep new UI lazy; `check:bundle` fails over 100 KB initial JS / 20 KB CSS; re-run size/unused-code audit before large features. |
@@ -317,10 +337,11 @@
    (`npm run release:verify`) checks hashes/exe metadata/shortcut/NSIS (+Linux
    when present). Humans still fill release notes/docs evidence and build Linux
    when available.
-5. **Toolchain currency (Medium, small-medium):** move `engines.node`/docs to
-   Node 22 LTS after verifying locally; add `.nvmrc`/toolchain note; schedule
-   dependency bumps + full checks. Document current verified versions in one
-   place.
+5. **Toolchain currency (done v0.39.0):** `engines.node`/lock moved to
+   `>=22.12.0`; `.nvmrc`/`.node-version` pin verified **22.24.0**; clean
+   `npm ci` + full check + smokes/artifacts passed under Node 22.24.0 / npm
+   10.9.9. Remaining routine: refresh Node 22 patches and schedule dependency
+   bumps + full checks; plan the next LTS move when Node 22 approaches EOL.
 6. **Test determinism (Medium, small):** inject/freeze “today” in tests and run
    with fixed timezone; replace real sleeps where possible with deterministic
    callbacks or keep the 3 ms truncation margin; review date-boundary tests
@@ -402,7 +423,10 @@
   `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`; owner
   live Narrator/keyboard session deferred to daytime and external disabled-user/
   native assistive-tech sessions remain open).
-- [ ] Node 22 LTS verification + toolchain file.
+- [x] Node 22 LTS verification + toolchain file (v0.39.0: Node 22.24.0 / npm
+  10.9.9, engines >=22.12.0, `.nvmrc`/`.node-version`, clean `npm ci`, full check
+  + static/WebView2/hosted smokes + Windows artifacts under Node 22; review
+  `docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`).
 - [ ] Clean Windows VM + real Linux desktop/package-manager smoke tests.
 - [x] Measure performance budgets + live axe audit + fix label-in-name
   (v0.30.0: evidence in `docs/performance-a11y-evidence.md`; startup, bundle,
@@ -417,7 +441,8 @@
   ADR 0020: modal focus/Escape/trap/restore, forced-colors, 24 px non-heatmap
   targets, axe/AX/reflow/reduced-motion evidence in
   `docs/disability-accessibility-pass.md`).
-- [ ] Human **Disability accessibility pass** (disabled participants/native
-  screen readers/switch/voice/phones; heatmap target-size decision) + remaining
-  clean-VM/real-Linux checks.
+- [ ] Human **Disability accessibility pass** (owner live Narrator/keyboard
+  session deferred to daytime + external disabled participants/native screen
+  readers/switch/voice/phones; heatmap decision resolved as documented
+  exception + alternatives, ADR 0024) + remaining clean-VM/real-Linux checks.
 - [ ] Decide release signing/auto-update and hosted-sync model before v1.

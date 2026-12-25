@@ -84,7 +84,11 @@ people with ADHD.
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
 > **License:** [MIT](LICENSE) (owner will not pursue trademark registration and
-> may host project pages under nottco/Cloudflare). **v0.38.0** is the
+> may host project pages under nottco/Cloudflare). **v0.39.0** is a toolchain
+> release: Node 22 LTS verified and pinned (Node 22.24.0 / npm 10.9.9;
+> `engines.node >=22.12.0`; `.nvmrc` + `.node-version`), full check and
+> Windows/hosted smokes passed under Node 22, identical UI bundle hashes; no app
+> behavior change. **v0.38.0** is the
 > **Disability accessibility quick pass** (ADR 0024): owner chose **documented
 > exception + alternatives** for the dense heatmap's 10–24 px cells (WCAG 2.2
 > 2.5.8 known limit; 24 px controls, keyboard roving focus, day detail and
@@ -564,7 +568,7 @@ full picture and trade-offs.
 
 ## Quick start
 
-**Prerequisites:** Node.js ≥ 20.19, npm ≥ 10, Rust ≥ 1.92 with Cargo. On Windows
+**Prerequisites:** Node.js ≥ 22.12 (Node 22 LTS; `.nvmrc`/`.node-version` pin verified 22.24.0), npm ≥ 10, Rust ≥ 1.92 with Cargo. On Windows
 you also need Visual Studio Build Tools (C++ workload) and WebView2; on Linux,
 Tauri's WebKitGTK packages. See [`docs/development.md`](docs/development.md).
 
@@ -611,7 +615,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.38.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.39.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -622,13 +626,14 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`).
 
-Current version: **0.38.0**. Release process, artifact checksums, and the
+Current version: **0.39.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 Run every check before committing:
 
 ```bash
+# Run on Node 22 LTS (pinned in .nvmrc/.node-version; verified 22.24.0 / npm 10.9.9)
 npm run check
 # = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (195 tests across 21 files; includes 5 axe-core scans + modal/focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
@@ -751,6 +756,8 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`](docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md) - senior review of v0.36.0 Undo restore feedback, failure retry, clearer empty hints, smokes, and artifacts
 - [`docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`](docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md) - senior review of v0.37.0 hosted offline cache + offline PWA writes, sync races, real server offline/reconnect smoke, artifacts, and limits
 - [`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`](docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md) - senior review of v0.38.0 accessibility quick pass (targets, focus return, contrast, gate status, checkbox semantics, smokes, artifacts, and deferred human live session limits)
+- [`docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`](docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md) - senior review of v0.39.0 Node 22 LTS verification/pinning, clean npm ci, full check, identical bundle, smokes, and artifacts
+
 
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 

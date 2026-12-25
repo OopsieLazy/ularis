@@ -24,7 +24,7 @@ under the [MIT License](LICENSE).
 Prerequisites and platform packages are in
 [`docs/development.md`](docs/development.md). Quick version:
 
-- Node.js ≥ 20.19 (Node 22 LTS recommended), npm ≥ 10
+- Node.js ≥ 22.12 (Node 22 LTS; `.nvmrc`/`.node-version` pin verified 22.24.0), npm ≥ 10
 - Rust ≥ 1.92 (stable), Cargo
 - Windows: Visual Studio Build Tools C++ workload + WebView2 Runtime
 - Linux: WebKitGTK 4.1/GTK3 dev packages (see `docs/development.md`)
