@@ -33,6 +33,69 @@ cleanup after confirming it held only Ularis build/test data; latest local
 Linux artifacts in `release/linux/` are v0.24.0. v0.25.0-v0.28.0 rebuilt
 Windows artifacts only; rebuild on Linux/WSL when Linux packaging is needed.
 
+**v0.38.0 Accessibility quick pass + owner heatmap decision (2026-12-25):**
+Owner said "Awesome lets rock the disability pass, ask defining questions as
+we go." Defining answers: **live owner-guided pass** (keyboard + Narrator
+first; safe test tasks; center ADHD/cognitive load, screen reader, keyboard/
+motor, low-vision/contrast), **fix concrete barriers now** (small/medium UI-
+CSS-ARIA-copy with tests/budget; larger redesigns separately), **documented
+exception + alternatives** for heatmap 10–24 px WCAG 2.2 2.5.8 (ADR 0024:
+keep dense hero grid; 24 px controls, keyboard roving, day detail and
+quick-add Day field alternatives; no strict conformance claim), built-in
+Windows tools (Narrator/Magnifier/OSK/forced-colors/keyboard/zoom/reflow).
+Late-night start: Win+Ctrl+Enter did not start Narrator (volume 60% unmuted,
+voices installed); manual `Narrator.exe` + SAPI test confirmed audio and owner
+heard it, then deferred the task-by-task session to daytime ("too late right
+now for this pass. Do quick pass yourself then we can circle back and test in
+the day."). Quick assisted/native pass ran and fixed: weekday picker 20×26 →
+**24×26**, Undo + routine schedule/archive-confirm min-height **24 px**;
+completed task title `--faint` 4.26:1 on hover/focus tint → `--muted`
+**5.38:1** (5.77:1 white); inline task edit Escape/save, delete → Undo →
+restored task, failed restore refocus Undo, Undo timeout → quick-add only if
+focused; routine rename/schedule/archive focus returns (archive confirm opens
+on Cancel, confirm focuses archived heading `tabIndex=-1`); modal dialogs use
+`data-autofocus` instead of React `autoFocus` so `useModalFocus` captures the
+real trigger (Move Escape returns to Move button, not quick-add); Root gate
+loading/token `role=status`, unreachable/browser/demo-error Try again
+autofocus, token `aria-describedby` copy+hint; Settings Always on top becomes
+`menuitemcheckbox` + `aria-checked` (arrow nav includes checkboxes); Share
+preview `role=img`; quick-add persistent sr-only polite `aria-live` announces
+"Task added: <title>" while focus stays in input. Tests: new
+`focusReturn.test.tsx` 5 + modalFocus +1 + Root +1 => **195 UI tests / 21
+files** (79 core + 4 `backup_compat` + 14 desktop + 23 server lib + 1 server
+main + 3 doctests); `npm run check` exit 0 at **0.38.0**; bundle **98.76 KB
+Vite / 97.62 KB check** (`index-qpgwB43A.js`; 2.38 KB check headroom), CSS
+**8.54/8.47 KB** (`index-C7BUn_6A.css`), HTML 0.49 KB; lazy
+`hostedOfflineBackend-CPl9CSyr.js` 1.67, `backendHelpers-CVOTVXdo.js` 1.10,
+`demoBackend-Ce5OR-J8.js` 1.93, `browserLocalBackend-BfrEEOsA.js` 4.58,
+`builders-CcXu4KjH.js` 4.74, `ShareCardDialog-nLb8H8no.js` 3.95,
+`TagsDialog-BhumyoZk.js` 3.28, `BackupDialog-DpvQWcO_.js` 1.86,
+`MoveTaskDialog-CpaGSgWV.js` 1.09, `ShortcutsDialog-CcVoZoEp.js` 0.87 KB.
+Live Chrome audit (1280/640/320/390 coarse touch): 0 non-heatmap target
+failures across Overview/Tasks/Settings/dialogs/edit/Undo/restored/routine
+schedule+archive/mobile/gate; 0 axe violations; 392 interactive AX / 0 empty
+names; 320/390 no horizontal overflow; forced colors/reduced motion intact;
+contrast waiting chip 6.87, filter/sync 5.77, restored 7.58, completed title
+5.77/5.38:1. Static demo/browser-local smoke, release WebView2 smoke (delete→
+Undo→title focus, Always on top menuitemcheckbox aria-checked false, axe 0
+26/28/28, relaunch) and real `ularis-server` 0.38.0 hosted offline/reconnect
+smoke (axe 0 28/28) passed. Rebuilt Windows artifacts: portable
+`release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+`044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637`
+(22/22 checksums, FileVersion/ProductVersion 0.38.0), Desktop `Ularis.lnk`
+verified; NSIS `Ularis_0.38.0_x64-setup.exe` **6,571,227 bytes** SHA-256
+`a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f`
+(unsigned; old 0.37 removed); `release:verify` passed; `clean:debug` freed
+**6.72 GB**; clean release PID **33852** (DB 61,440 bytes; backups 2026-12-24
+89 B + 2026-12-25 269 B; legacy untouched). Linux v0.38 not rebuilt (WSL
+removed; v0.24 manifest 2/2). ADR 0024 + review
+`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`;
+README/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/
+product-research/roadmap/disability evidence/HANDOFF updated. **Remaining:**
+owner live Narrator/keyboard session deferred to daytime + external disabled
+participants/native screen readers/switch/voice/phones; heatmap 10–24 px
+documented exception (ADR 0024) no strict 2.5.8 claim; other v1 items.
+
 **v0.37.0 Hosted offline cache + offline PWA writes (2026-12-24):**
 Owner said "continue, move QR pairing decision to last." Updated backlog order
 so QR pairing for Sync/Phone is last/future (still needs opt-in/
@@ -803,36 +866,39 @@ and commercial-friendly; GitHub Releases for binaries; browser IndexedDB backend
 v0.31.0 (ADR 0019): browser-local IndexedDB backend + JSON backup/import
 implemented; static hub deployment remains future.
 
-**Last updated:** 2026-12-24 (**v0.37.0 hosted offline cache + offline PWA
-writes** - ADR 0023: separate `ularis-hosted-cache` IndexedDB, local-first
-mutations, 350 ms debounced `/api/v1/sync` merge with in-flight edit guard,
-offline reopen/direct-HTTP fallback, neutral sync badge + live refresh,
-online-only backup restore; no dependency/server-route/schema/sync-wire change;
-188 UI/20 files + 79 core + 4 core `backup_compat` + 14 desktop + 23 server lib
-+ 1 server main + 3 doctests; initial JS 98.18 KB Vite / 97.04 KB check, CSS
-8.53/8.46 KB; real server offline/reconnect + static + release WebView2 smokes
-axe 0/zero exceptions; Windows portable 17,047,552 bytes / NSIS 6,566,008 bytes
-rebuilt, `release:verify` 22/22, `clean:debug` 6.73 GB freed, clean release PID
-34480; Linux v0.24.0; review
-`docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`). Owner moved
-QR pairing to last. On top of **v0.36.0 Undo restore feedback + clearer empty
-hints** (180 UI/19 at that step, PID 36624), **v0.35.0 code-growth simplification pass** (shared offline
-`backendHelpers.ts`, lazy demo backend, dead/internal cleanup; 178 UI/19 at that
-step, PID 4492), **v0.34.0 desktop Always on top pin toggle** (ADR 0022; 176
-UI/19 at that step, PID 23456), **v0.33.0 "waiting on / delegated to" metadata + schema v5** (ADR
-0021; 171 UI/18 files, v4→v5 compatibility, PID 13784), **v0.32.0
-assisted/automated Disability accessibility pass** (ADR 0020), **v0.31.0
-Browser-local IndexedDB static PWA** (ADR 0019), **v0.30.0 Performance/a11y
-evidence + Settings menu label fix** (ADR 0018), **v0.29.0 Server scheduled
-JSON backups + corrupt-DB recovery guidance** (ADR 0017), **v0.28.0 Routine
-schedule editing** (ADR 0016), **v0.27.0 Tasks CSV export**, **v0.26.0
-maintenance hardening**, **v0.25.0 rolling desktop backups + clean:debug**,
-**v0.24.0 keyboard shortcuts + maintenance audit/CONTRIBUTING**, **v0.23.0
-portable JSON backup/restore**, **v0.22.0 task notes + lazy export builders**,
-**v0.21.0 Share card**, and **v0.20.0 MIT license + NSIS install/upgrade/
-uninstall verified + historical green CI** (workflows local-only/git-ignored).
+**Last updated:** 2026-12-25 (**v0.38.0 accessibility quick pass + owner
+heatmap decision** - ADR 0024: documented exception + alternatives for
+10–24 px heatmap WCAG 2.2 2.5.8; fixed weekday/Undo/routine-confirm 24 px
+targets, completed-title contrast, inline task/routine + delete/Undo/restore +
+modal focus return, gate role=status/autofocus/describedby, Always on top
+menuitemcheckbox + aria-checked, Share preview role=img, quick-add polite
+announcement; no dependency/schema/server-route/sync-wire change; 195 UI/21
+files + 79 core + 4 core `backup_compat` + 14 desktop + 23 server lib + 1
+server main + 3 doctests; initial JS 98.76 KB Vite / 97.62 KB check, CSS
+8.54/8.47 KB; live Chrome audit 0 target failures/0 axe + static/WebView2/
+hosted smokes axe 0/zero exceptions; Windows portable 17,047,552 bytes / NSIS
+6,571,227 bytes rebuilt, `release:verify` 22/22, `clean:debug` 6.72 GB freed,
+clean release PID 33852; Linux v0.24.0; review
+`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`). Owner
+live Narrator/keyboard session deferred to daytime. On top of **v0.37.0
+hosted offline cache + offline PWA writes** (ADR 0023; 188 UI/20 at that step,
+PID 34480), **v0.36.0 Undo/empty polish** (180 UI/19 at that step, PID 36624),
+**v0.35.0 code-growth simplification pass** (178 UI/19, PID 4492), **v0.34.0
+desktop Always on top pin toggle** (ADR 0022; 176 UI/19, PID 23456), **v0.33.0
+"waiting on / delegated to" metadata + schema v5** (ADR 0021; 171 UI/18,
+v4→v5 compatibility, PID 13784), **v0.32.0 assisted/automated Disability
+accessibility pass** (ADR 0020), **v0.31.0 Browser-local IndexedDB static PWA**
+(ADR 0019), **v0.30.0 Performance/a11y evidence + Settings menu label fix**
+(ADR 0018), **v0.29.0 Server scheduled JSON backups + corrupt-DB recovery
+guidance** (ADR 0017), **v0.28.0 Routine schedule editing** (ADR 0016),
+**v0.27.0 Tasks CSV export**, **v0.26.0 maintenance hardening**, **v0.25.0
+rolling desktop backups + clean:debug**, **v0.24.0 keyboard shortcuts +
+maintenance audit/CONTRIBUTING**, **v0.23.0 portable JSON backup/restore**,
+**v0.22.0 task notes + lazy export builders**, **v0.21.0 Share card**, and
+**v0.20.0 MIT license + NSIS install/upgrade/uninstall verified + historical
+green CI** (workflows local-only/git-ignored).
 Remote `https://github.com/OopsieLazy/ularis.git`, `main` pushed through the
-v0.36.0 docs commit `e7500ad` before this chunk; v0.37.0 commits recorded below.
+v0.37.0 docs commit `38891c2` before this chunk; v0.38.0 commits recorded below.
 
 **Earlier v0.20.0 release evidence:** root MIT `LICENSE` with
 license/repository/homepage metadata in package/Cargo/Tauri manifests and
@@ -858,7 +924,7 @@ On top of v0.19.0 Ularis rename/folder refactor (`6e30050`/`9a679bb`/`6b6e292`/
 release engineering, and M4.5 hardware deferral pending owner funds.)
 **Branch:** `main`
 **Current milestone:** **M5 Packaging & installers - In progress**
-(Windows portable/NSIS v0.37.0 verified; local Linux `.deb`/AppImage remain
+(Windows portable/NSIS v0.38.0 verified; local Linux `.deb`/AppImage remain
 v0.24.0 because WSL Ubuntu was removed during disk cleanup; remaining: real
 Linux compositor/frameless/resize, clean Linux VM + optional clean Windows
 VM/wizard visual, install-guide owner sign-off, release tag/publish decision)
@@ -873,16 +939,19 @@ pass v0.32.0 (ADR 0020), "waiting on / delegated to" metadata + schema v5
 v0.33.0 (ADR 0021), desktop Always on top pin toggle v0.34.0 (ADR 0022),
 code-growth simplification pass v0.35.0 (shared offline helpers, lazy demo
 chunk, dead/internal cleanup), Undo restore feedback + clearer empty hints
-v0.36.0, hosted offline cache + offline PWA writes v0.37.0 (ADR 0023);
+v0.36.0, hosted offline cache + offline PWA writes v0.37.0 (ADR 0023),
+accessibility quick pass + owner heatmap decision v0.38.0 (ADR 0024);
 startup/bundle/server RSS/toggle budgets pass;
 owner revised desktop
 idle-memory budget to ≤350 MB working set / ≤250 MB private commit (ADR 0018),
 measured 334.3/187.4 MB passes (original 120 MB pre-measurement budget not
 met); live axe 0 violations after fix + v0.31 browser-local Chrome axe 0 + v0.32
-Chrome/WebView2 axe 0 + v0.33-v0.37 release WebView2 axe 0; hosted server offline/reconnect Chrome smoke axe 0; security audit
-done; remaining: **human Disability accessibility pass** (disabled
-participants/native screen readers/switch/voice/phones) + heatmap 10–24 px
-target-size owner decision, manual screen-reader/contrast evidence, real Linux
+Chrome/WebView2 axe 0 + v0.33-v0.38 release WebView2 axe 0; hosted server offline/reconnect Chrome smoke axe 0; live Chrome accessibility quick pass 0 targets/axe; security audit
+done; remaining: **human Disability accessibility pass** (owner live
+Narrator/keyboard session deferred to daytime + external disabled
+participants/native screen readers/switch/voice/phones; heatmap 10–24 px
+decision resolved as documented exception + alternatives, ADR 0024), manual
+screen-reader/contrast evidence, real Linux
 desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device
 backup/static-sync follow-ups, QR pairing moved last by owner, native mobile
 vs PWA decision, final known-issues list and `v1.0.0` tag). **M4.5 Physical
@@ -891,43 +960,43 @@ day tags & scan station - In progress/blocked**
 helper, optional in-app NFC write, and physical hardware tests deferred until
 owner funds). All earlier milestones M0-M4, M3.5-M3.9, and M4.5 phase 1/
 transfer are **Done**; details and evidence are in the tables/log below.
-**Running app / artifact state:** **v0.37.0 Ularis** release portable was last
-verified during the final clean launch after v0.37.0 packaging and is **running
-as PID 34480** (**left running** for owner playtest at last check 2026-12-24),
+**Running app / artifact state:** **v0.38.0 Ularis** release portable was last
+verified during the final clean launch after v0.38.0 packaging and is **running
+as PID 33852** (**left running** for owner playtest at last check 2026-12-25),
 window title `Ularis`, responding, using the clean schema-v5 DB
 `%APPDATA%\com.ularis.desktop\ularis.db` (61,440 bytes; no sync
 settings/phone token/tag base; Always on top preference Off/default in the
 restored WebView2 profile) and the restored WebView2 profile. Portable folder
 contains `Ularis.exe` **17,047,552 bytes** (FileVersion/ProductVersion
-**0.37.0**, ProductName/CompanyName `Ularis`, SHA-256
-`49094d3d00ad17e82102ac765d17489946e244faedbeabd5fea55c254cea1afe`), `web/`
-PWA assets, `README.txt` (Version 0.37.0; Settings/Recurring tasks/waiting-on/
+**0.38.0**, ProductName/CompanyName `Ularis`, SHA-256
+`044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637`), `web/`
+PWA assets, `README.txt` (Version 0.38.0; Settings/Recurring tasks/waiting-on/
 Always on top, phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
 legacy-upgrade notes), `SHA256SUMS.txt` (**22 files, all 22 verified**; excludes
 itself), and `Create Desktop Shortcut.cmd`; only `release/Ularis` remains.
 Desktop shortcut is `%USERPROFILE%\Desktop\Ularis.lnk` ->
-`C:\...\Ularis\release\Ularis\Ularis.exe` (verified after v0.37.0 package via
+`C:\...\Ularis\release\Ularis\Ularis.exe` (verified after v0.38.0 package via
 `npm run release:verify`); old `Tabular.lnk` removed/absent; uninstaller test
 removed Start Menu shortcut and `%LOCALAPPDATA%\Ularis` install dir (absent
 now). NSIS installer built at
-`target/release/bundle/nsis/Ularis_0.37.0_x64-setup.exe` (**6,566,008 bytes** /
-6.26 MiB, SHA-256
-`e337f6512a4c1644c2448232d9c63066657c99c457e00f088c8a26002ab1f1e6`,
+`target/release/bundle/nsis/Ularis_0.38.0_x64-setup.exe` (**6,571,227 bytes** /
+6.27 MiB, SHA-256
+`a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f`,
 unsigned; current-user install mode, embedded WebView2 bootstrapper, license
-page; silent install/upgrade/uninstall verified at v0.20.0; v0.37.0 rebuilt
-locally but not re-installed; old `Ularis_0.36.0_x64-setup.exe` removed).
-Embedded UI hashes: `index-BPtgMTDS.css` / `index-B2FRALnv.js` + lazy
-`hostedOfflineBackend-DVEWhzI5.js`, `backendHelpers-BzXWKqCM.js`,
-`demoBackend-B_2KCoTa.js`, `browserLocalBackend-oNsH3LDp.js`,
-`builders-BP-3iizj.js`, `ShareCardDialog-SotEHoYu.js`,
-`TagsDialog-DmE5Wkru.js`, `BackupDialog-CUMNzKHu.js`,
-`MoveTaskDialog--RkaZyfW.js`, and `ShortcutsDialog-tNZL_D3A.js`. Local DB path is
+page; silent install/upgrade/uninstall verified at v0.20.0; v0.38.0 rebuilt
+locally but not re-installed; old `Ularis_0.37.0_x64-setup.exe` removed).
+Embedded UI hashes: `index-C7BUn_6A.css` / `index-qpgwB43A.js` + lazy
+`hostedOfflineBackend-CPl9CSyr.js`, `backendHelpers-CVOTVXdo.js`,
+`demoBackend-Ce5OR-J8.js`, `browserLocalBackend-BfrEEOsA.js`,
+`builders-CcXu4KjH.js`, `ShareCardDialog-nLb8H8no.js`,
+`TagsDialog-BhumyoZk.js`, `BackupDialog-DpvQWcO_.js`,
+`MoveTaskDialog-CpaGSgWV.js`, and `ShortcutsDialog-CcVoZoEp.js`. Local DB path is
 `%APPDATA%\com.ularis.desktop\ularis.db` (schema **v5** with `tasks.waiting_on`;
 legacy `com.tabular.desktop\tabular.db` copied once if new DB absent; v4
 databases/backups upgrade automatically); automatic desktop backups live in
 `%APPDATA%\com.ularis.desktop\backups\` (7 daily JSON copies; current clean
-app state has an 89-byte schemaVersion 5 snapshot for 2026-12-24, plain personal
-data, not encrypted, no tokens/settings). **Browser-local static PWA mode
+app state has schemaVersion 5 snapshots for 2026-12-24 (89 bytes) and
+2026-12-25 (269 bytes), plain personal data, not encrypted, no tokens/settings). **Browser-local static PWA mode
 (v0.31.0, ADR 0019)** stores its canonical schema-v5 snapshot in this browser
 profile/origin's IndexedDB `ularis-browser` -> `kv` -> `snapshot` (saved v4
 stores upgrade on load/write); remembered choice is localStorage
@@ -951,12 +1020,12 @@ sync settings/token live in `%APPDATA%\com.ularis.desktop\sync-settings.json`
 is `phone-host-token.txt` in the new folder (legacy copy includes it); day
 tags live in DB `day_tags` (migration 0004) and sync. `release/` is git-ignored
 (local `release/linux/` holds the v0.24.0 `.deb`, AppImage, and
-`SHA256SUMS.txt`; v0.37.0 Linux artifacts were not rebuilt because the WSL
+`SHA256SUMS.txt`; v0.38.0 Linux artifacts were not rebuilt because the WSL
 Ubuntu distro was removed during disk cleanup). `npm run release:verify`
-passed after the v0.37 rebuild (portable 22/22 hashes, README version, exe
-metadata, shortcut, NSIS, Linux v0.24 manifest 2/2 with expected no-v0.37
+passed after the v0.38 rebuild (portable 22/22 hashes, README version, exe
+metadata, shortcut, NSIS, Linux v0.24 manifest 2/2 with expected no-v0.38
 note). Target debug/release build caches were trimmed with
-`npm run clean:debug` (**6.73 GB** freed after final builds; `release/` and NSIS
+`npm run clean:debug` (**6.72 GB** freed after final builds; `release/` and NSIS
 preserved; `release:verify` re-passed). Source repository/public origin:
 `https://github.com/OopsieLazy/ularis` (`main` pushed; MIT licensed).
 **Blocking questions / owner decisions resolved:** Rename to **Ularis** (safe
@@ -983,12 +1052,22 @@ feedback + clearer empty hints done (2026-12-24, approved simple-improvement
 clearer Today/day-detail empty copy. **v0.37.0 hosted offline cache + offline
 PWA writes done (2026-12-24, ADR 0023):** separate `ularis-hosted-cache`
 IndexedDB, local-first mutations, `/api/v1/sync` merge/offline reopen, status
-badge, live refresh. Owner moved **QR pairing** to last. Daily reminders, tray icon,
+badge, live refresh. Owner moved **QR pairing** to last. **v0.38.0
+accessibility quick pass + owner heatmap decision done (2026-12-25, ADR
+0024):** owner chose documented exception + alternatives for heatmap 10–24 px
+2.5.8 and live owner-guided pass deferred to daytime; fixed 24 px weekday/Undo/
+routine-confirm targets, completed-title contrast, inline/routine/modal/
+delete/Undo focus return, gate status/autofocus/describedby, Always on top
+menuitemcheckbox, Share preview role=img, quick-add live announcement; 195
+UI/21 tests, live Chrome audit 0 target failures/0 axe, static/WebView2/hosted
+smokes. Daily reminders, tray icon,
 and global quick-add hotkey were **not** implemented: they need new Tauri
 plugins/features and owner platform/UX decisions (notification/tray close
 behavior/hotkey choice).
-**Human** disabled-user/native screen-reader/switch/voice/phone pass and heatmap
-10–24 px target-size owner decision remain. Other remaining optional/next
+**Human** owner live Narrator/keyboard session (deferred to daytime) +
+disabled-user/native screen-reader/switch/voice/phone pass and manual native
+screen-reader/contrast evidence remain; heatmap 10–24 px decision resolved as
+documented exception + alternatives (ADR 0024). Other remaining optional/next
 items: (1) **M4.5 hardware** - purchase funds/timing for the approved NFC/QR
 tag + scanner station (deferred); (2) **M5/M6** - real Linux desktop
 compositor/frameless check, clean Linux VM package-manager install, optional
@@ -1001,8 +1080,9 @@ simple-improvements backlog (static app hub, reminders/tray/global quick-add
 hotkey, QR pairing, offline phone writes, CSV import/daily notes, Node 22 LTS,
 clean-VM/real-Linux checks, signing/auto-update decisions, share-card
 refinements, off-machine/encrypted backups + restore drills; OpenCode agent
-integration plan future). Owner playtest sign-off requested on v0.37 hosted
-offline cache/offline writes, v0.36 delete/Undo restore feedback + empty hints,
+integration plan future). Owner playtest sign-off requested on v0.38 accessibility quick pass
+(targets/focus/contrast/Always on top checkbox), v0.37 hosted offline cache/
+offline writes, v0.36 delete/Undo restore feedback + empty hints,
 v0.35 lazy demo, v0.34 Always on top pin (Settings Off/On,
 relaunch restore), v0.33 waiting-on flow, v0.32
 accessibility fixes, browser-local **Browser only** mode, Settings menu/a11y,
@@ -1011,17 +1091,18 @@ portable folder, NSIS installer, and `npm run host:pwa`. Known limits:
 original pre-measurement 120 MB desktop idle-memory budget not met;
 owner-revised ≤350 MB working set / ≤250 MB private commit budget (ADR 0018)
 passes at 334.3/187.4 MB with ~15.7 MB working-set headroom; initial JS
-headroom ~1.82 KB Vite (98.18/100 KB) / 2.96 KB check:bundle; lazy hosted
-offline backend 1.68 KB + shared backendHelpers 1.10 KB + demoBackend 1.93 KB +
-browserLocalBackend 4.58 KB + builders 4.74 KB + ShareCardDialog 3.94 KB +
-TagsDialog 3.27 KB + BackupDialog 1.86 KB + MoveTaskDialog 1.09 KB +
-ShortcutsDialog 0.87 KB; CSS 8.53 KB / 20 KB;
+headroom ~1.24 KB Vite (98.76/100 KB) / 2.38 KB check:bundle; lazy hosted
+offline backend 1.67 KB + shared backendHelpers 1.10 KB + demoBackend 1.93 KB +
+browserLocalBackend 4.58 KB + builders 4.74 KB + ShareCardDialog 3.95 KB +
+TagsDialog 3.28 KB + BackupDialog 1.86 KB + MoveTaskDialog 1.09 KB +
+ShortcutsDialog 0.87 KB; CSS 8.54 KB / 20 KB;
 browser-local data is per browser
 profile/origin and erased by clearing site data unless backed up, no automatic
 backup status or browser-to-server sync yet; **heatmap cells remain 10–24 px
-(below WCAG 2.2 2.5.8; keyboard/day-detail alternatives; owner decision
-needed)**; human disabled-user/native screen-reader/switch/voice session not
-yet run; waiting-on is free-text metadata only (no assignee accounts,
+(documented WCAG 2.2 2.5.8 exception + alternatives, ADR 0024; no strict
+conformance claim)**; owner live Narrator/keyboard session deferred to daytime;
+external disabled-user/native screen-reader/switch/voice/phone session not yet
+run; waiting-on is free-text metadata only (no assignee accounts,
 notifications/reminders, due dates or team sharing; completed rows hide the
 chip but keep saved text; old v0.32 sync peers reject v5 responses clearly);
 Always on top is a normal window hint (OS fullscreen/exclusive or other
@@ -1082,6 +1163,8 @@ untracked).
 | `2babd15` | `feat(sync): add physical day tag mappings, sync schema v4, and authenticated day-tag routes` (M4.5 phase 1 + security hardening): migration 0004 `day_tags`, core DayTag repo/validation/sync `SyncDayTag` LWW/tombstones + schemaVersion 4, server day-tag CRUD/resolve routes + tests, CSP `object-src 'none'` + COOP/CORP header hardening + assertions |
 | `1eb438f` | `feat(desktop): add physical day tag QR/NFC station, scanned-day completion, lazy Tags dialog, and sync/security hardening` (M4.5 + audit): desktop tag/QR commands (`tags.rs` local qrcode), sync redirect rejection test, private-file creation perms, Tauri CSP hardening, UI `?tag=` deep links, past-day completion checkboxes/heatmap refresh, lazy desktop Tags dialog/QR sheet, tag tests, Cargo qrcode/reqwest deps, portable README tag/hardware section |
 | v0.34.0 Always on top commit | `feat(desktop): add Always on top pin toggle (v0.34.0)`: desktop-only Settings `Always on top Off/On` menu item (matching accessible name, stays open on toggle), `setDesktopAlwaysOnTop` wrapper in `data/desktopWindow.ts` (`setAlwaysOnTop` + `isAlwaysOnTop`), `features/window/alwaysOnTopPreference.ts` + tests (localStorage `ularis.alwaysOnTop`, default Off, blocked-storage safe), App mount restore/refusal fallback/toggle handler, two added core window permissions `allow-set-always-on-top`/`allow-is-always-on-top`, App/shell/a11y tests, version 0.34.0 manifests/Cargo/Tauri/locks/CHANGELOG + portable README Always on top note | **v0.34.0 Always on top slice done; 176 UI/19 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (98.50 KB JS / 8.40 KB CSS gzip; Vite 99.68/8.48 KB); release WebView2 smoke Off/On/relaunch OS pin + axe 0 (26 passes Off/On)/zero exceptions; portable 17,043,456 bytes SHA `6c443d83...6d3ea` (19/19), NSIS 6,567,697 bytes SHA `e43686e5...e9c6e`; `clean:debug` 6.51 GB; clean app PID 23456; Linux v0.24.0; tray/reminders/global hotkey remain future** |
+| v0.38.0 accessibility quick pass commit | `feat(ui): fix accessibility targets, focus return, and semantics (v0.38.0)`: 24 px weekday/Undo/routine-confirm targets, completed-title muted contrast, DayPanel edit/delete/Undo/restore focus + quick-add polite announcement, ConsistencyBoard rename/schedule/archive focus returns, modalFocus data-autofocus trigger capture + dialog prop swaps, Root gate status/autofocus/describedby, App Always on top menuitemcheckbox/aria-checked + menu arrow selector, Share preview role=img, CSS; tests focusReturn.test.tsx 5 + modalFocus +1 + Root +1 + App/a11y updated; version 0.38.0 manifests/Cargo/Tauri/locks/CHANGELOG | **v0.38.0 accessibility quick pass done; 195 UI/21 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (97.62 KB JS / 8.47 KB CSS gzip; Vite 98.76/8.54 KB); live Chrome audit 0 target failures/0 axe; static/WebView2/hosted smokes axe 0/zero exceptions; portable 17,047,552 bytes SHA `044e118e…6637` (22/22), NSIS 6,571,227 bytes SHA `a5e6c772…f64f`; `clean:debug` 6.72 GB; clean app PID 33852; owner live Narrator session deferred to daytime** |
+| v0.38.0 accessibility quick pass docs commit | `docs: record v0.38.0 accessibility quick pass evidence, ADR 0024, and handoff`: new ADR 0024 + review `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`; updated disability evidence/ADR 0020/README/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/product-research/roadmap/HANDOFF | **v0.38.0 evidence/review/owner heatmap decision/current-state docs recorded; human owner live session + external/native testing remain open; no strict 2.5.8 claim** |
 | v0.37.0 hosted offline cache commit | `feat(ui): add hosted offline cache and offline PWA writes (v0.37.0)`: new lazy `apps/ui/src/data/hostedOfflineBackend.ts` (separate `ularis-hosted-cache` IndexedDB via optional DB name, local-first mutation wrapper, 350 ms debounced `POST /api/v1/sync` merge, version/lock in-flight edit guard, online/focus/visibility retry, status subscription, online-only backup restore + ambiguous-failure cache reset), `browserLocalBackend` optional DB name, `httpBackend` `syncServerSnapshot`/`importServerBackup`, `browserMode` `ularis.hostedCache=ready`, optional `HostedSyncInfo`/`TaskBackend` sync hooks, `Root` hosted cache init/direct-HTTP fallback/offline reopen `opening-hosted`/`opening-offline`, `App` neutral sync badge + `ularis-hosted-synced` refresh, CSS; tests hostedOfflineBackend 5 + Root +2 + App +1; version 0.37.0 manifests/Cargo/Tauri/locks/CHANGELOG | **v0.37.0 hosted offline cache done; 188 UI/20 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (97.04 KB JS / 8.46 KB CSS gzip; Vite 98.18/8.53 KB); real server offline/reconnect + static + WebView2 smokes axe 0/zero exceptions; portable 17,047,552 bytes SHA `49094d3d...1afe` (22/22), NSIS 6,566,008 bytes SHA `e337f651...1e6`; `clean:debug` 6.73 GB; clean app PID 34480; QR pairing moved last by owner** |
 | v0.37.0 hosted offline cache docs commit | `docs: record v0.37.0 hosted offline cache evidence, ADR 0023, and handoff`: new ADR 0023 + review `docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`; moved QR pairing to last in product-research/roadmap; updated README/CHANGELOG/ARCHITECTURE/UX/install/development/release/maintenance-audit/product-research/roadmap/HANDOFF | **v0.37.0 evidence/review/ADR/current-state docs recorded; QR pairing last; no new dependency/server-route/schema/sync-wire change** |
 | v0.36.0 undo/empty polish commit | `feat(ui): show Undo restore feedback and clearer empty hints (v0.36.0)`: `useTaskData` adds `undoBusy`/`restoreNotice` with in-flight guard, 4 s "Task restored." notice timer, failed restore keeps/restarts Undo bar for retry; `DayPanel` renders restored `role="status"` bar (accent-strong 7.58:1, forced-colors border), disables Undo only while restoring, updates Today/day-detail empty copy; CSS + App tests (restore failure/retry, notice replacement, empty hints); version 0.36.0 manifests/Cargo/Tauri/locks/CHANGELOG | **v0.36.0 polish done; 180 UI/19 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (96.58 KB JS / 8.44 KB CSS gzip; Vite 97.67/8.52 KB); Chrome static + release WebView2 smokes axe 0/zero exceptions; portable 17,043,456 bytes SHA `33f1ad2e...489a1` (21/21), NSIS 6,565,019 bytes SHA `862223f7...c7835`; `clean:debug` 8.93 GB; clean app PID 36624; Linux v0.24.0** |
@@ -1245,8 +1328,14 @@ untracked).
   or panel-hidden asks the shell for `set_task_panel_open(false)` once after
   mount; Large + panel-open relies on the launch default (no extra IPC).
 
-### `apps/ui` (React 19 + TS 6 + Vite 8) - working (188 tests across 20 files)
+### `apps/ui` (React 19 + TS 6 + Vite 8) - working (195 tests across 21 files)
 
+- **Accessibility quick pass (v0.38.0, ADR 0024):** targets 24 px (weekday,
+  Undo, routine confirm), completed-title muted contrast, focus returns in
+  DayPanel/ConsistencyBoard/modalFocus (`data-autofocus` trigger capture),
+  Root gate role=status/autofocus/describedby, Always on top
+  menuitemcheckbox + aria-checked, Share preview role=img, quick-add polite
+  announcement. Tests: new `focusReturn.test.tsx` 5 + modalFocus +1 + Root +1.
 - **Hosted offline cache + offline PWA writes (v0.37.0, ADR 0023):**
   `data/hostedOfflineBackend.ts` (lazy) wraps the browser snapshot engine in
   IndexedDB `ularis-hosted-cache`: local-first mutations, 350 ms debounced
@@ -2012,12 +2101,16 @@ touching server/PWA, `docs/release.md` for packaging/versioning/releases,
 
 ## 5. Next step — M4.5 hardware on hold (owner funds) + remaining M5/M6
 
-**Current state:** **v0.37.0 hosted offline cache + offline PWA writes
-(2026-12-24) is complete** on `main` (ADR 0023: separate `ularis-hosted-cache`
-IndexedDB, local-first mutations, `/api/v1/sync` merge/offline reopen, sync
-badge/live refresh, online-only restore; no dependency/server-route/schema/
-sync-wire change; 188 UI/20 + real server offline/reconnect + static/WebView2
-smokes; 98.18 KB Vite / 97.04 KB check, CSS 8.53/8.46 KB), on top of v0.36.0
+**Current state:** **v0.38.0 accessibility quick pass + owner heatmap
+decision (2026-12-25) is complete** on `main` (ADR 0024: documented exception
++ alternatives for heatmap 10–24 px 2.5.8; 24 px weekday/Undo/routine-confirm
+targets, completed-title contrast, inline/routine/delete/Undo/modal focus
+return, gate status/focus/describedby, Always on top menuitemcheckbox, Share
+preview role=img, quick-add live announcement; no dependency/schema/server-
+route/sync-wire change; 195 UI/21 + live Chrome audit 0 target failures/0 axe +
+static/WebView2/hosted smokes; 98.76 KB Vite / 97.62 KB check, CSS 8.54/8.47
+KB), on top of v0.37.0 hosted offline cache/offline writes (188 UI/20, 98.18 KB
+Vite / 97.04 KB check), v0.36.0
 Undo restore feedback + clearer empty hints, v0.35.0 code-growth simplification
 pass, v0.34.0 desktop "Always on top" pin toggle and v0.33.0
 "waiting on / delegated to" metadata +
@@ -2029,20 +2122,20 @@ v0.27.0 Tasks CSV export, v0.26.0 maintenance hardening, v0.25.0 rolling desktop
 backups + clean:debug, v0.24.0 shortcuts + maintenance audit, v0.23.0 JSON
 backup/restore, v0.22.0 notes + lazy builders, v0.21.0 Share card, v0.20.0
 MIT/NSIS + historical green CI, v0.19.0 Ularis rename, M4 Sync, M4.5 phase
-1/transfer; schema **v5**, package **0.37.0**. v0.34.0 adds desktop Settings
+1/transfer; schema **v5**, package **0.38.0**. v0.34.0 adds desktop Settings
 **Always on top Off/On** (menu stays open so focus/state stay visible; hidden
 in browser/PWA), `setDesktopAlwaysOnTop` wrapper (`setAlwaysOnTop`/
 `isAlwaysOnTop`), two added core window permissions
 (`allow-set-always-on-top`/`allow-is-always-on-top`), and `ularis.alwaysOnTop`
 WebView2 localStorage restored on launch/cleared on API refusal; 176 UI/19
-at v0.34.0 (178 UI/19 at v0.35.0, 180 UI/19 at v0.36.0, 188 UI/20 at v0.37.0)
-+ 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3
-doctests; initial JS 98.18 KB Vite / 97.04 KB check (was 99.68/98.50 at
-v0.34.0), CSS 8.53/8.46 KB; v0.34.0 WebView2 smoke Off/On/relaunch OS pin + axe
-0, v0.35.0/36.0 static+WebView2 smokes (lazy demo/browser-local, empty hints,
-delete/Undo restored notice, schemaVersion 5 backup, axe 0) and v0.37.0 real
-server offline/reconnect Chrome smoke (offline write/reload/reconnect merge,
-axe 0 online/offline) + static/release smokes all zero exceptions. v0.33.0 adds
+at v0.34.0 (178 UI/19 at v0.35.0, 180 UI/19 at v0.36.0, 188 UI/20 at v0.37.0,
+195 UI/21 at v0.38.0) + 79 core + 4 backup-compat + 14 desktop + 23 server lib +
+1 server main + 3 doctests; initial JS 98.76 KB Vite / 97.62 KB check (was
+98.18/97.04 at v0.37.0), CSS 8.54/8.47 KB; v0.34.0 WebView2 smoke Off/On/
+relaunch OS pin + axe 0, v0.35.0/36.0/37.0/38.0 static+WebView2/hosted smokes
+(lazy demo/browser-local, empty hints, delete/Undo focus + restored notice,
+schemaVersion 5 backup, Always on top menuitemcheckbox, axe 0) all zero
+exceptions. v0.33.0 adds
 optional trimmed 120-char `waitingOn` (migration 0005
 `tasks.waiting_on`, CHECK ≤120), inline **Waiting on** input, open-row chip,
 **Waiting on others (N)** filter, Markdown/HTML/CSV exports, and schema v5 with
@@ -2059,9 +2152,11 @@ history and `docs/performance-a11y-evidence.md`. Public MIT `LICENSE` and
 remote `https://github.com/OopsieLazy/ularis.git` remain; workflows are
 local-only/git-ignored (no automatic Actions runs; historical v0.20 CI green).
 Safe v0.19 legacy migrations remain. **Human Disability accessibility pass**
-(disabled participants/native screen readers/switch/voice/phones), heatmap
-10–24 px 2.5.8 target-size owner decision, tray icon/daily reminders/global
-quick-add hotkey (new plugins/owner decisions), real Linux/clean-VM checks,
+(owner live Narrator/keyboard session deferred to daytime + external disabled
+participants/native screen readers/switch/voice/phones; heatmap 10–24 px 2.5.8
+decision resolved as documented exception + alternatives, ADR 0024), tray
+icon/daily reminders/global quick-add hotkey (new plugins/owner decisions),
+real Linux/clean-VM checks,
 browser-to-server sync/off-device backups, native-mobile decision, final
 known-issues list and v1.0 tag remain open.
 
@@ -2094,23 +2189,24 @@ checks, browser-local off-device/encrypted backup + optional static
 browser-to-server sync follow-ups, QR pairing (moved last), native mobile vs
 PWA decision, final known-issues list, v1.0
 tag; M4.5 physical hardware remainder deferred until owner funds; owner
-playtest sign-off (v0.37 hosted offline cache/offline phone writes, v0.36
+playtest sign-off (v0.38 accessibility quick pass, v0.37 hosted offline cache/offline phone writes, v0.36
 delete/Undo restore feedback + empty hints, v0.35 lazy demo/simplification,
 v0.34 Always on top pin, v0.33 waiting-on flow,
 assisted accessibility fixes/modal focus,
 browser-local Browser only mode/backup, Settings menu/a11y, schedule edit, NSIS
 wizard visual, phone/hardware, portable folder, Tags/Sync/Move flows); remote
 Linux DNS/TLS deploy is remote ops using `deploy/` + `docs/hosting.md`.
-Initial JS headroom is ~1.82 KB gzip Vite (98.18/100 KB; check:bundle 2.96 KB;
-lazy hosted offline backend 1.68 KB + shared backendHelpers 1.10 KB +
+Initial JS headroom is ~1.24 KB gzip Vite (98.76/100 KB; check:bundle 2.38 KB;
+lazy hosted offline backend 1.67 KB + shared backendHelpers 1.10 KB +
 demoBackend 1.93 KB + browserLocalBackend 4.58 KB + builders 4.74 KB +
-ShareCardDialog 3.94 KB + TagsDialog 3.27 KB + BackupDialog 1.86 KB +
-MoveTaskDialog 1.09 KB + ShortcutsDialog 0.87 KB; CSS 8.53 KB / 20 KB) - keep
+ShareCardDialog 3.95 KB + TagsDialog 3.28 KB + BackupDialog 1.86 KB +
+MoveTaskDialog 1.09 KB + ShortcutsDialog 0.87 KB; CSS 8.54 KB / 20 KB) - keep
 UI split/lean. Evidence and budget status are in
 `docs/performance-a11y-evidence.md` (v0.30),
 `docs/disability-accessibility-pass.md` (v0.32), ADR 0021/review (v0.33),
 ADR 0022/review (v0.34), simplification review (v0.35), Undo/empty review
-(v0.36), hosted offline cache ADR 0023/review (v0.37) and reviews; maintenance
+(v0.36), hosted offline cache ADR 0023/review (v0.37), accessibility quick
+pass ADR 0024/review (v0.38) and reviews; maintenance
 audit risks/calendar/
 streamlining in `docs/maintenance-audit.md`; public contributor guide
 `CONTRIBUTING.md`. Automatic desktop backups live in `<app data>/backups/`;
@@ -2187,14 +2283,23 @@ migration verification complete; review in
    `/api/v1/sync` merge/offline reopen/status badge, online-only restore; 188
    UI/20, 98.18 KB Vite / 97.04 KB check, CSS 8.53/8.46 KB; real server
    offline/reconnect + static + WebView2 smokes axe 0; QR pairing moved last);
+   **accessibility quick pass + owner heatmap decision done v0.38.0** (ADR 0024:
+   documented exception + alternatives for heatmap 10–24 px; 24 px weekday/Undo/
+   routine-confirm targets, completed-title contrast, inline/routine/delete/
+   Undo/modal focus return, gate status/focus, Always on top menuitemcheckbox,
+   Share preview role=img, quick-add live announcement; 195 UI/21, 98.76 KB Vite
+   / 97.62 KB check, CSS 8.54/8.47 KB; live Chrome audit 0 target failures/0
+   axe + static/WebView2/hosted smokes; owner live Narrator/keyboard session
+   deferred to daytime);
    tray icon, daily reminder notifications, global quick-add hotkey remain
    future (new plugins/owner decisions); backup/
    export/import portable JSON **done v0.23.0**, automatic rolling desktop
    backups **done v0.25.0**, server scheduled JSON backups + corrupt-DB
    recovery guidance **done v0.29.0**, Tasks CSV export **done v0.27.0**,
    maintenance fixture/scripts **done v0.26.0**; remaining: **human Disability
-   accessibility pass** (disabled participants/native screen readers/switch/
-   voice/phones) + heatmap 10–24 px target-size owner decision, manual native
+   accessibility pass** (owner live Narrator/keyboard session deferred to
+   daytime + external disabled participants/native screen readers/switch/voice/
+   phones; heatmap decision resolved ADR 0024), manual native
    screen-reader/contrast pass, export/wipe/import verification, security
    follow-ups (per-IP rate limit, per-device tokens, log redaction, backup
    encryption), real Linux desktop memory/compositor/clean-VM checks,
@@ -2630,3 +2735,5 @@ recorded above).
 | 2026-12-24 | **v0.36.0 Undo restore feedback + clearer empty hints:** Owner said "verify that the build is fully functioning, then continue." Re-verified v0.35.0 first: `npm run check` exit 0 (178 UI/19 + same Rust counts), `release:verify` 21/21, production static Chrome smoke passed, clean release PID 4492 responding. Implemented approved simple-improvement #4 (UI-only over existing soft-delete/restore): successful Undo shows accessible 4 s "Task restored." `role="status"` notice; failed restore keeps/restarts 6 s Undo bar + sanitized error alert for retry; Undo disables only while restoring; restored bar accent-strong 7.58:1 + forced-colors border; Today empty copy "Nothing here yet. Add one small thing above to start the day. Completed tasks turn the grid green."; day-detail empty copy "No tasks on this day. Pick another date on the grid, or leave a note below." Tests: updated delete/Undo + new restore-failure/retry, notice-replacement, empty-copy assertions => 180 UI/19 files; full `npm run check` exit 0 at 0.36.0 (79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests); bundle 97.67 KB Vite / 96.58 KB check (3.42 KB headroom), CSS 8.52/8.44 KB (11.56 KB headroom), lazy backendHelpers 1.10/demoBackend 1.92/browserLocal 4.57/builders 4.73/ShareCard 3.93/Tags 3.27/Backup 1.86/MoveTask 1.09/Shortcuts 0.87 KB. Chrome static smoke (`?demo=1`/`?local=1` lazy chunks, empty hints, delete/Undo restored notice, persistence, v5 backup, offline reload, axe 0, gate, zero exceptions) and release WebView2 smoke (hashed entry only/no offline chunks, empty hint, delete bar axe 0 26 passes, "`Task restored.`" notice, task + v5 export, Settings menu, axe 0 default/menu 28 passes, relaunch persistence, zero exceptions) passed. Rebuilt Windows artifacts: portable `Ularis.exe` **17,043,456 bytes** SHA-256 `33f1ad2e1dc92dcb37c7ff1891a6b1902f1b41520b6d1e3e822645687c1489a1` (21/21 checksums, FileVersion/ProductVersion 0.36.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.36.0_x64-setup.exe` **6,565,019 bytes** SHA-256 `862223f7a23a83c5f6382e141717e2af85a29eced088bd23e8e5f1e6856c7835` (unsigned; old 0.35 removed); `release:verify` passed; `clean:debug` freed 8.93 GB; clean release PID 36624 left running (schema-v5 DB + 89-byte auto backup 2026-12-24; legacy untouched); Linux v0.36 not rebuilt (WSL removed; v0.24 manifest 2/2). Review `docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`; README/CHANGELOG/ARCHITECTURE/UX/install/development/release/maintenance-audit/product-research/roadmap/HANDOFF updated. | Owner (2026-12-24 "verify that the build is fully functioning, then continue."); re-verification + approved #4 polish + tests/smokes/Windows artifacts verified by agent; remaining human Disability pass + heatmap target-size decision, tray/reminders/hotkey, QR pairing/offline phone/browser sync, Linux/clean-VM, Node 22, signing/hosted sync, native mobile, final v1 tag |
 
 | 2026-12-24 | **v0.37.0 Hosted offline cache + offline PWA writes; QR pairing moved last:** Owner said "continue, move QR pairing decision to last." Reordered backlog/product-research so QR pairing is last (still needs opt-in/short-lived token design). Implemented approved simple-improvement #8 (ADR 0023): separate `ularis-hosted-cache` IndexedDB via optional DB name on browser-local engine; lazy `hostedOfflineBackend.ts` local-first mutation wrapper, 350 ms debounced authenticated `POST /api/v1/sync` LWW schema-v5 merge, version/exclusive-lock guard so edits during sync are never overwritten, online/focus/visibility retry, status hooks; `Root` opens after hosted health/token checks with direct-HTTP fallback and reopens `ularis.hostedCache=ready` offline copies; `App` neutral sync badge + `ularis-hosted-synced` live refresh; backup export local, restore online `PUT /api/v1/backup` + local replace + ambiguous-failure cache reset. No dependency/server-route/schema/sync-wire change; static `ularis-browser` stays isolated. Tests: `hostedOfflineBackend.test.ts` 5 + Root +2 + App +1 => **188 UI/20 files**; full `npm run check` exit 0 at 0.37.0 (79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests); bundle 98.18 KB Vite / 97.04 KB check (2.96 KB headroom), CSS 8.53/8.46 KB; lazy hostedOfflineBackend 1.68/backendHelpers 1.10/demoBackend 1.93/browserLocal 4.58/builders 4.74/ShareCard 3.94/Tags 3.27/Backup 1.86/MoveTask 1.09/Shortcuts 0.87 KB. Real `ularis-server` 0.37 Chrome smoke: token gate, online task synced, offline write + "Offline · saved here" badge, offline reload restored both tasks from IndexedDB while server only had online task, reconnect merged offline task schemaVersion 5 and cleared badge, axe 0 online/offline, zero exceptions; static demo/browser-local smoke and release WebView2 smoke passed. Rebuilt Windows artifacts: portable `Ularis.exe` **17,047,552 bytes** SHA-256 `49094d3d00ad17e82102ac765d17489946e244faedbeabd5fea55c254cea1afe` (22/22 checksums, FileVersion/ProductVersion 0.37.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.37.0_x64-setup.exe` **6,566,008 bytes** SHA-256 `e337f6512a4c1644c2448232d9c63066657c99c457e00f088c8a26002ab1f1e6` (unsigned; old 0.36 removed); `release:verify` passed; `clean:debug` freed 6.73 GB; clean release PID 34480 left running (schema-v5 DB + 89-byte auto backup 2026-12-24; legacy untouched); Linux v0.37 not rebuilt (WSL removed; v0.24 manifest 2/2). ADR 0023 + review `docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`; README/CHANGELOG/ARCHITECTURE/UX/install/development/release/maintenance-audit/product-research/roadmap/HANDOFF updated. | Owner (2026-12-24 "continue, move QR pairing decision to last"); QR pairing moved last + hosted offline cache/tests/smokes/Windows artifacts verified by agent; remaining human Disability pass + heatmap target-size decision, tray/reminders/hotkey, QR pairing last, static browser-local sync, Linux/clean-VM, Node 22, signing/hosted sync, native mobile, final v1 tag |
+
+| 2026-12-25 | **v0.38.0 Accessibility quick pass + owner heatmap decision:** Owner said "Awesome lets rock the disability pass, ask defining questions as we go." Defining answers: live owner-guided pass (keyboard + Narrator first, safe test tasks; center ADHD/cognitive, screen reader, keyboard/motor, low-vision/contrast), fix concrete barriers now, built-in Windows tools, documented exception + alternatives for heatmap 10–24 px 2.5.8 (ADR 0024). Late-night check: Win+Ctrl+Enter did not launch Narrator (volume 60% unmuted, voices installed); manual Narrator.exe + SAPI test confirmed audio and owner heard it, then deferred live session to daytime ("Do quick pass yourself then we can circle back and test in the day"). Quick assisted/native pass fixed weekday/Undo/routine-confirm 24 px targets, completed-title hover/focus contrast (4.26→5.38:1), inline task/routine and delete/Undo/restore/modal focus returns (`data-autofocus`), gate role=status/autofocus/describedby, Always on top menuitemcheckbox + aria-checked, Share preview role=img, quick-add sr-only polite "Task added: <title>". Full `npm run check` exit 0 at 0.38.0: **195 UI/21 files** (focusReturn 5 + modalFocus +1 + Root +1) + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; bundle 98.76 KB Vite / 97.62 KB check (2.38 KB headroom), CSS 8.54/8.47 KB. Live Chrome audit: 0 non-heatmap target failures across all views/dialogs/routine states/mobile/gate, 0 axe violations, 392 interactive AX/0 empty names, no 320/390 overflow, forced colors/reduced motion; contrast checks pass. Static demo/browser-local, release WebView2 (delete→Undo→title focus, Always on top menuitemcheckbox aria-checked false, axe 0 26/28/28, relaunch) and real `ularis-server` 0.38.0 hosted offline/reconnect (axe 0 28/28) smokes passed. Artifacts: portable `Ularis.exe` **17,047,552 bytes** SHA-256 `044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637` (22/22, 0.38.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.38.0_x64-setup.exe` **6,571,227 bytes** SHA-256 `a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f` (unsigned; old 0.37 removed); `release:verify` passed; `clean:debug` freed 6.72 GB; clean release PID 33852 (DB 61,440 bytes; backups 12-24 + 12-25; legacy untouched); Linux v0.38 not rebuilt (WSL removed; v0.24 manifest 2/2). ADR 0024 + review `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`; README/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/product-research/roadmap/disability evidence/HANDOFF updated. | Owner (2026-12-24/25 defining answers + defer live session to daytime); quick pass + tests/smokes/Windows artifacts verified by agent; **owner live Narrator/keyboard session deferred to daytime**, external disabled-user/native screen-reader/switch/voice/phone sessions remain open; no strict heatmap 2.5.8 conformance claim |

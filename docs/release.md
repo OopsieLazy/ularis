@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.37.0`). Every
+The app version lives in **root `package.json`** (currently `0.38.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,45 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.38.0 Accessibility quick pass + owner heatmap decision (2026-12-25, ADR 0024):**
+owner chose documented exception + alternatives for heatmap 10–24 px WCAG 2.2
+2.5.8 (keep dense grid; keyboard/day-detail/Day alternatives; no strict
+conformance claim) and live owner-guided pass (deferred to daytime after
+manual Narrator audio check; external/native sessions open). Quick pass fixed
+weekday picker 20×26→24×26, Undo/routine-confirm min-height 24, completed title
+muted contrast (5.77:1 white / 5.38:1 hover-focus tint), task edit/delete/Undo/
+restore and routine rename/schedule/archive focus return, modal
+`data-autofocus` trigger capture, gate role=status/autofocus/describedby,
+Always on top `menuitemcheckbox` + aria-checked, Share preview `role="img"`,
+and quick-add polite live announcement. No dependency/schema/server-route/
+sync-wire change. Full `npm run check` exit 0: **195 UI tests/21 files** (new
+`focusReturn.test.tsx` 5 + modalFocus +1 + Root +1) + 79 core + 4 backup-compat
++ 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS
+(entry JS **97.62 KB** / CSS **8.47 KB** gzip; Vite **98.76/8.54 KB**, HTML
+0.49 KB; `index-qpgwB43A.js`, `index-C7BUn_6A.css`; lazy
+`hostedOfflineBackend-CPl9CSyr.js` 1.67 KB, `backendHelpers-CVOTVXdo.js` 1.10,
+`demoBackend-Ce5OR-J8.js` 1.93, `browserLocalBackend-BfrEEOsA.js` 4.58,
+`builders-CcXu4KjH.js` 4.74, `ShareCardDialog-nLb8H8no.js` 3.95,
+`TagsDialog-BhumyoZk.js` 3.28, `BackupDialog-DpvQWcO_.js` 1.86,
+`MoveTaskDialog-CpaGSgWV.js` 1.09, `ShortcutsDialog-CcVoZoEp.js` 0.87 KB).
+Live Chrome audit: 0 target failures, 0 axe violations, 392 interactive AX/0
+empty names, 320/390 px no overflow, forced colors/reduced motion pass. Static
+demo/browser-local smoke, release WebView2 smoke (delete/Undo focus return,
+Always on top menuitemcheckbox, axe 0 26/28/28, relaunch) and real
+`ularis-server` 0.38.0 hosted offline/reconnect smoke (axe 0 28/28) passed.
+Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **17,047,552
+bytes** SHA-256
+`044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637`
+(`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.38.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.38.0_x64-setup.exe` **6,571,227 bytes**
+SHA-256
+`a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f`
+(unsigned; old 0.37 removed); `release:verify` passed; `clean:debug` freed
+**6.72 GB**; Linux v0.38 not rebuilt (WSL removed; v0.24 manifest 2/2 expected
+note); clean release PID **33852** (DB 61,440 bytes; backups 2026-12-24 +
+2026-12-25). Review
+`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`.
 
 **v0.37.0 Hosted offline cache + offline PWA writes (2026-12-24, ADR 0023):**
 approved simple-improvement #8 (QR pairing moved to last by owner). Hosted

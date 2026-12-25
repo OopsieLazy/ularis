@@ -84,7 +84,16 @@ people with ADHD.
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
 > **License:** [MIT](LICENSE) (owner will not pursue trademark registration and
-> may host project pages under nottco/Cloudflare). **v0.34.0** adds the desktop-only
+> may host project pages under nottco/Cloudflare). **v0.38.0** is the
+> **Disability accessibility quick pass** (ADR 0024): owner chose **documented
+> exception + alternatives** for the dense heatmap's 10–24 px cells (WCAG 2.2
+> 2.5.8 known limit; 24 px controls, keyboard roving focus, day detail and
+> quick-add Day alternatives). Fixed weekday/Undo/routine-confirm targets,
+> inline task/routine edit + delete/Undo focus return, completed-title
+> contrast on hover/focus, modal trigger capture, gate live status/focus,
+> Always on top `menuitemcheckbox`, Share preview `role="img"`, and quick-add
+> live announcement. The human owner Narrator/keyboard session was deferred to
+> daytime; external/native assistive-tech testing remains open. **v0.34.0** adds the desktop-only
 > **Always on top** pin toggle (ADR 0022): `Settings -> Always on top` pins the
 > widget above ordinary windows, remembers the preference in WebView2
 > localStorage (`ularis.alwaysOnTop`) across launches, and stays hidden in
@@ -446,6 +455,16 @@ in [`docs/assets/`](docs/assets/)._
   copy and syncs when the connection returns. Backup restore still requires the
   server; static `?local=1` Browser-only data remains separate in
   `ularis-browser`.
+- **Accessibility quick pass (v0.38.0, ADR 0024):** weekday picker, Undo, and
+  routine schedule/archive confirmation targets meet 24 px; task edit
+  save/cancel, delete -> Undo -> restored task, routine rename/schedule/archive
+  and modal triggers return keyboard focus to the right control; completed task
+  titles stay above 4.5:1 on hover/focus; gate loading/token text is announced
+  and error Try again autofocuses; Always on top is a checked menu item; Share
+  preview is an image; quick-add announces added tasks politely. **Heatmap
+  cells remain 10–24 px** as a documented WCAG 2.2 2.5.8 exception with
+  keyboard/day-detail/Day-field alternatives. Human owner Narrator/keyboard
+  and external disabled-user/native assistive-tech sessions remain open.
 - **No telemetry, no accounts, no third-party analytics.**
 
 ## Architecture in one minute
@@ -592,7 +611,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.37.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.38.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -603,7 +622,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`).
 
-Current version: **0.37.0**. Release process, artifact checksums, and the
+Current version: **0.38.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -611,22 +630,22 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (188 tests across 20 files; includes 5 axe-core scans + modal-focus tests)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (195 tests across 21 files; includes 5 axe-core scans + modal/focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (79 core + 4 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **98.18 KB gzip initial JS** (`index-B2FRALnv.js`;
-**97.04 KB** by `check:bundle` zlib level-9) + lazy **1.68 KB gzip**
-`hostedOfflineBackend-DVEWhzI5.js`, **1.10 KB** shared
-`backendHelpers-BzXWKqCM.js`, **1.93 KB** `demoBackend-B_2KCoTa.js` (demo only),
-**4.58 KB** `browserLocalBackend-oNsH3LDp.js`, **4.74 KB** `builders-BP-3iizj.js`,
-**3.94 KB** `ShareCardDialog-SotEHoYu.js`, **3.27 KB** `TagsDialog-DmE5Wkru.js`,
-**1.86 KB** `BackupDialog-CUMNzKHu.js`, **1.09 KB** `MoveTaskDialog--RkaZyfW.js`,
-and **0.87 KB** `ShortcutsDialog-tNZL_D3A.js`, **8.53 KB gzip CSS**
-(`index-BPtgMTDS.css`; 8.46 KB check), **0.50 KB gzip HTML** (budgets: 100 KB JS /
-20 KB CSS; 1.82 KB initial JS Vite headroom / 2.96 KB `check:bundle` headroom).
+Current production UI build: **98.76 KB gzip initial JS** (`index-qpgwB43A.js`;
+**97.62 KB** by `check:bundle` zlib level-9) + lazy **1.67 KB gzip**
+`hostedOfflineBackend-CPl9CSyr.js`, **1.10 KB** shared
+`backendHelpers-CVOTVXdo.js`, **1.93 KB** `demoBackend-Ce5OR-J8.js` (demo only),
+**4.58 KB** `browserLocalBackend-BfrEEOsA.js`, **4.74 KB** `builders-CcXu4KjH.js`,
+**3.95 KB** `ShareCardDialog-nLb8H8no.js`, **3.28 KB** `TagsDialog-BhumyoZk.js`,
+**1.86 KB** `BackupDialog-DpvQWcO_.js`, **1.09 KB** `MoveTaskDialog-CpaGSgWV.js`,
+and **0.87 KB** `ShortcutsDialog-CcVoZoEp.js`, **8.54 KB gzip CSS**
+(`index-C7BUn_6A.css`; 8.47 KB check), **0.49 KB gzip HTML** (budgets: 100 KB JS /
+20 KB CSS; 1.24 KB initial JS Vite headroom / 2.38 KB `check:bundle` headroom).
 The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -692,6 +711,8 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0021-waiting-on-task-metadata.md`](docs/decisions/0021-waiting-on-task-metadata.md) - v0.33.0 waiting-on/delegated-to chip + filter, schema v5 migration, lossless v4 backup/sync/browser-local upgrade, exports and limits
 - [`docs/decisions/0022-desktop-always-on-top-toggle.md`](docs/decisions/0022-desktop-always-on-top-toggle.md) - v0.34.0 desktop Always on top pin toggle, two core window permissions, localStorage preference, scope limits (no tray/reminders/global hotkey yet)
 - [`docs/decisions/0023-hosted-offline-cache.md`](docs/decisions/0023-hosted-offline-cache.md) - v0.37.0 hosted offline IndexedDB cache + snapshot sync via existing `POST /api/v1/sync`, offline reload, status badge, backup restore limits
+- [`docs/decisions/0024-heatmap-target-size-exception.md`](docs/decisions/0024-heatmap-target-size-exception.md) - v0.38.0 owner heatmap target-size decision: documented WCAG 2.2 2.5.8 exception + keyboard/day-detail/Day alternatives, no strict conformance claim
+
 - [`docs/disability-accessibility-pass.md`](docs/disability-accessibility-pass.md) - assisted/automated Disability accessibility pass evidence, fixes, and remaining human/native screen-reader work
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
@@ -729,6 +750,8 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-24-simplification-pass-v0.35-review.md`](docs/reviews/2026-12-24-simplification-pass-v0.35-review.md) - senior review of v0.35.0 code-growth simplification pass, shared offline helpers, lazy demo transport, bundle/test/artifact evidence, and limits
 - [`docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`](docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md) - senior review of v0.36.0 Undo restore feedback, failure retry, clearer empty hints, smokes, and artifacts
 - [`docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`](docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md) - senior review of v0.37.0 hosted offline cache + offline PWA writes, sync races, real server offline/reconnect smoke, artifacts, and limits
+- [`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`](docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md) - senior review of v0.38.0 accessibility quick pass (targets, focus return, contrast, gate status, checkbox semantics, smokes, artifacts, and deferred human live session limits)
+
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

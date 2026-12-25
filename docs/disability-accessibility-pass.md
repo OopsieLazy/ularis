@@ -7,6 +7,11 @@ forced-colors and target-size barriers. It does **not** replace a human session
 with disabled participants or native screen-reader/switch/voice-control
 hardware (see limits at the end).
 
+> **Update:** the **v0.38.0 quick pass** (owner decisions, live audit, fixes,
+> and remaining limits) is appended at the end of this file. The owner live
+> Narrator/keyboard session was deferred to daytime and is still pending; this
+> document does not claim the human pass is complete.
+
 ## Environment and tools
 
 - Windows 10 Home 22H2 build 19045, Ryzen 5 2600, 16 GB RAM.
@@ -93,3 +98,113 @@ hardware (see limits at the end).
   not rebuilt (WSL removed; v0.24 manifest 2/2 with expected note).
 - `npm run clean:debug` freed **6.50 GB** after final builds; clean v0.32.0
   release left running for owner playtest as **PID 36048**.
+
+---
+
+# v0.38.0 quick pass — owner decisions, live audit, fixes (2026-12-24/25)
+
+After the owner said "Awesome lets rock the disability pass, ask defining
+questions as we go," the defining answers were:
+
+- **Pass format:** live owner-guided pass (keyboard + Narrator first; safe
+  test tasks; center ADHD/cognitive load, screen reader/Narrator, keyboard/
+  motor, low vision/contrast).
+- **Fix scope:** fix concrete barriers now (small-to-medium UI/CSS/ARIA/copy
+  with tests and budget checks); larger redesigns proposed separately.
+- **Heatmap 10–24 px decision:** **Documented exception + alternatives** —
+  keep the dense hero heatmap; rely on 24 px controls, keyboard roving focus,
+  day detail, and quick-add Day field; record WCAG 2.2 2.5.8 as a known limit
+  (ADR 0024).
+- **Environment:** built-in Windows tools (Narrator, Magnifier, On-Screen
+  Keyboard, forced colors, keyboard-only, zoom/reflow) plus Chrome touch/
+  mobile emulation. No NVDA/JAWS/voice control or phone available on this PC.
+
+**Schedule note:** the owner session started late at night. Win+Ctrl+Enter did
+not start Narrator (no Narrator process; system volume was 60% unmuted and
+voices were installed); launching `Narrator.exe` manually plus a short SAPI
+check confirmed audio worked and the owner heard Narrator. The owner then
+deferred the task-by-task session: *"too late right now for this pass. Do
+quick pass yourself then we can circle back and test in the day."* The owner
+live Narrator session is therefore **still pending (daytime)**, along with
+external disabled-user and other assistive-tech/phone sessions. Nothing in
+this section claims those were performed.
+
+## Quick-pass method (assisted/native, not a human session)
+
+- Real Chrome (headless) against production `apps/ui/dist` in browser-local
+  mode, with seeded tasks (open/completed/waiting-on), notes, and routines.
+- Target-size measurement of every visible interactive control across
+  Overview, Tasks, Settings menu, Move/Backup/Share/Shortcuts dialogs, task
+  edit form, Undo bar/restored notice, routine rename/schedule/archive states,
+  gate screen, mobile 390 touch emulation, and 640/320 px reflow.
+- Keyboard-only CDP key events for tabs, heatmap, menus, dialogs, inline
+  edits, delete/Undo, routine editors, and quick-add; AX tree via
+  `Accessibility.getFullAXTree`; axe-core with `wcag2a`, `wcag2aa`,
+  `wcag21a`, `wcag21aa`, `wcag22aa`.
+- Emulated `forced-colors: active`, `prefers-reduced-motion: reduce` and
+  contrast ratios for new/changed surfaces.
+- Release Windows WebView2 smoke (portable 0.38.0) for desktop-only Settings/
+  Always on top and focus flows; real `ularis-server` 0.38.0 hosted smoke for
+  token gate/offline cache; static demo/browser-local smoke.
+
+## Findings and fixes
+
+| Area | Finding | Fix | Evidence |
+| --- | --- | --- | --- |
+| Tasks weekday targets | 7 weekday buttons in new-routine picker were 20 × 26 px; axe reported 7 serious `target-size` violations. | `.weekday-option` width 24 px (height 26 px). | Live audit 0 target failures; axe `tasks-tab-view` 0 violations. |
+| Undo / routine targets | Undo button was 47.4 × 22.1 px; routine archive-confirm/schedule-cancel buttons could be under 24 px. | `.undo-button`, `.routine-confirm-yes`, `.routine-confirm-no` min-height 24 px. | Live measurements 0 failures on Undo bar, schedule form, archive confirm. |
+| Completed title contrast | `--faint` on white is 4.57:1, but on hover/focus row tint `#f4f8f4` it is 4.26:1 (axe violation surfaced when focus restored after Undo / on mobile). | Completed task title uses `--muted` (5.77:1 white, 5.38:1 tint); hover uses `--ink`; static hover stays muted. | Live axe 0 on all states including mobile and injected sync badge. |
+| Inline task edit focus | Escape/save unmounted focused input and dropped focus to `BODY`. | Pending focus id restores focus to the task title button after cancel/save; deleted edited row skips restore. | `focusReturn.test.tsx`; live edit Escape/save -> task title. |
+| Delete/Undo focus | Delete/Undo unmounted focused controls; focus dropped to `BODY`. | Delete focuses Undo when focus was dropped; Undo success focuses restored task title; failure refocuses Undo; Undo timeout moves to quick-add only if bar had focus. | `focusReturn.test.tsx`; live delete -> Undo -> task title; desktop WebView2 smoke same. |
+| Routine editor focus | Rename/schedule Escape/save and archive confirm/cancel dropped focus. | Rename/schedule restore original action button; archive confirm opens on Cancel, Cancel/Escape returns to Archive, successful archive focuses archived card heading (`tabIndex=-1`, focus-visible outline). | `focusReturn.test.tsx`; live flows verified. |
+| Modal trigger capture | Dialog components used React `autoFocus`, which focused inside during commit before `useModalFocus` captured trigger; Move Escape went to quick-add, `?` to Settings. | Dialog `autoFocus` props changed to `data-autofocus`; hook captures trigger in effect before moving focus; fallback still handles removed triggers. | New modalFocus test; live Move Escape -> task Move button; unit/a11y tests pass. |
+| Gate screen | Loading/token copy not live; unreachable gate left focus on `BODY`; token hint not connected. | Loading/token copy `role=status`; unreachable/browser/demo-error Try again autofocus; token input `aria-describedby` copy + hint. | Root tests; live unreachable gate focus on Try again; hosted token gate smoke passes. |
+| Always on top semantics | `role=menuitem` with On/Off text lacked checked state; arrow navigation only queried menuitem. | `role=menuitemcheckbox` + `aria-checked={alwaysOnTop}` with visible `Always on top On/Off` name; menu arrow selector includes both roles. | Unit tests; release WebView2 smoke `menuitemcheckbox` / `aria-checked=false`. |
+| Share preview | `aria-label` on plain div (`aria-prohibited-attr` incomplete). | Preview container `role="img"`. | Axe incomplete gone; Share dialog axe 0 violations. |
+| Quick-add announcement | Adding today's task cleared input silently for screen readers. | Persistent sr-only `aria-live="polite" aria-atomic` region announces `Task added: <title>`; focus remains in input; future-day status notice unchanged. | `focusReturn.test.tsx`; live audit live-region text. |
+| Heatmap 2.5.8 | Dense grid 10–24 px below 24 px; owner decision needed before v1. | Owner chose documented exception + alternatives; ADR 0024. | Recorded in ADR 0024; `docs/ux.md`/HANDOFF known limits. |
+
+## v0.38.0 verification summary
+
+- Full `npm run check` exit 0 at **0.38.0**: **195 UI tests / 21 files** (new
+  `focusReturn.test.tsx` 5 + modalFocus +1 + Root +1), 79 core unit + 4
+  `backup_compat` + 14 desktop + 23 server lib + 1 server main + 3 doctests;
+  lint/typecheck/fmt/clippy clean.
+- Bundle: initial JS **98.76 KB Vite / 97.62 KB check** (`index-qpgwB43A.js`;
+  2.38 KB check headroom), CSS **8.54/8.47 KB** (`index-C7BUn_6A.css`; 11.53 KB
+  headroom), HTML 0.49 KB; lazy hostedOfflineBackend 1.67, backendHelpers 1.10,
+  demoBackend 1.93, browserLocalBackend 4.58, builders 4.74, ShareCardDialog
+  3.95, TagsDialog 3.28, BackupDialog 1.86, MoveTaskDialog 1.09,
+  ShortcutsDialog 0.87 KB.
+- Live Chrome audit: 0 target failures across all views/dialogs/routine
+  states/mobile 390/gate; 0 axe violations on all audited states; 392
+  interactive AX nodes / 0 empty names; 320/390 px no page overflow; forced
+  colors distinct; reduced motion active; contrast waiting chip 6.87:1,
+  waiting filter/sync badge 5.77:1, restored bar 7.58:1, completed title
+  5.77:1 white / 5.38:1 tint.
+- Static demo/browser-local smoke, release WebView2 smoke, and real
+  `ularis-server` 0.38.0 hosted offline/reconnect smoke all passed with zero
+  exceptions and axe 0 (28/28, 26/28/28, 28/28).
+- Artifacts: portable `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+  `044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637`
+  (22/22 checksums); NSIS `Ularis_0.38.0_x64-setup.exe` **6,571,227 bytes**
+  SHA-256 `a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f`
+  (unsigned); `release:verify` passed; `clean:debug` freed 6.72 GB; clean
+  v0.38.0 release left running **PID 33852**; Linux v0.38 not rebuilt (WSL
+  removed; v0.24 manifest 2/2 expected note).
+
+## Residual limits (still open)
+
+- **Owner live Narrator/keyboard session deferred to daytime** (safe test
+  tasks, keyboard+Narrator first). Audio confirmed after manual Narrator
+  launch; Win+Ctrl+Enter did not start Narrator on this PC (test-environment
+  note, not an Ularis app issue). Record findings after that session.
+- **External disabled participants / native screen readers** (NVDA, JAWS,
+  Narrator full task session, VoiceOver, TalkBack), switch control, voice
+  control, and real phones are still not tested.
+- **Heatmap cells remain 10–24 px** below WCAG 2.2 2.5.8 by owner decision
+  (documented exception + alternatives; ADR 0024; no strict conformance
+  claim).
+- Firefox/Safari/macOS and iOS/Android screen readers remain untested;
+  forced-colors capture still focuses browser-local Overview rather than a
+  seeded routine grid (CSS rules cover routine states).

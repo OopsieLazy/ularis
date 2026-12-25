@@ -1,9 +1,14 @@
 # Architecture
 
-> **Status:** Current through **v0.37.0 hosted offline cache + offline PWA
+> **Status:** Current through **v0.38.0 accessibility quick pass (ADR 0024:
+> owner heatmap 2.5.8 documented exception + alternatives; 24 px targets,
+> inline/modal/routine focus return, completed-title contrast, gate status/
+> focus, Always on top `menuitemcheckbox`, Share preview role, quick-add live
+> announcement; 195 UI tests / 21 files; initial JS 98.76 KB Vite / 97.62 KB
+> check; 2026-12-25)** and **v0.37.0 hosted offline cache + offline PWA
 > writes (ADR 0023: separate `ularis-hosted-cache` IndexedDB, local-first
 > mutations, debounced `POST /api/v1/sync` merge, offline reopen, status badge;
-> initial JS 98.18 KB Vite / 97.04 KB check; 2026-12-24)** and
+> 2026-12-24)** and
 > **v0.36.0 Undo restore feedback + clearer empty hints (2026-12-24)** and
 > **v0.35.0 code-growth simplification pass (shared offline backend helpers,
 > lazy in-memory demo transport, dead/internal cleanup; 2026-12-24)** and
@@ -200,7 +205,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.37 build) | Initial **98.18 KB gzipped JS** (`index-B2FRALnv.js`; 97.04 KB by `check:bundle` zlib level-9 metric; 2.96 KB check headroom) + lazy `hostedOfflineBackend` 1.68 KB (`hostedOfflineBackend-DVEWhzI5.js`), shared `backendHelpers` 1.10 KB (`backendHelpers-BzXWKqCM.js`), `demoBackend` 1.93 KB (`demoBackend-B_2KCoTa.js`, demo only), `browserLocalBackend` 4.58 KB (`browserLocalBackend-oNsH3LDp.js`), `builders` 4.74 KB (`builders-BP-3iizj.js`), `ShareCardDialog` 3.94 KB (`ShareCardDialog-SotEHoYu.js`), `TagsDialog` 3.27 KB (`TagsDialog-DmE5Wkru.js`), `BackupDialog` 1.86 KB (`BackupDialog-CUMNzKHu.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog--RkaZyfW.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-tNZL_D3A.js`); 8.53 KB gzipped CSS (`index-BPtgMTDS.css`; 8.46 KB check metric; 11.54 KB headroom), ~0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
+| Size (v0.38 build) | Initial **98.76 KB gzipped JS** (`index-qpgwB43A.js`; 97.62 KB by `check:bundle` zlib level-9 metric; 2.38 KB check headroom) + lazy `hostedOfflineBackend` 1.67 KB (`hostedOfflineBackend-CPl9CSyr.js`), shared `backendHelpers` 1.10 KB (`backendHelpers-CVOTVXdo.js`), `demoBackend` 1.93 KB (`demoBackend-Ce5OR-J8.js`, demo only), `browserLocalBackend` 4.58 KB (`browserLocalBackend-BfrEEOsA.js`), `builders` 4.74 KB (`builders-CcXu4KjH.js`), `ShareCardDialog` 3.95 KB (`ShareCardDialog-nLb8H8no.js`), `TagsDialog` 3.28 KB (`TagsDialog-BhumyoZk.js`), `BackupDialog` 1.86 KB (`BackupDialog-DpvQWcO_.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CpaGSgWV.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-CcVoZoEp.js`); 8.54 KB gzipped CSS (`index-C7BUn_6A.css`; 8.47 KB check metric; 11.53 KB headroom), ~0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -271,17 +276,23 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   chunk); `Esc` closes that sheet. Settings -> Shortcuts also opens it.
 - **Disability accessibility pass — assisted/automated portion (v0.32.0, ADR 0020):**
   `features/a11y/modalFocus.ts` (`useModalFocus`) gives all modal dialogs
-  (Backup, Move task, Share card, Shortcuts, Tags, Phone host, Sync) focus-in,
-  Tab/Shift+Tab trapping, Escape-close (ignored while busy), and triggered
-  focus restore/fallback. `@media (forced-colors: active)` CSS keeps heat
-  levels 0–4 (Canvas/CanvasText mixes 0/24/46/70/100%), schedule markers and
-  routine states distinct with `Highlight` focus outlines. Quick-add date,
-  task title and a 24×24 label around the 16 px checkbox meet 24 px non-heatmap
-  targets (heatmap cells remain dense 10–24 px, documented limit). Conditional
-  `aria-controls` avoids dangling IDREFs; TagsDialog row labels include tag
-  names. Evidence: `docs/disability-accessibility-pass.md` +
-  `docs/assets/forced-colors-v0.32.png`; human disabled-user/native screen
-  reader session remains open.
+  (Backup, Move task, Share card, Shortcuts, Tags, Phone host, Sync) focus-in
+  via `data-autofocus` (not React `autoFocus`, so the real trigger is captured
+  before focus moves), Tab/Shift+Tab trapping, Escape-close (ignored while
+  busy), and trigger/fallback focus restore. v0.38.0 (ADR 0024) fixes inline
+  task/routine focus return, delete → Undo → restored task focus, completed
+  title contrast, gate `role="status"`/Try-again autofocus/token description,
+  Always on top `menuitemcheckbox`, Share preview `role="img"`, quick-add
+  polite announcement, and 24 px weekday/Undo/routine-confirm targets.
+  `@media (forced-colors: active)` CSS keeps heat levels 0–4
+  (Canvas/CanvasText mixes 0/24/46/70/100%), schedule markers and routine
+  states distinct with `Highlight` focus outlines. Non-heatmap targets meet
+  24 px; heatmap cells remain dense 10–24 px as an owner-approved documented
+  WCAG 2.2 2.5.8 exception with keyboard/day-detail/Day-field alternatives.
+  Conditional `aria-controls` avoids dangling IDREFs; TagsDialog row labels
+  include tag names. Evidence: `docs/disability-accessibility-pass.md` +
+  `docs/assets/forced-colors-v0.32.png`; owner live Narrator/keyboard session
+  (deferred to daytime) and external/native screen-reader sessions remain open.
 - **Settings menu accessible names (v0.30.0):** desktop header Settings
   menu items include visible label + metadata in their accessible names
   (`Phone access Off`, `Day tags QR / NFC`, `Sync Off`, `Year overview HTML
@@ -432,7 +443,7 @@ Key files:
 | Path | Purpose |
 | --- | --- |
 | `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / persisted `heatmapSize`+`panelOpen` state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard; desktop frame/header drag region/window-controls/resize-handle integration; asks shell for open/compact sizes |
-| `src/Root.tsx` | Runtime entry: Tauri immediate mount; production browser HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry + explicit **Use this browser only** choice); lazy loading for demo (`?demo=1`/Vite dev, `opening-demo`/retryable `demo-error`), hosted offline cache (`opening-hosted`, cached reopen `opening-offline`, direct-HTTP fallback), and browser-local IndexedDB mode (`?local=1`/stored preference), then `<App backend={...} />` |
+| `src/Root.tsx` | Runtime entry: Tauri immediate mount; production browser HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry + explicit **Use this browser only** choice; v0.38.0 live status copy, error Try-again autofocus, token description ids); lazy loading for demo (`?demo=1`/Vite dev, `opening-demo`/retryable `demo-error`), hosted offline cache (`opening-hosted`, cached reopen `opening-offline`, direct-HTTP fallback), and browser-local IndexedDB mode (`?local=1`/stored preference), then `<App backend={...} />` |
 | `src/main.tsx` | React mount, synchronous Tauri `desktop-shell` class + production browser-only service-worker registration |
 | `src/features/layout/layoutPreference.ts` | Validated localStorage `ularis.layout` load/save/parse helpers (Large+panel default/fallback) |
 | `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription, setAlwaysOnTop+isAlwaysOnTop); safe no-ops/null outside Tauri |
@@ -444,7 +455,7 @@ Key files:
 | `src/features/window/DesktopFrame.tsx` | `DesktopWindowControls` (header pill group: Minimize / Maximize↔Restore / Close) and `DesktopResizeHandles` presentational components |
 | `src/features/heatmap/ContributionHeatmap.tsx` | Memoised keyboard heatmap, delegated events, roving tabindex, custom tooltip, `size` prop + fitted `--cell`/`--gap` via layout effect/ResizeObserver |
 | `src/features/heatmap/heatmap.ts` | Pure adaptive scoring (`heatScale`, `levelForCompleted`, `buildHeatmapWeeks(..., yearPeak)`), auto-fit geometry (`fitHeatmapMetrics`, `HeatmapSize`)/calendar helpers, weekday names, day arithmetic |
-| `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + weekday picker, schedule meta cards, inline rename, v0.28 inline Edit schedule weekday picker (Save/Cancel/Escape, zero-day guard), two-step archive confirm |
+| `src/features/routines/ConsistencyBoard.tsx` | Tasks board: add input + 24 px weekday picker, schedule meta cards, inline rename, v0.28 inline Edit schedule weekday picker (Save/Cancel/Escape, zero-day guard), two-step archive confirm; v0.38.0 focus returns to rename/schedule/archive actions and focuses Cancel on confirm / archived heading after archive |
 | `src/features/routines/RoutineHeatmap.tsx` | Non-interactive per-routine year grid (`role="img"` summary + per-cell titles; responsive fit) |
 | `src/features/routines/schedule.ts` | Pure ISO weekday helpers: options, toggle, schedule labels (`Daily`/`Weekdays`/`Weekends`/list), accessible names |
 | `src/features/export/builders.ts`, `download.ts` | Pure task/day Markdown + self-contained printable HTML year overview + Tasks CSV builders (escaping/safe filenames/CSV formula guards; lazy-loaded chunk since v0.22.0) and Blob/anchor download helper (ADR 0010) |
@@ -453,7 +464,7 @@ Key files:
 | `src/features/help/ShortcutsDialog.tsx` | v0.24.0 lazy **Keyboard shortcuts** sheet opened by `?` or Settings -> Shortcuts; lists global keys + heatmap grid keys; Escape/backdrop/Close closes |
 | `apps/desktop/src-tauri/src/lib.rs` automatic backup helpers | v0.25.0 `create_rolling_backup`/`backup_status`/`get_backup_status` (7 daily JSON copies, same safe snapshot schema, canonical-name pruning, 0600 Unix permissions, launch best-effort); local scripts `clean-debug.mjs`, `check-bundle-budget.mjs`, `audit-deps.mjs`, `bump-version.mjs`, `verify-release-artifacts.mjs` preserve release deliverables and enforce maintenance gates (v0.25.0-v0.26.0) |
 | `src/features/routines/useRoutineData.ts` | Keyed routine board loading (used on both tabs; `enabled` guard kept) + create (weekdays)/rename/archive/updateSchedule (v0.28, passes caller today)/reload/refresh |
-| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, restored "Task restored." status v0.36.0, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control; clearer empty guidance |
+| `src/features/tasks/DayPanel.tsx` | Today view (quick-add + `Day` future-date row, task rows, inline **title + optional task notes** edit form v0.22.0, delete + Undo, restored "Task restored." status v0.36.0, Move arrow for one-off tasks, routine `Routine` badge without per-copy edit/delete) and day detail (past completion checkboxes + Move arrow for one-off tasks; future read-only); `autoFocusQuickAdd` control; clearer empty guidance; v0.38.0 focus return for edit/delete/Undo/restore and polite quick-add announcement |
 | `src/features/tasks/MoveTaskDialog.tsx` | Lazy-loaded **Move task** modal (M4.5 phase 2): new-day date input `min=today`, defaults today for past/tomorrow for today/today for future, inline validation/errors, busy guard, preserves title/notes/completion |
 | `src/features/tasks/useTaskData.ts` | Today's tasks + summaries, optimistic mutations, rollback, Undo timer, restore notice timer/retry guard (v0.36.0), merge-on-refresh, `addTask(title, taskDate)` only inserts into today's list when `taskDate === today`, `refreshTasks` after routine changes |
 | `src/features/tasks/usePastDayTasks.ts` | Keyed read-only task fetch for a selected non-today day |
@@ -467,13 +478,13 @@ Key files:
 | `src/data/demoBackend.ts` | Lazy-loaded in-memory browser-demo/test adapter (loaded on demand by `Root`): tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries; shares `backendHelpers.ts` + `sortTasks` |
 | `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v5 snapshot store/validation/backup (v4 upgrade), serialized mutation queue, task/note/waiting-on/routine/summary/year-export/day-tag-resolve behaviour; shares `backendHelpers.ts` |
 | `src/data/browserMode.ts` | Browser-local preference helpers, `?demo` detection, and `ularis.hostedCache=ready` marker for hosted offline-copy reopening: `?local=1`/`?local=0` precedence + remembered `ularis.storageMode=browser` (safe when storage blocked) |
-| `src/features/a11y/modalFocus.ts` | Shared modal focus hook (focus-in, Tab trap, Escape unless busy, trigger/fallback focus restore) used by every dialog (v0.32.0, ADR 0020) |
+| `src/features/a11y/modalFocus.ts` | Shared modal focus hook (data-autofocus focus-in, Tab trap, Escape unless busy, trigger captured before focus moves + fallback restore) used by every dialog (v0.32.0/v0.38.0, ADR 0020/0024) |
 | `src/data/backend.ts` | Synchronous transport selection (Tauri/HTTP), `hasDemoRequest`/`shouldUseDemoBackend` detection, shared error/type exports |
 | `src/data/backendHelpers.ts` | Shared pure helpers for offline transports: validation, ISO weekday scheduling, routine consistency formulas, `toDayNote`/`toRoutine` projectors (v0.35.0) |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **188 tests across 20 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + lazy demo load/retry + hosted offline cache/fallback + browser-local choice/lazy selection, hostedOfflineBackend tests (initial pull, offline write/reconnect, failure retry, in-flight edit protection, backup restore), modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move/delete-Undo restore notice + failure retry/empty hints, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **195 tests across 21 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + lazy demo load/retry + hosted offline cache/fallback + browser-local choice/lazy selection, hostedOfflineBackend tests (initial pull, offline write/reconnect, failure retry, in-flight edit protection, backup restore), modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape/data-autofocus), inline/routine focus & quick-add announcement (`focusReturn.test.tsx`), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move/delete-Undo restore notice + failure retry/empty hints, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.

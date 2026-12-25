@@ -93,3 +93,18 @@ measurement) found concrete barriers that axe alone missed:
 - **Follow-ups:** complete human/native screen-reader pass; consider a larger
   day-picker/focus target if strict 2.5.8 is required; audit Firefox/Safari/
   mobile screen readers; seeded forced-colors capture for routine grids.
+
+## Update (2026-12-25, v0.38.0)
+
+The owner chose **documented exception + alternatives** for heatmap targets
+(10–24 px below WCAG 2.2 2.5.8) — recorded in ADR 0024. A quick
+assisted/native pass while the live owner Narrator session was deferred to
+daytime fixed additional concrete barriers: weekday/Undo/routine-confirm
+targets, completed-task contrast on hover/focus tint, inline task/routine
+focus return, delete/Undo/restore focus, modal trigger capture
+(`data-autofocus`), gate status/focus/description, Always on top
+`menuitemcheckbox` semantics, Share preview `role="img"`, and quick-add live
+announcement. See `docs/disability-accessibility-pass.md` v0.38 section and
+review `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`. The
+human live owner session and external disabled-user/native assistive-tech
+testing remain open.

@@ -1,12 +1,22 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.37.0** adds the **hosted offline cache**
-> (ADR 0023): hosted phone/PWA stores a separate schema-v5 IndexedDB snapshot,
-> saves writes locally when offline, reopens the cached copy when the server is
-> unreachable, and syncs via existing `POST /api/v1/sync` with a neutral
-> header badge (`Syncing…` / `Offline · saved here` / `Sync error`; hidden when
-> synced) plus live refresh after remote merges. **v0.36.0** added delete/Undo
+> **Current feature state: v0.38.0** adds the **Disability accessibility
+> quick pass** (ADR 0024): owner chose documented exception + alternatives for
+> heatmap 10–24 px WCAG 2.2 2.5.8 (keep dense grid; keyboard/day-detail/Day
+> alternatives); weekday/Undo/routine-confirm targets meet 24 px; inline task/
+> routine edit, delete/Undo/restore, and modal triggers return focus correctly
+> (dialogs use `data-autofocus`); completed titles stay ≥4.5:1 on hover/focus;
+> gate loading/token copy is announced and error Try again autofocuses; Always
+> on top is a checked `menuitemcheckbox`; Share preview is `role="img"`;
+> quick-add announces added tasks politely. Owner live Narrator/keyboard and
+> external/native assistive-tech sessions remain open. **v0.37.0** adds the
+> **hosted offline cache** (ADR 0023): hosted phone/PWA stores a separate
+> schema-v5 IndexedDB snapshot, saves writes locally when offline, reopens the
+> cached copy when the server is unreachable, and syncs via existing
+> `POST /api/v1/sync` with a neutral header badge (`Syncing…` / `Offline · saved
+> here` / `Sync error`; hidden when synced) plus live refresh after remote
+> merges. **v0.36.0** added delete/Undo
 > polish (4 s "Task restored." status, retry on failure, clearer empty copy;
 > role="status"). **v0.35.0** was a code-growth simplification pass
 > (shared offline helpers, lazy demo backend/retry gate, no new feature).
@@ -349,13 +359,13 @@ The panel has one DOM container and two views:
 | Area | Behaviour |
 | --- | --- |
 | Header | "Today" + subtitle `December 18, 2026 · 1 of 2 done`; export-day icon button (`Export day`, disabled until loaded; downloads tasks + daily note Markdown and flushes pending note draft) and close icon button (`Hide task panel`) |
-| Quick-add | Text input (max 200) + square "+" button, plus a compact `Day` date row below (native date input defaulting to Today and following midnight while untouched, `min=today`; past dates are rejected in the panel). Enter/click adds for the chosen day; input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. Today's list shows only tasks whose date is today; a future date creates a task for that day (status "Task added for December 25, 2026.", date resets to Today) that stays off Today and appears read-only in that day's detail until its date arrives. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
+| Quick-add | Text input (max 200) + square "+" button, plus a compact `Day` date row below (native date input defaulting to Today and following midnight while untouched, `min=today`; past dates are rejected in the panel). Enter/click adds for the chosen day (a polite sr-only live region announces `Task added: <title>` for today's additions in v0.38.0); input is **never disabled** (disabling a focused input blurs it); Add button disables only while the short write runs. Today's list shows only tasks whose date is today; a future date creates a task for that day (status "Task added for December 25, 2026.", date resets to Today) that stays off Today and appears read-only in that day's detail until its date arrives. If a task is added while an initial/day-rollover list request is pending, the delayed list response merges with it. |
 | Empty state | Dashed card after loading completes: "Nothing here yet. / Add one small thing above to start the day. Completed tasks turn the grid green." (clearer first-run/empty guidance, v0.36.0). |
 | Task row | Checkbox (16 px, accent green) · title button · **Waiting on …** chip (static, ellipsized, full-value tooltip) when an open task has waiting-on text · Move arrow button (24 px, `Move "…" to another day`, opens the **Move task** dialog; one-off tasks only — hidden for recurring ROUTINE occurrences) · export button (24 px, `Export task "…"`, downloads Markdown with title/date/status/type/task notes and any waiting-on line; day-detail read-only rows also keep it) · trash button (24 px). Recurring-task occurrences show a small **ROUTINE** pill after the title and have no per-copy edit/delete controls (rename/archive on Tasks tab); checkbox toggle works normally. |
 | Waiting filter (v0.33.0) | When any open task on the viewed day has waiting-on text, a compact `Waiting on others (N)` toggle (`aria-pressed`, 24 px) sits above the list. Pressing it shows only open tasks with waiting-on text; completing the last one shows a calm "No open tasks waiting on someone else." state and count 0 while the toggle remains available. Opening another day resets the filter. |
 | Completed row | Checked box, muted + strike-through title (continuous line); stays in place |
-| Inline edit | Clicking the title opens a focused, selected input + green check button, a **Task notes** textarea (≤4,000 chars), and an optional **Waiting on** text input (≤120 chars; trimmed; empty clears it). Enter/check saves title, notes, and waiting-on together; Escape cancels; blank titles error and keep the form open. Existing notes/waiting-on reopen prefilled. |
-| Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task; success shows a 4 s "Task restored." status in the same slot. A failed restore keeps the Undo bar available (fresh 6 s) for retry and shows the sanitized error in the alert banner; Undo disables only while restoring. |
+| Inline edit | Clicking the title opens a focused, selected input + green check button, a **Task notes** textarea (≤4,000 chars), and an optional **Waiting on** text input (≤120 chars; trimmed; empty clears it). Enter/check saves title, notes, and waiting-on together; Escape cancels; blank titles error and keep the form open. Existing notes/waiting-on reopen prefilled. Saving or cancelling returns keyboard focus to that task's title button (v0.38.0). |
+| Delete | Row disappears immediately. Once soft-delete persists, a dark **Undo** bar appears in normal flow below the list (never overlaid on the note editor) for 6 s. Undo restores the task; success shows a 4 s "Task restored." status in the same slot. A failed restore keeps the Undo bar available (fresh 6 s) for retry and shows the sanitized error in the alert banner; Undo disables only while restoring. Keyboard focus moves to Undo when delete drops it, returns to the restored task title after Undo (or back to Undo on failure), and moves to quick-add if the Undo bar times out while focused (v0.38.0). |
 | Task list | Scrolls inside its region; many tasks never grow the window. |
 
 #### Day detail (any other date selected from the heatmap)
@@ -418,7 +428,8 @@ The panel has one DOM container and two views:
     others stay transparent off cells).
 - **Inline rename:** opens a selected input with green check submit; Enter
   saves, Escape cancels; blank/invalid titles show the shared banner error and
-  keep the editor open.
+  keep the editor open; saving/cancelling returns focus to the Rename button
+  (v0.38.0).
 - **Inline schedule edit (v0.28.0, ADR 0016):** clicking **Edit schedule** opens
   an inline `role="group"` weekday picker labelled `Scheduled days for "<title>"`
   (same Mon-Sun pill style, current weekdays pressed, first weekday focused),
@@ -427,11 +438,14 @@ The panel has one DOM container and two views:
   longer scheduled are soft-deleted (Today drops them), today's occurrence is
   created when newly due, completed history rows stay, and the card meta/stats/
   mini grid recalculate for the whole span; archived routines cannot be edited.
+  Saving/cancelling (Escape or Cancel) returns focus to Edit schedule (v0.38.0).
 - **Archive:** two-step inline confirmation (`role="group"`,
   `aria-label="Confirm archive"`): "Stop tracking future days? History stays
   visible." with Archive / Cancel. Confirming stops the schedule from today
   onward, removes today's open occurrence from Today, keeps completed history,
-  and shows the muted archived card. No browser confirm dialogs.
+  and shows the muted archived card. Opening confirmation focuses Cancel;
+  Cancel/Escape returns to Archive; confirming focuses the archived card heading
+  (v0.38.0). No browser confirm dialogs.
 - **Mini grid (`RoutineHeatmap`):** green = completed, pale grey-green = missed
   scheduled day, outlined pale = future scheduled day, ink ring = today still
   open, transparent = not scheduled. 7 px cells / 2 px gap on desktop; ≤ 640 px
@@ -452,7 +466,10 @@ The panel has one DOM container and two views:
   unlock your tasks and notes.", password input labelled "Access token",
   **Unlock** button (disabled until non-empty or while checking), and hint that
   the token is stored only in this browser and never shown in the address bar.
-- Wrong token shows an inline red `role="alert"` error and stays on the gate;
+- Loading and token-gate copy use `role="status"`; the token input is
+  described by the gate copy and hint; unreachable/browser/demo-error **Try
+  again** buttons autofocus so keyboard/screen-reader users land on the action
+  (v0.38.0). Wrong token shows an inline red `role="alert"` error and stays on the gate;
   network/storage failures show sanitised messages. A valid token is saved to
   this browser's localStorage and mounts the app. On later loads a saved token
   is validated with `/api/v1/auth/check`; if the server rotated/removed it, the
@@ -566,13 +583,15 @@ All modal dialogs (Backup, Move task, Share card, Shortcuts, Tags, Phone host,
 Sync) use the shared `useModalFocus` contract:
 
 - focus moves inside on open (the dialog container for Backup so its title/copy
-  announce; an auto-focused input/control elsewhere);
+  announce; an element marked `data-autofocus` elsewhere);
 - Tab / Shift+Tab wrap inside the dialog and never reach the page behind;
 - Escape closes unless the dialog is busy (an in-flight backup/save/sync keeps
   its progress visible); the Close button and backdrop behavior remain;
-- closing returns focus to the trigger control, or to `.settings-toggle` /
-  `.quick-add-input` if the trigger disappeared (for example a Settings menu
-  item that closed with the menu).
+- closing returns focus to the actual trigger control captured before focus
+  moves (v0.38.0), or to `.settings-toggle` / `.quick-add-input` if the trigger
+  disappeared (for example a Settings menu item that closed with the menu).
+  Dialogs use `data-autofocus` instead of React `autoFocus` so trigger capture
+  is not lost.
 
 `aria-modal="true"`, `role="dialog"` and `aria-labelledby` remain on every
 dialog; focus-visible outlines use the accent token in normal mode and
@@ -667,7 +686,8 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 | --- | --- | --- | --- |
 | `--ink` on white | `#17241c` / `#ffffff` | **16.09:1** | Body text, primary buttons, focus text |
 | `--muted` on white | `#586a5e` / `#ffffff` | **5.77:1** | Secondary text, subtitles, input placeholders (quick-add is white) |
-| `--faint` on white | `#687a6e` / `#ffffff` | **4.57:1** | Month/weekday labels, legend, completed titles, note status/placeholder |
+| `--faint` on white | `#687a6e` / `#ffffff` | **4.57:1** | Month/weekday labels, legend, note status/placeholder (completed titles moved to muted in v0.38.0) |
+| `--muted` on row tint | `#586a5e` / `#f4f8f4` | **5.38:1** | Completed task titles on hover/focus row (v0.38.0; `--faint` was 4.26:1 here) |
 | `--accent-strong` on white | `#145a32` / `#ffffff` | **8.27:1** | Pressed Today toggle / active Large·Compact size button (7.20:1 on its mint pill), Undo label (7.26:1 on its pill), "Saved" note status |
 | Window control icons | `--muted` `#586a5e` on white/paper `#ffffff`/`#f5f8f4` | **≥ 5.4:1** | Desktop header window-control pill minimize/maximize/restore/close icons (≥ 3:1 UI graphics; close hover uses `--danger` on `#fdf1ef`) |
 | Schedule marker dot | `--schedule-accent` `#2f6f8f` on white/green cells with white halo + shape states | **≥ 4.8:1** (UI graphic ≥ 3:1) | Teal-blue corner dot on days with scheduled recurring tasks; solid/half/hollow/faint shapes plus tooltip/legend/aria prevent colour-only meaning |
@@ -794,10 +814,11 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
     `docs/assets/forced-colors-v0.32.png`.
   - Non-heatmap desktop targets are at least 24 px: quick-add date 24 px,
     task title min-height 24 px, task checkbox visual 16 px inside 24×24 label
-    hit target. Heatmap cells remain dense 10–24 px by design (keyboard roving
-    focus, complete day labels, tooltip, day detail and quick-add Day field
-    are alternatives; strict WCAG 2.2 2.5.8 conformance is an open owner
-    decision).
+    hit target. v0.38.0 adds 24 × 26 px weekday picker buttons, 24 px Undo and
+    routine schedule/archive-confirm buttons. Heatmap cells remain dense
+    10–24 px by owner decision as a documented WCAG 2.2 2.5.8 exception with
+    keyboard roving focus, complete day labels, tooltip, day detail and
+    quick-add Day field alternatives (ADR 0024; no strict conformance claim).
   - 320 px CSS width reflow has no page-level horizontal overflow (heatmap
     card scrolls internally); reduced-motion emulation gives 0.01 ms
     transition/animation durations.
@@ -814,6 +835,18 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   target. Release WebView2 axe-core rerun: 0 violations on the active filter
   (28 passes) and waiting-only empty state (26 passes).
 - **Desktop Always on top (v0.34.0, ADR 0022):** accessible name matches the
+- **Accessibility quick pass (v0.38.0, ADR 0024):** live Chrome audit 0
+  non-heatmap target failures across Overview, Tasks, Settings menu, all lazy
+  dialogs, task edit, Undo/restored bars, routine schedule/archive states,
+  390 px touch and gate; axe 0 violations on all audited states; 392
+  interactive AX nodes / 0 empty names; 320/390 px no page overflow; forced
+  colors/reduced motion intact; completed title hover/focus tint 5.38:1.
+  Focus returns after task edit save/cancel, delete → Undo → restored task,
+  routine rename/schedule/archive, and modal close to the real trigger
+  (Move button, not quick-add); quick-add announces `Task added: <title>`
+  politely; Always on top is `menuitemcheckbox` + `aria-checked`. Human owner
+  Narrator/keyboard session deferred to daytime; external disabled-user and
+  native assistive-tech sessions still open.
   visible label + `Off`/`On` meta, the menu stays open so focus remains on the
   toggle, and `aria-disabled` guards the brief busy state without dropping
   focus. Release WebView2 axe-core: 0 violations with the desktop Settings menu
@@ -823,7 +856,10 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   violations in a real Chrome browser-local smoke; v0.32.0 assisted/automated
   disability pass fixes modal focus, forced colors and non-heatmap target
   sizes; v0.33.0 waiting-on filter ran 0 violations in release WebView2;
-  v0.34.0 Settings Always on top ran 0 violations in release WebView2 Off/On).
+  v0.34.0 Settings Always on top ran 0 violations in release WebView2 Off/On;
+  v0.38.0 quick pass fixed targets, focus return, completed-title contrast,
+  gate status/focus, checkbox semantics, Share preview role and quick-add live
+  announcement, with 0 axe violations in live Chrome/WebView2/hosted smokes).
   A
   human disabled-user/native screen-reader session and real-device
   phone pass are still needed to finish the owner-added **Disability

@@ -295,7 +295,7 @@
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **Done** (2026-12-20) — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/Sync UI/manual+auto/offline status/schema guard/live refresh verified (honest limits: LWW clock skew, token reuse, 4 MiB cap, phone PWA online-only) |
 | M4.5 | Physical day tags & scan station (owner-directed) | QR/NFC unique-ID day tags (7–31 reusable), sync schema v4 mappings, scan `?tag=` deep links, past-day completion, printable QR labels, one-off task transfer/reschedule, recommended station hardware workflow | **In progress** — phase 1 + one-off task transfer done 2026-12-20 (data/server/desktop/UI/QR/deep-link/past completion/Move dialog); recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**, recommended path approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11; v0.18 adds single-source version + release checklist/changelog, SHA-256 portable manifest, NSIS installer build, Linux bundle script + tag release/CI audit workflow config; v0.20 adds completed NSIS config + verified install/upgrade/uninstall on Windows, MIT license, Linux `.deb`/AppImage built + launch-smoke verified in WSL Ubuntu 24.04, and `docs/install.md`; v0.26 adds `version:bump` and `release:verify` | **In progress** - Windows portable/NSIS rebuilds verified through v0.26.0; local Linux artifacts remain v0.24.0 because WSL Ubuntu was removed during disk cleanup. Remaining real Linux compositor/frameless check, clean-VM/package-manager + optional interactive installer check, owner release/install sign-off; workflows local-only/git-ignored |
-| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **In progress (partial)** - MIT license done v0.20.0; JSON backup/restore v0.23.0; automatic rolling desktop backups v0.25.0; backup/sync v4 fixture + policy and maintenance scripts v0.26.0; Tasks CSV export v0.27.0; recurring routine weekday schedule editing v0.28.0; scheduled server JSON backups + corrupt-DB recovery guidance v0.29.0; performance/a11y evidence + Settings menu label-in-name fix v0.30.0 (startup, bundle, server RSS, toggle pass; desktop idle memory 334.3 MB working set / 187.4 MB private commit passes owner-revised ≤350 MB / ≤250 MB budget, ADR 0018; live axe 0 violations after fix); browser-local IndexedDB static PWA mode + validated JSON backup/restore + offline shell smoke v0.31.0 (ADR 0019; 163 UI/17 files, real Chrome static/offline axe 0 violations); assisted/automated Disability accessibility pass v0.32.0 (ADR 0020: modal focus/Escape/trap/restore, forced-colors, 24 px non-heatmap targets; Chrome/WebView2 axe 0); "waiting on / delegated to" task metadata + schema v5 with lossless v4 upgrade v0.33.0 (ADR 0021: field/chip/filter, exports, 171 UI/18 files, 79 core + 4 backup-compat; 99.45 KB Vite / 98.28 KB check, CSS 8.48/8.40 KB); desktop Always on top pin toggle v0.34.0 (ADR 0022: Settings Off/On, two core window permissions, localStorage restored on launch, 176 UI/19 files; 99.68 KB Vite / 98.50 KB check, CSS 8.48/8.40 KB); code-growth simplification pass v0.35.0 (shared `backendHelpers`, lazy demo chunk, dead/internal cleanup; 178 UI/19 files; 97.47 KB Vite / 96.36 KB check, CSS 8.48/8.40 KB); Undo restore feedback + clearer empty hints v0.36.0 (4 s "Task restored."/retry, clearer empty copy; 180 UI/19 files; 97.67 KB Vite / 96.58 KB check, CSS 8.52/8.44 KB); hosted offline cache + offline PWA writes v0.37.0 (ADR 0023: separate `ularis-hosted-cache`, local-first writes, `/api/v1/sync` merge + offline reopen/status badge; 188 UI/20 files; 98.18 KB Vite / 97.04 KB check, CSS 8.53/8.46 KB; QR pairing moved to last by owner); security audit done; `check:bundle` enforces JS/CSS gzip budgets. Remaining: human disabled-user/native screen-reader/switch/voice session + heatmap 10–24 px 2.5.8 owner decision, manual screen-reader/contrast evidence, real Linux desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device backup follow-ups, native-mobile decision, final known-issues/tag v1.0.0 |
+| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **In progress (partial)** - MIT license done v0.20.0; JSON backup/restore v0.23.0; automatic rolling desktop backups v0.25.0; backup/sync v4 fixture + policy and maintenance scripts v0.26.0; Tasks CSV export v0.27.0; recurring routine weekday schedule editing v0.28.0; scheduled server JSON backups + corrupt-DB recovery guidance v0.29.0; performance/a11y evidence + Settings menu label-in-name fix v0.30.0 (startup, bundle, server RSS, toggle pass; desktop idle memory 334.3 MB working set / 187.4 MB private commit passes owner-revised ≤350 MB / ≤250 MB budget, ADR 0018; live axe 0 violations after fix); browser-local IndexedDB static PWA mode + validated JSON backup/restore + offline shell smoke v0.31.0 (ADR 0019; 163 UI/17 files, real Chrome static/offline axe 0 violations); assisted/automated Disability accessibility pass v0.32.0 (ADR 0020: modal focus/Escape/trap/restore, forced-colors, 24 px non-heatmap targets; Chrome/WebView2 axe 0); "waiting on / delegated to" task metadata + schema v5 with lossless v4 upgrade v0.33.0 (ADR 0021: field/chip/filter, exports, 171 UI/18 files, 79 core + 4 backup-compat; 99.45 KB Vite / 98.28 KB check, CSS 8.48/8.40 KB); desktop Always on top pin toggle v0.34.0 (ADR 0022: Settings Off/On, two core window permissions, localStorage restored on launch, 176 UI/19 files; 99.68 KB Vite / 98.50 KB check, CSS 8.48/8.40 KB); code-growth simplification pass v0.35.0 (shared `backendHelpers`, lazy demo chunk, dead/internal cleanup; 178 UI/19 files; 97.47 KB Vite / 96.36 KB check, CSS 8.48/8.40 KB); Undo restore feedback + clearer empty hints v0.36.0 (4 s "Task restored."/retry, clearer empty copy; 180 UI/19 files; 97.67 KB Vite / 96.58 KB check, CSS 8.52/8.44 KB); hosted offline cache + offline PWA writes v0.37.0 (ADR 0023: separate `ularis-hosted-cache`, local-first writes, `/api/v1/sync` merge + offline reopen/status badge; 188 UI/20 files; 98.18 KB Vite / 97.04 KB check, CSS 8.53/8.46 KB; QR pairing moved to last by owner); accessibility quick pass v0.38.0 (ADR 0024: owner heatmap 2.5.8 documented exception + alternatives; 24 px weekday/Undo/routine-confirm targets, completed-title contrast, inline/routine/modal/delete/Undo focus return, gate status/autofocus/describedby, Always on top menuitemcheckbox, Share preview role=img, quick-add live announcement; 195 UI/21 files; 98.76 KB Vite / 97.62 KB check, CSS 8.54/8.47 KB; live Chrome audit 0 target failures/0 axe, static/WebView2/hosted smokes); security audit done; `check:bundle` enforces JS/CSS gzip budgets. Remaining: owner live Narrator/keyboard session (deferred to daytime) + external disabled-user/native screen-reader/switch/voice session, manual screen-reader/contrast evidence (heatmap 10–24 px decision resolved as documented exception + alternatives, ADR 0024), real Linux desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device backup follow-ups, native-mobile decision, final known-issues/tag v1.0.0 |
 
 ---
 
@@ -1210,7 +1210,7 @@ release sign-off/go decision.
 
 **Goal:** confidence to call it 1.0 and leave it running every day.
 
-**Progress through v0.37.0:** MIT license done v0.20.0; JSON backup/restore
+**Progress through v0.38.0:** MIT license done v0.20.0; JSON backup/restore
 done v0.23.0; desktop rolling backups done v0.25.0; backup/sync v4 fixture +
 policy and maintenance scripts (`check:bundle`, `audit:deps`, `version:bump`,
 `release:verify`) done v0.26.0; Tasks CSV export (viewed year active tasks)
@@ -1263,9 +1263,20 @@ restore; 188 UI/20 files; 98.18 KB Vite / 97.04 KB check, CSS 8.53/8.46 KB; real
 server offline/reconnect + static/WebView2 smokes axe 0, zero exceptions. Owner
 moved **QR pairing for Sync/Phone** to last (pending opt-in/short-lived token
 design).
-Remaining: human disabled-user/native screen-reader/switch/voice/phone session
-+ heatmap 10–24 px target-size owner decision, manual screen-reader/contrast
-evidence, real Linux desktop memory/compositor/clean-VM checks,
+**v0.38.0** completed the accessibility quick pass (ADR 0024): owner chose
+documented exception + alternatives for heatmap 10–24 px WCAG 2.2 2.5.8 (keep
+dense grid; keyboard/day-detail/Day alternatives; no strict conformance claim)
+and a live owner-guided pass deferred to daytime after manual Narrator audio
+check. Fixed weekday/Undo/routine-confirm targets, completed-title hover/focus
+contrast, inline task/routine + delete/Undo/restore + modal focus return
+(`data-autofocus`), gate status/autofocus/describedby, Always on top
+`menuitemcheckbox`, Share preview `role="img"`, and quick-add polite
+announcement; 195 UI/21 files; 98.76 KB Vite / 97.62 KB check, CSS 8.54/8.47 KB;
+live Chrome audit 0 target failures/0 axe, static/WebView2/hosted smokes.
+Remaining: owner live Narrator/keyboard session (deferred to daytime) +
+external disabled-user/native screen-reader/switch/voice/phone session, manual
+screen-reader/contrast evidence, real Linux desktop memory/compositor/clean-VM
+checks,
 browser-to-server sync/off-device backup follow-ups, native mobile decision,
 final known-issues list and v1.0 tag.
 
@@ -1286,15 +1297,21 @@ final known-issues list and v1.0 tag.
 - Accessibility audit (keyboard-only run, screen-reader smoke test, contrast
   verification); security review/threat model of server and sync.
 - **Disability accessibility pass (owner-added 2026-12-23; assisted/automated
-  portion done v0.32.0, ADR 0020):** shared modal focus/Escape/trap/restore,
-  forced-colors heat/routine/focus states, 24 px non-heatmap targets,
-  conditional aria-controls, TagsDialog row labels, live Chrome/WebView2 axe 0
-  and accessibility-tree/reflow/reduced-motion evidence in
-  `docs/disability-accessibility-pass.md`. Remaining human pass: disabled
-  users + real NVDA/JAWS/Narrator/VoiceOver/TalkBack, keyboard-only/switch,
-  voice control, low-vision zoom/reflow/high-contrast, motor/cognitive/ADHD
-  load, reduced motion; record findings/fixes and heatmap 10–24 px 2.5.8
-  target-size decision before v1.
+  portion done v0.32.0, ADR 0020; quick pass v0.38.0, ADR 0024):** shared
+  modal focus/Escape/trap/restore, forced-colors heat/routine/focus states,
+  24 px non-heatmap targets, conditional aria-controls, TagsDialog row labels,
+  live Chrome/WebView2 axe 0 and accessibility-tree/reflow/reduced-motion
+  evidence in `docs/disability-accessibility-pass.md`. v0.38.0 quick pass:
+  owner chose documented exception + alternatives for heatmap 10–24 px 2.5.8
+  (ADR 0024); fixed weekday/Undo/routine-confirm 24 px targets, completed-title
+  contrast, task/routine/delete/Undo/modal focus returns, gate status/focus/
+  description, Always on top checkbox semantics, Share preview role, quick-add
+  live announcement; 195 UI/21 files; live Chrome audit 0 target failures/axe 0;
+  static/WebView2/hosted smokes. Remaining human pass: owner live Narrator/
+  keyboard session (deferred to daytime) + disabled participants and real
+  NVDA/JAWS/Narrator/VoiceOver/TalkBack, switch/voice control, low-vision
+  zoom/reflow/high-contrast, motor/cognitive/ADHD load, phones, reduced motion;
+  record findings/fixes.
 - Crash/restart resilience, corrupt-DB guidance (done v0.29.0: `docs/hosting.md` ?7 + server startup error hint), log redaction check.
 - Decide whether native mobile wrappers are worth it versus the PWA.
 - Add the chosen open-source LICENSE file (done v0.20.0: MIT `LICENSE` with
@@ -1442,6 +1459,17 @@ local-first and user-approved.
   axe 0; portable/NSIS rebuilt; review
   `docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`. Owner moved
   **QR pairing** decision to last.
+- [x] Accessibility quick pass + owner heatmap target-size decision (v0.38.0,
+  ADR 0024): owner chose documented exception + alternatives for heatmap
+  10–24 px WCAG 2.2 2.5.8; fixed weekday/Undo/routine-confirm 24 px targets,
+  completed-title hover/focus contrast, inline task/routine + delete/Undo/
+  restore + modal focus return, gate status/autofocus/describedby, Always on
+  top menuitemcheckbox, Share preview role=img, quick-add live announcement;
+  195 UI/21 + live Chrome audit 0 target failures/0 axe + static/WebView2/
+  hosted smokes; review
+  `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`; owner
+  live Narrator/keyboard session deferred to daytime, external/native sessions
+  remain open.
 - [x] Performance + accessibility evidence pass (v0.30.0): measured release
   startup/bundle/server RSS/toggle pass; live axe found + fixed Settings menu
   WCAG 2.1 label-in-name violation (0 violations after, 6 states); evidence in
@@ -1455,15 +1483,22 @@ local-first and user-approved.
   static browser-local arbitrary-server sync; **QR pairing for Sync/Phone
   (moved to last by owner 2026-12-24)**.
 - [ ] **Disability accessibility pass (owner-added 2026-12-23; assisted/
-  automated portion done v0.32.0, ADR 0020):** done — modal focus/Escape/trap/
-  restore across all dialogs, forced-colors heat/routine/focus states, 24 px
-  non-heatmap targets, conditional aria-controls, Tags labels, Chrome/WebView2
-  axe 0 violations, accessibility tree/reflow/reduced-motion/forced-colors
-  evidence (`docs/disability-accessibility-pass.md`,
-  `docs/assets/forced-colors-v0.32.png`, 168 UI/18 tests). Remaining — human
-  disabled participants and real assistive technology (NVDA/JAWS/Narrator/
-  VoiceOver/TalkBack, switch/voice control, low-vision/motor/cognitive/ADHD
-  load, phones), plus heatmap 10–24 px target-size owner decision before v1.
+  automated v0.32.0, ADR 0020; quick pass v0.38.0, ADR 0024):** done —
+  modal focus/Escape/trap/restore across all dialogs, forced-colors heat/
+  routine/focus states, 24 px non-heatmap targets, conditional aria-controls,
+  Tags labels, Chrome/WebView2 axe 0 violations, accessibility tree/reflow/
+  reduced-motion/forced-colors evidence (`docs/disability-accessibility-pass.md`,
+  `docs/assets/forced-colors-v0.32.png`, 168 UI/18 tests at v0.32.0);
+  v0.38.0 quick pass fixed weekday/Undo/routine-confirm 24 px targets,
+  completed-title contrast, inline/routine/delete/Undo/modal focus return,
+  gate status/focus/describedby, Always on top menuitemcheckbox, Share preview
+  role=img, quick-add live announcement (195 UI/21, live Chrome audit 0 target
+  failures/0 axe, static/WebView2/hosted smokes). Heatmap 10–24 px target-size
+  decision resolved as documented exception + alternatives (ADR 0024; no strict
+  2.5.8 claim). Remaining — owner live Narrator/keyboard session (deferred to
+  daytime) + disabled participants and real assistive technology (NVDA/JAWS/
+  Narrator full session/VoiceOver/TalkBack, switch/voice control, low-vision/
+  motor/cognitive/ADHD load, phones).
 - [ ] Static app hub on Cloudflare Pages (commercial-friendly) with app cards,
   `?demo=1` links, docs, GitHub Releases downloads, and donation links; GitHub
   Pages optional for open-source showcase (no commercial SaaS/e-commerce).
@@ -1535,3 +1570,5 @@ local-first and user-approved.
 | 2026-12-24 | **v0.36.0:** Owner said "verify that the build is fully functioning, then continue." Re-verified v0.35 build: `npm run check` exit 0 (178 UI/19), `release:verify` 21/21, production static Chrome smoke pass, clean release PID 4492 responding. Implemented approved simple-improvement #4: delete/Undo now shows a 4 s accessible "Task restored." `role="status"` confirmation after successful restore; restore failure keeps/restarts the 6 s Undo bar with sanitized error alert so retry works; Undo button disables only while restoring; restored bar uses accent-strong 7.58:1 + forced-colors border; Today/day-detail empty copy clarifies next action and green grid reward. No dependency/schema/sync/backend-contract change. Tests: updated delete/Undo + new restore-failure/retry, notice-replacement, empty-copy assertions => 180 UI/19 files + 79 core unit + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; full `npm run check` exit 0 at 0.36.0; bundle 97.67 KB Vite / 96.58 KB check, CSS 8.52/8.44 KB (3.42 KB/11.56 KB check headroom); lazy backendHelpers 1.10, demoBackend 1.92, browserLocal 4.57, builders 4.73, ShareCard 3.93, Tags 3.27, Backup 1.86, MoveTask 1.09, Shortcuts 0.87 KB. Chrome static smoke (`?demo=1`/`?local=1` lazy chunks, empty hints, delete/Undo restored notice, persistence, v5 backup, offline reload, axe 0, gate, zero exceptions) and release WebView2 smoke (hashed entry only/no offline chunks, empty hint, delete bar axe 0 26 passes, restored notice, task + v5 export, Settings menu, axe 0 default/menu 28 passes, relaunch persistence, zero exceptions) passed. Rebuilt Windows artifacts: portable `Ularis.exe` **17,043,456 bytes** SHA-256 `33f1ad2e1dc92dcb37c7ff1891a6b1902f1b41520b6d1e3e822645687c1489a1` (21/21 verified, FileVersion/ProductVersion 0.36.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.36.0_x64-setup.exe` **6,565,019 bytes** SHA-256 `862223f7a23a83c5f6382e141717e2af85a29eced088bd23e8e5f1e6856c7835` (unsigned; old 0.35 removed); `release:verify` passed; `clean:debug` freed 8.93 GB; clean release PID 36624 left running (schema-v5 DB + 89-byte backup 2026-12-24; legacy untouched); Linux v0.36 not rebuilt (WSL removed; v0.24 manifest 2/2). Review `docs/reviews/2026-12-24-undo-restore-feedback-v0.36-review.md`; README/CHANGELOG/ARCHITECTURE/UX/install/development/release/maintenance-audit/product-research/HANDOFF updated. | Owner (2026-12-24 "verify that the build is fully functioning, then continue."); re-verification + approved #4 polish + tests/smokes/Windows artifacts verified by agent; remaining human Disability pass + heatmap target-size decision, tray/reminders/hotkey, QR pairing/offline phone/browser sync, Linux/clean-VM, Node 22, signing/hosted sync, native mobile, final v1 tag |
 
 | 2026-12-24 | **v0.37.0 + owner ordering:** Owner said "continue, move QR pairing decision to last." Updated product-research/backlog ordering accordingly (QR pairing deferred to last; still needs opt-in/short-lived token design). Continued with approved simple-improvement #8 (ADR 0023): hosted `ularis-hosted-cache` IndexedDB snapshot separate from static `ularis-browser`, lazy `hostedOfflineBackend` wrapper with local-first mutations, 350 ms debounced `POST /api/v1/sync` merge, version/lock guard for edits during sync, online/focus/visibility retry, `Root` initial hosted sync + direct-HTTP fallback and `ularis.hostedCache=ready` offline reopen, neutral header sync badge + `ularis-hosted-synced` live refresh, online-only backup restore with ambiguous-failure cache reset. No dependency/server-route/schema/sync-wire change. Full `npm run check` exit 0 at 0.37.0: 188 UI/20 files (new hostedOfflineBackend 5 + Root +2 + App +1) + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; bundle 98.18 KB Vite / 97.04 KB check, CSS 8.53/8.46 KB (2.96 KB check headroom); lazy hostedOfflineBackend 1.68 KB, backendHelpers 1.10, demoBackend 1.93, browserLocal 4.58, builders 4.74, ShareCard 3.94, Tags 3.27, Backup 1.86, MoveTask 1.09, Shortcuts 0.87 KB. Real `ularis-server` 0.37 Chrome smoke: token gate, online task server sync, offline write + "Offline · saved here", offline reload restored both tasks from IndexedDB while server only had online task, reconnect merged offline task schemaVersion 5 + cleared badge, axe 0 online/offline, zero exceptions; static demo/browser-local smoke and release WebView2 smoke passed. Rebuilt Windows artifacts: portable `Ularis.exe` **17,047,552 bytes** SHA-256 `49094d3d00ad17e82102ac765d17489946e244faedbeabd5fea55c254cea1afe` (22/22 verified, FileVersion/ProductVersion 0.37.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.37.0_x64-setup.exe` **6,566,008 bytes** SHA-256 `e337f6512a4c1644c2448232d9c63066657c99c457e00f088c8a26002ab1f1e6` (unsigned; old 0.36 removed); `release:verify` passed; `clean:debug` freed 6.73 GB; clean release PID 34480 left running (schema-v5 DB + 89-byte backup 2026-12-24; legacy untouched); Linux v0.37 not rebuilt (WSL removed; v0.24 manifest 2/2). ADR 0023 + review `docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`; README/CHANGELOG/ARCHITECTURE/UX/install/development/release/maintenance-audit/product-research/HANDOFF updated. | Owner (2026-12-24 "continue, move QR pairing decision to last"); QR pairing moved last + hosted offline cache + tests/smokes/Windows artifacts verified by agent; remaining human Disability pass + heatmap target-size decision, tray/reminders/hotkey, QR pairing last, static browser-local sync, Linux/clean-VM, Node 22, signing/hosted sync, native mobile, final v1 tag |
+
+| 2026-12-25 | **v0.38.0 Accessibility quick pass + owner heatmap decision:** Owner said "Awesome lets rock the disability pass, ask defining questions as we go." Asked defining questions: owner chose live owner-guided pass (keyboard + Narrator first, safe test tasks; centering ADHD/cognitive, screen reader, keyboard/motor, low-vision/contrast), fix concrete barriers now, built-in Windows tools, and **documented exception + alternatives** for heatmap 10–24 px WCAG 2.2 2.5.8. Late-night Narrator check: Win+Ctrl+Enter did not launch Narrator; system volume 60% unmuted, voices installed; manual Narrator.exe + SAPI test confirmed audio and owner heard Narrator; owner deferred live session to daytime ("Do quick pass yourself then we can circle back and test in the day"). Quick assisted/native pass fixed: weekday picker 20×26→24×26, Undo + routine schedule/archive-confirm min-height 24; completed task title muted (5.77:1 white, 5.38:1 hover/focus tint vs 4.26:1); task edit save/cancel, delete→Undo→restored task, routine rename/schedule/archive focus returns; modal dialogs use data-autofocus so trigger captured before focus moves (Move Escape returns to Move, not quick-add); gate loading/token role=status + error Try-again autofocus + token aria-describedby; Always on top menuitemcheckbox + aria-checked; Share preview role=img; quick-add sr-only polite "Task added: <title>". Tests: new focusReturn.test.tsx 5 + modalFocus +1 + Root +1 => **195 UI/21 files** + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; full `npm run check` exit 0 at 0.38.0; bundle 98.76 KB Vite / 97.62 KB check (2.38 KB headroom), CSS 8.54/8.47 KB. Live Chrome audit: 0 target failures across all views/dialogs/routine states/mobile 390/gate, 0 axe violations, 392 interactive AX/0 empty names, 320/390 no overflow, forced colors/reduced motion, contrast checks pass. Static demo/browser-local, release WebView2 (delete→Undo→title focus, menuitemcheckbox aria-checked false, axe 0 26/28/28, relaunch) and real ularis-server 0.38.0 hosted offline/reconnect (axe 0 28/28) smokes passed. Windows artifacts: portable **17,047,552 bytes** SHA-256 `044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637` (22/22, 0.38.0), NSIS `Ularis_0.38.0_x64-setup.exe` **6,571,227 bytes** SHA-256 `a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f` (unsigned; old 0.37 removed); release:verify passed; clean:debug freed 6.72 GB; clean release PID 33852 (DB 61,440 bytes; backups 12-24 + 12-25; legacy untouched); Linux v0.38 not rebuilt (WSL removed). ADR 0024 + review `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`; docs updated. | Owner (2026-12-24/25 defining answers + "Do quick pass yourself then we can circle back and test in the day"); quick pass + tests/smokes/Windows artifacts verified by agent; owner live Narrator/keyboard session deferred to daytime + external disabled-user/native assistive-tech sessions remain open; no strict heatmap 2.5.8 claim |

@@ -200,21 +200,61 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.37.0 hosted offline cache + offline
-PWA writes; on top of v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy
-demo, v0.34.0 desktop Always on top pin, v0.33.0 waiting-on metadata + schema
-v5, v0.32.0 Disability accessibility pass, v0.31.0 browser-local static PWA,
-v0.30.0 performance/a11y evidence, v0.29.0 server scheduled backups, v0.28.0
-routine schedule editing, v0.27.0 Tasks CSV, v0.26.0 maintenance hardening,
-v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0
-task notes/lazy exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version
-`0.37.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
-2026-12-24): `npm run check` exit 0 on Windows - **188 UI tests** across 20
+`docs/HANDOFF.md`. Latest full run (v0.38.0 accessibility quick pass; on top of v0.37.0 hosted
+offline cache, v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy demo,
+v0.34.0 desktop Always on top pin, v0.33.0 waiting-on metadata + schema v5,
+v0.32.0 Disability accessibility pass, v0.31.0 browser-local static PWA, v0.30.0
+performance/a11y evidence, v0.29.0 server scheduled backups, v0.28.0 routine
+schedule editing, v0.27.0 Tasks CSV, v0.26.0 maintenance hardening, v0.25.0
+rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task
+notes/lazy exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version
+`0.38.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
+2026-12-25): `npm run check` exit 0 on Windows - **195 UI tests** across 21
 files, **79 core unit + 4 core backup-compat integration + 14 desktop + 23
 server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes
-(entry JS **97.04 KB** / CSS **8.46 KB** gzip by its zlib level-9 metric; Vite
-prints **98.18 KB** / 8.53 KB; 2.96 KB JS headroom).
+(entry JS **97.62 KB** / CSS **8.47 KB** gzip by its zlib level-9 metric; Vite
+prints **98.76 KB** / 8.54 KB; 2.38 KB JS headroom).
 Additional evidence:
+
+- **v0.38.0 Accessibility quick pass (ADR 0024):** owner chose live
+owner-guided pass (keyboard + Narrator first, safe test tasks; centered on
+ADHD/cognitive load, screen reader, keyboard/motor, low vision/contrast) and
+**documented exception + alternatives** for heatmap 10–24 px WCAG 2.2 2.5.8
+(ADR 0024). Late-night Narrator check: Win+Ctrl+Enter did not launch Narrator;
+manual `Narrator.exe` + SAPI test confirmed audio, owner deferred the live
+session to daytime. Quick assisted pass fixed and verified: weekday picker
+20×26→24×26, Undo/routine-confirm min-height 24; completed title muted
+(5.77:1 white, 5.38:1 hover/focus tint vs 4.26:1); task edit/delete/Undo/
+restore and routine rename/schedule/archive focus return; modal `data-autofocus`
+trigger capture; gate role=status/autofocus/describedby; Always on top
+`menuitemcheckbox` + aria-checked; Share preview role=img; quick-add polite
+"Task added: <title>" announcement. Tests: new `focusReturn.test.tsx` 5 +
+modalFocus +1 + Root +1 => **195 UI/21 files**; 79 core + 4 backup-compat + 14
+desktop + 23 server lib + 1 server main + 3 doctests. Bundle: initial JS
+**98.76 KB Vite / 97.62 KB check** (2.38 KB check headroom; `index-qpgwB43A.js`),
+CSS **8.54/8.47 KB** (`index-C7BUn_6A.css`), HTML 0.49 KB; lazy
+hostedOfflineBackend 1.67, backendHelpers 1.10, demoBackend 1.93,
+browserLocalBackend 4.58, builders 4.74, ShareCardDialog 3.95, TagsDialog 3.28,
+BackupDialog 1.86, MoveTaskDialog 1.09, ShortcutsDialog 0.87 KB. Live Chrome
+audit (1280/640/320/390 touch): 0 target failures across all views/dialogs/
+routine states/gate, 0 axe violations, 392 interactive AX nodes/0 empty names,
+no 320/390 page overflow, forced colors/reduced motion intact, contrast waiting
+chip 6.87, filter/sync 5.77, restored 7.58:1. Static demo/browser-local, release
+WebView2 (delete/Undo focus return, Always on top menuitemcheckbox, axe 0
+26/28/28, relaunch) and real `ularis-server` 0.38.0 hosted offline/reconnect
+smokes passed. Rebuilt Windows artifacts: portable
+`release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+`044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637`
+(22/22 checksums, FileVersion/ProductVersion 0.38.0), Desktop `Ularis.lnk`
+verified; NSIS `Ularis_0.38.0_x64-setup.exe` **6,571,227 bytes** SHA-256
+`a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f`
+(unsigned; old 0.37 removed); `release:verify` passed; `clean:debug` freed
+**6.72 GB**; clean release PID **33852** left running (DB 61,440 bytes;
+backups 2026-12-24 89 B + 2026-12-25 269 B; legacy untouched). Linux v0.38 not
+rebuilt (WSL removed; v0.24 manifest 2/2 expected note). Owner live Narrator/
+keyboard session deferred to daytime; external disabled-user/native
+assistive-tech sessions remain open. ADR 0024 + review
+`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`.
 
 - **v0.37.0 Hosted offline cache + offline PWA writes (ADR 0023):**
   `data/hostedOfflineBackend.ts` wraps the browser snapshot engine in separate
@@ -754,21 +794,21 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.37.0): initial **98.18 KB gzip JS** (raw
-  326.71 KB, `index-B2FRALnv.js`; `check:bundle` level-9 metric **97.04 KB**,
-  2.96 KB headroom) + lazy **hostedOfflineBackend 1.68 KB** gzip
-  (`hostedOfflineBackend-DVEWhzI5.js`), shared **backendHelpers 1.10 KB**
-  (`backendHelpers-BzXWKqCM.js`), **demoBackend 1.93 KB**
-  (`demoBackend-B_2KCoTa.js`, demo only), **browserLocalBackend 4.58 KB**
-  (`browserLocalBackend-oNsH3LDp.js`), **builders 4.74 KB**
-  (`builders-BP-3iizj.js`), **ShareCardDialog 3.94 KB**
-  (`ShareCardDialog-SotEHoYu.js`), **TagsDialog 3.27 KB**
-  (`TagsDialog-DmE5Wkru.js`), **BackupDialog 1.86 KB**
-  (`BackupDialog-CUMNzKHu.js`), **MoveTaskDialog 1.09 KB**
-  (`MoveTaskDialog--RkaZyfW.js`), **ShortcutsDialog 0.87 KB**
-  (`ShortcutsDialog-tNZL_D3A.js`) / **8.53 KB gzip CSS**
-  (`index-BPtgMTDS.css`; check 8.46 KB) / **0.50 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~1.82 KB Vite-report headroom (2.96 KB
+- UI production bundle sizes (v0.38.0): initial **98.76 KB gzip JS** (raw
+  329.18 KB, `index-qpgwB43A.js`; `check:bundle` level-9 metric **97.62 KB**,
+  2.38 KB headroom) + lazy **hostedOfflineBackend 1.67 KB** gzip
+  (`hostedOfflineBackend-CPl9CSyr.js`), shared **backendHelpers 1.10 KB**
+  (`backendHelpers-CVOTVXdo.js`), **demoBackend 1.93 KB**
+  (`demoBackend-Ce5OR-J8.js`, demo only), **browserLocalBackend 4.58 KB**
+  (`browserLocalBackend-BfrEEOsA.js`), **builders 4.74 KB**
+  (`builders-CcXu4KjH.js`), **ShareCardDialog 3.95 KB**
+  (`ShareCardDialog-nLb8H8no.js`), **TagsDialog 3.28 KB**
+  (`TagsDialog-BhumyoZk.js`), **BackupDialog 1.86 KB**
+  (`BackupDialog-DpvQWcO_.js`), **MoveTaskDialog 1.09 KB**
+  (`MoveTaskDialog-CpaGSgWV.js`), **ShortcutsDialog 0.87 KB**
+  (`ShortcutsDialog-CcVoZoEp.js`) / **8.54 KB gzip CSS**
+  (`index-C7BUn_6A.css`; check 8.47 KB) / **0.49 KB gzip HTML**; budgets:
+  100 KB initial JS / 20 KB CSS met; ~1.24 KB Vite-report headroom (2.38 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag

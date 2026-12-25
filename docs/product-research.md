@@ -1,16 +1,23 @@
 # Product, delegation, market, and static-hosting research
 
-- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-24 after v0.37.0)
+- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-25 after v0.38.0)
 - **Question:** research task delegation and simple Ularis improvements, assess
   whether Ularis is a full web app and whether there is a market/SaaS/donation
   model, and plan for hosting all apps from a simple static GitHub Pages /
   Cloudflare website.
-- **Bottom line (updated v0.37.0):** Ularis is a complete **desktop app**, a
+- **Bottom line (updated v0.38.0):** Ularis is a complete **desktop app**, a
   complete **self-hosted web/PWA** when paired with its Rust server, and since
   v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
   lazy backend, schema-v5 JSON snapshot with lossless v4 upgrade, validated
   backup/restore, explicit "Use this browser only"/`?local=1` selection, offline
-  shell; no server or account needed). **v0.37.0** completed simple-improvement
+  shell; no server or account needed). **v0.38.0** completed the accessibility
+  quick pass (ADR 0024): owner chose documented exception + alternatives for
+  heatmap 10–24 px WCAG 2.2 2.5.8 (keep dense grid; keyboard/day-detail/Day
+  alternatives); fixed 24 px weekday/Undo/routine-confirm targets, inline/
+  routine/delete/Undo/modal focus returns, completed-title contrast, gate
+  status/focus, Always on top checkbox semantics, Share preview role, and
+  quick-add live announcement; live owner Narrator/keyboard session deferred to
+  daytime and external/native assistive-tech sessions remain open. **v0.37.0** completed simple-improvement
   #8 for hosted phone/PWA mode: separate `ularis-hosted-cache` IndexedDB cache,
   local-first offline writes/reload, and sync via existing `/api/v1/sync`
   (ADR 0023); owner moved QR pairing to last. **v0.36.0** completed
@@ -227,7 +234,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | 10 | **Rolling local backups + corrupt-DB guidance** - desktop **done v0.25.0**, server scheduled JSON backups + recovery guidance **done v0.29.0** | Server data safety; automatic scheduled JSON snapshot at startup + interval with retention | Server: opt-in `ULARIS_BACKUP_DIR` + interval/keep env, schema-v5 snapshots (v4 restore), private atomic writes, canonical pruning, `docs/hosting.md` ?7 recovery; remaining off-machine/encrypted copies + restore drills |
 | 11 | **Shareable progress card (year heatmap image/SVG/HTML business card)** — **done v0.21.0** | Low-cost organic growth for ADHD/productivity communities; no server needed; can be hosted as a static page or shared as an image | Done: `Settings -> Share card`, original widget layout, optional name/tagline/link, privacy-safe totals/heatmap only; lazy 3.86 KB gzip |
 | 12 | **Performance + accessibility evidence pass** - **done v0.30.0** | M6 budgets measured/documented; live axe-core found and fixed Settings menu WCAG 2.1 label-in-name violation; startup/bundle/server-RSS/toggle pass; owner revised desktop idle-memory budget to <=350 MB working set / <=250 MB private commit (ADR 0018), measured 334.3 / 187.4 MB passes | Done: `docs/performance-a11y-evidence.md`, 163 UI/17 tests after v0.31.0, live axe 0 violations across six states + browser-local Chrome smoke; native screen-reader pass/manual contrast, Linux desktop memory, and owner-added **Disability accessibility pass** remain |
-| 13 | **Disability accessibility pass** - **assisted/automated portion done v0.32.0; human disabled-user/native screen-reader portion remains** | Move beyond automated axe/live checks to lived disability experience: avoid shipping barriers for screen-reader, keyboard/switch, voice-control, low-vision, motor, cognitive/ADHD, and reduced-motion users | Done v0.32.0 (ADR 0020): modal focus/Escape/trap/restore across all dialogs, forced-colors heat/routine/focus states, 24 px non-heatmap targets, AX tree 384 interactive/0 empty names, 320 px reflow, reduced-motion, Chrome/WebView2 axe 0; evidence `docs/disability-accessibility-pass.md`. Remaining: real disabled participants, NVDA/JAWS/Narrator/VoiceOver/TalkBack, switch/voice/phone hardware, heatmap 10-24 px 2.5.8 decision |
+| 13 | **Disability accessibility pass** - **assisted/automated v0.32.0 + accessibility quick pass v0.38.0 done; owner live Narrator/keyboard session deferred to daytime + external human/native assistive-tech portion remains** | Move beyond automated axe/live checks to lived disability experience: avoid shipping barriers for screen-reader, keyboard/switch, voice-control, low-vision, motor, cognitive/ADHD, and reduced-motion users | Done v0.32.0 (ADR 0020: modal focus/Escape/trap/restore, forced colors, 24 px non-heatmap targets, AX 384/0 empty names, reflow/reduced-motion, axe 0) + v0.38.0 (ADR 0024: owner chose documented exception + alternatives for heatmap 10–24 px 2.5.8; fixed weekday/Undo/routine-confirm targets, completed-title contrast, inline/routine/delete/Undo/modal focus return, gate status/focus/describedby, Always on top menuitemcheckbox, Share preview role=img, quick-add live announcement; 195 UI/21, live Chrome audit 0 target failures/0 axe, static/WebView2/hosted smokes; evidence `docs/disability-accessibility-pass.md`). Remaining: owner live Narrator/keyboard session (day deferred/audio confirmed), real disabled participants, NVDA/JAWS/Narrator full session/VoiceOver/TalkBack, switch/voice/phone hardware |
 | **Last** | **QR pairing for Sync/Phone** — **decision moved to last by owner 2026-12-24** | Typing URL+64-char token on a phone is the biggest setup friction; QR code renderer already exists | Deferred to last per owner (2026-12-24); when revisited, token in QR must still be opt-in/short-lived and never leak in logs/history |
 
 Other small polish ideas: clearer "Add task" placeholder for today vs future
