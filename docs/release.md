@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.34.0`). Every
+The app version lives in **root `package.json`** (currently `0.35.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,42 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.35.0 Code-growth simplification pass (2026-12-24):** no new feature,
+dependency, schema, or sync change. Shared offline backend helpers
+(`apps/ui/src/data/backendHelpers.ts`) replace duplicated demo/browser-local
+validation, weekday scheduling, routine consistency and projectors; the
+in-memory demo backend is lazy-loaded (`Root.tsx` `opening-demo`/`demo-error`
+gate) so it and its shared helper leave the initial production bundle; dead
+`Routine::is_daily` removed, internal-only helpers made private (TS + Rust),
+Settings menu rows deduplicated, stale schema-v4 comments corrected to v5.
+CSS audit found no dead selectors/vars; largest modules (`App.tsx` 2,095,
+server `lib.rs` 2,432, `styles.css` 3,488, `App.test.tsx` 2,002) recorded for
+future tested splits. Full `npm run check` exit 0: **178 UI tests/19 files** +
+79 core unit + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3
+doctests; `check:bundle` PASS (entry JS **96.36 KB** / CSS **8.40 KB** gzip;
+Vite **97.47/8.48 KB**, HTML 0.50 KB; initial `index-CRUefY2d.js`, CSS
+`index-CEFr42z3.css`; lazy `backendHelpers-DY67DlCx.js` 1.10 KB,
+`demoBackend-D3TNJ4jj.js` 1.91 KB, `browserLocalBackend-DOBnquxS.js` 4.57 KB,
+`builders-BHTLhmIl.js` 4.73 KB, `ShareCardDialog-RvcqLB0M.js` 3.93 KB,
+`TagsDialog-Dav_koAb.js` 3.27 KB, `BackupDialog-XeqyGFxS.js` 1.86 KB,
+`MoveTaskDialog-Cw9wJmv-.js` 1.08 KB, `ShortcutsDialog-amt4rHW0.js` 0.87 KB).
+Chrome static smoke (`?demo=1`/`?local=1` lazy chunks, badges, task
+persistence, schemaVersion 5 backup, offline reload, axe 0; unreachable gate)
+and release WebView2 smoke (hashed entry only, no offline chunks; task +
+schemaVersion 5 backup; Settings menu `Always on top Off`; axe 0 default/menu;
+relaunch persistence) passed with zero exceptions. Rebuilt Windows artifacts:
+portable `release/Ularis/Ularis.exe` **17,043,456 bytes** SHA-256
+`0d4c4a3dd95cbaf0ac55e0fd2f6c85c3c0070e35e71a0171d514a5921c59fd29`
+(`SHA256SUMS.txt` 21/21 verified, FileVersion/ProductVersion 0.35.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.35.0_x64-setup.exe` **6,564,843 bytes**
+SHA-256
+`ae45033b3a7f591f3971540dddb4c643f6119951e79154aab298a16907450188`
+(unsigned; old 0.34 removed); `release:verify` passed; `clean:debug` freed
+**8.97 GB**; Linux v0.35 not rebuilt (WSL removed; v0.24 manifest 2/2 with
+expected note); clean release left running PID **4492** (schema-v5 DB + auto
+backups 2026-12-22/23/24). Review
+`docs/reviews/2026-12-24-simplification-pass-v0.35-review.md`.
 
 **v0.34.0 Desktop Always on top pin toggle (2026-12-24, ADR 0022):** desktop-only
 `Settings -> Always on top` (`Off`/`On`) pins the widget via Tauri core window

@@ -1,6 +1,9 @@
 # Architecture
 
-> **Status:** Current through **v0.34.0 desktop Always on top pin toggle
+> **Status:** Current through **v0.35.0 code-growth simplification pass
+> (shared offline backend helpers, lazy in-memory demo transport, dead/internal
+> cleanup; initial JS 97.47 KB Vite / 96.36 KB check; 2026-12-24)** and
+> **v0.34.0 desktop Always on top pin toggle
 > (ADR 0022: desktop-only `Settings -> Always on top`, two core window
 > permissions, localStorage `ularis.alwaysOnTop` restored on launch, no new
 > dependency; 2026-12-24)** and
@@ -193,7 +196,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.34 build) | Initial **99.68 KB gzipped JS** (`index-CRzEsJZV.js`; 98.50 KB by `check:bundle` zlib level-9 metric; 1.50 KB check headroom) + lazy `browserLocalBackend` 5.25 KB (`browserLocalBackend-BvkNuna5.js`), `builders` 4.75 KB (`builders-DzKEUFmv.js`), `ShareCardDialog` 3.94 KB (`ShareCardDialog-BmNrwmZj.js`), `TagsDialog` 3.26 KB (`TagsDialog-DRflfduC.js`), `BackupDialog` 1.86 KB (`BackupDialog-CYoSo2rk.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-6b5sFxTK.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-KxPrNNq6.js`); 8.48 KB gzipped CSS (`index-CEFr42z3.css`; 8.40 KB check metric; 11.60 KB headroom), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
+| Size (v0.35 build) | Initial **97.47 KB gzipped JS** (`index-CRUefY2d.js`; 96.36 KB by `check:bundle` zlib level-9 metric; 3.64 KB check headroom) + lazy shared `backendHelpers` 1.10 KB (`backendHelpers-DY67DlCx.js`), `demoBackend` 1.91 KB (`demoBackend-D3TNJ4jj.js`, demo only), `browserLocalBackend` 4.57 KB (`browserLocalBackend-DOBnquxS.js`), `builders` 4.73 KB (`builders-BHTLhmIl.js`), `ShareCardDialog` 3.93 KB (`ShareCardDialog-RvcqLB0M.js`), `TagsDialog` 3.27 KB (`TagsDialog-Dav_koAb.js`), `BackupDialog` 1.86 KB (`BackupDialog-XeqyGFxS.js`), `MoveTaskDialog` 1.08 KB (`MoveTaskDialog-Cw9wJmv-.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-amt4rHW0.js`); 8.48 KB gzipped CSS (`index-CEFr42z3.css`; 8.40 KB check metric; 11.60 KB headroom), ~0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -383,11 +386,12 @@ Tags/Sync dialogs (its Settings menu offers Year overview and Share card); stand
   tasks, note, and heatmap highlight without losing focus.
 - Keep all rendering logic for desktop and web in one place.
 - Talk to the core only through `TaskBackend` (`src/data/types.ts`). Runtime
-  selection lives in `src/data/backend.ts`:
+  selection lives in `src/data/backend.ts` for synchronous transports (Tauri,
+  hosted HTTP) and lazy-loads offline transports in `Root.tsx`:
   - Tauri window → `tauriBackend.ts` (`invoke` commands in Rust);
-  - Vite dev or `?demo=1` → `demoBackend.ts`, a clearly badged in-memory
-    "Demo · not saved" transport (mirrors tasks, notes, routines, adaptive
-    summaries);
+  - Vite dev or `?demo=1` → lazy-loaded `demoBackend.ts` (via
+    `shouldUseDemoBackend`), a clearly badged in-memory "Demo · not saved"
+    transport (mirrors tasks, notes, routines, adaptive summaries);
   - production browser/PWA with a server → `httpBackend.ts` (same-origin
     `/api/v1` fetch with bearer token header when stored), gated by
     `Root.tsx`'s token/unreachable screen (`health` probe → `auth/check` →
@@ -405,7 +409,7 @@ Key files:
 | Path | Purpose |
 | --- | --- |
 | `src/App.tsx` | Layout, Overview/Tasks tabs, follow-today / picked-date / year / persisted `heatmapSize`+`panelOpen` state, adaptive peak merge; composes heatmap + Day panel or ConsistencyBoard; desktop frame/header drag region/window-controls/resize-handle integration; asks shell for open/compact sizes |
-| `src/Root.tsx` | Runtime entry: Tauri/demo immediate mount; production browser HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry + explicit **Use this browser only** choice) or lazy browser-local IndexedDB mode (`?local=1`/stored preference), then `<App />` |
+| `src/Root.tsx` | Runtime entry: Tauri immediate mount; production browser HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry + explicit **Use this browser only** choice); lazy loading for demo (`?demo=1`/Vite dev, `opening-demo`/retryable `demo-error`) and browser-local IndexedDB mode (`?local=1`/stored preference), then `<App backend={...} />` |
 | `src/main.tsx` | React mount, synchronous Tauri `desktop-shell` class + production browser-only service-worker registration |
 | `src/features/layout/layoutPreference.ts` | Validated localStorage `ularis.layout` load/save/parse helpers (Large+panel default/fallback) |
 | `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription, setAlwaysOnTop+isAlwaysOnTop); safe no-ops/null outside Tauri |
@@ -436,15 +440,16 @@ Key files:
 | `src/data/types.ts` | `Task`, `DaySummary`, `DayNote`, `Routine` (incl. `weekdays` ISO 1–7), `RoutineDay`, `RoutineStats`, `RoutineHeatmap`, `YearExport`, `TaskBackend` (incl. `getYearExport`, `transferTask`, day-tag resolution), `DAY_NOTE_MAX_CHARS`, `TASK_NOTES_MAX_CHARS` |
 | `src/data/tauriBackend.ts` | Desktop IPC adapter (tasks incl. `transferTask`, summaries, notes, routines, panel toggle) + runtime detection |
 | `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/ularis/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
-| `src/data/demoBackend.ts` | In-memory browser-demo/test adapter: tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries |
-| `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v5 snapshot store/validation/backup (v4 upgrade), serialized mutation queue, task/note/waiting-on/routine/summary/year-export/day-tag-resolve behaviour |
-| `src/data/browserMode.ts` | Browser-local preference helpers: `?local=1`/`?local=0` precedence + remembered `ularis.storageMode=browser` (safe when storage blocked) |
+| `src/data/demoBackend.ts` | Lazy-loaded in-memory browser-demo/test adapter (loaded on demand by `Root`): tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries; shares `backendHelpers.ts` + `sortTasks` |
+| `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v5 snapshot store/validation/backup (v4 upgrade), serialized mutation queue, task/note/waiting-on/routine/summary/year-export/day-tag-resolve behaviour; shares `backendHelpers.ts` |
+| `src/data/browserMode.ts` | Browser-local preference helpers and `?demo` detection: `?local=1`/`?local=0` precedence + remembered `ularis.storageMode=browser` (safe when storage blocked) |
 | `src/features/a11y/modalFocus.ts` | Shared modal focus hook (focus-in, Tab trap, Escape unless busy, trigger/fallback focus restore) used by every dialog (v0.32.0, ADR 0020) |
-| `src/data/backend.ts` | Runtime transport selection + shared error/type exports |
+| `src/data/backend.ts` | Synchronous transport selection (Tauri/HTTP), `hasDemoRequest`/`shouldUseDemoBackend` detection, shared error/type exports |
+| `src/data/backendHelpers.ts` | Shared pure helpers for offline transports: validation, ISO weekday scheduling, routine consistency formulas, `toDayNote`/`toRoutine` projectors (v0.35.0) |
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **176 tests across 19 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + browser-local choice/lazy selection, modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **178 tests across 19 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + lazy demo load/retry + browser-local choice/lazy selection, modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -834,7 +839,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 
 ```
 Page load
-  └─ createBackend(): Tauri window → tauriBackend; plain browser → demoBackend
+  └─ createBackend(): Tauri window → tauriBackend; production browser → httpBackend; Vite dev/?demo → Root lazy-loads demoBackend
        │
        ├─ listTasks(today) ────────────▶ tasks + panel (oldest first)
        └─ listDaySummaries(viewedYear) ─▶ heatmap cells from core heatLevel
@@ -1014,7 +1019,7 @@ Browser/PWA startup (production browser build):
 main.tsx registers /sw.js (production + non-Tauri)
 Root
   |- Tauri desktop: local SQLite via IPC (immediate)
-  |- ?demo=1 / Vite dev: in-memory demo backend ("Demo · not saved", immediate)
+  |- ?demo=1 / Vite dev: lazy dynamic import demoBackend -> "Demo · not saved" (opening-demo / retryable demo-error)
   |- ?local=1 or stored ularis.storageMode=browser (or ?local=0 clears):
   |    - dynamic import browserLocalBackend -> open IndexedDB ularis-browser
   |    - load/validate schema-v5 snapshot (upgrade v4); "Browser only" badge; Backup dialog

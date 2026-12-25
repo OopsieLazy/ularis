@@ -200,19 +200,57 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.34.0 desktop Always on top pin; on top of
-v0.33.0 waiting-on metadata + schema v5, v0.32.0 Disability accessibility pass,
-v0.31.0 browser-local static PWA, v0.30.0 performance/a11y evidence, v0.29.0
-server scheduled backups, v0.28.0 routine schedule editing, v0.27.0 Tasks CSV,
-v0.26.0 maintenance hardening, v0.25.0 rolling backups, v0.24.0 shortcuts,
-v0.23.0 JSON backup/restore, v0.22.0 task notes/lazy exports, v0.21.0 share
-card, v0.20.0 MIT/NSIS/Linux; version `0.34.0` single-source metadata incl.
-MIT/LICENSE and Cargo.lock checks; 2026-12-24): `npm run check` exit 0 on
-Windows - **176 UI tests** across 19 files, **79 core unit + 4 core
-backup-compat integration + 14 desktop + 23 server lib + 1 server main** tests,
-**3 doctests**; `check:bundle` passes (entry JS 98.50 KB / CSS 8.40 KB gzip by
-its zlib level-9 metric; Vite prints 99.68 KB / 8.48 KB).
+`docs/HANDOFF.md`. Latest full run (v0.35.0 code-growth simplification pass /
+lazy demo transport; on top of v0.34.0 desktop Always on top pin, v0.33.0
+waiting-on metadata + schema v5, v0.32.0 Disability accessibility pass, v0.31.0
+browser-local static PWA, v0.30.0 performance/a11y evidence, v0.29.0 server
+scheduled backups, v0.28.0 routine schedule editing, v0.27.0 Tasks CSV, v0.26.0
+maintenance hardening, v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON
+backup/restore, v0.22.0 task notes/lazy exports, v0.21.0 share card, v0.20.0
+MIT/NSIS/Linux; version `0.35.0` single-source metadata incl. MIT/LICENSE and
+Cargo.lock checks; 2026-12-24): `npm run check` exit 0 on Windows - **178 UI
+tests** across 19 files, **79 core unit + 4 core backup-compat integration + 14
+desktop + 23 server lib + 1 server main** tests, **3 doctests**;
+`check:bundle` passes (entry JS **96.36 KB** / CSS **8.40 KB** gzip by its zlib
+level-9 metric; Vite prints **97.47 KB** / 8.48 KB; 3.64 KB JS headroom).
 Additional evidence:
+
+- **v0.35.0 code-growth simplification pass / lazy demo transport:** shared
+  `apps/ui/src/data/backendHelpers.ts` consolidates validation, ISO weekday
+  scheduling, routine consistency formulas and `toDayNote`/`toRoutine` used by
+  both offline adapters (`demoBackend.ts` -208 lines,
+  `browserLocalBackend.ts` -202 lines; demo also reuses
+  `features/tasks/sortTasks.ts` and validates note length like core);
+  `backend.ts` adds `shouldUseDemoBackend()`, `Root.tsx` lazy-imports
+  `demoBackend` for Vite dev/`?demo=1` with `opening-demo`/`demo-error` retry
+  gate states, and `App.tsx` takes a required `backend` prop; dead
+  `Routine::is_daily` removed; internal-only helpers un-exported in TS and
+  Rust; Settings menu rows deduped via `SettingsMenuItem`; stale schema-v4
+  comments corrected to v5; CSS audit found no dead selectors/custom properties.
+  Tests: Root lazy-demo success (no server probe) + failure/retry => **178
+  UI/19 files**. Bundle: initial JS **97.47 KB Vite / 96.36 KB check** (3.64 KB
+  check headroom; `index-CRUefY2d.js`), CSS **8.48/8.40 KB**
+  (`index-CEFr42z3.css`), HTML 0.50 KB; lazy shared
+  `backendHelpers-DY67DlCx.js` 1.10 KB + `demoBackend-D3TNJ4jj.js` 1.91 KB
+  (loaded only for demo mode), `browserLocalBackend-DOBnquxS.js` 4.57 KB,
+  `builders-BHTLhmIl.js` 4.73 KB, `ShareCardDialog-RvcqLB0M.js` 3.93 KB,
+  `TagsDialog-Dav_koAb.js` 3.27 KB, `BackupDialog-XeqyGFxS.js` 1.86 KB,
+  `MoveTaskDialog-Cw9wJmv-.js` 1.08 KB, `ShortcutsDialog-amt4rHW0.js`
+  0.87 KB. Production static Chrome smoke (`?demo=1`/`?local=1` lazy chunks,
+  badges, persistence, schemaVersion 5 backup, offline reload, unreachable gate,
+  axe 0, zero exceptions) and release WebView2 smoke (only hashed entry +
+  CSS/IPC loaded, no offline chunks; task + schemaVersion 5 export;
+  `Always on top Off` intact; axe 0 default/menu; relaunch persistence; zero
+  exceptions) passed. Rebuilt Windows artifacts: portable
+  `release/Ularis/Ularis.exe` **17,043,456 bytes** SHA-256
+  `0d4c4a3dd95cbaf0ac55e0fd2f6c85c3c0070e35e71a0171d514a5921c59fd29`
+  (21/21 checksums, FileVersion/ProductVersion 0.35.0), Desktop `Ularis.lnk`
+  verified; NSIS `Ularis_0.35.0_x64-setup.exe` **6,564,843 bytes** SHA-256
+  `ae45033b3a7f591f3971540dddb4c643f6119951e79154aab298a16907450188`
+  (unsigned; old 0.34 removed); `release:verify` passed; `clean:debug` freed
+  **8.97 GB**; clean release PID **4492** left running (schema-v5 DB + backups
+  2026-12-22/23/24; legacy untouched). Linux v0.35 not rebuilt (WSL removed;
+  v0.24 manifest 2/2 expected note).
 
 - **v0.34.0 Desktop Always on top pin toggle (ADR 0022):** desktop-only
   `Settings -> Always on top` menu item (`Off`/`On`, accessible name matches
@@ -649,17 +687,20 @@ Additional evidence:
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.34.0): initial **99.68 KB gzip JS** (raw
-  332.40 KB, `index-CRzEsJZV.js`; `check:bundle` level-9 metric **98.50 KB**) +
-  lazy **browserLocalBackend 5.25 KB gzip** (`browserLocalBackend-BvkNuna5.js`),
-  **builders 4.75 KB** (`builders-DzKEUFmv.js`), **ShareCardDialog 3.94 KB**
-  (`ShareCardDialog-BmNrwmZj.js`), **TagsDialog 3.26 KB**
-  (`TagsDialog-DRflfduC.js`), **BackupDialog 1.86 KB**
-  (`BackupDialog-CYoSo2rk.js`), **MoveTaskDialog 1.09 KB**
-  (`MoveTaskDialog-6b5sFxTK.js`), **ShortcutsDialog 0.87 KB**
-  (`ShortcutsDialog-KxPrNNq6.js`) / **8.48 KB gzip CSS**
+- UI production bundle sizes (v0.35.0): initial **97.47 KB gzip JS** (raw
+  324.28 KB, `index-CRUefY2d.js`; `check:bundle` level-9 metric **96.36 KB**,
+  3.64 KB headroom) + lazy shared **backendHelpers 1.10 KB** gzip
+  (`backendHelpers-DY67DlCx.js`), **demoBackend 1.91 KB**
+  (`demoBackend-D3TNJ4jj.js`, demo only), **browserLocalBackend 4.57 KB**
+  (`browserLocalBackend-DOBnquxS.js`), **builders 4.73 KB**
+  (`builders-BHTLhmIl.js`), **ShareCardDialog 3.93 KB**
+  (`ShareCardDialog-RvcqLB0M.js`), **TagsDialog 3.27 KB**
+  (`TagsDialog-Dav_koAb.js`), **BackupDialog 1.86 KB**
+  (`BackupDialog-XeqyGFxS.js`), **MoveTaskDialog 1.08 KB**
+  (`MoveTaskDialog-Cw9wJmv-.js`), **ShortcutsDialog 0.87 KB**
+  (`ShortcutsDialog-amt4rHW0.js`) / **8.48 KB gzip CSS**
   (`index-CEFr42z3.css`; check 8.40 KB) / **0.50 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~0.32 KB Vite-report headroom (1.50 KB
+  100 KB initial JS / 20 KB CSS met; ~2.53 KB Vite-report headroom (3.64 KB
   check metric).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
@@ -1038,14 +1079,15 @@ full release steps/checklist: [`docs/release.md`](release.md).
     `{backend, year, today}`, create/rename/schedule-edit/archive reload;
   - `useToday` — local day tracking plus midnight rollover.
 - `createBackend()` in `apps/ui/src/data/backend.ts` picks Tauri IPC
-  (`tauriBackend.ts`), in-memory demo (`demoBackend.ts`) for Vite dev or
-  `?demo=1`, or hosted HTTP (`httpBackend.ts`) in production browser/PWA
-  builds; `Root.tsx` gates HTTP with token/unreachable screens and also
-  handles static browser-local mode (`?local=1`, remembered
-  `ularis.storageMode=browser`, or explicit **Use this browser only**),
-  dynamically importing `browserLocalBackend.ts` (IndexedDB schema-v5
-  snapshot; saved v4 stores upgrade on load/write) only when selected. Tauri
-  ignores the browser preference.
+  (`tauriBackend.ts`) or hosted HTTP (`httpBackend.ts`) synchronously;
+  `shouldUseDemoBackend()` detects Vite dev/`?demo=1` and `Root.tsx`
+  dynamically imports `demoBackend.ts` for that path (and
+  `browserLocalBackend.ts` for static browser-local mode: `?local=1`,
+  remembered `ularis.storageMode=browser`, or explicit **Use this browser
+  only**). The demo and browser-local modules share `backendHelpers.ts`; keep
+  both lazy. `Root.tsx` gates HTTP with token/unreachable screens and handles
+  the lazy demo/browser loading and retry states. Tauri ignores the browser
+  preference.
 - JS argument names to Tauri commands are camelCase (`taskDate`) and map to
   snake_case Rust parameters (`task_date`). Command names stay snake_case.
 - **Adaptive heatmap rendering:** `App` merges loaded summaries with today's
@@ -1085,9 +1127,10 @@ summaries, notes, routines, panel resize). To add another:
    errors (`CommandError { code, message }`).
 2. Register commands in `tauri::generate_handler![...]`.
 3. Add matching methods to `TaskBackend` in `apps/ui/src/data/types.ts` and all
-   three adapters (`tauriBackend.ts`, `httpBackend.ts`, `demoBackend.ts`), plus
-   the HTTP endpoint in `crates/server` and its server + mocked-fetch UI tests.
-   Add UI tests for both success and failure paths.
+   four adapters (`tauriBackend.ts`, `httpBackend.ts`, `demoBackend.ts`,
+   `browserLocalBackend.ts`), plus the HTTP endpoint in `crates/server` and its
+   server + mocked-fetch UI tests. Add UI tests for both success and failure
+   paths.
 4. Add only the permissions/capabilities actually needed. Keep the production
    CSP tight. Custom app commands need no extra capability; plugins do.
 5. If a command changes window size, update BOTH `tauri.conf.json` and the
@@ -1120,7 +1163,8 @@ summaries, notes, routines, panel resize). To add another:
 - **Adaptive heat / routines:** scoring lives in `crates/core/src/heatmap.rs`
   (`heat_scale`, `heat_level_for`); stats/schedules in
   `storage/routine_repo.rs` + `domain/routine.rs`. Mirror TS changes in
-  `features/heatmap/heatmap.ts` and `data/demoBackend.ts`; keep `yearPeak`
+  `features/heatmap/heatmap.ts` and `data/backendHelpers.ts` (shared by the
+  offline adapters) / `data/demoBackend.ts`; keep `yearPeak`
   passed to `buildHeatmapWeeks`. Routine UI is `ConsistencyBoard` +
   `RoutineHeatmap` + `useRoutineData`; `RoutineHeatmap` is one `role="img"` (no
   per-cell tab stops) and shrinks to 4 px cells at ≤640 px so the full year fits

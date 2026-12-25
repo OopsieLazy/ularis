@@ -89,7 +89,11 @@ people with ADHD.
 > widget above ordinary windows, remembers the preference in WebView2
 > localStorage (`ularis.alwaysOnTop`) across launches, and stays hidden in
 > browser/PWA; it uses only two core window permissions and adds no dependency.
-> Tray/reminder/global quick-add hotkey still remain future. **v0.33.0** added the approved
+> Tray/reminder/global quick-add hotkey still remain future. **v0.35.0** is a
+> code-growth simplification pass: shared offline backend helpers, a lazy-loaded
+> in-memory demo transport kept out of the initial production bundle (initial
+> JS 97.47 KB Vite / 96.36 KB check, 3.64 KB headroom), dead/internal code
+> cleanup, and no new feature, schema, sync, or dependency. **v0.33.0** added the approved
 > **"waiting on / delegated to" task metadata** (ADR 0021): optional 120-char
 > `waitingOn` text edited in the inline task form, a compact **Waiting on …**
 > chip on open rows, a **Waiting on others (N)** filter, Markdown/HTML/CSV
@@ -262,7 +266,8 @@ in [`docs/assets/`](docs/assets/)._
   - **Browser-local static PWA mode (v0.31.0, ADR 0019):** a production
     browser with no Ularis server can choose **Use this browser only** (or
     open `?local=1`) to run on a lazy-loaded IndexedDB backend
-    (`browserLocalBackend`, 5.25 KB gzip lazy chunk) storing a canonical
+    (`browserLocalBackend`, 4.57 KB gzip lazy chunk plus a shared 1.10 KB
+    `backendHelpers` chunk) storing a canonical
     schema-v5 JSON snapshot (saved v4 stores upgrade on load/write). The header shows a **Browser only** badge; tasks,
     notes, routines/schedules, summaries, year exports, and `Settings -> Backup`
     JSON export/import work offline with no server, and the existing service
@@ -430,7 +435,7 @@ in [`docs/assets/`](docs/assets/)._
 apps/ui (React + TS + Vite)
    |  TaskBackend interface: tasks, summaries, daily notes, routines, panel toggle
    +- Tauri window ------> tauriBackend (invoke) --> apps/desktop commands --+
-   +- Vite dev / ?demo --> demoBackend (in-memory, "Demo - not saved")      |
+   +- Vite dev / ?demo --> Root lazy demoBackend (in-memory, not saved)   |
    +- prod browser/PWA --> Root gate --> httpBackend (fetch /api/v1) -------+
    +- static/no server --> Root gate --> browserLocalBackend (IndexedDB,    |
                            "Browser only", schema-v5 snapshot in this tab)  |
@@ -568,7 +573,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.34.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.35.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -579,7 +584,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`).
 
-Current version: **0.34.0**. Release process, artifact checksums, and the
+Current version: **0.35.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -587,20 +592,22 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (176 tests across 19 files; includes 5 axe-core scans + modal-focus tests)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (178 tests across 19 files; includes 5 axe-core scans + modal-focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (79 core + 4 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.68 KB gzip initial JS** (`index-CRzEsJZV.js`;
-**98.50 KB** by `check:bundle` zlib level-9) + lazy **5.25 KB gzip**
-`browserLocalBackend-BvkNuna5.js`, **4.75 KB** `builders-DzKEUFmv.js`, **3.94 KB**
-`ShareCardDialog-BmNrwmZj.js`, **3.26 KB** `TagsDialog-DRflfduC.js`, **1.86 KB**
-`BackupDialog-CYoSo2rk.js`, **1.09 KB** `MoveTaskDialog-6b5sFxTK.js`, and **0.87 KB**
-`ShortcutsDialog-KxPrNNq6.js`, **8.48 KB gzip CSS** (`index-CEFr42z3.css`; 8.40 KB
-check), **0.50 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~0.32 KB initial
-JS Vite headroom / 1.50 KB `check:bundle` headroom). The header brand is just the
+Current production UI build: **97.47 KB gzip initial JS** (`index-CRUefY2d.js`;
+**96.36 KB** by `check:bundle` zlib level-9) + lazy **1.10 KB gzip** shared
+`backendHelpers-DY67DlCx.js`, **1.91 KB** `demoBackend-D3TNJ4jj.js` (demo only),
+**4.57 KB** `browserLocalBackend-DOBnquxS.js`, **4.73 KB** `builders-BHTLhmIl.js`,
+**3.93 KB** `ShareCardDialog-RvcqLB0M.js`, **3.27 KB** `TagsDialog-Dav_koAb.js`,
+**1.86 KB** `BackupDialog-XeqyGFxS.js`, **1.08 KB** `MoveTaskDialog-Cw9wJmv-.js`,
+and **0.87 KB** `ShortcutsDialog-amt4rHW0.js`, **8.48 KB gzip CSS**
+(`index-CEFr42z3.css`; 8.40 KB check), **0.50 KB gzip HTML** (budgets: 100 KB JS /
+20 KB CSS; 2.53 KB initial JS Vite headroom / 3.64 KB `check:bundle` headroom).
+The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -698,6 +705,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md`](docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md) - senior review of v0.32.0 assisted/automated disability accessibility pass fixes, evidence, artifacts, and remaining human limits
 - [`docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md`](docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md) - senior review of v0.33.0 waiting-on/delegated-to metadata, schema v5/v4 compatibility, exports, live WebView2 smoke, artifacts, and limits
 - [`docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md`](docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md) - senior review of v0.34.0 desktop Always on top toggle, permissions, relaunch persistence, axe/smoke, artifacts, and remaining tray/reminder/hotkey limits
+- [`docs/reviews/2026-12-24-simplification-pass-v0.35-review.md`](docs/reviews/2026-12-24-simplification-pass-v0.35-review.md) - senior review of v0.35.0 code-growth simplification pass, shared offline helpers, lazy demo transport, bundle/test/artifact evidence, and limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

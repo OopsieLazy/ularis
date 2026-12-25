@@ -1,8 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.34.0** adds the desktop-only **Always on top**
-> pin (ADR 0022): `Settings -> Always on top` (`Off`/`On`) keeps the widget above
+> **Current feature state: v0.35.0** is a code-growth simplification pass
+> with no visual or feature change: offline demo/browser-local helpers are shared,
+> the in-memory demo backend is lazy-loaded for Vite dev/`?demo=1` (brief
+> "Opening the in-memory demo…" gate with retry on failure), and initial JS
+> dropped to 97.47 KB Vite / 96.36 KB check. **v0.34.0** adds the desktop-only
+> **Always on top** pin (ADR 0022): `Settings -> Always on top` (`Off`/`On`) keeps the widget above
 > ordinary windows, stays open with the updated state/focus visible, remembers
 > `ularis.alwaysOnTop` in WebView2 localStorage across relaunches, and is hidden
 > in browser/PWA. It adds only two core window permissions; tray icon, daily
@@ -460,6 +464,9 @@ The panel has one DOM container and two views:
   Ularis server instead**. A static PWA hosted with no server therefore needs
   one explicit click (or the `?local=1` link) and then opens directly on later
   reloads with the **Browser only** badge.
+- Vite dev builds and `?demo=1` lazy-load the in-memory demo backend; the gate
+  shows "Opening the in-memory demo…" and a retryable error card if that chunk
+  fails to load. Production desktop/server startup never downloads it.
 - Offline reload of the cached PWA shell shows the hosted unreachable gate, or
   opens the browser-local app fully with its IndexedDB tasks/notes when
   browser-local mode is active. No silent switch between server and browser
@@ -821,7 +828,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 - Examples: "Nothing here yet. Add one
   small thing to start the day.", "No tasks on this day. You can still leave a
   note below.", "A line about today, a win, or something to remember…", "Today:
-  1 of 2 tasks done",   "Saved", "Demo · not saved", "Browser only", "Use this browser only", "Opening browser storage…", "One consistency grid per
+  1 of 2 tasks done",   "Saved", "Demo · not saved", "Browser only", "Use this browser only", "Opening browser storage…", "Opening the in-memory demo…", "One consistency grid per
   recurring task. Green means done.", "Stop tracking future days? History stays
   visible.", "Task added for December 25, 2026.", "This server is protected.
   Enter its access token to unlock your tasks and notes.", "Ularis could not

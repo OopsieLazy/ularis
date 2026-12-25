@@ -1,18 +1,21 @@
 # Product, delegation, market, and static-hosting research
 
-- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-24 after v0.34.0)
+- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-24 after v0.35.0)
 - **Question:** research task delegation and simple Ularis improvements, assess
   whether Ularis is a full web app and whether there is a market/SaaS/donation
   model, and plan for hosting all apps from a simple static GitHub Pages /
   Cloudflare website.
-- **Bottom line (updated v0.34.0):** Ularis is a complete **desktop app**, a
+- **Bottom line (updated v0.35.0):** Ularis is a complete **desktop app**, a
   complete **self-hosted web/PWA** when paired with its Rust server, and since
   v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
   lazy backend, schema-v5 JSON snapshot with lossless v4 upgrade, validated
   backup/restore, explicit "Use this browser only"/`?local=1` selection, offline
-  shell; no server or account needed). **v0.34.0** added the desktop-only
-  **Always on top** pin (ADR 0022) as the first slice of the reminder/tray/
-  hotkey idea. **v0.33.0** delivered the recommended
+  shell; no server or account needed). **v0.35.0** is a code-growth
+  simplification pass (shared offline backend helpers, lazy demo transport out
+  of the initial bundle, dead/internal cleanup) with no feature, schema, or
+  dependency change. **v0.34.0** added the desktop-only **Always on top** pin
+  (ADR 0022) as the first slice of the reminder/tray/hotkey idea. **v0.33.0**
+  delivered the recommended
   **lightweight "waiting on / delegated to" metadata and exports** (ADR 0021:
   optional 120-char `waitingOn` field, inline edit, open-row chip/filter,
   Markdown/HTML/CSV export, schema v5 with v4 backup/sync upgrade) instead of
@@ -33,16 +36,17 @@
 | --- | --- | --- | --- |
 | **Tauri desktop app** (Windows/Linux) | Local SQLite (`%APPDATA%\com.ularis.desktop\ularis.db` or `~/.local/share/com.ularis.desktop/ularis.db`) | Yes, fully offline | Complete v0.20.0; Windows portable/NSIS verified, Linux `.deb`/AppImage built + launch-smoke verified |
 | **Self-hosted browser/PWA** | Same core Rust Axum server + SQLite; Bearer token auth; PWA shell | No for data (needs the server); PWA shell is installable, online-only for writes | Complete v0.20.0 self-hosted mode; desktop can also start the embedded phone server |
-| **Pure static browser build** (e.g., GitHub Pages / Cloudflare Pages) | Browser-local IndexedDB (`ularis-browser` -> `kv` -> `snapshot`, canonical schema-v5 JSON snapshot, v4 upgrade); lazy `browserLocalBackend`, remembered browser preference, `?local=1`/`?local=0`, **Browser only** badge, validated JSON backup/import; `?demo=1` stays in-memory demo | Yes, fully offline in the browser profile (no Ularis server; clearing site data erases it unless backed up) | **Complete v0.31.0** (ADR 0019; real Chrome static + offline reload smoke passed; no browser-to-server sync yet) |
+| **Pure static browser build** (e.g., GitHub Pages / Cloudflare Pages) | Browser-local IndexedDB (`ularis-browser` -> `kv` -> `snapshot`, canonical schema-v5 JSON snapshot, v4 upgrade); lazy `browserLocalBackend`, remembered browser preference, `?local=1`/`?local=0`, **Browser only** badge, validated JSON backup/import; `?demo=1` stays lazy in-memory demo | Yes, fully offline in the browser profile (no Ularis server; clearing site data erases it unless backed up) | **Complete v0.31.0** (ADR 0019; real Chrome static + offline reload smoke passed; no browser-to-server sync yet) |
 
 Evidence in code:
-- `apps/ui/src/data/backend.ts`: Tauri -> `tauriBackend`; Vite dev or
-  `?demo=1` -> in-memory `demoBackend`; production browser -> `httpBackend`
-  (same-origin API) when a server answers.
+- `apps/ui/src/data/backend.ts`: Tauri -> `tauriBackend`; production browser
+  -> `httpBackend` (same-origin API) when a server answers; `Root.tsx`
+  lazy-imports `demoBackend` for Vite dev/`?demo=1`.
 - `apps/ui/src/Root.tsx`: probes `/api/v1/health`; if unreachable shows a
   retry gate plus **Use this browser only**; `?local=1`/remembered preference
   lazy-imports `browserLocalBackend.ts` (IndexedDB) and mounts the app with a
-  **Browser only** badge; protected servers show the token gate.
+  **Browser only** badge; protected servers show the token gate. Offline
+  adapters share `backendHelpers.ts`.
 - `apps/ui/vite.config.ts` already builds relative assets for subpath hosting,
   and the server supports unique `/ularis/` path deployment, so the **static
   shell itself** is deploy-friendly.
@@ -106,7 +110,7 @@ Practical notes:
    server; data stays in that browser profile, with JSON backups in Settings ->
    Backup).
 3. **Real static PWA (implemented v0.31.0, ADR 0019; schema v5 since v0.33.0):** `browserLocalBackend`
-   implements `TaskBackend` with a lazy-loaded 5.25 KB gzip chunk storing a
+   implements `TaskBackend` with a lazy-loaded 4.57 KB gzip chunk (+ shared 1.10 KB `backendHelpers` chunk) storing a
    canonical schema-v5 snapshot in IndexedDB (v4 stores upgrade); Settings -> Backup JSON
    export/import validates before replacing data; service-worker shell gives
    offline reloads; `?local=1`/"Use this browser only" selects it and
