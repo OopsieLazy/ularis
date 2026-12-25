@@ -1,7 +1,12 @@
 # UX and visual design
 
 > The heatmap is the product. Every other control earns its place or is removed.
-> **Current feature state: v0.33.0** adds the approved **"waiting on /
+> **Current feature state: v0.34.0** adds the desktop-only **Always on top**
+> pin (ADR 0022): `Settings -> Always on top` (`Off`/`On`) keeps the widget above
+> ordinary windows, stays open with the updated state/focus visible, remembers
+> `ularis.alwaysOnTop` in WebView2 localStorage across relaunches, and is hidden
+> in browser/PWA. It adds only two core window permissions; tray icon, daily
+> reminders, and global quick-add hotkey remain future work. **v0.33.0** added the approved **"waiting on /
 > delegated to" task metadata** (ADR 0021): an optional 120-character
 > **Waiting on** field in the inline task edit form; a compact **Waiting on …**
 > chip on open rows; a **Waiting on others (N)** filter toggle showing open
@@ -170,7 +175,8 @@ Header controls, left to right at the right edge:
 - **Browser/PWA:** no window controls pill, no header drag attribute, no
   desktop-shell class, no wrapper changes; the shared app header and existing
   layout stay exactly as before. Desktop window controls use
-  `@tauri-apps/api/window` behind five narrow capability permissions and no-op
+  `@tauri-apps/api/window` behind seven narrow core window permissions (five
+  frame actions plus set/is-always-on-top for the Settings pin) and no-op
   outside Tauri.
 
 ### Header Settings menu (all modes — v0.16 refinement)
@@ -194,7 +200,10 @@ Header controls, left to right at the right edge:
   accessible name `Day tags QR / NFC`; opens Tags dialog), **Sync** (meta
   `Off` / `Pending` / `Syncing…` / `Synced` / `Offline` / `Error`;
   accessible name `Sync <status>`, title last status message; opens Sync
-  dialog), separator, **Year overview** (meta `HTML · print to PDF`;
+  dialog), **Always on top** (meta `Off` / `On`; accessible name `Always on
+  top Off` / `Always on top On`; toggles the native window pin and keeps the
+  menu open so state/focus stay visible; hidden in browser/PWA), separator,
+  **Year overview** (meta `HTML · print to PDF`;
   accessible name `Year overview HTML · print to PDF`; downloads
   printable year HTML), **Tasks CSV** (meta `Spreadsheet`; accessible name
   `Tasks CSV Spreadsheet`), **Share card** (meta `SVG / HTML`; accessible
@@ -210,6 +219,14 @@ Header controls, left to right at the right edge:
 
 - Compact desktop 844×328: header still fits with Settings 85×34 (brand gap 17,
   headerFits true, no overflow); footer is 746×27 legends-only.
+- **Always on top pin (desktop, v0.34.0, ADR 0022):** `Settings -> Always on
+  top` toggles the native window hint (`setAlwaysOnTop`/`isAlwaysOnTop`); the
+  preference is stored in WebView2 localStorage `ularis.alwaysOnTop` (default
+  `false`), restored on launch only when saved `true`, and cleared to Off if
+  the window API refuses. It is a convenience pin, not a security guarantee:
+  OS fullscreen/exclusive apps or other topmost windows may still cover Ularis,
+  and Linux compositor behavior is untested. Tray icon, reminders, and global
+  quick-add hotkey are not part of this slice.
 
 ### Desktop Phone host dialog (Tauri only — ADR 0013)
 
@@ -771,11 +788,18 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   Canvas/CanvasText/Highlight pressed states and the filter meets the 24 px
   target. Release WebView2 axe-core rerun: 0 violations on the active filter
   (28 passes) and waiting-only empty state (26 passes).
+- **Desktop Always on top (v0.34.0, ADR 0022):** accessible name matches the
+  visible label + `Off`/`On` meta, the menu stays open so focus remains on the
+  toggle, and `aria-disabled` guards the brief busy state without dropping
+  focus. Release WebView2 axe-core: 0 violations with the desktop Settings menu
+  open in both Off and On states (26 passes each).
 - **Remaining limits:** automated axe-core + live release-browser checks pass
   with 0 violations after the v0.30.0 label-in-name fix (v0.31.0 adds 0
   violations in a real Chrome browser-local smoke; v0.32.0 assisted/automated
   disability pass fixes modal focus, forced colors and non-heatmap target
-  sizes; v0.33.0 waiting-on filter ran 0 violations in release WebView2). A
+  sizes; v0.33.0 waiting-on filter ran 0 violations in release WebView2;
+  v0.34.0 Settings Always on top ran 0 violations in release WebView2 Off/On).
+  A
   human disabled-user/native screen-reader session and real-device
   phone pass are still needed to finish the owner-added **Disability
   accessibility pass** (see

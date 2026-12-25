@@ -84,7 +84,12 @@ people with ADHD.
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
 > **License:** [MIT](LICENSE) (owner will not pursue trademark registration and
-> may host project pages under nottco/Cloudflare). **v0.33.0** adds the approved
+> may host project pages under nottco/Cloudflare). **v0.34.0** adds the desktop-only
+> **Always on top** pin toggle (ADR 0022): `Settings -> Always on top` pins the
+> widget above ordinary windows, remembers the preference in WebView2
+> localStorage (`ularis.alwaysOnTop`) across launches, and stays hidden in
+> browser/PWA; it uses only two core window permissions and adds no dependency.
+> Tray/reminder/global quick-add hotkey still remain future. **v0.33.0** added the approved
 > **"waiting on / delegated to" task metadata** (ADR 0021): optional 120-char
 > `waitingOn` text edited in the inline task form, a compact **Waiting on …**
 > chip on open rows, a **Waiting on others (N)** filter, Markdown/HTML/CSV
@@ -149,7 +154,8 @@ in [`docs/assets/`](docs/assets/)._
     it to maximize. Invisible edge/corner drag-resize handles keep the frameless
     window resizable; maximized mode fills the work area edge-to-edge.
     Browser/PWA keeps normal browser chrome with no window-control pill. Desktop
-    window permissions are limited to five window actions; CSP unchanged.
+    window permissions are limited to seven core window actions (five frame
+    controls plus set/is-always-on-top for the Settings pin); CSP unchanged.
 - **Heatmap is the hero:**
   - 53/54 Sunday-first week columns, month + weekday labels, five-step green
     scale, today ink ring, annual stats, and a green halo on a selected past day.
@@ -205,6 +211,15 @@ in [`docs/assets/`](docs/assets/)._
     text). The metadata is included in task/day Markdown, printable Year
     overview HTML, Tasks CSV (`waiting_on` trailing column), JSON backups and
     sync (schema v5; v4 backups/stores upgrade with empty waiting-on values).
+  - **Desktop Always on top (v0.34.0, ADR 0022):** the desktop Settings menu
+    includes **Always on top** (`Off`/`On`) to pin the widget above ordinary
+    windows; the menu stays open so state/focus stay visible, and browser/PWA
+    hides the item. The choice is remembered in WebView2 localStorage
+    (`ularis.alwaysOnTop`, default Off) and restored on launch only when saved
+    true; only two core window permissions (`set-always-on-top`,
+    `is-always-on-top`) are added. OS fullscreen/exclusive or other topmost
+    windows may still cover it; tray/reminders/global quick-add hotkey remain
+    future work.
   - **Keyboard shortcuts (v0.24.0):** outside text fields/dialogs, `N` opens
     Today and focuses quick-add, `T` returns to Today, `1`/`2` switch
     Overview/Tasks tabs, and `?` opens the **Keyboard shortcuts** sheet
@@ -439,8 +454,9 @@ apps/ui (React + TS + Vite)
   `get_sync_info`/`save_sync_settings`/`sync_now`/`auto_sync`, frameless
   transparent rounded widget window (1164 × 444 ↔ 844 × 328 logical;
   header-integrated window controls + drag region, resize handles; content
-  geometry preserved), capability restricted to `core:default` plus five narrow
-  window-control permissions (no network/filesystem/shell/plugin permissions).
+  geometry preserved), capability restricted to `core:default` plus seven narrow
+  core window permissions (five frame controls + set/is-always-on-top for the
+  Settings pin; no network/filesystem/shell/plugin permissions).
 - **Server (`crates/server`, Axum):** `AppState` with `Mutex<Database>` used
   through `spawn_blocking`; token auth + rate limit + Origin/Host guard; strict
   security headers/CSP; JSON API for tasks/days/notes/routines/export/sync;
@@ -552,7 +568,7 @@ npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.33.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.34.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -563,7 +579,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`).
 
-Current version: **0.33.0**. Release process, artifact checksums, and the
+Current version: **0.34.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -571,20 +587,20 @@ Run every check before committing:
 
 ```bash
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (171 tests across 18 files; includes 5 axe-core scans + modal-focus tests)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (176 tests across 19 files; includes 5 axe-core scans + modal-focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (79 core + 4 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.45 KB gzip initial JS** (`index-B4cgoZ4u.js`;
-**98.28 KB** by `check:bundle` zlib level-9) + lazy **5.25 KB gzip**
-`browserLocalBackend-De2p6922.js`, **4.75 KB** `builders-BSUwTNmd.js`, **3.93 KB**
-`ShareCardDialog-Cp0b0jBq.js`, **3.26 KB** `TagsDialog-B_v4E624.js`, **1.86 KB**
-`BackupDialog-BS3o5o5Z.js`, **1.09 KB** `MoveTaskDialog-DqsswZtS.js`, and **0.87 KB**
-`ShortcutsDialog-DJ8AFuY9.js`, **8.48 KB gzip CSS** (`index-CEFr42z3.css`; 8.40 KB
-check), **0.49 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~0.55 KB initial
-JS Vite headroom / 1.73 KB `check:bundle` headroom). The header brand is just the
+Current production UI build: **99.68 KB gzip initial JS** (`index-CRzEsJZV.js`;
+**98.50 KB** by `check:bundle` zlib level-9) + lazy **5.25 KB gzip**
+`browserLocalBackend-BvkNuna5.js`, **4.75 KB** `builders-DzKEUFmv.js`, **3.94 KB**
+`ShareCardDialog-BmNrwmZj.js`, **3.26 KB** `TagsDialog-DRflfduC.js`, **1.86 KB**
+`BackupDialog-CYoSo2rk.js`, **1.09 KB** `MoveTaskDialog-6b5sFxTK.js`, and **0.87 KB**
+`ShortcutsDialog-KxPrNNq6.js`, **8.48 KB gzip CSS** (`index-CEFr42z3.css`; 8.40 KB
+check), **0.50 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS; ~0.32 KB initial
+JS Vite headroom / 1.50 KB `check:bundle` headroom). The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
 `~/.local/share/com.ularis.desktop/ularis.db` on Linux. Server data lives at
@@ -647,6 +663,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0019-browser-local-static-pwa.md`](docs/decisions/0019-browser-local-static-pwa.md) - v0.31.0 browser-local IndexedDB static PWA backend: schema-v4 snapshot store, explicit selection/fallback, validation/import, offline shell, limits
 - [`docs/decisions/0020-disability-accessibility-pass.md`](docs/decisions/0020-disability-accessibility-pass.md) - v0.32.0 modal focus/Escape/restore, forced-colors heat/routine states, 24 px non-heatmap targets, remaining human accessibility limits
 - [`docs/decisions/0021-waiting-on-task-metadata.md`](docs/decisions/0021-waiting-on-task-metadata.md) - v0.33.0 waiting-on/delegated-to chip + filter, schema v5 migration, lossless v4 backup/sync/browser-local upgrade, exports and limits
+- [`docs/decisions/0022-desktop-always-on-top-toggle.md`](docs/decisions/0022-desktop-always-on-top-toggle.md) - v0.34.0 desktop Always on top pin toggle, two core window permissions, localStorage preference, scope limits (no tray/reminders/global hotkey yet)
 - [`docs/disability-accessibility-pass.md`](docs/disability-accessibility-pass.md) - assisted/automated Disability accessibility pass evidence, fixes, and remaining human/native screen-reader work
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
 - [`docs/development.md`](docs/development.md) — setup, commands, how to extend, smoke checklists
@@ -680,6 +697,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md`](docs/reviews/2026-12-23-browser-local-static-pwa-v0.31-review.md) - senior review of v0.31.0 browser-local IndexedDB static PWA backend, security/validation, offline & desktop smokes, artifacts, and limits
 - [`docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md`](docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md) - senior review of v0.32.0 assisted/automated disability accessibility pass fixes, evidence, artifacts, and remaining human limits
 - [`docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md`](docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md) - senior review of v0.33.0 waiting-on/delegated-to metadata, schema v5/v4 compatibility, exports, live WebView2 smoke, artifacts, and limits
+- [`docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md`](docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md) - senior review of v0.34.0 desktop Always on top toggle, permissions, relaunch persistence, axe/smoke, artifacts, and remaining tray/reminder/hotkey limits
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks
 
 ## License

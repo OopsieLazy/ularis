@@ -295,7 +295,7 @@
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **Done** (2026-12-20) — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/Sync UI/manual+auto/offline status/schema guard/live refresh verified (honest limits: LWW clock skew, token reuse, 4 MiB cap, phone PWA online-only) |
 | M4.5 | Physical day tags & scan station (owner-directed) | QR/NFC unique-ID day tags (7–31 reusable), sync schema v4 mappings, scan `?tag=` deep links, past-day completion, printable QR labels, one-off task transfer/reschedule, recommended station hardware workflow | **In progress** — phase 1 + one-off task transfer done 2026-12-20 (data/server/desktop/UI/QR/deep-link/past completion/Move dialog); recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**, recommended path approved |
 | M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11; v0.18 adds single-source version + release checklist/changelog, SHA-256 portable manifest, NSIS installer build, Linux bundle script + tag release/CI audit workflow config; v0.20 adds completed NSIS config + verified install/upgrade/uninstall on Windows, MIT license, Linux `.deb`/AppImage built + launch-smoke verified in WSL Ubuntu 24.04, and `docs/install.md`; v0.26 adds `version:bump` and `release:verify` | **In progress** - Windows portable/NSIS rebuilds verified through v0.26.0; local Linux artifacts remain v0.24.0 because WSL Ubuntu was removed during disk cleanup. Remaining real Linux compositor/frameless check, clean-VM/package-manager + optional interactive installer check, owner release/install sign-off; workflows local-only/git-ignored |
-| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **In progress (partial)** - MIT license done v0.20.0; JSON backup/restore v0.23.0; automatic rolling desktop backups v0.25.0; backup/sync v4 fixture + policy and maintenance scripts v0.26.0; Tasks CSV export v0.27.0; recurring routine weekday schedule editing v0.28.0; scheduled server JSON backups + corrupt-DB recovery guidance v0.29.0; performance/a11y evidence + Settings menu label-in-name fix v0.30.0 (startup, bundle, server RSS, toggle pass; desktop idle memory 334.3 MB working set / 187.4 MB private commit passes owner-revised ≤350 MB / ≤250 MB budget, ADR 0018; live axe 0 violations after fix); browser-local IndexedDB static PWA mode + validated JSON backup/restore + offline shell smoke v0.31.0 (ADR 0019; 163 UI/17 files, real Chrome static/offline axe 0 violations); assisted/automated Disability accessibility pass v0.32.0 (ADR 0020: modal focus/Escape/trap/restore, forced-colors, 24 px non-heatmap targets; Chrome/WebView2 axe 0); "waiting on / delegated to" task metadata + schema v5 with lossless v4 upgrade v0.33.0 (ADR 0021: field/chip/filter, exports, 171 UI/18 files, 79 core + 4 backup-compat; 99.45 KB Vite / 98.28 KB check, CSS 8.48/8.40 KB); security audit done; `check:bundle` enforces JS/CSS gzip budgets. Remaining: human disabled-user/native screen-reader/switch/voice session + heatmap 10–24 px 2.5.8 owner decision, manual screen-reader/contrast evidence, real Linux desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device backup follow-ups, native-mobile decision, final known-issues/tag v1.0.0 |
+| M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **In progress (partial)** - MIT license done v0.20.0; JSON backup/restore v0.23.0; automatic rolling desktop backups v0.25.0; backup/sync v4 fixture + policy and maintenance scripts v0.26.0; Tasks CSV export v0.27.0; recurring routine weekday schedule editing v0.28.0; scheduled server JSON backups + corrupt-DB recovery guidance v0.29.0; performance/a11y evidence + Settings menu label-in-name fix v0.30.0 (startup, bundle, server RSS, toggle pass; desktop idle memory 334.3 MB working set / 187.4 MB private commit passes owner-revised ≤350 MB / ≤250 MB budget, ADR 0018; live axe 0 violations after fix); browser-local IndexedDB static PWA mode + validated JSON backup/restore + offline shell smoke v0.31.0 (ADR 0019; 163 UI/17 files, real Chrome static/offline axe 0 violations); assisted/automated Disability accessibility pass v0.32.0 (ADR 0020: modal focus/Escape/trap/restore, forced-colors, 24 px non-heatmap targets; Chrome/WebView2 axe 0); "waiting on / delegated to" task metadata + schema v5 with lossless v4 upgrade v0.33.0 (ADR 0021: field/chip/filter, exports, 171 UI/18 files, 79 core + 4 backup-compat; 99.45 KB Vite / 98.28 KB check, CSS 8.48/8.40 KB); desktop Always on top pin toggle v0.34.0 (ADR 0022: Settings Off/On, two core window permissions, localStorage restored on launch, 176 UI/19 files; 99.68 KB Vite / 98.50 KB check, CSS 8.48/8.40 KB); security audit done; `check:bundle` enforces JS/CSS gzip budgets. Remaining: human disabled-user/native screen-reader/switch/voice session + heatmap 10–24 px 2.5.8 owner decision, manual screen-reader/contrast evidence, real Linux desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device backup follow-ups, native-mobile decision, final known-issues/tag v1.0.0 |
 
 ---
 
@@ -1210,7 +1210,7 @@ release sign-off/go decision.
 
 **Goal:** confidence to call it 1.0 and leave it running every day.
 
-**Progress through v0.33.0:** MIT license done v0.20.0; JSON backup/restore
+**Progress through v0.34.0:** MIT license done v0.20.0; JSON backup/restore
 done v0.23.0; desktop rolling backups done v0.25.0; backup/sync v4 fixture +
 policy and maintenance scripts (`check:bundle`, `audit:deps`, `version:bump`,
 `release:verify`) done v0.26.0; Tasks CSV export (viewed year active tasks)
@@ -1240,7 +1240,11 @@ Vite / 97.76 KB check, CSS 8.31/8.24 KB; evidence
 0005 + schema v5 with lossless v4 backup/sync/browser-local upgrade and
 `backup-v5.json`; 171 UI/18 files + 79 core + 4 backup-compat; initial JS
 99.45 KB Vite / 98.28 KB check, CSS 8.48/8.40 KB; release WebView2 smoke axe 0
-+ forced colors).
++ forced colors). **v0.34.0** added the desktop-only **Always on top** pin
+(ADR 0022: `Settings -> Always on top` Off/On, two core window permissions,
+`ularis.alwaysOnTop` localStorage restored on launch, browser/PWA hidden; no
+new dependency; 176 UI/19 files; 99.68 KB Vite / 98.50 KB check, CSS
+8.48/8.40 KB; release WebView2 smoke Off/On/relaunch OS pin + axe 0).
 Remaining: human disabled-user/native screen-reader/switch/voice/phone session
 + heatmap 10–24 px target-size owner decision, manual screen-reader/contrast
 evidence, real Linux desktop memory/compositor/clean-VM checks,
@@ -1387,13 +1391,23 @@ local-first and user-approved.
   rejection; forced-colors styling, 24 px filter target; 171 UI/18 + 79 core
   + 4 backup-compat tests; release WebView2 CDP smoke axe 0/zero exceptions;
   portable/NSIS rebuilt; selected from owner-approved simple improvements).
+- [x] Desktop **Always on top** pin toggle (v0.34.0, first slice of the
+  reminder/tray/always-on-top/quick-add-hotkey backlog, ADR 0022): desktop
+  Settings **Always on top** Off/On item with matching accessible name and
+  menu-open focus, native `setAlwaysOnTop`/`isAlwaysOnTop` wrapper, two added
+  core window permissions, WebView2 localStorage `ularis.alwaysOnTop` restored
+  on launch/cleared on refusal, browser/PWA hidden; 176 UI/19 + release
+  WebView2 smoke (OS pin true/false, graceful relaunch restore, axe 0 Off/On);
+  portable/NSIS rebuilt. Daily reminders, tray icon, and global quick-add hotkey
+  remain future (new Tauri plugins/owner decisions).
 - [x] Performance + accessibility evidence pass (v0.30.0): measured release
   startup/bundle/server RSS/toggle pass; live axe found + fixed Settings menu
   WCAG 2.1 label-in-name violation (0 violations after, 6 states); evidence in
   `docs/performance-a11y-evidence.md`; desktop idle memory 334 MB working set
   / 187 MB private commit; owner revised the budget to ≤350 MB working set /
   ≤250 MB private commit (ADR 0018) and the measured result passes.
-- [ ] Daily reminder/notification + tray/always-on-top/quick-add hotkey; undo
+- [ ] Daily reminder/notification + tray icon + global quick-add hotkey (new
+  Tauri plugins/owner platform decisions; always-on-top done v0.34.0); undo
   delete toast + first-run/empty hints; QR pairing for Sync/Phone; offline
   phone writes/browser-to-server sync; shareable card refinements; real Linux
   desktop memory/compositor/clean-VM checks (M6); optional browser-local

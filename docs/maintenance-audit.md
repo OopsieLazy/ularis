@@ -1,18 +1,18 @@
 # Maintenance audit — human-intervention burden and failure risks
 
-- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.33.0)
+- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.34.0)
 - **Scope:** What a maintainer must do to keep Ularis healthy, what is likely to
   break or drift, and how to streamline recurring human work. No runtime behavior
   is changed by this audit.
-- **Overall finding (updated v0.33.0):** product/code hygiene is strong for a
+- **Overall finding (updated v0.34.0):** product/code hygiene is strong for a
   solo open-source project (single-source version check incl. `Cargo.lock`,
-  **171 UI tests + 121 Rust test functions + 3 doctests**, offline first,
+  **176 UI tests + 121 Rust test functions + 3 doctests**, offline first,
   documented release/install/hosting, MIT, manual JSON backup + automatic
   rolling desktop backups, scheduled server JSON backups + corrupt-DB recovery
   guidance, v4/v5 backup fixtures + policy with lossless v4→v5 upgrade,
   bundle-budget/audit/version-bump/release-verify scripts, CSV task export,
   routine schedule editing, "waiting on / delegated to" task metadata
-  (schema v5, ADR 0021), measured
+  (schema v5, ADR 0021), desktop Always on top pin (ADR 0022), measured
   performance/a11y evidence, browser-local IndexedDB static PWA mode with
   validated JSON backup/restore and offline shell, assisted/automated Disability
   accessibility pass fixes — modal focus/Escape/trap/restore, forced-colors
@@ -20,8 +20,8 @@
   startup, bundle, server RSS and toggle latency; **desktop idle memory
   (334.3 MB working set / 187.4 MB private commit) passes the owner-revised
   ≤350 MB / ≤250 MB budget (ADR 0018); the original pre-measurement 120 MB
-  budget was not met**; initial JS remains within budget at **99.45 KB Vite /
-  98.28 KB check** (CSS 8.48/8.40 KB). Other biggest
+  budget was not met**; initial JS remains within budget at **99.68 KB Vite /
+  98.50 KB check** (CSS 8.48/8.40 KB). Other biggest
   remaining risks are **Node/toolchain currency (Node 22 LTS)**, **local-only
   CI/audit workflows**, **unverified real Linux-desktop/clean-VM packaging**,
   the `chrono` unmaintained advisory warning, owner decisions on
@@ -70,6 +70,22 @@
   `docs/assets/forced-colors-v0.32.png`. Remaining: human disabled-user/native
   screen-reader session, heatmap 10–24 px target-size owner decision, other
   backlog/Linux checks. Evidence `docs/disability-accessibility-pass.md`.
+
+- **Update 2026-12-24 (v0.34.0):** added the desktop-only **Always on top**
+  Settings pin toggle (ADR 0022): `Off`/`On` menu item with matching accessible
+  name, native window pin via two added core window permissions
+  (`set-always-on-top`/`is-always-on-top`), WebView2 localStorage
+  `ularis.alwaysOnTop` restored on launch and cleared on API refusal; no new
+  dependency/schema/network. Tests: `alwaysOnTopPreference.test.ts` 3 + App
+  restore/toggle/refusal 2 => **176 UI/19 files**; release WebView2 smoke
+  verified OS `is_always_on_top` true/false, relaunch restore, Off cleanup, axe
+  0 in Off/On menu states (26 passes each), zero exceptions. Initial JS **99.68
+  KB Vite / 98.50 KB check** (1.50 KB headroom), CSS 8.48/8.40 KB; rebuilt
+  portable/NSIS + `clean:debug` 6.51 GB; clean app PID 23456. Tray icon, daily
+  reminder notifications, and global quick-add hotkey remain future (new
+  plugins/owner platform decisions); human Disability pass + heatmap 10–24 px
+  decision, Linux/clean-VM, Node 22, signing/hosted sync, browser sync/
+  off-device backups, final v1 tag remain.
 
 - **Update 2026-12-23 (v0.33.0):** added the approved **"waiting on /
   delegated to" task metadata** (ADR 0021): optional `waitingOn` field (≤120
@@ -143,7 +159,7 @@
 | Server/hosting | Rust Axum server, token auth, rate limit, 4 MiB `/sync` and `/backup` routes, static PWA, opt-in scheduled JSON backups (v0.29.0; env interval/retention, private files, canonical-only pruning) + corrupt-DB recovery guide; deploy templates/tutorials | Shared token/no per-device revocation; backups stay on-host/plaintext unless copied off; no backup status UI; global rate limit; HTTP allowed over trusted LAN/VPN; TLS/systemd reverse proxy is owner ops |
 | CI/audits | `.github/workflows/` exists only locally and is git-ignored (repo purity decision 2026-12-21) | **No GitHub Actions/checks/security scans run on push.** A contributor cloning the public repo has no workflow files and must run `npm run check` manually; CI comes back only if owner wires local workflow files to a repo/private runner |
 | Docs/agent handoff | README, CHANGELOG, docs/development, release, install, hosting, roadmap, HANDOFF, product-research, reviews, ADRs, skill (local-only) | Very high documentation volume; repeated stale facts (PIDs/paths/hashes) previously; every release touches many docs; handoff history is long; public repo has no CONTRIBUTING guide (now added) |
-| Bundle budget | Initial JS 99.45 KB gzip / 100 KB (~0.55 KB Vite headroom; 1.73 KB by `check:bundle`); CSS 8.48/20 KB (8.40 check); new UI lazy-loaded (browserLocalBackend 5.25, builders 4.75, Backup/share/tags/dialogs; v0.33.0) | New UI must be lazily split or budget re-negotiated; easy to exceed with one more eager import; `npm run check:bundle` (in `check:ui`/`check`) fails over 100 KB JS / 20 KB CSS |
+| Bundle budget | Initial JS 99.68 KB gzip / 100 KB (~0.32 KB Vite headroom; 1.50 KB by `check:bundle`); CSS 8.48/20 KB (8.40 check); new UI lazy-loaded (browserLocalBackend 5.25, builders 4.75, Backup/share/tags/dialogs; v0.34.0) | New UI must be lazily split or budget re-negotiated; easy to exceed with one more eager import; `npm run check:bundle` (in `check:ui`/`check`) fails over 100 KB JS / 20 KB CSS |
 | Build/debug disk growth | Repeated Tauri builds accumulate duplicate hashed `target/*/build` outputs (including ~1 GB `.lib` copies), debug artifacts, PDBs; reached **~42.4 GB** on 2026-12-22; WSL Ubuntu build image used another 21.7 GB | `npm run clean:debug` (`scripts/clean-debug.mjs`) removes `target/debug`, `target/release/build`, incremental cache, PDBs, old `tabular-*` files; preserves `release/`, release executables, and NSIS installer; supports `--dry-run`; run when `target/` grows or after heavy builds/releases. WSL distro was removed after confirming only Ularis build/test data |
 | Security posture | CSP/COOP/CORP/security headers, constant-time token check, Origin guard, rate limit, local DB validation; security audit/review docs | Residual risks from security audit (global rate limit, shared token, plain HTTP option, no external scan auto); dependency vulnerabilities rely on manual audits; backup files contain plaintext notes/tasks |
 | Repo hygiene | `release/`, `target/`, `node_modules/`, DBs, `.env`, local agent/workflow files ignored; MIT license; GitHub repo public | History still contains earlier personal paths/private IPs (sanitized in HEAD only); local ignored `.opencode`/AGENTS/deepseek not in public repo so future contributors can't read original agent rules; future contributors may add secrets by mistake without pre-commit scans |
@@ -262,6 +278,11 @@
   Markdown/HTML/CSV exports, migration 0005, lossless v4 backup/sync/
   browser-local upgrade, `backup-v5.json`; 171 UI/18 + 79 core + 4
   backup-compat tests, live release WebView2 smoke/axe 0/forced colors).
+- [x] Desktop **Always on top** pin toggle (v0.34.0, ADR 0022: Settings
+  Off/On item, two core window permissions, `ularis.alwaysOnTop` localStorage
+  restored on launch, browser/PWA hidden; 176 UI/19 + release WebView2 smoke
+  axe 0/relaunch persistence; tray/reminders/global quick-add hotkey remain
+  future pending plugins/owner decisions).
 - [ ] Node 22 LTS verification + toolchain file.
 - [ ] Clean Windows VM + real Linux desktop/package-manager smoke tests.
 - [x] Measure performance budgets + live axe audit + fix label-in-name

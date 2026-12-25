@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.33.0`). Every
+The app version lives in **root `package.json`** (currently `0.34.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,36 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.34.0 Desktop Always on top pin toggle (2026-12-24, ADR 0022):** desktop-only
+`Settings -> Always on top` (`Off`/`On`) pins the widget via Tauri core window
+APIs (`setAlwaysOnTop`/`isAlwaysOnTop`) with preference `ularis.alwaysOnTop` in
+WebView2 localStorage restored on launch; two permissions added
+(`core:window:allow-set-always-on-top`, `core:window:allow-is-always-on-top`),
+no new dependency/schema/wire change; browser/PWA hidden. Full `npm run check`
+exit 0: **176 UI tests/19 files** + 79 core unit + 4 backup-compat + 14
+desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (entry
+JS 98.50 KB / CSS 8.40 KB gzip; Vite 99.68/8.48 KB, HTML 0.50 KB; initial
+`index-CRzEsJZV.js`, CSS `index-CEFr42z3.css`; lazy
+`browserLocalBackend-BvkNuna5.js` 5.25 KB, `builders-DzKEUFmv.js` 4.75 KB,
+`ShareCardDialog-BmNrwmZj.js` 3.94 KB, `TagsDialog-DRflfduC.js` 3.26 KB,
+`BackupDialog-CYoSo2rk.js` 1.86 KB, `MoveTaskDialog-6b5sFxTK.js` 1.09 KB,
+`ShortcutsDialog-KxPrNNq6.js` 0.87 KB). Release WebView2 CDP smoke (appdata +
+local appdata backed up/restored): Off -> On (`ularis.alwaysOnTop="true"`, OS
+`is_always_on_top` true) -> Off (false) -> On; graceful relaunch restored `On`
+and OS pin true; cleanup Off; axe 0 violations Off/On (26 passes each), zero
+exceptions. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe`
+**17,043,456 bytes** SHA-256
+`6c443d83915c0262b9764aa0e5663d912c8329d2d49451c740a1ab550986d3ea`
+(`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.34.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_0.34.0_x64-setup.exe` **6,567,697 bytes**
+SHA-256 `e43686e5cf3d1e74e741214161096d817783d93c7bbfef3443b075cd716e9c6e`
+(unsigned; old 0.33 removed); `release:verify` passed; `clean:debug` freed
+**6.51 GB**; Linux v0.34 not rebuilt (WSL removed; v0.24 manifest 2/2 with
+expected note); clean v0.34.0 release left running PID **23456** (schema-v5 DB
++ auto backups 2026-12-22/23/24). ADR 0022 + review
+`docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md`. Tray/reminders/
+global quick-add hotkey remain future (new plugins/owner decisions).
 
 **v0.33.0 "Waiting on / delegated to" metadata + schema v5 (2026-12-23, ADR 0021):**
 optional `waitingOn` task field (≤120 chars, trimmed), inline edit input, open-row

@@ -1,16 +1,18 @@
 # Product, delegation, market, and static-hosting research
 
-- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-23 after v0.33.0)
+- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-24 after v0.34.0)
 - **Question:** research task delegation and simple Ularis improvements, assess
   whether Ularis is a full web app and whether there is a market/SaaS/donation
   model, and plan for hosting all apps from a simple static GitHub Pages /
   Cloudflare website.
-- **Bottom line (updated v0.33.0):** Ularis is a complete **desktop app**, a
+- **Bottom line (updated v0.34.0):** Ularis is a complete **desktop app**, a
   complete **self-hosted web/PWA** when paired with its Rust server, and since
   v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
   lazy backend, schema-v5 JSON snapshot with lossless v4 upgrade, validated
   backup/restore, explicit "Use this browser only"/`?local=1` selection, offline
-  shell; no server or account needed). **v0.33.0** delivered the recommended
+  shell; no server or account needed). **v0.34.0** added the desktop-only
+  **Always on top** pin (ADR 0022) as the first slice of the reminder/tray/
+  hotkey idea. **v0.33.0** delivered the recommended
   **lightweight "waiting on / delegated to" metadata and exports** (ADR 0021:
   optional 120-char `waitingOn` field, inline edit, open-row chip/filter,
   Markdown/HTML/CSV export, schema v5 with v4 backup/sync upgrade) instead of
@@ -204,7 +206,7 @@ Prioritized for Ularis's calm/ADHD-friendly/local-first positioning:
 | --- | --- | --- | --- |
 | 1 | **Browser-local static PWA backend + JSON backup/import** - **done v0.31.0; schema v5 v0.33.0** | Unlocks GitHub Pages/Cloudflare static hosting as a real full web app; protects data; enables static demo -> usable app | Done: lazy `browserLocalBackend` (5.25 KB gzip), IndexedDB schema-v5 snapshot store (v4 upgrade), `?local=1`/remembered choice + unreachable **Use this browser only**, **Browser only** badge, validated JSON backup/restore, real Chrome static/offline smoke (axe 0 violations; v0.33 adds 171 UI/18 files); browser-to-server sync/off-device backup remain future |
 | 2 | **Task notes editor UI** — **done v0.22.0** | Notes already exist in core/schema/export; inline title+notes form closes the gap | Done: Today one-off edit form now has title + optional multi-line Task notes (4,000 chars), saved/cleared with title, tests added |
-| 3 | **Daily reminder / local notification + tray/always-on-top/quick-add hotkey** | ADHD momentum depends on showing up; a compact always-visible widget + reminder increases daily retention; Tauri-side (Rust), low JS budget impact | Medium; Tauri notification/tray/global-shortcut plugins or commands; respect reduced-motion/quiet defaults; user opt-in |
+| 3 | **Daily reminder / local notification + tray / always-on-top / quick-add hotkey** - **always-on-top done v0.34.0** | ADHD momentum depends on showing up; a compact always-visible widget + reminder increases daily retention; Tauri-side (Rust), low JS budget impact | Done: desktop Settings **Always on top** Off/On pin (ADR 0022, `ularis.alwaysOnTop` localStorage, two core window permissions, no new dependency; 176 UI/19 tests, release WebView2 smoke). Remaining: daily reminder notification, tray/minimize-to-tray, global quick-add hotkey (new Tauri plugins/owner platform decisions; respect quiet defaults, user opt-in) |
 | 4 | **Undo delete / restore toast + clearer empty/first-run hints** | Delete safety and onboarding clarity; small UX confidence wins | Small; existing restore functions exist in core/API (`restore_task`/soft delete) |
 | 5 | **QR pairing for Sync/Phone**: scan a server QR containing URL + pairing code/token or copy button | Typing URL+64-char token on a phone is the biggest setup friction; QR code renderer already exists | Small-medium; security: token in QR must be opt-in/one-time/short-lived; don't leak in logs/history |
 | 6 | **"Waiting on / delegated to" chip + filter** - **done v0.33.0** | Adds delegation-lite value without a backend; natural for household/freelance/school tasks | Done: optional 120-char `waitingOn` (ADR 0021), inline edit input, open-row chip, `Waiting on others (N)` filter, Markdown/HTML/CSV exports, schema v5 migration 0005 with v4 backup/sync/browser-local upgrade, live release WebView2 smoke/axe 0; 171 UI/18 + 79 core + 4 backup-compat tests |
@@ -282,8 +284,10 @@ GitHub Pages if desired.
    passed. Future follow-ups: optional browser-to-server sync, browser-local
    restore-drill docs, and hub deployment.
 3. **Delegation-lite + polish batch:** `waitingOn` chip/filter **done v0.33.0
-   (ADR 0021)**; remaining QR sync pairing (opt-in/one-time), reminders/tray/
-   hotkey, task-history import options, and further handoff/export polish.
+   (ADR 0021)**; desktop Always on top pin **done v0.34.0 (ADR 0022)**; remaining
+   daily reminders/tray/global quick-add hotkey (plugins/owner decisions), QR
+   sync pairing (opt-in/one-time), task-history import options, and further
+   handoff/export polish.
 4. **M6/v1 accessibility + audit:** measurement/evidence + automated axe/menu
    fix done v0.30.0 (`docs/performance-a11y-evidence.md`); desktop idle-memory
    budget revised by owner (ADR 0018, passes); **Disability accessibility pass**
@@ -334,7 +338,8 @@ usually produces a worse Todoist.
   and clean-VM checks still pending; Windows NSIS is unsigned; assisted/
   automated Disability accessibility pass fixes landed v0.32.0, but a human
   disabled-user/native screen-reader session remains; schema v5 helpers keep
-  v4 backups restoring while old v0.32 sync peers must update.
+  v4 backups restoring while old v0.32 sync peers must update; tray/reminders/
+  global hotkey still need new plugin/owner decisions.
 
 **Where Ularis can win (the wedge):**
 1. **Calm, ADHD-friendly daily consistency** — the heatmap is the hero, one

@@ -1,6 +1,10 @@
 # Architecture
 
-> **Status:** Current through **v0.33.0 "waiting on / delegated to" task metadata
+> **Status:** Current through **v0.34.0 desktop Always on top pin toggle
+> (ADR 0022: desktop-only `Settings -> Always on top`, two core window
+> permissions, localStorage `ularis.alwaysOnTop` restored on launch, no new
+> dependency; 2026-12-24)** and
+> **v0.33.0 "waiting on / delegated to" task metadata
 > (ADR 0021: optional `waitingOn` field, chip/filter, exports, schema v5 with
 > lossless v4 backup/sync/browser-local upgrade; 2026-12-23)** and
 > **v0.32.0 assisted/automated Disability accessibility pass (ADR 0020: shared
@@ -189,7 +193,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.33 build) | Initial **99.45 KB gzipped JS** (`index-B4cgoZ4u.js`; 98.28 KB by `check:bundle` zlib level-9 metric; 1.73 KB check headroom) + lazy `browserLocalBackend` 5.25 KB (`browserLocalBackend-De2p6922.js`), `builders` 4.75 KB (`builders-BSUwTNmd.js`), `ShareCardDialog` 3.93 KB (`ShareCardDialog-Cp0b0jBq.js`), `TagsDialog` 3.26 KB (`TagsDialog-B_v4E624.js`), `BackupDialog` 1.86 KB (`BackupDialog-BS3o5o5Z.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-DqsswZtS.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-DJ8AFuY9.js`); 8.48 KB gzipped CSS (`index-CEFr42z3.css`; 8.40 KB check metric; 11.60 KB headroom), 0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
+| Size (v0.34 build) | Initial **99.68 KB gzipped JS** (`index-CRzEsJZV.js`; 98.50 KB by `check:bundle` zlib level-9 metric; 1.50 KB check headroom) + lazy `browserLocalBackend` 5.25 KB (`browserLocalBackend-BvkNuna5.js`), `builders` 4.75 KB (`builders-DzKEUFmv.js`), `ShareCardDialog` 3.94 KB (`ShareCardDialog-BmNrwmZj.js`), `TagsDialog` 3.26 KB (`TagsDialog-DRflfduC.js`), `BackupDialog` 1.86 KB (`BackupDialog-CYoSo2rk.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-6b5sFxTK.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-KxPrNNq6.js`); 8.48 KB gzipped CSS (`index-CEFr42z3.css`; 8.40 KB check metric; 11.60 KB headroom), 0.50 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -404,7 +408,8 @@ Key files:
 | `src/Root.tsx` | Runtime entry: Tauri/demo immediate mount; production browser HTTP token gate (health probe, token entry/validation, stale-token clearing, unreachable retry + explicit **Use this browser only** choice) or lazy browser-local IndexedDB mode (`?local=1`/stored preference), then `<App />` |
 | `src/main.tsx` | React mount, synchronous Tauri `desktop-shell` class + production browser-only service-worker registration |
 | `src/features/layout/layoutPreference.ts` | Validated localStorage `ularis.layout` load/save/parse helpers (Large+panel default/fallback) |
-| `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription); safe no-ops outside Tauri |
+| `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription, setAlwaysOnTop+isAlwaysOnTop); safe no-ops/null outside Tauri |
+| `src/features/window/alwaysOnTopPreference.ts` | Validated WebView2 localStorage `ularis.alwaysOnTop` load/save helpers (default Off, blocked-storage safe) for the desktop pin toggle (v0.34.0, ADR 0022) |
 | `src/data/desktopHost.ts` | Tauri-only embedded Phone host command wrappers (`get_phone_host_status`, `start_phone_host`, `stop_phone_host`); no-ops outside Tauri (ADR 0013) |
 | `src/data/desktopSync.ts` | Tauri-only desktop sync command wrappers (`get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`); no-ops outside Tauri; Sync settings item lives in desktop header Settings menu (browser/PWA hidden) (ADR 0014) |
 | `src/data/desktopTags.ts` | Tauri-only physical day tag management/QR wrappers (`list_day_tags`, `create_day_tag`, `rename_day_tag`, `assign_day_tag`, `delete_day_tag`, `render_day_tag_qr`); no-ops outside Tauri; Day tags item lives in desktop header Settings menu (browser/PWA hidden) (ADR 0015) |
@@ -439,7 +444,7 @@ Key files:
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **171 tests across 18 files** (helpers incl. fit metrics/layout preference/legacy-key migration/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + browser-local choice/lazy selection, modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **176 tests across 19 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + browser-local choice/lazy selection, modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -456,7 +461,7 @@ were removed in M1; no placeholder data ships in the app.
 | Stack | Tauri 2.13 (Rust), WebView2 on Windows, WebKitGTK on Linux |
 | Window | Frameless transparent rounded widget window (`decorations:false`, `transparent:true`, `shadow:false`): **1164 × 444** logical default with Day panel open; **844 × 328** when panel hidden or heatmap Compact; min **384 × 324**, resizable. Card is 1140×420 / 820×304 with a 12 px transparent margin only (header is the drag row with integrated window controls; no title rail/notches). |
 | Local data | `ularis.db` in the OS app-data folder for `com.ularis.desktop`; layout preference in WebView2 localStorage (`ularis.layout`) |
-| UI permissions | `core:default` plus exactly five window actions for the custom frame: `allow-start-dragging`, `allow-start-resize-dragging`, `allow-minimize`, `allow-toggle-maximize`, `allow-close`. No fs/shell/network/plugin permissions. |
+| UI permissions | `core:default` plus exactly seven core window actions: `allow-start-dragging`, `allow-start-resize-dragging`, `allow-minimize`, `allow-toggle-maximize`, `allow-close` for the custom frame, and `allow-set-always-on-top`/`allow-is-always-on-top` for the Settings Always on top pin toggle (v0.34.0, ADR 0022). No fs/shell/network/plugin permissions. |
 
 Current startup flow (M3.6):
 
@@ -517,10 +522,12 @@ malformed transport values before calling core.
 
 Security posture:
 
-- `capabilities/default.json` grants `core:default` plus five narrow window
-  permissions for the header window controls/resize handles (`start-dragging`,
-  `start-resize-dragging`, `minimize`, `toggle-maximize`, `close`) to the
-  `main` window. No filesystem, shell, network, or plugin permissions; desktop
+- `capabilities/default.json` grants `core:default` plus seven narrow core
+  window permissions: `start-dragging`, `start-resize-dragging`, `minimize`,
+  `toggle-maximize`, `close` for the header window controls/resize handles and
+  `set-always-on-top`, `is-always-on-top` for the desktop Always on top pin
+  toggle (v0.34.0, ADR 0022), all scoped to the `main` window. No filesystem,
+  shell, network, or plugin permissions; desktop
   sync networking lives in Rust `reqwest` behind thin Tauri commands
   (`sync.rs`, owner-approved ADR 0014), and QR generation lives in local Rust
   `qrcode` (`tags.rs`, ADR 0015), not in JS capabilities. Window wrappers
@@ -783,7 +790,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │   ├── desktop/                 Tauri 2 shell
 │   │   ├── app-icon.svg         Icon source for `tauri icon`
 │   │   └── src-tauri/
-│   │       ├── capabilities/    Tauri v2 permissions (core:default + 5 window chrome actions)
+│   │       ├── capabilities/    Tauri v2 permissions (core:default + 7 core window actions incl. always-on-top)
 │   │       ├── icons/           Generated platform icons (committed)
 │   │       ├── src/             main.rs launcher + lib.rs (state + task commands)
 │   │       ├── tauri.conf.json  Window, CSP, build hooks, bundle metadata
@@ -981,7 +988,7 @@ Desktop frame (only backend.mode === 'local'; browser/PWA untouched)
       │    brand (grab cursor; drag / double-click maximize via built-in Tauri handler)
       │    actions: tabs · year · Large/Compact · Today · DesktopWindowControls pill
       │      └─ Window controls group: Minimize / Maximize↔Restore / Close buttons
-      │           └─ desktopWindow.ts → @tauri-apps/api/window (permissions: 5 actions)
+      │           └─ desktopWindow.ts → @tauri-apps/api/window (permissions: 7 core window actions incl. always-on-top)
       └─ app-main (unchanged browser shell content)
   toggle maximize ──▶ window maximize/unmaximize + onResized/isMaximized
     data-maximized=true ──▶ stage margin/shadow off; card radius/inset ring/hairline off; handles removed
@@ -1140,7 +1147,7 @@ reverse proxy/VPN and ops. The UI selects transport at runtime: Tauri
 | Roadmap status | Approved v0.20; **M0–M3 + owner-directed M2.5/M3.5/M3.6/M3.7/M3.8/M3.9 Done; M4 Sync Done; M4.5 physical day tags In progress (phase 1 + one-off task transfer done 2026-12-20; remaining hardware items deferred pending owner funds)**; M5 In progress (Windows portable + NSIS config/install-upgrade-uninstall verified v0.20.0 + versioning + Linux `.deb`/AppImage built/launch-smoke verified in WSL Ubuntu 24.04 v0.20.0 + `docs/install.md` 2026-12-21; real Linux compositor/clean-VM + install-guide sign-off remaining); M6 hardening/v1 (MIT license adopted v0.20.0) | M4.5 hardware deferred until funds (recommended NTAG213/215 QR/NFC + scanner/station helper/NFC write/physical tests); remaining M5 real-display/clean-VM checks + release tag/publish; M6 hardening/v1 |
 | M1/M2 layout | Right-hand Day panel: Today + read-only day detail + collapsible daily note; Overview/Tasks tabs (Tasks uses full width); desktop widget window 1164×444 open / 844×328 compact/panel-hidden preserving 1140×420/820×304 content geometry | **Implemented** (ADR 0002/0003/0004/0008) |
 | Heatmap sizing + layout memory | Large auto-fits square cells to card width (10–24 px, scroll fallback below fitted min); Compact uses fixed 10 px and hides panel/remembers `panelOpen`; Large/Compact + Today panel persist in localStorage `ularis.layout` across launches | **Implemented** (ADR 0006/0007); height-fill/zoom and cross-device layout sync deferred |
-| Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; five window capability permissions; frame commits separately revertible | **Implemented** (ADR 0008 amended); Linux frameless/transparency and native drag/resize playtest pending |
+| Desktop window chrome | Frameless transparent rounded card widget: header is the draggable title row with integrated pill of accessible min/max/restore/close buttons matching year-nav/icon-button styling, 8 pointer resize handles, inset ring/hairline, drop shadow, no separate title rail/notches; desktop-only; seven core window permissions including the v0.34.0 Settings **Always on top** pin (`ularis.alwaysOnTop` localStorage, restored on launch, no new dependency); frame commits separately revertible | **Implemented** (ADR 0008 amended, ADR 0022); Linux frameless/transparency and native drag/resize playtest pending |
 | Adaptive heat + routines | Year-peak adaptive scale with floor 8; recurring tasks can run daily or selected ISO weekdays (migration 0003, default daily), materialized as ordinary tasks + Tasks consistency grids; weekday schedule editing via card Edit schedule inline picker/core `set_routine_weekdays` (v0.28.0, ADR 0016, no schema bump); future one-off tasks via existing `task_date` + Today date row; accessible secondary teal-blue schedule markers/legend/tooltip/aria on main heatmap; archive permanent | **Implemented** (ADR 0004/0009/0016); routine occurrence moving, future-task row actions, future one-off heatmap pre-indication, and custom cadences deferred |
 | Export / year overview | Implemented: click-accessible task/day Markdown downloads + self-contained printable HTML year overview (inline SVG heatmap, stats, consistency, chronological tasks/notes) from core/desktop/server/HTTP/demo `get_year_export` snapshot; escaping/safe filenames; real Tauri download verified; no drag-out plugin/PDF dependency | **Done** (M3.8, ADR 0010) |
 | Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/ularis/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Ularis/Ularis.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Ularis.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
