@@ -39,11 +39,16 @@ import { useModalFocus } from './features/a11y/modalFocus';
 import {
   closeDesktopWindow,
   minimizeDesktopWindow,
+  setDesktopAlwaysOnTop,
   startDesktopWindowResize,
   subscribeDesktopWindowMaximized,
   toggleDesktopWindowMaximize,
   type DesktopResizeDirection,
 } from './data/desktopWindow';
+import {
+  loadAlwaysOnTopPreference,
+  saveAlwaysOnTopPreference,
+} from './features/window/alwaysOnTopPreference';
 import {
   // NOTE: the component file is deliberately not named `Heatmap.tsx`. Next to
   // `heatmap.ts` that differs only in casing, which breaks on Windows/macOS.
@@ -253,6 +258,9 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
   // page layout.
   const isDesktopShell = backend.mode === 'local';
   const [windowMaximized, setWindowMaximized] = useState(false);
+  // Desktop-only "Always on top" pin (remembered in localStorage).
+  const [alwaysOnTop, setAlwaysOnTop] = useState(false);
+  const [alwaysOnTopBusy, setAlwaysOnTopBusy] = useState(false);
   // Local calendar day, rolled over automatically at midnight (see useToday).
   const { todayIso, currentYear } = useToday();
 
@@ -936,9 +944,49 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
     };
   }, [isDesktopShell]);
 
+  // Restore the saved desktop "Always on top" pin once on launch. The native
+  // window starts unpinned, so only an explicit saved true needs an API call;
+  // failures fall back to Off without disturbing the app.
+  useEffect(() => {
+    if (!isDesktopShell || !loadAlwaysOnTopPreference()) {
+      return;
+    }
+    let cancelled = false;
+    void setDesktopAlwaysOnTop(true).then((applied) => {
+      if (cancelled) {
+        return;
+      }
+      if (applied === true) {
+        setAlwaysOnTop(true);
+      } else {
+        setAlwaysOnTop(false);
+        saveAlwaysOnTopPreference(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDesktopShell]);
+
   const handleWindowMinimize = useCallback(() => {
     void minimizeDesktopWindow();
   }, []);
+
+  const handleToggleAlwaysOnTop = useCallback(async () => {
+    if (alwaysOnTopBusy) {
+      return;
+    }
+    const next = !alwaysOnTop;
+    setAlwaysOnTopBusy(true);
+    const applied = await setDesktopAlwaysOnTop(next);
+    setAlwaysOnTopBusy(false);
+    // `null` means the window API is unavailable/refused; keep the old state
+    // and do not persist a claim that the window is pinned.
+    if (applied !== null) {
+      setAlwaysOnTop(applied);
+      saveAlwaysOnTopPreference(applied);
+    }
+  }, [alwaysOnTop, alwaysOnTopBusy]);
 
   const handleWindowToggleMaximize = useCallback(() => {
     void toggleDesktopWindowMaximize().then((maximized) => {
@@ -1500,6 +1548,24 @@ export default function App({ backend = defaultBackend }: AppProps = {}) {
                       <span>Sync</span>{' '}
                       <span className="settings-menu-meta">
                         {syncMenuMeta}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="settings-menu-item"
+                      aria-label={`Always on top ${alwaysOnTop ? 'On' : 'Off'}`}
+                      aria-disabled={alwaysOnTopBusy || undefined}
+                      title="Keep the Ularis window above other windows"
+                      onClick={() => {
+                        // Keep the menu open so focus stays on the toggle and
+                        // the updated On/Off meta is immediately visible.
+                        void handleToggleAlwaysOnTop();
+                      }}
+                    >
+                      <span>Always on top</span>{' '}
+                      <span className="settings-menu-meta">
+                        {alwaysOnTop ? 'On' : 'Off'}
                       </span>
                     </button>
                     <div

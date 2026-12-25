@@ -6,6 +6,62 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.34.0] - 2026-12-24
+
+### Added
+
+- **Desktop "Always on top" pin toggle (ADR 0022):** first slice of the
+  approved reminders/tray/always-on-top/quick-add-hotkey backlog. The desktop
+  shell's Settings menu gains **Always on top** with `Off`/`On` meta and a
+  matching accessible name (`Always on top Off`/`Always on top On`); choosing it
+  pins/unpins the frameless widget above ordinary windows while keeping the menu
+  open so focus and state stay visible. Browser/PWA builds hide the item.
+- Preference remembered in WebView2 localStorage (`ularis.alwaysOnTop`,
+  default Off) and reapplied on launch only when saved true; refused/unavailable
+  window APIs leave the state Off and clear the saved claim.
+- Two minimal Tauri core window permissions added:
+  `core:window:allow-set-always-on-top` and `core:window:allow-is-always-on-top`
+  (no new crates/plugins/network/schema/data changes).
+
+### Changed
+
+- Version bumped to **0.34.0**; full `npm run check` exit 0 on Windows:
+  **176 UI tests / 19 files** (new `alwaysOnTopPreference.test.ts` 3 + App
+  always-on-top restore/toggle/refusal tests 2 + updated shell/a11y menu
+  assertions), **79 core unit + 4 core `backup_compat` integration + 14 desktop
+  + 23 server lib + 1 server main + 3 doctests**; lint/typecheck/fmt/clippy
+  clean.
+- Bundle budgets still pass: initial JS **99.68 KB Vite / 98.50 KB
+  check:bundle** (1.50 KB headroom; entry `index-CRzEsJZV.js`), CSS unchanged
+  **8.48/8.40 KB** (`index-CEFr42z3.css`; 11.60 KB headroom), HTML 0.50 KB.
+- Release WebView2 CDP smoke (both appdata and local appdata backed up/
+  restored): fresh Settings menu showed `Always on top Off` with OS
+  `is_always_on_top` false; toggle -> `On`, `ularis.alwaysOnTop="true"`, OS pin
+  true; off -> false; graceful close + relaunch restored saved `On` and OS pin
+  true; cleanup off; axe-core 0 violations in both Off/On menu states (26
+  passes each), zero exceptions.
+- Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **17,043,456
+  bytes** SHA-256
+  `6c443d83915c0262b9764aa0e5663d912c8329d2d49451c740a1ab550986d3ea`
+  (`SHA256SUMS.txt` 19/19 verified, FileVersion/ProductVersion 0.34.0), Desktop
+  `Ularis.lnk` verified; NSIS `Ularis_0.34.0_x64-setup.exe` **6,567,697 bytes**
+  SHA-256
+  `e43686e5cf3d1e74e741214161096d817783d93c7bbfef3443b075cd716e9c6e`
+  (unsigned; old 0.33 removed); `release:verify` passed; `clean:debug` freed
+  **6.51 GB**; Linux v0.34 not rebuilt (WSL removed; v0.24 manifest 2/2 with
+  expected note). Clean v0.34.0 release left running as **PID 23456**
+  (schema-v5 DB + 89-byte auto backups 2026-12-22/23/24). New ADR 0022 + review
+  `docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md`;
+  README/ARCHITECTURE/UX/install/development/release/maintenance-audit/
+  product-research/roadmap/HANDOFF/portable README updated.
+- **Still remaining from the reminder/tray/hotkey backlog item:** daily local
+  notification/reminder, system tray/minimize-to-tray, and global quick-add
+  hotkey (require new Tauri plugins/features and owner platform/UX decisions).
+  Human Disability accessibility pass + heatmap 10–24 px target-size decision,
+  real Linux/clean-VM checks, browser-to-server sync/off-device backups, Node
+  22 LTS, native mobile decision, final known-issues list and v1.0.0 tag remain
+  open.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added

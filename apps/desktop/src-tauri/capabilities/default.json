@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default permissions for Ularis's main window. Core window permissions only (including the frameless widget header's drag/resize/minimize/maximize/close actions); no filesystem, shell, or network plugins are exposed to the UI.",
+  "description": "Default permissions for Ularis's main window. Core window permissions only (including the frameless widget header's drag/resize/minimize/maximize/close actions and the desktop Always on top pin toggle); no filesystem, shell, or network plugins are exposed to the UI.",
   "windows": [
     "main"
   ],
@@ -11,6 +11,8 @@
     "core:window:allow-start-resize-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-is-always-on-top"
   ]
 }

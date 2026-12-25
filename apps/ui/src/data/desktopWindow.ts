@@ -10,7 +10,8 @@
  *
  * Capability permissions added for this file live in
  * `apps/desktop/src-tauri/capabilities/default.json`: start-dragging,
- * start-resize-dragging, minimize, toggle-maximize, close.
+ * start-resize-dragging, minimize, toggle-maximize, close, set-always-on-top
+ * and is-always-on-top (for the desktop "Always on top" pin toggle).
  */
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriRuntime } from './tauriBackend';
@@ -65,6 +66,30 @@ export async function closeDesktopWindow(): Promise<void> {
     await window.close();
   } catch {
     // If close fails, the native window chrome/OS shortcut is still available.
+  }
+}
+
+/**
+ * Set whether the desktop widget stays above ordinary windows and return the
+ * resulting state. Returns `null` outside Tauri or when the window API refuses
+ * (for example a missing permission), letting the UI keep its previous state.
+ */
+export async function setDesktopAlwaysOnTop(
+  alwaysOnTop: boolean,
+): Promise<boolean | null> {
+  const window = tauriWindow();
+  if (!window) {
+    return null;
+  }
+  try {
+    await window.setAlwaysOnTop(alwaysOnTop);
+    try {
+      return await window.isAlwaysOnTop();
+    } catch {
+      return alwaysOnTop;
+    }
+  } catch {
+    return null;
   }
 }
 

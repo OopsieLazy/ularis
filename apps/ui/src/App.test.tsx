@@ -8,6 +8,8 @@ import {
   type TaskBackend,
 } from './data/backend';
 import { createDemoBackend } from './data/demoBackend';
+import * as desktopWindow from './data/desktopWindow';
+import { ALWAYS_ON_TOP_STORAGE_KEY } from './features/window/alwaysOnTopPreference';
 import {
   addDaysIso,
   formatReadableDate,
@@ -29,7 +31,9 @@ vi.mock('./features/export/download', () => ({
 afterEach(() => {
   // Layout persistence writes to localStorage on mount; isolate every App test.
   window.localStorage.removeItem(LAYOUT_STORAGE_KEY);
+  window.localStorage.removeItem(ALWAYS_ON_TOP_STORAGE_KEY);
   vi.mocked(downloadTextFile).mockClear();
+  vi.restoreAllMocks();
 });
 
 /**
@@ -1061,6 +1065,7 @@ describe('<App /> desktop shell frame', () => {
     expect(screen.queryByRole('menuitem', { name: /^Phone access/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /^Day tags/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /^Sync/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Always on top/ })).toBeNull();
     expect(document.querySelector('.desktop-resize-handle')).toBeNull();
     expect(
       document.querySelector('.app-header')?.getAttribute('data-tauri-drag-region'),
@@ -1108,6 +1113,9 @@ describe('<App /> desktop shell frame', () => {
     expect(screen.getByRole('menuitem', { name: /^Day tags/ })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /^Sync/ })).toBeTruthy();
     expect(
+      screen.getByRole('menuitem', { name: /^Always on top Off$/ }),
+    ).toBeTruthy();
+    expect(
       screen.getByRole('menuitem', { name: /^Year overview/ }),
     ).toBeTruthy();
     // Arrow keys cycle menu items; Escape closes and returns focus to Settings.
@@ -1126,6 +1134,62 @@ describe('<App /> desktop shell frame', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     desktopView.unmount();
     expect(document.documentElement.classList.contains('desktop-shell')).toBe(false);
+  });
+});
+
+describe('<App /> desktop always-on-top pin', () => {
+  it('restores a saved pin on launch and toggles On/Off from Settings', async () => {
+    window.localStorage.setItem(ALWAYS_ON_TOP_STORAGE_KEY, 'true');
+    const setPin = vi
+      .spyOn(desktopWindow, 'setDesktopAlwaysOnTop')
+      .mockResolvedValue(true);
+    const view = render(<App backend={wrapBackend({ mode: 'local' })} />);
+    await screen.findByText('Nothing here yet.');
+    await waitFor(() => expect(setPin).toHaveBeenCalledWith(true));
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    const toggle = await screen.findByRole('menuitem', {
+      name: 'Always on top On',
+    });
+    expect(toggle.textContent).toContain('Always on top');
+
+    setPin.mockResolvedValue(false);
+    fireEvent.click(toggle);
+    await waitFor(() => expect(setPin).toHaveBeenLastCalledWith(false));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Always on top Off' }),
+    ).toBeTruthy();
+    // The menu stays open so the updated On/Off state is immediately visible.
+    expect(screen.getByRole('menu', { name: 'Settings' })).toBeTruthy();
+    expect(window.localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBe('false');
+
+    setPin.mockResolvedValue(true);
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Always on top On' }),
+      ).toBeTruthy(),
+    );
+    expect(window.localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBe('true');
+    view.unmount();
+  });
+
+  it('stays Off when the desktop window API refuses or is unavailable', async () => {
+    const setPin = vi
+      .spyOn(desktopWindow, 'setDesktopAlwaysOnTop')
+      .mockResolvedValue(null);
+    render(<App backend={wrapBackend({ mode: 'local' })} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    const toggle = await screen.findByRole('menuitem', {
+      name: 'Always on top Off',
+    });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(setPin).toHaveBeenCalledWith(true));
+    expect(
+      screen.getByRole('menuitem', { name: 'Always on top Off' }),
+    ).toBeTruthy();
+    expect(window.localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBeNull();
   });
 });
 
