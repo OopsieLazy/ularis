@@ -152,8 +152,23 @@ describe('Root token gate', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Could not reach the Ularis server',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    await waitFor(() => expect(document.activeElement).toBe(retry));
+    fireEvent.click(retry);
     await waitFor(() => expect(screen.getByText('app-mounted')).toBeTruthy());
+  });
+
+  it('announces the token gate copy and describes the token field', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: true }));
+    render(<Root />);
+
+    await screen.findByText(/This server is protected/);
+    const copy = screen.getByRole('status');
+    expect(copy.textContent).toContain('This server is protected');
+    const input = screen.getByLabelText('Access token');
+    expect(input.getAttribute('aria-describedby')).toBe(
+      'gate-token-copy gate-token-hint',
+    );
   });
 
   it('opens browser-local storage when no server answers and remembers the choice', async () => {

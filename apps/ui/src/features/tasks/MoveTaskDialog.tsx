@@ -126,7 +126,7 @@ export default function MoveTaskDialog({
             min={todayIso}
             value={date}
             onChange={(event) => setDate(event.target.value)}
-            autoFocus
+            data-autofocus
           />
           <p className="phone-host-hint">
             Recurring task occurrences stay on their scheduled days.

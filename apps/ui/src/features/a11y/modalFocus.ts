@@ -3,7 +3,8 @@
  *
  * Modal dialogs already use role="dialog" + aria-modal + aria-labelledby.
  * This hook adds the keyboard contract those semantics promise:
- * - move focus into the dialog on open (marked autofocus, or the dialog itself);
+ * - move focus into the dialog on open (marked `data-autofocus`, or first
+ *   focusable/dialog container);
  * - trap Tab / Shift+Tab inside the dialog;
  * - close with Escape unless the dialog marks itself busy;
  * - restore focus to the trigger when closing (or a sensible fallback if the
@@ -29,8 +30,8 @@ export interface ModalFocusOptions {
   returnFocusSelector?: string;
   /**
    * `dialog` focuses the dialog container (announces its label/content) instead
-   * of the first control. Defaults to `auto`: an existing focus (autoFocus),
-   * then `[autofocus]`, then first focusable, then the dialog container.
+   * of the first control. Defaults to `auto`: an existing focus inside, then
+   * `[data-autofocus]`, then first focusable, then the dialog container.
    */
   initialFocus?: 'auto' | 'dialog';
 }
@@ -78,15 +79,20 @@ export function useModalFocus<T extends HTMLElement>(
     if (!dialogElement.hasAttribute('tabindex')) {
       dialogElement.setAttribute('tabindex', '-1');
     }
+    // Capture the trigger before moving focus below. Dialogs must not use
+    // React's autoFocus prop because it moves focus during commit, before this
+    // effect runs; use data-autofocus instead.
     const previousFocus =
       document.activeElement instanceof HTMLElement &&
       document.activeElement !== document.body
         ? document.activeElement
         : null;
 
-    // Move focus inside if React's autoFocus did not already do so.
+    // Move focus inside if it is not already there.
     if (!dialogElement.contains(document.activeElement)) {
-      const autofocusTarget = dialogElement.querySelector<HTMLElement>('[autofocus]');
+      const autofocusTarget = dialogElement.querySelector<HTMLElement>(
+        '[data-autofocus], [autofocus]',
+      );
       const firstFocusable = focusableElements(dialogElement)[0] ?? null;
       const target =
         initialFocus === 'dialog'

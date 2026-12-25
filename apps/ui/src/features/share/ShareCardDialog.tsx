@@ -178,7 +178,7 @@ export default function ShareCardDialog({
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
                   placeholder="Your name or handle"
-                  autoFocus
+                  data-autofocus
                 />
               </div>
               <div>
@@ -239,6 +239,7 @@ export default function ShareCardDialog({
             </p>
             <div
               className="share-card-preview"
+              role="img"
               aria-label="Progress card preview"
               dangerouslySetInnerHTML={{ __html: svg }}
             />

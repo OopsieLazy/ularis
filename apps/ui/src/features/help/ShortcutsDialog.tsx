@@ -44,7 +44,7 @@ export default function ShortcutsDialog({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             aria-label="Close shortcuts dialog"
             title="Close"
-            autoFocus
+            data-autofocus
           >
             <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
               <path

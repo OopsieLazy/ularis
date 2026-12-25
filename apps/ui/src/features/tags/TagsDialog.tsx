@@ -261,7 +261,7 @@ export default function TagsDialog({
             placeholder="Scan QR/NFC tag URL or paste tag ID"
             autoComplete="off"
             spellCheck={false}
-            autoFocus
+            data-autofocus
           />
           <button type="button" className="phone-host-copy sync-primary" onClick={handleOpenScan}>
             Open tag

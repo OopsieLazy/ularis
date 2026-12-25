@@ -308,15 +308,25 @@ export default function Root() {
         <h1 id="gate-title">Ularis</h1>
 
         {state === 'checking' ? (
-          <p className="gate-copy">Connecting to your Ularis server...</p>
+          <p className="gate-copy" role="status">
+            Connecting to your Ularis server...
+          </p>
         ) : state === 'opening-hosted' ? (
-          <p className="gate-copy">Preparing offline access...</p>
+          <p className="gate-copy" role="status">
+            Preparing offline access...
+          </p>
         ) : state === 'opening-offline' ? (
-          <p className="gate-copy">Opening the saved offline copy...</p>
+          <p className="gate-copy" role="status">
+            Opening the saved offline copy...
+          </p>
         ) : state === 'opening-browser' ? (
-          <p className="gate-copy">Opening browser storage...</p>
+          <p className="gate-copy" role="status">
+            Opening browser storage...
+          </p>
         ) : state === 'opening-demo' ? (
-          <p className="gate-copy">Opening the in-memory demo...</p>
+          <p className="gate-copy" role="status">
+            Opening the in-memory demo...
+          </p>
         ) : state === 'demo-error' ? (
           <>
             <p className="gate-copy">
@@ -330,13 +340,14 @@ export default function Root() {
                 setError(null);
                 setState('opening-demo');
               }}
+              autoFocus
             >
               Try again
             </button>
           </>
         ) : state === 'token' ? (
           <>
-            <p className="gate-copy">
+            <p className="gate-copy" id="gate-token-copy" role="status">
               This server is protected. Enter its access token to unlock your
               tasks and notes.
             </p>
@@ -355,6 +366,7 @@ export default function Root() {
                 autoFocus
                 spellCheck={false}
                 disabled={submitting}
+                aria-describedby="gate-token-copy gate-token-hint"
               />
               <button
                 type="submit"
@@ -364,7 +376,7 @@ export default function Root() {
                 {submitting ? 'Checking...' : 'Unlock'}
               </button>
             </form>
-            <p className="gate-hint">
+            <p className="gate-hint" id="gate-token-hint">
               The token is stored only in this browser and sent only to this
               server. It is never shown in the address bar.
             </p>
@@ -382,6 +394,7 @@ export default function Root() {
                 setError(null);
                 setState('opening-browser');
               }}
+              autoFocus
             >
               Try again
             </button>
@@ -407,6 +420,7 @@ export default function Root() {
                 setState('checking');
                 setRetryToken((value) => value + 1);
               }}
+              autoFocus
             >
               Try again
             </button>

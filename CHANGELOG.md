@@ -6,6 +6,91 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.38.0] - 2026-12-25
+
+### Added
+
+- **Accessibility quick pass + owner heatmap target-size decision (ADR 0024):**
+  - Owner chose the **documented exception + alternatives** path for the
+    dense 10–24 px heatmap (keep the hero calendar; rely on 24 px controls,
+    keyboard roving focus, day detail, and quick-add Day field; record WCAG
+    2.2 2.5.8 as a known limit; no strict conformance claim).
+  - Owner chose a live owner-guided pass (keyboard + Narrator, safe test
+    tasks, centered on ADHD/cognitive load, screen reader, keyboard/motor and
+    low-vision/contrast). The task-by-task session was deferred to daytime
+    after the late-night check confirmed Narrator audio once launched
+    manually; the human/live/external assistive-tech portion remains open.
+
+### Fixed
+
+- **Target sizes (WCAG 2.2 2.5.8):** new-routine weekday buttons widened from
+  20 × 26 px to **24 × 26 px**; Undo button, routine schedule/archive
+  confirmation buttons get **min-height 24 px**. The 7 serious axe
+  `target-size` violations on the Tasks tab are gone.
+- **Keyboard focus return:** task inline edit save/cancel now returns focus to
+  the task title button; delete hands focus to Undo when focus was dropped;
+  Undo/restore returns focus to the restored task title (or back to Undo on
+  failure); routine rename/schedule return to their action button; archive
+  confirmation opens on Cancel and returns to Archive on cancel, or to the
+  archived card heading after archive; quick-add keeps focus in the input.
+- **Modal trigger capture:** dialogs use `data-autofocus` instead of React
+  `autoFocus` so `useModalFocus` captures the real trigger before focusing
+  inside; Move-task Escape returns to the task Move button (fallback quick-add
+  if moved) and `?` returns to the origin instead of always Settings.
+- **Contrast:** completed task titles use `--muted` (5.77:1 white, 5.38:1 on
+  hover/focus tint) instead of `--faint` (4.26:1 on `#f4f8f4`); hover uses
+  `--ink`.
+- **Gate + live feedback:** loading/token gate copy has `role="status"`,
+  unreachable/browser/demo-error **Try again** buttons autofocus, token input
+  references copy + hint via `aria-describedby`; quick-add announces
+  `Task added: <title>` in a polite sr-only live region while focus stays in
+  the input.
+- **Semantics:** Settings → Always on top is now a `menuitemcheckbox` with
+  `aria-checked` (visible `Always on top On/Off` name; arrow navigation
+  includes checkboxes); Share progress card preview container is
+  `role="img"` (axe incomplete `aria-prohibited-attr` gone).
+
+### Changed
+
+- Version bumped to **0.38.0**; full `npm run check` exit 0 on Windows:
+  **195 UI tests / 21 files** (new `focusReturn.test.tsx` 5 + modalFocus +1 +
+  Root +1), **79 core unit + 4 `backup_compat` + 14 desktop + 23 server lib +
+  1 server main + 3 doctests**; lint/typecheck/fmt/clippy clean.
+- Bundle budgets pass: initial JS **98.76 KB Vite / 97.62 KB `check:bundle`**
+  (`index-qpgwB43A.js`; 2.38 KB check headroom), CSS **8.54 / 8.47 KB**
+  (`index-C7BUn_6A.css`; 11.53 KB headroom), HTML 0.49 KB. Lazy chunks:
+  `hostedOfflineBackend-CPl9CSyr.js` 1.67, `backendHelpers-CVOTVXdo.js` 1.10,
+  `demoBackend-Ce5OR-J8.js` 1.93, `browserLocalBackend-BfrEEOsA.js` 4.58,
+  `builders-CcXu4KjH.js` 4.74, `ShareCardDialog-nLb8H8no.js` 3.95,
+  `TagsDialog-BhumyoZk.js` 3.28, `BackupDialog-DpvQWcO_.js` 1.86,
+  `MoveTaskDialog-CpaGSgWV.js` 1.09, `ShortcutsDialog-CcVoZoEp.js` 0.87 KB.
+- Live Chrome audit (static local profile): 0 non-heatmap target failures
+  across all views/dialogs/routine states/mobile 390/gate; axe 0 violations on
+  all audited states; 392 interactive AX nodes with 0 empty names; 320/390 px
+  no horizontal overflow; forced colors/reduced motion intact; contrast
+  waiting chip 6.87:1, filter/sync badge 5.77:1, restored bar 7.58:1.
+- Smokes passed: static demo/browser-local (lazy chunks, empty hint,
+  delete/Undo restored notice, schema-v5 backup, offline reload, axe 0 28/28,
+  unreachable gate); release Windows WebView2 (hashed entry/no offline chunks,
+  empty hint, delete/Undo focus return, restored notice, schema-v5 export,
+  Always on top `menuitemcheckbox` aria-checked false, axe 0 26/28/28,
+  relaunch persistence); real `ularis-server` 0.38.0 hosted offline/reconnect
+  (token gate, online sync, offline write/badge/reload, merge schema 5,
+  axe 0 28/28).
+- Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe`
+  **17,047,552 bytes** SHA-256
+  `044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637`
+  (`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.38.0),
+  Desktop `Ularis.lnk` verified; NSIS `Ularis_0.38.0_x64-setup.exe`
+  **6,571,227 bytes** SHA-256
+  `a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f`
+  (unsigned; old 0.37 removed); `release:verify` passed; `clean:debug` freed
+  **6.72 GB**; clean release left running **PID 33852** (DB 61,440 bytes;
+  backups 12-24 + 12-25; legacy untouched); Linux v0.38 not rebuilt (WSL
+  removed; v0.24 manifest 2/2 expected note). No dependency/schema/server-
+  route/sync-wire change. ADR 0024 + review
+  `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`.
+
 ## [0.37.0] - 2026-12-24
 
 ### Added

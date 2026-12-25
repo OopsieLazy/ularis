@@ -13,7 +13,7 @@
  * Archiving is permanent and uses a two-step inline confirmation (no blocking
  * browser dialogs); archived cards move to the end, muted, with history intact.
  */
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { RoutineHeatmap } from '../../data/types';
 import { RoutineHeatmap as RoutineHeatmapView } from './RoutineHeatmap';
 import {
@@ -175,6 +175,38 @@ function RoutineCard({
   ]);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [busy, setBusy] = useState(false);
+  const renameButtonRef = useRef<HTMLButtonElement | null>(null);
+  const scheduleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const archiveButtonRef = useRef<HTMLButtonElement | null>(null);
+  const confirmCancelRef = useRef<HTMLButtonElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const pendingFocusRef = useRef<'rename' | 'schedule' | 'archive' | 'archived' | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (confirmArchive) {
+      confirmCancelRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const pending = pendingFocusRef.current;
+    if (!pending) {
+      return;
+    }
+    if (pending === 'rename' && !editing && !isArchived) {
+      pendingFocusRef.current = null;
+      renameButtonRef.current?.focus({ preventScroll: true });
+    } else if (pending === 'schedule' && !editingSchedule && !isArchived) {
+      pendingFocusRef.current = null;
+      scheduleButtonRef.current?.focus({ preventScroll: true });
+    } else if (pending === 'archive' && !isArchived) {
+      pendingFocusRef.current = null;
+      archiveButtonRef.current?.focus({ preventScroll: true });
+    } else if (pending === 'archived' && isArchived) {
+      pendingFocusRef.current = null;
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [confirmArchive, editing, editingSchedule, isArchived]);
 
   const titleId = `routine-title-${routine.id}`;
   const scheduleLabel = formatWeekdaySchedule(routine.weekdays);
@@ -194,6 +226,7 @@ function RoutineCard({
   }
 
   function cancelEditing() {
+    pendingFocusRef.current = 'rename';
     setEditing(false);
     setEditTitle(routine.title);
   }
@@ -207,6 +240,7 @@ function RoutineCard({
     const saved = await onRename(routine.id, editTitle);
     setBusy(false);
     if (saved) {
+      pendingFocusRef.current = 'rename';
       setEditing(false);
     }
   }
@@ -227,6 +261,7 @@ function RoutineCard({
     if (busy) {
       return;
     }
+    pendingFocusRef.current = 'schedule';
     setEditingSchedule(false);
     setScheduleDays([...routine.weekdays]);
   }
@@ -240,6 +275,7 @@ function RoutineCard({
       scheduleDays.length === routine.weekdays.length &&
       scheduleDays.every((day) => routine.weekdays.includes(day));
     if (unchanged) {
+      pendingFocusRef.current = 'schedule';
       setEditingSchedule(false);
       return;
     }
@@ -247,6 +283,7 @@ function RoutineCard({
     const saved = await onUpdateSchedule(routine.id, scheduleDays);
     setBusy(false);
     if (saved) {
+      pendingFocusRef.current = 'schedule';
       setEditingSchedule(false);
     }
   }
@@ -265,6 +302,15 @@ function RoutineCard({
     setBusy(true);
     await onArchive(routine.id);
     setBusy(false);
+    pendingFocusRef.current = 'archived';
+    setConfirmArchive(false);
+  }
+
+  function cancelArchiveConfirm() {
+    if (busy) {
+      return;
+    }
+    pendingFocusRef.current = 'archive';
     setConfirmArchive(false);
   }
 
@@ -299,7 +345,7 @@ function RoutineCard({
               </button>
             </form>
           ) : (
-            <h3 id={titleId} className="routine-title">
+            <h3 id={titleId} className="routine-title" ref={titleRef} tabIndex={-1}>
               {routine.title}
               {isArchived ? <span className="routine-archived-badge">Archived</span> : null}
             </h3>
@@ -310,6 +356,7 @@ function RoutineCard({
         {!isArchived && !editing && !editingSchedule ? (
           <div className="routine-actions">
             <button
+              ref={renameButtonRef}
               type="button"
               className="routine-action"
               onClick={startEditing}
@@ -319,6 +366,7 @@ function RoutineCard({
               <EditIcon />
             </button>
             <button
+              ref={scheduleButtonRef}
               type="button"
               className="routine-action"
               onClick={startEditingSchedule}
@@ -328,6 +376,7 @@ function RoutineCard({
               <ScheduleIcon />
             </button>
             <button
+              ref={archiveButtonRef}
               type="button"
               className="routine-action"
               onClick={() => setConfirmArchive(true)}
@@ -379,7 +428,17 @@ function RoutineCard({
       ) : null}
 
       {confirmArchive && !isArchived ? (
-        <div className="routine-confirm" role="group" aria-label="Confirm archive">
+        <div
+          className="routine-confirm"
+          role="group"
+          aria-label="Confirm archive"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              cancelArchiveConfirm();
+            }
+          }}
+        >
           <span>Stop tracking future days? History stays visible.</span>
           <span className="routine-confirm-actions">
             <button
@@ -393,9 +452,10 @@ function RoutineCard({
               Archive
             </button>
             <button
+              ref={confirmCancelRef}
               type="button"
               className="routine-confirm-no"
-              onClick={() => setConfirmArchive(false)}
+              onClick={cancelArchiveConfirm}
               disabled={busy}
             >
               Cancel

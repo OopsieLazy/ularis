@@ -235,6 +235,8 @@ interface SettingsMenuItemProps {
   title?: string;
   disabled?: boolean;
   ariaDisabled?: boolean;
+  /** Present for toggle rows; switches the role to menuitemcheckbox. */
+  checked?: boolean;
   onSelect: () => void;
 }
 
@@ -246,12 +248,14 @@ function SettingsMenuItem({
   title,
   disabled,
   ariaDisabled,
+  checked,
   onSelect,
 }: SettingsMenuItemProps) {
   return (
     <button
       type="button"
-      role="menuitem"
+      role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+      aria-checked={checked}
       className="settings-menu-item"
       aria-label={accessibleName ?? `${label} ${meta}`}
       aria-disabled={ariaDisabled || undefined}
@@ -1138,7 +1142,9 @@ export default function App({ backend }: AppProps) {
     const menu = settingsRef.current?.querySelector<HTMLElement>('[role="menu"]');
     const menuItems = () =>
       Array.from(
-        menu?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [],
+        menu?.querySelectorAll<HTMLElement>(
+          '[role="menuitem"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)',
+        ) ?? [],
       );
     menuItems()[0]?.focus();
     const onPointerDown = (event: PointerEvent) => {
@@ -1621,6 +1627,7 @@ export default function App({ backend }: AppProps) {
                       meta={alwaysOnTop ? 'On' : 'Off'}
                       title="Keep the Ularis window above other windows"
                       ariaDisabled={alwaysOnTopBusy}
+                      checked={alwaysOnTop}
                       onSelect={() => {
                         // Keep the menu open so focus stays on the toggle and
                         // the updated On/Off meta is immediately visible.
@@ -1853,7 +1860,7 @@ export default function App({ backend }: AppProps) {
                 onClick={() => setPhoneHostOpen(false)}
                 aria-label="Close phone access dialog"
                 title="Close"
-                autoFocus
+                data-autofocus
               >
                 <svg
                   viewBox="0 0 16 16"
@@ -2066,7 +2073,7 @@ export default function App({ backend }: AppProps) {
                 placeholder="https://apps.example.com/ularis/"
                 autoComplete="off"
                 spellCheck={false}
-                autoFocus
+                data-autofocus
               />
               <label className="phone-host-token-label" htmlFor="sync-token">
                 Access token

@@ -1174,7 +1174,7 @@ describe('<App /> desktop shell frame', () => {
     expect(screen.queryByRole('menuitem', { name: /^Phone access/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /^Day tags/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /^Sync/ })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /^Always on top/ })).toBeNull();
+    expect(screen.queryByRole('menuitemcheckbox', { name: /^Always on top/ })).toBeNull();
     expect(document.querySelector('.desktop-resize-handle')).toBeNull();
     expect(
       document.querySelector('.app-header')?.getAttribute('data-tauri-drag-region'),
@@ -1221,9 +1221,10 @@ describe('<App /> desktop shell frame', () => {
     ).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /^Day tags/ })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /^Sync/ })).toBeTruthy();
-    expect(
-      screen.getByRole('menuitem', { name: /^Always on top Off$/ }),
-    ).toBeTruthy();
+    const alwaysOnTop = screen.getByRole('menuitemcheckbox', {
+      name: /^Always on top Off$/,
+    });
+    expect(alwaysOnTop.getAttribute('aria-checked')).toBe('false');
     expect(
       screen.getByRole('menuitem', { name: /^Year overview/ }),
     ).toBeTruthy();
@@ -1257,17 +1258,19 @@ describe('<App /> desktop always-on-top pin', () => {
     await waitFor(() => expect(setPin).toHaveBeenCalledWith(true));
 
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
-    const toggle = await screen.findByRole('menuitem', {
+    const toggle = await screen.findByRole('menuitemcheckbox', {
       name: 'Always on top On',
     });
     expect(toggle.textContent).toContain('Always on top');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
 
     setPin.mockResolvedValue(false);
     fireEvent.click(toggle);
     await waitFor(() => expect(setPin).toHaveBeenLastCalledWith(false));
-    expect(
-      await screen.findByRole('menuitem', { name: 'Always on top Off' }),
-    ).toBeTruthy();
+    const offToggle = await screen.findByRole('menuitemcheckbox', {
+      name: 'Always on top Off',
+    });
+    expect(offToggle.getAttribute('aria-checked')).toBe('false');
     // The menu stays open so the updated On/Off state is immediately visible.
     expect(screen.getByRole('menu', { name: 'Settings' })).toBeTruthy();
     expect(window.localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBe('false');
@@ -1276,7 +1279,7 @@ describe('<App /> desktop always-on-top pin', () => {
     fireEvent.click(toggle);
     await waitFor(() =>
       expect(
-        screen.getByRole('menuitem', { name: 'Always on top On' }),
+        screen.getByRole('menuitemcheckbox', { name: 'Always on top On' }),
       ).toBeTruthy(),
     );
     expect(window.localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBe('true');
@@ -1290,13 +1293,13 @@ describe('<App /> desktop always-on-top pin', () => {
     render(<App backend={wrapBackend({ mode: 'local' })} />);
     await screen.findByText('Nothing here yet.');
     fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
-    const toggle = await screen.findByRole('menuitem', {
+    const toggle = await screen.findByRole('menuitemcheckbox', {
       name: 'Always on top Off',
     });
     fireEvent.click(toggle);
     await waitFor(() => expect(setPin).toHaveBeenCalledWith(true));
     expect(
-      screen.getByRole('menuitem', { name: 'Always on top Off' }),
+      screen.getByRole('menuitemcheckbox', { name: 'Always on top Off' }),
     ).toBeTruthy();
     expect(window.localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBeNull();
   });

@@ -1638,7 +1638,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 }
 
 .task-row.is-complete .task-title {
-  color: var(--faint);
+  color: var(--muted);
   text-decoration: line-through;
   text-decoration-color: #9ab0a1;
   /* Keep the strike-through continuous across spaces; with skip-ink/default
@@ -1647,7 +1647,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 }
 
 .task-row.is-complete .task-title:hover {
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .task-export,
@@ -2036,7 +2036,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 }
 
 .task-row.is-complete .task-title--static:hover {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .empty-state {
@@ -2077,6 +2077,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 
 .undo-button {
   flex: none;
+  min-height: 24px;
   padding: 3px 9px;
   border: 0;
   border-radius: 7px;
@@ -2448,7 +2449,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 .weekday-option {
   display: grid;
   place-items: center;
-  width: 20px;
+  width: 24px;
   height: 26px;
   padding: 0;
   border: 0;
@@ -2639,6 +2640,12 @@ html.desktop-shell .app.app--desktop .brand:active {
   overflow-wrap: anywhere;
 }
 
+.routine-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .routine-archived-badge {
   flex: none;
   padding: 1px 6px;
@@ -2737,6 +2744,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 
 .routine-confirm-yes,
 .routine-confirm-no {
+  min-height: 24px;
   padding: 3px 8px;
   border: 0;
   border-radius: 6px;

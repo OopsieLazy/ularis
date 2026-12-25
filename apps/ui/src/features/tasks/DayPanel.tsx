@@ -13,7 +13,7 @@
  * stays below the task list in normal flow; the Undo bar is now an in-flow row
  * rather than an overlay so it can never cover the note editor.
  */
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   TASK_NOTES_MAX_CHARS,
   TASK_WAITING_ON_MAX_CHARS,
@@ -164,6 +164,24 @@ function isOpenWaiting(task: Task): boolean {
   return task.completedAt === null && task.waitingOn !== '';
 }
 
+/** Move keyboard focus back to a task's edit button after an inline edit. */
+function focusTaskTitle(panel: HTMLElement | null, taskId: string): boolean {
+  const row = Array.from(
+    panel?.querySelectorAll<HTMLElement>('[data-task-id]') ?? [],
+  ).find((item) => item.dataset.taskId === taskId);
+  const title = row?.querySelector<HTMLElement>('.task-title');
+  if (!title) {
+    return false;
+  }
+  title.focus({ preventScroll: true });
+  return true;
+}
+
+/** Fallback focus target when a transient row/control disappears. */
+function focusQuickAdd(panel: HTMLElement | null): void {
+  panel?.querySelector<HTMLElement>('.quick-add-input')?.focus({ preventScroll: true });
+}
+
 /** One interactive task row for the Today view. */
 interface TaskRowProps {
   task: Task;
@@ -215,7 +233,10 @@ function TaskRow({
   }
 
   return (
-    <li className={`task-row${isComplete ? ' is-complete' : ''}${isEditing ? ' is-editing' : ''}`}>
+    <li
+      className={`task-row${isComplete ? ' is-complete' : ''}${isEditing ? ' is-editing' : ''}`}
+      data-task-id={task.id}
+    >
       <label className="task-checkbox-hit">
         <input
           type="checkbox"
@@ -452,6 +473,7 @@ export function DayPanel({
   const [draft, setDraft] = useState('');
   const [scheduleDate, setScheduleDate] = useState<string | null>(null);
   const [scheduleNotice, setScheduleNotice] = useState<string | null>(null);
+  const [addAnnouncement, setAddAnnouncement] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -463,6 +485,73 @@ export function DayPanel({
   const waitingOnly = waitingOnlyDate === activeDate;
   // Null follows today (so a midnight rollover keeps the default current).
   const taskDateDraft = scheduleDate ?? todayIso;
+  const panelRef = useRef<HTMLElement | null>(null);
+  // Pending focus targets for controls that unmount during inline edits,
+  // delete/Undo, and restore success/failure.
+  const pendingTaskFocusRef = useRef<string | null>(null);
+  const pendingRestoreRef = useRef<string | null>(null);
+  const seenUndoBusyRef = useRef(false);
+  const hadUndoTargetRef = useRef(false);
+  const undoBarHadFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (editingId !== null) {
+      return;
+    }
+    const taskId = pendingTaskFocusRef.current;
+    if (!taskId) {
+      return;
+    }
+    pendingTaskFocusRef.current = null;
+    if (!focusTaskTitle(panelRef.current, taskId)) {
+      focusQuickAdd(panelRef.current);
+    }
+  }, [editingId, tasks]);
+
+  useEffect(() => {
+    const hadUndo = hadUndoTargetRef.current;
+    hadUndoTargetRef.current = undoTarget !== null;
+    // After delete removes the focused row, hand focus to Undo for quick
+    // recovery (only if focus was dropped to the page body, never steal it).
+    if (undoTarget && document.activeElement === document.body) {
+      panelRef.current
+        ?.querySelector<HTMLElement>('.undo-button')
+        ?.focus({ preventScroll: true });
+    }
+    // If the Undo bar times out while focused, move focus somewhere stable.
+    if (hadUndo && undoTarget === null && !restoreNotice && undoBarHadFocusRef.current) {
+      focusQuickAdd(panelRef.current);
+    }
+    if (undoTarget === null) {
+      undoBarHadFocusRef.current = false;
+    }
+  }, [undoTarget, restoreNotice]);
+
+  useEffect(() => {
+    if (undoBusy) {
+      seenUndoBusyRef.current = true;
+      return;
+    }
+    if (!seenUndoBusyRef.current) {
+      return;
+    }
+    seenUndoBusyRef.current = false;
+    const taskId = pendingRestoreRef.current;
+    if (!taskId) {
+      return;
+    }
+    pendingRestoreRef.current = null;
+    if (restoreNotice) {
+      if (!focusTaskTitle(panelRef.current, taskId)) {
+        focusQuickAdd(panelRef.current);
+      }
+    } else if (document.activeElement === document.body) {
+      // Restore failed; the Undo bar is back for retry.
+      panelRef.current
+        ?.querySelector<HTMLElement>('.undo-button')
+        ?.focus({ preventScroll: true });
+    }
+  }, [undoBusy, restoreNotice, tasks]);
 
   const completedToday = tasks.filter((task) => task.completedAt !== null).length;
   const todayProgress =
@@ -507,6 +596,7 @@ export function DayPanel({
     }
 
     setIsAdding(true);
+    setAddAnnouncement('');
     const added = await onAddTask(title, taskDate);
     setIsAdding(false);
 
@@ -519,6 +609,9 @@ export function DayPanel({
           ? null
           : `Task added for ${formatReadableDate(taskDate)}.`,
       );
+      if (taskDate === todayIso) {
+        setAddAnnouncement(`Task added: ${title}`);
+      }
     }
   }
 
@@ -529,7 +622,10 @@ export function DayPanel({
     setEditWaitingOn(task.waitingOn);
   }
 
-  function cancelEditing() {
+  function cancelEditing(restoreFocus = true) {
+    if (restoreFocus && editingId) {
+      pendingTaskFocusRef.current = editingId;
+    }
     setEditingId(null);
     setEditTitle('');
     setEditNotes('');
@@ -556,13 +652,21 @@ export function DayPanel({
     // Deleting the row currently being edited must also clear edit mode;
     // otherwise undoing the delete would restore the row mid-edit with stale text.
     if (editingId === task.id) {
-      cancelEditing();
+      cancelEditing(false);
     }
     onDeleteTask(task);
   }
 
+  function handleUndoClick() {
+    if (undoTarget) {
+      pendingRestoreRef.current = undoTarget.id;
+    }
+    onUndoDelete();
+  }
+
   return (
     <aside
+      ref={panelRef}
       id="today-panel"
       className="task-panel"
       aria-labelledby="day-panel-title"
@@ -660,6 +764,9 @@ export function DayPanel({
                   : formatReadableDate(taskDateDraft)}
               </span>
             </div>
+            <span className="sr-only" aria-live="polite" aria-atomic="true">
+              {addAnnouncement}
+            </span>
             {scheduleNotice ? (
               <p className="quick-add-notice" role="status">
                 {scheduleNotice}
@@ -732,13 +839,26 @@ export function DayPanel({
           </div>
 
           {undoTarget ? (
-            <div className="undo-bar" role="status">
+            <div
+              className="undo-bar"
+              role="status"
+              onFocus={() => {
+                undoBarHadFocusRef.current = true;
+              }}
+              onBlur={(event) => {
+                if (
+                  !event.currentTarget.contains(event.relatedTarget as Node | null)
+                ) {
+                  undoBarHadFocusRef.current = false;
+                }
+              }}
+            >
               <span className="undo-text">Task deleted.</span>
               <button
                 type="button"
                 className="undo-button"
                 disabled={undoBusy}
-                onClick={onUndoDelete}
+                onClick={handleUndoClick}
               >
                 Undo
               </button>

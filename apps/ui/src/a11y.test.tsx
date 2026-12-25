@@ -124,7 +124,9 @@ describe('accessibility (axe-core, jsdom)', () => {
     await screen.findByText('Nothing here yet.');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const menu = await screen.findByRole('menu', { name: 'Settings' });
-    const items = within(menu).getAllByRole('menuitem');
+    const items = Array.from(
+      menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]'),
+    );
     expect(items.map((item) => item.getAttribute('aria-label'))).toEqual([
       'Phone access Off',
       'Day tags QR / NFC',
@@ -136,6 +138,10 @@ describe('accessibility (axe-core, jsdom)', () => {
       'Backup JSON',
       'Keyboard shortcuts',
     ]);
+    const alwaysOnTop = within(menu).getByRole('menuitemcheckbox', {
+      name: 'Always on top Off',
+    });
+    expect(alwaysOnTop.getAttribute('aria-checked')).toBe('false');
     await expectNoAxeViolations(document.body);
   }, 60_000);
 
