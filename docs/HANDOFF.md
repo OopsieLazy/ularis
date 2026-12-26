@@ -33,6 +33,65 @@ cleanup after confirming it held only Ularis build/test data; latest local
 Linux artifacts in `release/linux/` are v0.24.0. v0.25.0-v0.28.0 rebuilt
 Windows artifacts only; rebuild on Linux/WSL when Linux packaging is needed.
 
+**v1.0.0 Project scheduling upgrades + final tag (2026-12-26):**
+Owner asked to fix the v0.42 project limits and complete the final tag; owner
+chose **all listed, lightweight**, **per-project working weekdays (default
+every day) + explicit non-working dates**, **optional assignee + flat cost**,
+and **tag v1.0.0 with owner-accepted known issues** (`docs/known-issues.md`).
+Implemented **ADR 0028** (research updated in `docs/projects.md`; local skills
+`project-scheduling` + `release-tag` added):
+- Migration 0008 + sync/backup **v8** (lossless v7/v6/v5/v4 upgrades +
+  `backup-v8.json`): project `work_weekdays_mask`/`non_working_dates`/`currency`/
+  `baseline_saved_at`; task `assignee`/`cost_cents`/`baseline_start_date`/
+  `baseline_end_date`; dependency `dependency_type`/`lag_days`.
+- Core: working-day calendar; FS/SS/FF/SF dependency validation + 0-3650
+  working-day lag; topological minimal forward push preserving working-day
+  duration; parent date auto-span + completion roll-up; legacy parent edges
+  ignored, new parent endpoints rejected; baseline save/clear; derived critical
+  path IDs; TS lazy mirror in `projectHelpers.ts`.
+- Transport/UI: HTTP `PATCH /projects/{id}/settings`,
+  `POST/DELETE /projects/{id}/baseline`, extended task/dependency bodies;
+  Tauri `update_project_settings`, `save_project_baseline`,
+  `clear_project_baseline`, extended commands; demo/browser-local/hosted
+  parity. Keyed `ProjectSettingsPanel` (working days, non-working dates,
+  currency); task create/edit assignee/cost; table Details chips; dependency
+  type/lag selectors + meta; Critical badges/arrow/baseline timeline visuals;
+  pointer drag move/resize + polite live region; parent derived dates disabled
+  with note; table remains keyboard editor.
+- Verification: full `npm run check` exit 0 at 1.0.0: **215 UI/22 files** +
+  **94 core + 8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3
+  doctests**; hub build/check PASS; bundle **97.05 KB Vite / 95.95 KB check**
+  JS (`index-C9kDLKge.js`, 4.04 KB check / 2.95 KB Vite headroom), CSS
+  **11.17/11.04 KB** (`index-DjITTnNN.css`, 8.96 KB check headroom), HTML 0.49
+  KB; lazy `ProjectsBoard` 10.56, `projectHelpers` 4.18,
+  `browserLocalBackend` 7.14, `demoBackend` 3.44, `hostedOfflineBackend`
+  1.82 KB gzip. Browser smoke (`smoke-v100-browser.mjs`: settings/calendar/
+  metadata/baseline/FS+lag/critical/real pointer drag move+resize/parent
+  auto-span axe 0 30, compact 844 three tabs fit, 360 mobile axe 0 31, local v8
+  backup/offline axe 0 28, gate; zero exceptions), release WebView2 smoke
+  (`smoke-v100-desktop.mjs`: Tauri project commands/settings/baseline/
+  dependency/critical + lazy ProjectsBoard, schema-8 backup with project, axe 0
+  26/31/28/28, relaunch persisted task/project) and hosted
+  `ularis-server` 1.0.0 smoke (`smoke-v100-hosted.mjs`: offline/reconnect axe
+  0 28/28, schemaVersion 8; zero exceptions).
+- Artifacts under Node 22.24.0: portable `release/Ularis/Ularis.exe`
+  **17,991,680 bytes** SHA-256
+  `c6b713b0aafc054a4bb90be242f7ed2ad95e9ed1032ae774edb9e3aaf3ef6463`
+  (25/25 `SHA256SUMS.txt`, FileVersion/ProductVersion 1.0.0), Desktop
+  `Ularis.lnk` verified; NSIS `Ularis_1.0.0_x64-setup.exe` **6,787,602
+  bytes** SHA-256
+  `98ab94db2f096e152a89194eb489480f7114bf0458989a0a2ac56e447dbefd66`
+  (unsigned; old 0.42 removed); `release:verify` passed; `clean:debug` freed
+  **10.69 GB** and `release:verify` re-passed; clean release PID **27684**
+  (schema-v8 DB 106,496 bytes; backups 2026-12-24 89 B + 2026-12-25 617 B +
+  2026-12-26 879 B; legacy untouched); Linux v1.0.0 not rebuilt
+  (owner-accepted known issue; v0.24 manifest 2/2). Review
+  `docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md`; ADR 0028;
+  `docs/known-issues.md`; `docs/projects.md`; tag **v1.0.0** annotated and
+  pushed. Owner-accepted known issues: Linux v0.24 artifacts, human live AT
+  sessions deferred, unsigned installers, owner ops/hosted-offline backup
+  follow-ups.
+
 **v0.42.0 Projects + focused accessible timeline (2026-12-25):**
 Owner directed projects for larger tasks split into subtasks using Gantt charts
 as a reference, with IP-safe research for a solo offline/online-local app; owner
@@ -1092,9 +1151,10 @@ and commercial-friendly; GitHub Releases for binaries; browser IndexedDB backend
 v0.31.0 (ADR 0019): browser-local IndexedDB backend + JSON backup/import
 implemented; static hub deployment remains future.
 
-**Last updated:** 2026-12-25 (**v0.42.0 Projects + focused accessible timeline** - ADR 0027: migration 0007 `projects`/`project_dependencies` + task `project_id`/`parent_task_id`/`end_date`/`is_milestone`; lazy Projects tab and lazy Tasks consistency board; one-level subtasks/milestones/parent roll-up; finish-to-start dependencies with cycle rejection + forward date push; accessible task table + original SVG timeline (Week/Month zoom, bars/milestones/arrows/Today line); schema/sync **v7** with lossless v6/v5/v4 upgrades + `backup-v7.json`; full `npm run check` exit 0 at 0.42.0: **209 UI/22 files** + 87 core + 7 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests; bundle **96.83 KB Vite / 95.72 KB check** JS, CSS **10.54/10.43 KB**, HTML 0.49 KB; browser/WebView2/hosted 0.42.0 smokes axe 0/zero exceptions; Windows portable 17,586,688 bytes / NSIS 6,697,868 bytes rebuilt under Node 22, `release:verify` passed, `clean:debug` 7.47 GB freed, clean release PID 27276; Linux v0.24.0; review `docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`). On top of **v0.41.0 finite recurring routines** (ADR 0026; PID 18172), **v0.40.0 static app hub** (ADR 0025; PID 19944), **v0.39.0 Node 22 LTS toolchain verified and pinned** (Node 22.24.0 / npm 10.9.9; `engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), **v0.38.0 accessibility quick pass + owner heatmap decision** (ADR 0024; owner live Narrator/keyboard session deferred to daytime), **v0.37.0 hosted offline cache + offline PWA writes** (ADR 0023), **v0.36.0 Undo/empty polish**, **v0.35.0 code-growth simplification pass**, **v0.34.0 desktop Always on top pin toggle** (ADR 0022), **v0.33.0 "waiting on / delegated to" metadata + schema v5** (ADR 0021), **v0.32.0 assisted/automated Disability accessibility pass** (ADR 0020), **v0.31.0 Browser-local IndexedDB static PWA** (ADR 0019), **v0.30.0 Performance/a11y evidence + Settings menu label fix** (ADR 0018), **v0.29.0 Server scheduled JSON backups + corrupt-DB recovery guidance** (ADR 0017), **v0.28.0 Routine schedule editing** (ADR 0016), **v0.27.0 Tasks CSV export**, **v0.26.0 maintenance hardening**, **v0.25.0 rolling desktop backups + clean:debug**, **v0.24.0 keyboard shortcuts + maintenance audit/CONTRIBUTING**, **v0.23.0 portable JSON backup/restore**, **v0.22.0 task notes + lazy export builders**, **v0.21.0 Share card**, and **v0.20.0 MIT license + NSIS install/upgrade/uninstall verified + historical green CI** (workflows local-only/git-ignored).
+**Last updated:** 2026-12-26 (**v1.0.0 project scheduling upgrades + final tag** - ADR 0028: migration 0008 + sync/backup v8 with lossless v7/v6/v5/v4 upgrades + `backup-v8.json`; working weekdays (default every day) + non-working dates, FS/SS/FF/SF + 0-3650 working-day lag, parent date auto-span, critical path, baselines, optional assignee/flat cost/currency, pointer drag move/resize + accessible table; full `npm run check` exit 0 at 1.0.0: **215 UI/22 files** + 94 core + 8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests; bundle **97.05 KB Vite / 95.95 KB check** JS, CSS **11.17/11.04 KB**, HTML 0.49 KB; browser/WebView2/hosted 1.0.0 smokes axe 0/zero exceptions; Windows portable 17,991,680 bytes / NSIS 6,787,602 bytes rebuilt under Node 22, `release:verify` passed, `clean:debug` 10.69 GB freed, clean release PID 27684; Linux v0.24.0 accepted known issue; tag `v1.0.0`; owner-accepted known issues `docs/known-issues.md`; review `docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md`; local skills `project-scheduling` + `release-tag`). On top of **v0.42.0 Projects + focused timeline** (ADR 0027; PID 27276), **v0.41.0 finite recurring routines** (ADR 0026), **v0.40.0 static app hub** (ADR 0025), **v0.39.0 Node 22 LTS toolchain verified and pinned** (Node 22.24.0 / npm 10.9.9; `engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), **v0.38.0 accessibility quick pass + owner heatmap decision** (ADR 0024; owner live Narrator/keyboard session deferred to daytime), **v0.37.0 hosted offline cache + offline PWA writes** (ADR 0023), **v0.36.0 Undo/empty polish**, **v0.35.0 code-growth simplification pass**, **v0.34.0 desktop Always on top pin toggle** (ADR 0022), **v0.33.0 "waiting on / delegated to" metadata + schema v5** (ADR 0021), **v0.32.0 assisted/automated Disability accessibility pass** (ADR 0020), **v0.31.0 Browser-local IndexedDB static PWA** (ADR 0019), **v0.30.0 Performance/a11y evidence + Settings menu label fix** (ADR 0018), **v0.29.0 Server scheduled JSON backups + corrupt-DB recovery guidance** (ADR 0017), **v0.28.0 Routine schedule editing** (ADR 0016), **v0.27.0 Tasks CSV export**, **v0.26.0 maintenance hardening**, **v0.25.0 rolling desktop backups + clean:debug**, **v0.24.0 keyboard shortcuts + maintenance audit/CONTRIBUTING**, **v0.23.0 portable JSON backup/restore**, **v0.22.0 task notes + lazy export builders**, **v0.21.0 Share card**, and **v0.20.0 MIT license + NSIS install/upgrade/uninstall verified + historical green CI** (workflows local-only/git-ignored).
 Remote `https://github.com/OopsieLazy/ularis.git`, `main` pushed through the
-v0.41.0 docs commit `7e47ed8` before this chunk; v0.42.0 commits recorded below.
+v0.42.0 docs commit `42aa10e` before this chunk; v1.0.0 commits/tag recorded
+below.
 
 **Earlier v0.20.0 release evidence:** root MIT `LICENSE` with
 license/repository/homepage metadata in package/Cargo/Tauri manifests and
@@ -1119,103 +1179,82 @@ On top of v0.19.0 Ularis rename/folder refactor (`6e30050`/`9a679bb`/`6b6e292`/
 `ff98f26`, review `2026-12-21-tabular-to-ularis-rename-review.md`), v0.18
 release engineering, and M4.5 hardware deferral pending owner funds.)
 **Branch:** `main`
-**Current milestone:** **M5 Packaging & installers - In progress**
-(Windows portable/NSIS v0.42.0 verified; local Linux `.deb`/AppImage remain
-v0.24.0 because WSL Ubuntu was removed during disk cleanup; remaining: real
-Linux compositor/frameless/resize, clean Linux VM + optional clean Windows
-VM/wizard visual, install-guide owner sign-off, release tag/publish decision)
-and **M6 Hardening & v1.0 - In progress (partial)** (MIT license v0.20.0, JSON
-backup/restore v0.23.0, automatic rolling desktop backups v0.25.0, v4/v5/v6/v7
-backup/sync fixtures + policy and maintenance scripts v0.26.0/v0.33.0/v0.41.0/v0.42.0, Tasks
-CSV export v0.27.0, recurring routine weekday schedule editing v0.28.0,
-scheduled server JSON backups + corrupt-DB recovery guidance v0.29.0,
-performance/a11y evidence + Settings menu label fix v0.30.0, browser-local
-IndexedDB static PWA mode v0.31.0, assisted/automated Disability accessibility
-pass v0.32.0 (ADR 0020), "waiting on / delegated to" metadata + schema v5
-v0.33.0 (ADR 0021), desktop Always on top pin toggle v0.34.0 (ADR 0022),
-code-growth simplification pass v0.35.0 (shared offline helpers, lazy demo
-chunk, dead/internal cleanup), Undo restore feedback + clearer empty hints
-v0.36.0, hosted offline cache + offline PWA writes v0.37.0 (ADR 0023),
-accessibility quick pass + owner heatmap decision v0.38.0 (ADR 0024);
-Node 22 LTS toolchain verified/pinned v0.39.0 (Node 22.24.0 / npm 10.9.9;
-engines >=22.12.0; .nvmrc/.node-version; clean npm ci + full check + Windows/
-hosted smokes/artifacts under Node 22); static app hub source/build/check
-v0.40.0 (ADR 0025: plain HTML/CSS at hub/, build:hub -> hub/dist with hub at /
-+ Ularis at /ularis/, canonical apps.nottco.com, hidden donation slot, 0
-scripts/0 remote requests, live Chrome axe 0 desktop/mobile; Cloudflare
-deployment/DNS + GitHub Release upload owner ops); finite recurring routines v0.41.0 (ADR 0026: optional inclusive routines.end_date + Repeat presets, Ended history cards, schema/sync v6 with lossless v5/v4 upgrades + backup-v6.json, browser/WebView2/hosted smokes axe 0, artifacts/PID 18172); projects + focused accessible timeline v0.42.0 (ADR 0027: migration 0007 projects/dependencies + task project/parent/end_date/milestone, one-level subtasks/milestones/parent roll-up, finish-to-start cycle rejection + forward push, lazy Projects tab + lazy Tasks board, original SVG timeline + accessible table, schema/sync v7 with lossless v6/v5/v4 upgrades + backup-v7.json, browser/WebView2/hosted smokes axe 0, artifacts/PID 27276); startup/bundle/server RSS/toggle budgets pass;
-owner revised desktop
-idle-memory budget to ≤350 MB working set / ≤250 MB private commit (ADR 0018),
-measured 334.3/187.4 MB passes (original 120 MB pre-measurement budget not
-met); live axe 0 violations after fix + v0.31 browser-local Chrome axe 0 + v0.32
-Chrome/WebView2 axe 0 + v0.33-v0.38 release WebView2 axe 0; hosted server offline/reconnect Chrome smoke axe 0; live Chrome accessibility quick pass 0 targets/axe; v0.39.0 Node 22 clean npm ci/full check/smokes; v0.40 static hub live Chrome axe 0 desktop/mobile + 0.40 app/hosted smokes; v0.41 finite routines browser/WebView2/hosted smokes axe 0 + v6 backup/sync; v0.42 projects/timeline browser/WebView2/hosted smokes axe 0 + v7 backup/sync; security audit
-done; remaining: **human Disability accessibility pass** (owner live
-Narrator/keyboard session deferred to daytime + external disabled
-participants/native screen readers/switch/voice/phones; heatmap 10–24 px
-decision resolved as documented exception + alternatives, ADR 0024), manual
-screen-reader/contrast evidence, real Linux
-desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device
-backup/static-sync follow-ups, static hub Cloudflare deployment/DNS +
-GitHub Release upload (owner ops), QR pairing moved last by owner, native
-mobile vs PWA decision, final known-issues list and `v1.0.0` tag). **M4.5 Physical
-day tags & scan station - In progress/blocked**
-(phase 1 + one-off task transfer done 2026-12-20; recommended NFC/QR station
-helper, optional in-app NFC write, and physical hardware tests deferred until
-owner funds). All earlier milestones M0-M4, M3.5-M3.9, and M4.5 phase 1/
-transfer are **Done**; details and evidence are in the tables/log below.
-**Running app / artifact state:** **v0.42.0 Ularis** release portable was last
-verified during the final clean launch after v0.42.0 packaging and is **running
-as PID 27276** (**left running** for owner playtest at last check 2026-12-26),
-window title `Ularis`, responding, using the schema-v7 DB
+**Current milestone:** **M5 Packaging & installers - In progress (Windows
+current; Linux/clean-VM accepted known issue)** (Windows portable/NSIS v1.0.0
+verified; local Linux `.deb`/AppImage remain v0.24.0 because WSL Ubuntu was
+removed during disk cleanup; real Linux compositor/frameless/resize, clean
+Linux/Windows VM/wizard visual, install-guide sign-off and Linux rebuild are
+owner-accepted known issues in `docs/known-issues.md`) and **M6 Hardening &
+v1.0 - Done (v1.0.0, 2026-12-26; known issues owner-accepted)** (MIT license
+v0.20.0; JSON backup/restore v0.23.0; rolling backups v0.25.0; v4-v8 fixtures +
+policy/maintenance scripts v0.26.0/v0.33.0/v0.41.0/v0.42.0/v1.0.0; Tasks CSV
+v0.27.0; routine schedule editing v0.28.0; server backups/recovery v0.29.0;
+performance/a11y evidence v0.30.0; browser-local PWA v0.31.0; assisted
+Disability pass v0.32.0 + quick pass v0.38.0; waiting-on v0.33.0; Always on top
+v0.34.0; simplification v0.35.0; Undo/empty v0.36.0; hosted offline cache
+v0.37.0; Node 22 v0.39.0; static hub v0.40.0; finite routines v0.41.0;
+Projects/timeline v0.42.0; v1.0.0 working calendar, typed dependencies/lag,
+parent auto-span, critical path, baselines, assignee/flat cost/currency, drag
+move/resize + accessible table; schema/sync v8; full check + smokes axe 0;
+Windows artifacts/PID 27684; tag `v1.0.0`). **M4.5 Physical day tags & scan
+station - In progress/blocked** (phase 1 + one-off transfer done 2026-12-20;
+recommended NFC/QR station helper, optional in-app NFC write, physical hardware
+tests deferred until owner funds). All earlier milestones M0-M4, M3.5-M3.9, and
+M4.5 phase 1/transfer are **Done**; details/evidence in tables/log below.
+**Running app / artifact state:** **v1.0.0 Ularis** release portable was last
+verified during the final clean launch after v1.0.0 packaging and is **running
+as PID 27684** (**left running** for owner playtest at last check 2026-12-26),
+window title `Ularis`, responding, using the schema-v8 DB
 `%APPDATA%\com.ularis.desktop\ularis.db` (106,496 bytes; losslessly migrated
-from v6; no sync settings/phone token/tag base; Always on top Off/default) and
+from v7; no sync settings/phone token/tag base; Always on top Off/default) and
 the restored WebView2 profile. Portable folder contains `Ularis.exe`
-**17,586,688 bytes** (FileVersion/ProductVersion **0.42.0**, ProductName/
+**17,991,680 bytes** (FileVersion/ProductVersion **1.0.0**, ProductName/
 CompanyName `Ularis`, SHA-256
-`5a066af271191672193cc496fa7100299f162b720cd0d7f18aec751ed4cabfe8`), `web/`
-PWA assets, `README.txt` (Version 0.42.0; Projects & timeline, Settings/
-Recurring tasks/waiting-on/Always on top/phone/Sync/day tags/Move/Integrity
-notes), `SHA256SUMS.txt` (**25 files, all 25 verified**; excludes itself), and
+`c6b713b0aafc054a4bb90be242f7ed2ad95e9ed1032ae774edb9e3aaf3ef6463`), `web/`
+PWA assets, `README.txt` (Version 1.0.0; Projects & timeline including working
+calendar/metadata/baseline/critical/drag, Settings/Recurring tasks/waiting-on/
+Always on top/phone/Sync/day tags/Move/Integrity notes), `SHA256SUMS.txt`
+(**25 files, all 25 verified**; excludes itself), and
 `Create Desktop Shortcut.cmd`; only `release/Ularis` remains. Desktop shortcut
 is `%USERPROFILE%\Desktop\Ularis.lnk` ->
-`C:\...\Ularis\release\Ularis\Ularis.exe` (verified after v0.42.0 package via
+`C:\...\Ularis\release\Ularis\Ularis.exe` (verified after v1.0.0 package via
 `npm run release:verify`); old `Tabular.lnk` removed/absent; uninstaller test
 removed Start Menu shortcut and `%LOCALAPPDATA%\Ularis` install dir (absent
 now). NSIS installer built at
-`target/release/bundle/nsis/Ularis_0.42.0_x64-setup.exe` (**6,697,868 bytes** /
-6.39 MiB, SHA-256
-`38a52e1fd5d5ec9dd1a5ff003b4eea0a8ca9424c701b6d43c5707c99fd2c1392`,
+`target/release/bundle/nsis/Ularis_1.0.0_x64-setup.exe` (**6,787,602 bytes** /
+6.47 MiB, SHA-256
+`98ab94db2f096e152a89194eb489480f7114bf0458989a0a2ac56e447dbefd66`,
 unsigned; current-user install mode, embedded WebView2 bootstrapper, license
-page; silent install/upgrade/uninstall verified at v0.20.0; v0.42.0 rebuilt
-locally but not re-installed; old `Ularis_0.41.0_x64-setup.exe` removed).
-Embedded UI hashes: `index-pvD9uEzm.css` / `index-CpJQwUcH.js` + lazy
-`ProjectsBoard-Cy5OV_XP.js`, `ConsistencyBoard-DVhEESZH.js`,
-`projectHelpers-CdzGuG9d.js`, `schedule-CSpEC9yw.js`,
-`hostedOfflineBackend-B_jVp3QU.js`, `demoBackend-NJKJYaGw.js`,
-`browserLocalBackend-CfFbfuRA.js`, `builders-Bu6cUj7d.js`,
-`ShareCardDialog-Dlh5NtlD.js`, `TagsDialog-BpBNf_LN.js`,
-`BackupDialog-BGUpmqZ4.js`, `MoveTaskDialog-CPT8DL1p.js`, and
-`ShortcutsDialog-BOA5xypa.js`. Local DB path is
-`%APPDATA%\com.ularis.desktop\ularis.db` (schema **v7** with `projects`/
-`project_dependencies` and task project fields; legacy
-`com.tabular.desktop\tabular.db` copied once if new DB absent; v4/v5/v6
+page; silent install/upgrade/uninstall verified at v0.20.0; v1.0.0 rebuilt
+locally but not re-installed; old `Ularis_0.42.0_x64-setup.exe` removed).
+Embedded UI hashes: `index-DjITTnNN.css` / `index-C9kDLKge.js` + lazy
+`ProjectsBoard-CrZT5CMO.js`, `projectHelpers-BRbpwNX4.js`,
+`browserLocalBackend-D7Jsywf5.js`, `demoBackend-CatqF0B6.js`,
+`hostedOfflineBackend-CwbDEKSh.js`, `ConsistencyBoard-JUrLEFfe.js`,
+`schedule-CcPIIXyz.js`, `builders-D2JJolfr.js`,
+`ShareCardDialog-BbI3AwTu.js`, `TagsDialog-CBKzm3Ok.js`,
+`BackupDialog-DIdENfcH.js`, `MoveTaskDialog-CUGzBg6T.js`, and
+`ShortcutsDialog-LkXgnFnB.js`. Local DB path is
+`%APPDATA%\com.ularis.desktop\ularis.db` (schema **v8** with projects/
+dependencies/task scheduling/baseline/assignee/cost fields; legacy
+`com.tabular.desktop\tabular.db` copied once if new DB absent; v4/v5/v6/v7
 databases/backups upgrade automatically); automatic desktop backups live in
 `%APPDATA%\com.ularis.desktop\backups\` (7 daily JSON copies; current clean
-app state has schemaVersion 7 snapshots for 2026-12-24 (89 bytes), 2026-12-25
-(617 bytes), and 2026-12-26 (768 bytes), plain personal data, not encrypted,
+app state has schemaVersion 8 snapshots for 2026-12-24 (89 bytes), 2026-12-25
+(617 bytes), and 2026-12-26 (879 bytes), plain personal data, not encrypted,
 no tokens/settings). **Browser-local static PWA mode (v0.31.0, ADR 0019)**
-stores its canonical schema-v7 snapshot in this browser profile/origin's
-IndexedDB `ularis-browser` -> `kv` -> `snapshot` (saved v4/v5/v6 stores
+stores its canonical schema-v8 snapshot in this browser profile/origin's
+IndexedDB `ularis-browser` -> `kv` -> `snapshot` (saved v4/v5/v6/v7 stores
 upgrade on load/write); remembered choice is localStorage
 `ularis.storageMode=browser`; clearing site data erases it unless JSON backup
-was downloaded; no static browser-to-server sync yet.
-**Hosted offline cache (v0.37.0, ADR 0023)** uses a separate IndexedDB database
+was downloaded; no static browser-to-server sync yet. **Hosted offline cache
+(v0.37.0, ADR 0023)** uses a separate IndexedDB database
 `ularis-hosted-cache` and localStorage marker `ularis.hostedCache=ready` for
 hosted phone/PWA offline writes/reload; merges via existing `POST /api/v1/sync`
 with stored Bearer token, badge/status hooks in `TaskBackend`, online-only
 backup restore. Server scheduled JSON backups (v0.29.0, ADR 0017) documented in
 `docs/hosting.md` section 7 (`ULARIS_BACKUP_DIR`; default interval 24h, keep 7;
-schema-v7 snapshots, private atomic writes, canonical-only pruning; v6/v5/v4
+schema-v8 snapshots, private atomic writes, canonical-only pruning; v7/v6/v5/v4
 files restore). Layout preference in WebView2 localStorage `ularis.layout`
 (legacy `tabular.layout` read/migrated), Always on top preference in
 `ularis.alwaysOnTop` (default Off; v0.34.0), tag URL base in
@@ -1226,21 +1265,20 @@ sync settings/token live in `%APPDATA%\com.ularis.desktop\sync-settings.json`
 is `phone-host-token.txt` in the new folder (legacy copy includes it); day
 tags live in DB `day_tags` (migration 0004) and sync. `release/` is git-ignored
 (local `release/linux/` holds the v0.24.0 `.deb`, AppImage, and
-`SHA256SUMS.txt`; v0.42.0 Linux artifacts were not rebuilt because the WSL
-Ubuntu distro was removed during disk cleanup). `npm run release:verify`
-passed after the v0.42 rebuild (portable 25/25 hashes, README version, exe
-metadata, shortcut, NSIS, Linux v0.24 manifest 2/2 with expected no-v0.42
-note). Target debug/release build caches were trimmed with
-`npm run clean:debug` (**7.47 GB** freed after final builds; `release/` and
-NSIS preserved; `release:verify` re-passed). Source repository/public origin:
-`https://github.com/OopsieLazy/ularis` (`main` pushed; MIT licensed).
-**Owner-approved addition (2026-12-25): v0.42.0 Projects + focused
-accessible timeline was implemented after v0.41.0** (lazy Projects tab, one
-subtask level, project tasks remain normal tasks, start/end bars/milestones/
-progress/simple finish-to-start dependencies/today line/week-month zoom/
-keyboard-friendly date editing + accessible table/list; no resources/costs/
-baselines/critical path yet; original code/CSS/SVG, no runtime dependency).
-**Next work is owner-dispatched backlog/v1 items** (see Next step). **Blocking questions / owner decisions resolved:** Rename to **Ularis** (safe
+`SHA256SUMS.txt`; v1.0.0 Linux artifacts were not rebuilt because the WSL
+Ubuntu distro was removed during disk cleanup; owner-accepted known issue).
+`npm run release:verify` passed after the v1.0.0 rebuild (portable 25/25
+hashes, README version, exe metadata, shortcut, NSIS, Linux v0.24 manifest 2/2
+with expected no-v1.0.0 note). Target debug/release build caches were trimmed
+with `npm run clean:debug` (**10.69 GB** freed after final builds;
+`release/` and NSIS preserved; `release:verify` re-passed). Source
+repository/public origin: `https://github.com/OopsieLazy/ularis` (`main`
+pushed; MIT licensed). **Owner-approved addition (2026-12-26): v1.0.0 project
+scheduling upgrades were implemented and v1.0.0 tagged with owner-accepted
+known issues** (`docs/known-issues.md`; Linux v0.24 artifacts, human live
+assistive-tech sessions deferred, unsigned installers, owner ops/hosted-offline
+backup follow-ups). **Next work is owner-dispatched post-v1/known-issue work**
+(see Next step). **Blocking questions / owner decisions resolved:** Rename to **Ularis** (safe
 migration + folder refactor, v0.19.0) done; **MIT License** adopted (v0.20.0);
 owner will **not pursue trademark registration** and may host project pages
 under **nottco** on Cloudflare; GitHub repo
@@ -1294,12 +1332,14 @@ Windows VM/interactive installer visual check, install-guide sign-off, release
 tag/publish decision; human **Disability accessibility pass** + manual native
 screen-reader/contrast evidence; real Linux desktop memory measurement;
 browser-local off-device/encrypted backup + browser-to-server sync follow-ups;
-native mobile vs PWA decision; final known-issues list and v1.0 tag; owner
-simple-improvements backlog (static app hub, reminders/tray/global quick-add
-hotkey, QR pairing, offline phone writes, CSV import/daily notes, Node 22 LTS, Projects + focused timeline v0.42.0 next,
+native mobile vs PWA decision; owner-accepted known issues in
+`docs/known-issues.md` and v1.0.0 tag; owner simple-improvements backlog
+(static app hub, reminders/tray/global quick-add hotkey, QR pairing, offline
+phone writes, CSV import/daily notes, Node 22 LTS, Projects + focused timeline
+v0.42.0 done,
 clean-VM/real-Linux checks, signing/auto-update decisions, share-card
 refinements, off-machine/encrypted backups + restore drills; OpenCode agent
-integration plan future). Owner playtest sign-off requested on v0.42 projects/timeline (new Projects tab; schema v7), v0.41 finite routines (Repeat presets/Ended cards; schema v6), v0.40 static hub (preview locally;
+integration plan future). Owner playtest sign-off requested on v1.0.0 project scheduling (calendar/dependencies/lag/baseline/critical/assignee-cost/drag; schema v8), v0.42 projects/timeline (new Projects tab; schema v7), v0.41 finite routines (Repeat presets/Ended cards; schema v6), v0.40 static hub (preview locally;
 deploy when ready), v0.38 accessibility quick pass (targets/focus/contrast/
 Always on top checkbox), v0.37 hosted offline cache/
 offline writes, v0.36 delete/Undo restore feedback + empty hints,
@@ -1383,6 +1423,8 @@ untracked).
 | `2babd15` | `feat(sync): add physical day tag mappings, sync schema v4, and authenticated day-tag routes` (M4.5 phase 1 + security hardening): migration 0004 `day_tags`, core DayTag repo/validation/sync `SyncDayTag` LWW/tombstones + schemaVersion 4, server day-tag CRUD/resolve routes + tests, CSP `object-src 'none'` + COOP/CORP header hardening + assertions |
 | `1eb438f` | `feat(desktop): add physical day tag QR/NFC station, scanned-day completion, lazy Tags dialog, and sync/security hardening` (M4.5 + audit): desktop tag/QR commands (`tags.rs` local qrcode), sync redirect rejection test, private-file creation perms, Tauri CSP hardening, UI `?tag=` deep links, past-day completion checkboxes/heatmap refresh, lazy desktop Tags dialog/QR sheet, tag tests, Cargo qrcode/reqwest deps, portable README tag/hardware section |
 | v0.34.0 Always on top commit | `feat(desktop): add Always on top pin toggle (v0.34.0)`: desktop-only Settings `Always on top Off/On` menu item (matching accessible name, stays open on toggle), `setDesktopAlwaysOnTop` wrapper in `data/desktopWindow.ts` (`setAlwaysOnTop` + `isAlwaysOnTop`), `features/window/alwaysOnTopPreference.ts` + tests (localStorage `ularis.alwaysOnTop`, default Off, blocked-storage safe), App mount restore/refusal fallback/toggle handler, two added core window permissions `allow-set-always-on-top`/`allow-is-always-on-top`, App/shell/a11y tests, version 0.34.0 manifests/Cargo/Tauri/locks/CHANGELOG + portable README Always on top note | **v0.34.0 Always on top slice done; 176 UI/19 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (98.50 KB JS / 8.40 KB CSS gzip; Vite 99.68/8.48 KB); release WebView2 smoke Off/On/relaunch OS pin + axe 0 (26 passes Off/On)/zero exceptions; portable 17,043,456 bytes SHA `6c443d83...6d3ea` (19/19), NSIS 6,567,697 bytes SHA `e43686e5...e9c6e`; `clean:debug` 6.51 GB; clean app PID 23456; Linux v0.24.0; tray/reminders/global hotkey remain future** |
+| v1.0.0 project scheduling commit | `feat(projects): add working calendars, typed dependencies, baselines, critical path, resources, and drag editing (v1.0.0)`: migration 0008 + sync/backup schema v8 + `backup-v8.json`; working calendar/FS-SS-FF-SF lag/parent auto-span/critical path/baselines/assignee-cost/baseline fields; Tauri/HTTP/browser-local/demo/hosted routes+commands; keyed settings panel, task metadata/baseline/critical/dependency/drag UI + CSS; version 1.0.0/CHANGELOG; tests |
+| v1.0.0 project scheduling docs/tag commit | `docs: record v1.0.0 project scheduling evidence, known issues, and tag`: ADR 0028 + project research update + `docs/known-issues.md` + review `docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md`; README/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/product-research/roadmap/backup-compatibility/HANDOFF; annotated tag `v1.0.0` |
 | v0.42.0 Projects + timeline commit | `feat(projects): add projects, subtasks, milestones, dependencies, and focused timeline (v0.42.0)`: migration 0007 `projects`/`project_dependencies` + task fields; `domain/project.rs`, `storage/project_repo.rs`, task roll-up/delete/transfer rules, sync schema v7 + v6/v5/v4 upgrades + `backup-v7.json`, project HTTP/Tauri routes, browser-local/demo/hosted-offline parity, lazy `ProjectsBoard` + pure `projects.ts`/`projectHelpers.ts`, accessible task table + original SVG timeline (Week/Month/Today line), Today Project badge/Move hidden, lazy Tasks board, shortcuts/tab 3, styles/package README; version 0.42.0 |
 | v0.42.0 Projects + timeline docs commit | `docs: record v0.42.0 projects and focused timeline evidence and handoff`: new ADR 0027 + research `docs/projects.md` + review `docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`; updated README/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/product-research/roadmap/backup-compatibility/HANDOFF; `docs/projects.md` Gantt/IP boundaries |
 | v0.41.0 finite routines commit | `feat(routines): add finite recurring tasks with end-date presets (v0.41.0)`: migration 0006 `routines.end_date`, domain/core schedule validation/stats/materialization, schema/sync v6 with v5/v4 upgrades + `backup-v6.json`, server/Tauri create endpoint `endDate`, UI Repeat presets/Ended cards, browser-local v6/demo parity, version 0.41.0 manifests/Cargo/Tauri/locks/CHANGELOG | **v0.41.0 finite routines done; 200 UI/21 + 82 core + 5 backup-compat + 24 server tests; bundle 98.40 KB check / 99.56 KB Vite JS, CSS 8.54/8.63 KB; browser/WebView2/hosted smokes axe 0; Windows portable 17,017,856 B SHA 9fcfaf13…2071 (22/22), NSIS 6,573,492 B SHA f82c7886…3e78; clean:debug 9.73 GB; PID 18172; Projects + timeline next v0.42.0** |
@@ -1438,7 +1480,7 @@ untracked).
 | `d0a7ffc` | `docs: record v0.20.0 MIT license, NSIS verification, GitHub CI, and handoff` (v0.20.0 release docs): `CHANGELOG.md` 0.20.0 + MIT/GitHub/owner-decision notes, README (source/license/CI/version 0.20.0/review link), `docs/name-research.md` (no trademark/nottco/MIT), `docs/release.md` (NSIS config + verified install/upgrade/uninstall + GitHub CI status), `docs/roadmap.md` (v0.20 approval log/status/M5 + M6), `docs/development.md` (v0.20 evidence/hashes/CI), `docs/ARCHITECTURE.md`, `.opencode/skills/verify-ularis/SKILL.md` (v0.20 expectations), `docs/HANDOFF.md`, review `docs/reviews/2026-12-21-nsis-license-release-review.md`; rebuilt portable 16,790,016 bytes + NSIS 6,503,681 bytes; final clean release PID 22976; fixes code-only commit CI version check; CI run `https://github.com/OopsieLazy/ularis/actions/runs/50739888344` completed **success** (UI checks, Rust checks, Dependency audits), later CI-exposed test flakes fixed in `8dbe5f0` (Move-task UI race) + `40e7459` (day-tag sync merge same-ms tie) with final green run `https://github.com/OopsieLazy/ularis/actions/runs/50742027430` on `40e7459` | **v0.20.0 MIT license + NSIS verification done; GitHub CI green on main; M5 Linux/release-workflow tag run + M6 remain; M4.5 hardware deferred** |
 | v0.11 implementation + docs commits | M3.8 exports (`features/export` builders/download, App task/day/year controls, core YearExport + `get_year_export`, desktop command, HTTP `GET /api/v1/export?year=`, demo/HTTP parity, 125 UI tests/12 files + 67 core + 6 desktop + 14 server + 3 doctests; actual Tauri download verified), unique `/ularis/` path support (Vite relative base, relative index/manifest/SW scope, `apiBaseForBaseUri`, `deploy/` templates, path-proxy runtime verified), `npm run package:windows` portable `release/Ularis` + README + shortcut `.cmd` + Desktop `Ularis.lnk` (release build/exe verified, final clean PID 7372), ADR 0010 updated + 0011/0012 + review + roadmap v0.11/M3.8 Done/M5 In progress + docs/skill/handoff + refreshed screenshots | **M3.8 Done; M5 In progress (Windows portable done); M4 Sync + M6 remaining (ADR 0014)** |
 
-### `ularis-core` (Rust) - working (87 unit tests + 7 `backup_compat` integration + 3 doctests)
+### `ularis-core` (Rust) - working (94 unit tests + 8 `backup_compat` integration + 3 doctests)
 
 - **Adaptive heat scale** (`crates/core/src/heatmap.rs`):
   `HEAT_BASELINE_PEAK = 8`, `heat_scale(year_peak) = max(peak, 8)`,
@@ -1556,7 +1598,7 @@ untracked).
   or panel-hidden asks the shell for `set_task_panel_open(false)` once after
   mount; Large + panel-open relies on the launch default (no extra IPC).
 
-### `apps/ui` (React 19 + TS 6 + Vite 8) - working (209 tests across 22 files)
+### `apps/ui` (React 19 + TS 6 + Vite 8) - working (215 tests across 22 files)
 
 - **Accessibility quick pass (v0.38.0, ADR 0024):** targets 24 px (weekday,
   Undo, routine confirm), completed-title muted contrast, focus returns in
@@ -2011,7 +2053,7 @@ dates. Schema version is 4; package version is 0.19.0.
 | Owner playtest launch | Seeded screenshot DB deleted; final **v0.19.0 Ularis** release portable `C:\path\to\Ularis\release\Ularis\Ularis.exe` launched from clean empty schema-v4 local DB at 1164 × 444 Large/panel-open (**PID 23000**; 61,440-byte empty schema v4 DB copied once from legacy empty `com.tabular.desktop/tabular.db`, legacy folder left untouched, sync-settings/phone token absent) and **left running** (no demo badge; window title `Ularis`); Desktop `Ularis.lnk` points to it (old `Tabular.lnk` removed). |
 | v0.20.0 MIT license / NSIS / GitHub release final check | `0e27bd1` + v0.20 docs commit. Full `npm run check` exit 0 in renamed root: version check **0.20.0** (workspaces/Cargo/Tauri/package-lock names+versions/CHANGELOG + `license: MIT` + root `LICENSE`) + **136 UI/14 files + 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests**; lint/typecheck/fmt/clippy clean; UI build hashes unchanged from v0.19 (`index-DvCVP5RG.css` / `index-DPxIVI1W.js`; initial 99.60 KB gzip JS, ~0.40 KB headroom; lazy `MoveTaskDialog-5Gcog_el.js` 1.02 KB / `TagsDialog-DDNJeKqT.js` 3.16 KB; CSS 7.52 KB; HTML 0.50 KB). Rebuilt portable `release/Ularis/Ularis.exe` **16,790,016 bytes** FileVersion/ProductVersion 0.20.0 ProductName/CompanyName Ularis SHA-256 `8e4c7e40c5a8ead4d33f7d0b9a2402e835b68495b86948783b787775396950da`; `SHA256SUMS.txt` 14/14 verified; README version 0.20.0 + legacy upgrade notes. Rebuilt NSIS `Ularis_0.20.0_x64-setup.exe` **6,503,681 bytes** (6.20 MiB) SHA-256 `5f5b19226e079353e1bf650ad7767f11638682ffb4c4fb9404cc6ac12deb75b4` (unsigned, explicit currentUser/English/icon/embedBootstrapper licenseFile config); old 0.19 installer removed. NSIS end-to-end on current Windows 11 profile: silent `/S` install 0.19.0 -> `%LOCALAPPDATA%\Ularis\ularis-desktop.exe` + Desktop/Start Menu `Ularis.lnk` + registry `Ularis` 0.19.0 -> launched installed app (title `Ularis`) -> CDP added task `NSIS upgrade check 2026-12-21` (DB hash `4d5c9920...6263`) -> installed 0.20.0 over it exit 0 (registry DisplayVersion 0.20.0, Publisher `Ularis`, CompanyName `Ularis`, URLInfoAbout GitHub, exe FileVersion/ProductVersion 0.20.0; DB hash unchanged) -> launched installed 0.20.0 and task preserved -> `uninstall.exe /S` removed install dir/registry/Desktop+Start Menu shortcuts while preserving app-data DB hash and legacy `com.tabular.desktop` folder -> restored clean 61,440-byte DB backup + removed seeded WebView2 profile -> relaunched final clean portable release **PID 22976** (title `Ularis`, window 1164x444 Large/panel open, responding; clean empty schema-v4 DB 61,440 bytes; no sync settings/phone token; Desktop `Ularis.lnk` -> portable exe; install dir/Start Menu shortcut/old `Tabular.lnk` absent). Review `docs/reviews/2026-12-21-nsis-license-release-review.md`. Remaining limits: unsigned, interactive wizard visual + separate clean OS VM not tested, no MSI/WiX/auto-update/signing, Linux `.deb`/AppImage + `release.yml` tag run pending. |
 | v0.20.0 Linux bundles (WSL Ubuntu 24.04) | Full `npm run check` exit 0 on Linux (version 0.20.0; 136 UI/14 files; 74 core + 13 desktop + 17 server lib + 1 server main + 3 doctests; same UI build hashes). Built `Ularis_0.20.0_amd64.deb` 7,396,918 bytes SHA-256 `483f835a9f37438d9347ff4e839e9ac976f501acf729d15f0fa1fe38015eede3` (Depends `libwebkit2gtk-4.1-0, libgtk-3-0`) and `Ularis_0.20.0_amd64.AppImage` 85,445,112 bytes SHA-256 `6a9475bfbd2a13c8e9d8cc4540f4af359c5d47854c5a633d5685c8316276d8d2`; only first AppImage attempt failed because WSL inherited Windows PATH into `linuxdeploy` (clean Linux PATH fixed; recorded in install/development docs); copies + `SHA256SUMS.txt` in git-ignored `release/linux/`. Extracted `.deb` binary under Xvfb+openbox: process alive, window id/class `ularis-desktop`/`Ularis` title `Ularis` 1164x444, WebKitNetworkProcess/WebKitWebProcess running, created 61,440-byte empty schema-v4 `~/.local/share/com.ularis.desktop/ularis.db`. AppImage with `APPIMAGE_EXTRACT_AND_RUN=1` under Xvfb+openbox: same `Ularis` 1164x444 window and 61,440-byte DB. Linux release server (`cargo build --release -p ularis-server`): health `{"status":"ok","service":"ularis-server","version":"0.20.0","authRequired":true}`, `/` 200, unauth tasks 401, bearer tasks `[]`, DB 61,440 bytes. Not verified: real Linux compositor frameless/transparency/resize, clean-VM `apt` install, visual screenshot/task-creation on Linux (window is under Xvfb/openbox only). Added `docs/install.md`. |
-| v0.42.0 Projects + focused timeline | Full `npm run check` exit 0 at 0.42.0: version/Cargo.lock + **209 UI/22 files** + **87 core + 7 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests** + `check:bundle` PASS (95.72 KB check / 96.83 KB Vite JS; 10.43/10.54 KB CSS; HTML 0.49 KB; lazy `ProjectsBoard-Cy5OV_XP.js` 7.00 KB, `ConsistencyBoard-DVhEESZH.js` 3.63 KB, `projectHelpers-CdzGuG9d.js` 2.36 KB) + hub build/check PASS; browser smoke (demo Project flow axe 0 30, 844 three tabs fit, 360 mobile axe 0 31, local v7/offline, gate), release WebView2 smoke (Tauri project commands + lazy chunk, project axe 0 29, Project badge, delete bar/default/menu axe 0 26/28/28, relaunch persisted task/project task), hosted `ularis-server` 0.42.0 smoke (offline/reconnect axe 0 28/28, schema 7) all zero exceptions; artifacts portable **17,586,688 B** SHA-256 `5a066af2…aff8` (25/25), NSIS `Ularis_0.42.0_x64-setup.exe` **6,697,868 B** SHA-256 `38a52e1f…1392` (unsigned; old 0.41 removed), `release:verify` pass, `clean:debug` 7.47 GB freed, clean release PID **27276** (106,496-byte schema-v7 DB; backups 12-24 89 B + 12-25 617 B + 12-26 768 B; legacy untouched), Linux v0.42 not rebuilt (v0.24 manifest 2/2); review `docs/reviews/2026-12-25-projects-timeline-v0.42-review.md` || v0.30.0 Performance & accessibility evidence | `npm run check` exit 0 at version 0.30.0 on Windows: version/Cargo.lock + **151 UI tests/15 files** (new desktop Settings menu accessible-name + axe test; App/SyncControls menu query updates) + `check:bundle` PASS (entry JS 96.65 KB / CSS 7.94 KB gzip level-9; Vite 97.81 KB / 8.02 KB, HTML 0.50 KB) + 77 core unit + 2 core `backup_compat` integration + 14 desktop + 23 server lib + 1 server main + 3 doctests. Measurements on Ryzen 5 2600 / 16 GB / Windows 10 22H2 / WebView2 159.0.4402.72: cold fresh-profile spawn-to-load 625.1 ms; warm 5-run median 521.9 ms / max 584.5 ms; server release idle 10.16 MB WS / 1.79 MB private; toggle 4.6 ms; **desktop idle memory 334.3 MB summed WS / 187.4 MB private commit at 20 s vs 120 MB budget not met**. Live axe-core 4.14.1 audit found serious WCAG 2.1 label-in-name on 7 Settings menu items; after fix 0 violations across Overview empty/task, Settings menu, Backup dialog, Tasks routine card, Shortcuts dialog, zero exceptions. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **16,977,408 bytes** SHA-256 `59f61075340a05da275d9bd39308ef1d941b7629c08b379a90a398f167d2d31a` (18/18 checksums, FileVersion/ProductVersion 0.30.0), Desktop shortcut verified; NSIS `Ularis_0.30.0_x64-setup.exe` 6,548,977 bytes SHA-256 `888607fec8f0ebe227c6389938b623397cd89b3571eb0251ecb89989e910dde0` (unsigned; old 0.29 removed); `release:verify` passed; `clean:debug` freed 6.72 GB; Linux v0.30 not rebuilt (WSL removed; v0.24 manifest 2/2 verified with expected no-v0.30 note). Clean release PID **12844** left running. Evidence `docs/performance-a11y-evidence.md`; review `docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md`. |
+| v1.0.0 Project scheduling upgrades | Full `npm run check` exit 0 at 1.0.0: version/Cargo.lock + **215 UI/22 files** + **94 core + 8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests** + `check:bundle` PASS (95.95 KB check / 97.05 KB Vite JS; 11.04/11.17 KB CSS; HTML 0.49 KB; lazy `ProjectsBoard-CrZT5CMO.js` 10.56, `projectHelpers-BRbpwNX4.js` 4.18, `browserLocalBackend-D7Jsywf5.js` 7.14, `demoBackend-CatqF0B6.js` 3.44 KB gzip) + hub build/check PASS; browser smoke (`smoke-v100-browser.mjs`: settings/calendar/metadata/baseline/FS+lag/critical/real pointer drag move+resize/parent auto-span axe 0 30, compact 844, 360 mobile axe 0 31, local v8/offline axe 0 28, gate), release WebView2 (`smoke-v100-desktop.mjs`: Tauri project settings/task/baseline/dependency/critical/schema-8 backup axe 0 31, relaunch persisted project/task), hosted `ularis-server` 1.0.0 smoke (offline/reconnect axe 0 28/28, schema 8) all zero exceptions; artifacts portable **17,991,680 B** SHA-256 `c6b713b0...6463` (25/25), NSIS `Ularis_1.0.0_x64-setup.exe` **6,787,602 B** SHA-256 `98ab94db...fd66` (unsigned; old 0.42 removed), `release:verify` pass, `clean:debug` 10.69 GB freed, clean release PID **27684** (106,496-byte schema-v8 DB; backups 12-24 89 B + 12-25 617 B + 12-26 879 B); Linux v1.0.0 not rebuilt (owner-accepted known issue; v0.24 manifest 2/2); tag `v1.0.0`; review `docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md` || v0.42.0 Projects + focused timeline | Full `npm run check` exit 0 at 0.42.0: version/Cargo.lock + **209 UI/22 files** + **87 core + 7 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests** + `check:bundle` PASS (95.72 KB check / 96.83 KB Vite JS; 10.43/10.54 KB CSS; HTML 0.49 KB; lazy `ProjectsBoard-Cy5OV_XP.js` 7.00 KB, `ConsistencyBoard-DVhEESZH.js` 3.63 KB, `projectHelpers-CdzGuG9d.js` 2.36 KB) + hub build/check PASS; browser smoke (demo Project flow axe 0 30, 844 three tabs fit, 360 mobile axe 0 31, local v7/offline, gate), release WebView2 smoke (Tauri project commands + lazy chunk, project axe 0 29, Project badge, delete bar/default/menu axe 0 26/28/28, relaunch persisted task/project task), hosted `ularis-server` 0.42.0 smoke (offline/reconnect axe 0 28/28, schema 7) all zero exceptions; artifacts portable **17,586,688 B** SHA-256 `5a066af2…aff8` (25/25), NSIS `Ularis_0.42.0_x64-setup.exe` **6,697,868 B** SHA-256 `38a52e1f…1392` (unsigned; old 0.41 removed), `release:verify` pass, `clean:debug` 7.47 GB freed, clean release PID **27276** (106,496-byte schema-v7 DB; backups 12-24 89 B + 12-25 617 B + 12-26 768 B; legacy untouched), Linux v0.42 not rebuilt (v0.24 manifest 2/2); review `docs/reviews/2026-12-25-projects-timeline-v0.42-review.md` || v0.30.0 Performance & accessibility evidence | `npm run check` exit 0 at version 0.30.0 on Windows: version/Cargo.lock + **151 UI tests/15 files** (new desktop Settings menu accessible-name + axe test; App/SyncControls menu query updates) + `check:bundle` PASS (entry JS 96.65 KB / CSS 7.94 KB gzip level-9; Vite 97.81 KB / 8.02 KB, HTML 0.50 KB) + 77 core unit + 2 core `backup_compat` integration + 14 desktop + 23 server lib + 1 server main + 3 doctests. Measurements on Ryzen 5 2600 / 16 GB / Windows 10 22H2 / WebView2 159.0.4402.72: cold fresh-profile spawn-to-load 625.1 ms; warm 5-run median 521.9 ms / max 584.5 ms; server release idle 10.16 MB WS / 1.79 MB private; toggle 4.6 ms; **desktop idle memory 334.3 MB summed WS / 187.4 MB private commit at 20 s vs 120 MB budget not met**. Live axe-core 4.14.1 audit found serious WCAG 2.1 label-in-name on 7 Settings menu items; after fix 0 violations across Overview empty/task, Settings menu, Backup dialog, Tasks routine card, Shortcuts dialog, zero exceptions. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **16,977,408 bytes** SHA-256 `59f61075340a05da275d9bd39308ef1d941b7629c08b379a90a398f167d2d31a` (18/18 checksums, FileVersion/ProductVersion 0.30.0), Desktop shortcut verified; NSIS `Ularis_0.30.0_x64-setup.exe` 6,548,977 bytes SHA-256 `888607fec8f0ebe227c6389938b623397cd89b3571eb0251ecb89989e910dde0` (unsigned; old 0.29 removed); `release:verify` passed; `clean:debug` freed 6.72 GB; Linux v0.30 not rebuilt (WSL removed; v0.24 manifest 2/2 verified with expected no-v0.30 note). Clean release PID **12844** left running. Evidence `docs/performance-a11y-evidence.md`; review `docs/reviews/2026-12-23-performance-a11y-evidence-v0.30-review.md`. |
 | v0.34.0 Desktop Always on top pin | `npm run check` exit 0 at version 0.34.0 on Windows: version/Cargo.lock + **176 UI tests/19 files** (new `alwaysOnTopPreference.test.ts` 3 default/roundtrip/blocked-storage + App restore/toggle and API-refusal tests 2 + updated desktop/browser shell and a11y menu assertions) + `check:bundle` PASS (entry JS 98.50 KB / CSS 8.40 KB gzip level-9; Vite 99.68/8.48 KB, HTML 0.50 KB; initial `index-CRzEsJZV.js`, CSS `index-CEFr42z3.css`; lazy `browserLocalBackend-BvkNuna5.js` 5.25 KB, `builders-DzKEUFmv.js` 4.75 KB, `ShareCardDialog-BmNrwmZj.js` 3.94 KB, `TagsDialog-DRflfduC.js` 3.26 KB, `BackupDialog-CYoSo2rk.js` 1.86 KB, `MoveTaskDialog-6b5sFxTK.js` 1.09 KB, `ShortcutsDialog-KxPrNNq6.js` 0.87 KB) + **79 core unit + 4 core `backup_compat` + 14 desktop + 23 server lib + 1 server main + 3 doctests**. Release WebView2 0.34.0 CDP smoke (both Roaming appdata and LocalAppData WebView2 profile backed up/restored): title `Ularis — daily consistency tracker`, no mode badge; fresh Settings menu `Always on top Off` with OS `plugin:window|is_always_on_top` false; click On -> label On, `ularis.alwaysOnTop="true"`, OS pin true, menu stays open; click Off -> `"false"`, OS pin false; On again; graceful Close window + relaunch same profile restored saved On + OS pin true; cleanup Off; axe-core 0 violations with menu open in Off and On states (26 passes each); zero exceptions. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **17,043,456 bytes** SHA-256 `6c443d83915c0262b9764aa0e5663d912c8329d2d49451c740a1ab550986d3ea` (19/19 checksums, FileVersion/ProductVersion 0.34.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.34.0_x64-setup.exe` **6,567,697 bytes** SHA-256 `e43686e5cf3d1e74e741214161096d817783d93c7bbfef3443b075cd716e9c6e` (unsigned; old 0.33 removed); `release:verify` passed; `clean:debug` freed **6.51 GB**; Linux v0.34 not rebuilt (WSL removed; v0.24 manifest 2/2 with expected note). Clean v0.34.0 release left running **PID 23456** (schema-v5 DB + 89-byte auto backups 2026-12-22/23/24; legacy folder untouched). ADR 0022 + review `docs/reviews/2026-12-24-desktop-always-on-top-v0.34-review.md`. |
 | v0.33.0 Waiting-on metadata + schema v5 | `npm run check` exit 0 at version 0.33.0 on Windows: version/Cargo.lock + **171 UI tests/18 files** (browser-local v5 fixture/validation/v4-store upgrade/update tests, App waiting-on edit/chip/filter/complete, builders CSV/HTML/Markdown waiting-on, HTTP `waiting_on` payload, demo validation) + `check:bundle` PASS (entry JS 98.28 KB / CSS 8.40 KB gzip level-9; Vite 99.45/8.48 KB, HTML 0.49 KB; initial `index-B4cgoZ4u.js`, CSS `index-CEFr42z3.css`; lazy `browserLocalBackend-De2p6922.js` 5.25 KB, `builders-BSUwTNmd.js` 4.75 KB, `ShareCardDialog-Cp0b0jBq.js` 3.93 KB, `TagsDialog-B_v4E624.js` 3.26 KB, `BackupDialog-BS3o5o5Z.js` 1.86 KB, `MoveTaskDialog-DqsswZtS.js` 1.09 KB, `ShortcutsDialog-DJ8AFuY9.js` 0.87 KB) + **79 core unit + 4 core `backup_compat` + 14 desktop + 23 server lib + 1 server main + 3 doctests**. Release WebView2 0.33.0 CDP smoke (clean temp appdata backed up/restored): title `Ularis — daily consistency tracker`, no mode badge; added two tasks; edited waiting text to `Alex` -> chip `Waiting on Alex`, filter `Waiting on others (1)`; `export_backup` schemaVersion 5 + `waitingOn` values; filter isolated the waiting task; axe-core 0 violations active filter (28 passes) and waiting-only empty (26); forced-colors filter Highlight/black; completing removed chip/count 0 + calm empty copy; zero exceptions. Rebuilt Windows artifacts: portable `release/Ularis/Ularis.exe` **17,038,848 bytes** SHA-256 `18b155774c210a83f9d1dbe5faa7daa560782f10dbae798125ce2360c93c0da0` (19/19 checksums, FileVersion/ProductVersion 0.33.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.33.0_x64-setup.exe` **6,565,430 bytes** SHA-256 `e6afda025046c8679a124668d9667f4727b36c88b69ceae8139217c0a5c48212` (unsigned; old 0.32 removed); `release:verify` passed; `clean:debug` freed **9.18 GB**; Linux v0.33 not rebuilt (WSL removed; v0.24 manifest 2/2 with expected note). Clean v0.33.0 release left running **PID 13784** (61,440-byte migrated schema-v5 DB + 89-byte auto backups; legacy folder untouched). ADR 0021 + review `docs/reviews/2026-12-23-waiting-on-task-metadata-v0.33-review.md`. |
 | v0.32.0 Disability accessibility pass | `npm run check` exit 0 at version 0.32.0 on Windows: version/Cargo.lock + **168 UI tests/18 files** (new `modalFocus.test.tsx` 4: focus/trap/restore, empty dialog, removed-trigger fallback, busy Escape; `a11y.test.tsx` +1 Backup dialog focus/Escape/focus-return integration) + `check:bundle` PASS (entry JS 97.76 KB / CSS 8.24 KB gzip level-9; Vite 98.92/8.31 KB, HTML 0.50 KB; initial `index-DLi5b3AK.js`, CSS `index-C2FuXCM7.css`; lazy `browserLocalBackend-CXVxfSqM.js` 5.13 KB, `builders-BCJkyWcj.js` 4.64 KB, `ShareCardDialog-u0gD8IjD.js` 3.93 KB, `TagsDialog-Bl-7fOtK.js` 3.27 KB, `BackupDialog-B7srcNtX.js` 1.86 KB, `MoveTaskDialog-uSEzSW05.js` 1.09 KB, `ShortcutsDialog-VpkVcPSP.js` 0.87 KB) + 77 core unit + 2 core `backup_compat` integration + 14 desktop + 23 server lib + 1 server main + 3 doctests. Chrome static browser-local: axe-core 0 violations (29 passes; manual-review incomplete documented), AX tree 562 nodes / 384 interactive / 0 empty names, 320×640 CSS reflow no page overflow, reduced-motion transition/animation 1e-05s, forced-colors five distinct grayscale legend levels + capture `docs/assets/forced-colors-v0.32.png`. Release WebView2 0.32.0: title, no mode badge, Backup dialog opens focused inside, Tab wraps inside, Escape closes and focus returns Settings, forced-colors legend distinct, axe 0 violations on Overview empty (26)/Backup (26)/Tasks empty settled (24), zero exceptions. Rebuilt artifacts: portable `release/Ularis/Ularis.exe` **16,985,600 bytes** SHA-256 `41aa418055ce1e9eb08673b9528c614764c97a2f8b623dbf30f8e4e7c3303896` (19/19 checksums, FileVersion/ProductVersion 0.32.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.32.0_x64-setup.exe` **6,556,057 bytes** SHA-256 `43a6d4b43291d815168f0a1ec3b01b0cdfc467c8491156eae210a62983098a2c` (unsigned; old 0.31 removed); `release:verify` passed; `clean:debug` freed 6.50 GB; Linux v0.32 not rebuilt (WSL removed; v0.24 manifest 2/2 with expected note). Clean v0.32.0 release left running **PID 36048** (61,440-byte schema-v4 DB + 89-byte auto backups 2026-12-22/23). ADR 0020 + evidence doc + review `docs/reviews/2026-12-23-disability-accessibility-pass-v0.32-review.md`. |
@@ -2329,37 +2371,34 @@ touching server/PWA, `docs/release.md` for packaging/versioning/releases,
 
 ## 5. Next step — M4.5 hardware on hold (owner funds) + remaining M5/M6
 
-**Current state:** **v0.42.0 Projects + focused accessible timeline (2026-12-25) is
-complete** on `main` (ADR 0027; research `docs/projects.md`; migration 0007
-`projects`/`project_dependencies` + task project/parent/end_date/milestone;
-lazy Projects tab + lazy Tasks board; one-level subtasks/milestones/parent
-roll-up; finish-to-start cycle rejection + forward date push; accessible task
-table + original SVG timeline; Tauri/HTTP/browser-local/demo/hosted parity;
-sync/backup **v7** with lossless v6/v5/v4 upgrades + `backup-v7.json`;
-**209 UI/22** + 87 core + 7 backup-compat + 14 desktop + 25 server lib + 1
-server main + 3 doctests; bundle **96.83 KB Vite / 95.72 KB check** JS, CSS
-**10.54/10.43 KB**; browser/WebView2/hosted 0.42.0 smokes axe 0/zero
-exceptions; Windows portable 17,586,688 B / NSIS 6,697,868 B; PID 27276; review
-`docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`). On top of
-**v0.41.0 finite recurring routines** (ADR 0026), **v0.40.0 static app hub**
-(ADR 0025), **v0.39.0 Node 22 LTS toolchain** (Node 22.24.0 / npm 10.9.9;
-`engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), **v0.38.0
-accessibility quick pass + owner heatmap decision** (ADR 0024), **v0.37.0
-hosted offline cache/offline writes** (ADR 0023), **v0.36.0 Undo restore
-feedback**, **v0.35.0 simplification pass**, **v0.34.0 Always on top pin** (ADR
-0022), **v0.33.0 waiting-on metadata + schema v5** (ADR 0021), **v0.32.0
-Disability accessibility pass** (ADR 0020), **v0.31.0 browser-local static
-PWA** (ADR 0019), **v0.30.0 performance/a11y evidence** (ADR 0018), **v0.29.0
-server scheduled backups** (ADR 0017), **v0.28.0 schedule editing** (ADR 0016),
-**v0.27.0 Tasks CSV**, **v0.26.0 maintenance hardening**, **v0.25.0 rolling
+**Current state:** **v1.0.0 project scheduling upgrades + final tag
+(2026-12-26) is complete** on `main` (ADR 0028; research `docs/projects.md`;
+migration 0008 + schema/sync v8 with lossless v7/v6/v5/v4 upgrades +
+`backup-v8.json`; working weekdays/non-working dates, FS/SS/FF/SF + working-
+day lag, parent date auto-span, critical path, baselines, optional assignee/
+flat cost/currency, pointer drag move/resize + accessible table; full `npm
+run check` exit 0: **215 UI/22** + 94 core + 8 backup-compat + 14 desktop + 25
+server lib + 1 server main + 3 doctests; bundle **97.05 KB Vite / 95.95 KB
+check** JS, CSS **11.17/11.04 KB**; browser/WebView2/hosted smokes axe 0/zero
+exceptions; Windows artifacts portable 17,991,680 B / NSIS 6,787,602 B;
+`release:verify` pass, `clean:debug` 10.69 GB, PID 27684; tag `v1.0.0`
+pushed; owner-accepted known issues `docs/known-issues.md`; review
+`docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md`). On top of
+**v0.42.0 Projects + focused timeline** (ADR 0027), **v0.41.0 finite routines**
+(ADR 0026), **v0.40.0 static app hub** (ADR 0025), **v0.39.0 Node 22 LTS
+toolchain**, **v0.38.0 accessibility quick pass**, **v0.37.0 hosted offline
+cache**, **v0.36.0 Undo/empty**, **v0.35.0 simplification**, **v0.34.0 Always
+on top pin**, **v0.33.0 waiting-on + schema v5**, **v0.32.0 Disability
+accessibility pass**, **v0.31.0 browser-local PWA**, **v0.30.0 performance/
+a11y evidence**, **v0.29.0 server backups**, **v0.28.0 schedule editing**,
+**v0.27.0 CSV**, **v0.26.0 maintenance hardening**, **v0.25.0 rolling
 backups**, **v0.24.0 shortcuts**, **v0.23.0 backup/restore**, **v0.22.0 task
 notes**, **v0.21.0 Share card**, **v0.20.0 MIT/NSIS**, **v0.19.0 Ularis
-rename**, M4 Sync, M4.5 phase 1/transfer; schema **v7**, package **0.42.0**.
-**Next work is owner-dispatched backlog/v1 items** (no code-approved next
-feature queued until owner chooses; QR pairing stays last; do not start
-QR/hosted-sync/signing/plugins without owner decisions).
+rename**, M4 Sync, M4.5 phase 1/transfer; schema **v8**, package **1.0.0**,
+tag **v1.0.0**. **Next work is owner-dispatched post-v1/known-issue work**;
+accepted known issues/owner ops are in `docs/known-issues.md`.
 
-**Remaining work:** M5 remaining: real Linux desktop compositor check
+**Remaining work (owner-accepted known issues / post-v1 ops):** M5 remaining: real Linux desktop compositor check
 (frameless/transparency/resize), clean Linux VM package-manager install test,
 optional separate clean Windows OS VM/interactive installer wizard visual
 check, install-guide owner sign-off (`docs/install.md`), release tag/publish
@@ -2390,8 +2429,7 @@ icon/daily reminder notifications/global quick-add hotkey (new Tauri plugins
 and owner platform/UX decisions), real Linux desktop memory/compositor/clean-VM
 checks, browser-local off-device/encrypted backup + optional static
 browser-to-server sync follow-ups, QR pairing (moved last), native mobile vs
-PWA decision, final known-issues list, v1.0
-tag; M4.5 physical hardware remainder deferred until owner funds; owner
+PWA decision, owner-accepted known issues in `docs/known-issues.md`, v1.0.0 tagged; M4.5 physical hardware remainder deferred until owner funds; owner
 playtest sign-off (v0.38 accessibility quick pass, v0.37 hosted offline cache/offline phone writes, v0.36
 delete/Undo restore feedback + empty hints, v0.35 lazy demo/simplification,
 v0.34 Always on top pin, v0.33 waiting-on flow,
@@ -2752,6 +2790,20 @@ recorded above).
   older/future versions reject atomically; keep `backup-v4/v5/v6.json`
   fixtures. Browser-local parses schemas 4/5/6 and writes canonical v6; old
   v0.40 sync peers reject v6 responses clearly and must update both sides.
+- **Project scheduling, resources, baselines & schema v8 (v1.0.0, ADR 0028):**
+  projects add working weekdays mask (default 127), non-working dates JSON
+  (<=500), currency (<=12), baseline_saved_at; tasks add assignee (<=80),
+  cost_cents (0..1e12), baseline_start_date/baseline_end_date; dependencies
+  add dependency_type (FS/SS/FF/SF) and lag_days (0..3650). WorkCalendar drives
+  FS/SS/FF/SF shifts and working-day durations/CPM; dates push forward
+  minimally and never earlier; parent dates auto-span children and parents
+  cannot be new dependency endpoints; baselines snapshot active dates; derived
+  critical IDs live on ProjectDetail; drag move/resize uses normal task edit
+  API with table keyboard alternative. `SYNC_SCHEMA_VERSION = 8`; restore/
+  merge/import accept v8 and upgrade v7 (v8 scheduling defaults), v6, v5, v4;
+  reject v3/v9+ atomically; duplicate active edges collapse; keep
+  `backup-v4/v5/v6/v7/v8.json`. Browser-local parses 4-8 and writes canonical
+  v8; old v0.42 peers reject v8 clearly; update both sides.
 - **Projects, subtasks, dependencies & schema v7 (v0.42.0, ADR 0027):**
   migration 0007 adds `projects`, `project_dependencies` (unique active
   `(project, predecessor, successor)`), and task `project_id`,
@@ -3005,3 +3057,5 @@ recorded above).
 | 2026-12-25 | **v0.41.0 Finite recurring routines + owner-approved Projects/Gantt direction:** Owner asked to "continue, addition: reoccurring tasks (like if i want record a new video everyday for a week) simple and easy to add, and projects for larger tasks to be split into (use gnatt charts as a reference --> research into features that could be included into tabular without infringing...)". Defining answers: End date + presets; New Projects tab; Normal tasks in a project; One subtask level; Focused timeline; Routines first then projects. Implemented finite routines (ADR 0026): migration 0006 `routines.end_date` inclusive, domain/core schedule validation, stats cutoff/streak 0 after end, reschedule rejection, Tauri/HTTP/browser-local/demo parity, Tasks Repeat select (Ongoing, 1 week = start+6, 2 weeks, 1 month clamped, Custom end date) + ENDED badge/read-only cards, sync/backup schema **v6** with lossless v5/v4 upgrades + `backup-v6.json`, migration test. Tests: 200 UI/21 + 82 core + 5 backup-compat + 14 desktop + 24 server lib + 1 server main + 3 doctests; components of `npm run check` pass at 0.41.0; bundle 99.56 KB Vite / 98.40 KB check (`index-YPbSzEpU.js`, 1.60 KB headroom), CSS 8.63/8.54 KB (`index-p6qVX1_P.css`), HTML 0.50 KB. Browser smoke (demo/local/gate, v6 backup, offline, axe 0 28/28), release WebView2 (Undo/focus, backup schema 6, menu, axe 0 26/28/28, relaunch), hosted 0.41.0 offline/reconnect (axe 0 28/28, schema 6) zero exceptions. Artifacts: portable 17,017,856 B SHA-256 `9fcfaf1344d130e79c4d43260c0fb3f6d4f2b6242c4829acdf548aa135082071` (22/22, 0.41.0), NSIS 6,573,492 B SHA-256 `f82c7886f987cc1e70c5879667fd17922c6b97c2d7f56cff5cf112f99d993e78` (unsigned; old 0.40 removed), `release:verify` pass, `clean:debug` 9.73 GB, PID 18172 (DB 61,440 B; backups 12-24 89 B + 12-25 617 B); Linux v0.41 not rebuilt (WSL removed; v0.24 manifest 2/2). ADR 0026 + review `docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md`; docs updated. Projects + focused timeline queued next (v0.42.0). | Owner (2026-12-25 addition + six defining answers); finite routines + tests/smokes/artifacts verified by agent; Projects/focused timeline next; Cloudflare hub deploy/GitHub Releases/second app/donation URL, live Narrator/external accessibility sessions, hardware, Linux/clean-VM, signing/hosted sync, final v1 tag remain |
 
 | 2026-12-26 | **v0.42.0 Projects + focused accessible timeline (ADR 0027):** Owner asked (after v0.41) for projects for larger tasks split into subtasks using Gantt charts as reference + IP-safe research for a solo offline/online-local app; defining answers: optional end-date presets, new lazy Projects tab, project tasks are normal tasks, one subtask level, focused timeline, routines first then projects. Research/scope/IP boundaries recorded in `docs/projects.md` (generic Gantt functional features implemented originally; public-domain lineage; no copied code/assets/branding/trade dress/proprietary formats; no runtime dependency). Implemented: migration 0007 `projects`/`project_dependencies` + task `project_id`/`parent_task_id`/`end_date`/`is_milestone`; core `project_repo` CRUD/summary/detail, one-level subtasks/milestones/parent completion roll-up, finish-to-start duplicate/self/cross-project/cycle validation + topological minimal forward date push, delete detach, transfer rejection; Tauri commands + Bearer HTTP `/api/v1/projects` routes; browser-local/demo/hosted-offline parity + lazy `projectHelpers`; sync/backup schema **v7** with lossless v6/v5/v4 upgrades, duplicate active edge collapse, `backup-v7.json` fixture, migration test. UI: lazy **Projects** tab (`ProjectsBoard` 7.00 KB + `projectHelpers` 2.36 KB) and lazy Tasks ConsistencyBoard (3.63 KB); project cards/workspace, create/rename/two-step delete, task/subtask/milestone form, accessible task table inline edit/delete confirm/Escape/focus, dependencies form/list, original inline SVG timeline (bars/progress, milestone diamonds, elbow arrows, Today dashed line, Week/Month zoom, horizontal scroll, role=img summary/tooltips, forced-colors); project task Project badge in Today/day detail (Move hidden); shortcuts `3`. Tests: **209 UI/22 files** + **87 core + 7 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests**; full `npm run check` exit 0 at 0.42.0; bundle **96.83 KB Vite / 95.72 KB check** JS (`index-CpJQwUcH.js`, 4.28 KB headroom), CSS **10.54/10.43 KB** (`index-pvD9uEzm.css`, 9.57 KB headroom), HTML 0.49 KB. Browser smoke (demo project/subtask/dependency/timeline flow axe 0 30, compact 844 header fits three tabs, 360 mobile reflow/axe 0 31, browser-local v7 backup/offline, gate), release WebView2 smoke (Tauri project commands + lazy ProjectsBoard, project axe 0 29, Project badge in Today, delete bar/default/menu axe 0 26/28/28, relaunch persisted task/project task) and hosted `ularis-server` 0.42.0 smoke (offline/reconnect axe 0 28/28, schema 7) all zero exceptions. Windows artifacts rebuilt under Node 22.24.0: portable `release/Ularis/Ularis.exe` **17,586,688 bytes** SHA-256 `5a066af271191672193cc496fa7100299f162b720cd0d7f18aec751ed4cabfe8` (25/25, FileVersion/ProductVersion 0.42.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.42.0_x64-setup.exe` **6,697,868 bytes** SHA-256 `38a52e1fd5d5ec9dd1a5ff003b4eea0a8ca9424c701b6d43c5707c99fd2c1392` (unsigned; old 0.41 removed); `release:verify` passed; `clean:debug` freed **7.47 GB**; clean release PID **27276** (106,496-byte schema-v7 DB; backups 2026-12-24 89 B + 2026-12-25 617 B + 2026-12-26 768 B; legacy untouched); Linux v0.42 not rebuilt (WSL removed; v0.24 manifest 2/2). ADR 0027 + research `docs/projects.md` + review `docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`; docs updated. Limits: FS only, inclusive calendar days, parent dates not auto-spanning, generic-parent delete detaches subtasks (Undo restores parent only), no resources/costs/baselines/critical path/drag; no new runtime deps/telemetry. | Owner (2026-12-25 project defining answers); Projects/timeline implementation/tests/smokes/artifacts verified by agent; Cloudflare hub deploy/DNS, GitHub Release upload, second app card, donation URL, live Narrator/external accessibility sessions, M4.5 hardware, Linux/clean-VM, signing/hosted sync, QR pairing last, final v1 tag remain owner ops/pending |
+
+| 2026-12-26 | **v1.0.0 Project scheduling upgrades + final tag (ADR 0028):** Owner asked to fix the v0.42 known project limits and complete the final tag; answers: **all listed, lightweight**; **per-project working weekdays default every day + non-working dates**; **optional assignee + flat cost**; **tag v1.0.0 with owner-accepted known issues**. Implemented working calendar (working weekdays/non-working dates/currency), FS/SS/FF/SF dependencies with working-day lag 0-3650, parent date auto-span + roll-up, critical path badges/arrows, baseline save/update/clear + timeline bars, optional task assignee/flat cost + project total, pointer drag move/resize + accessible table; migration 0008 + sync/backup v8 with lossless v7/v6/v5/v4 upgrades + `backup-v8.json`; Tauri/HTTP/browser-local/demo/hosted parity. Tests **215 UI/22 files** + **94 core + 8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests**; full `npm run check` exit 0 at 1.0.0; bundle **97.05 KB Vite / 95.95 KB check** JS (`index-C9kDLKge.js`, 4.04 KB headroom), CSS **11.17/11.04 KB**, HTML 0.49 KB. Browser smoke (settings/calendar/metadata/baseline/FS+lag/critical/real pointer drag move+resize/parent auto-span axe 0 30, compact 844, 360 mobile axe 0 31, local v8/offline axe 0 28, gate), release WebView2 smoke (Tauri project settings/task/baseline/dependency/critical/schema-8 backup axe 0 31; relaunch persisted project/task) and hosted `ularis-server` 1.0.0 smoke (offline/reconnect axe 0 28/28, schema 8) zero exceptions. Artifacts portable **17,991,680 B** SHA-256 `c6b713b0...6463` (25/25, 1.0.0), NSIS `Ularis_1.0.0_x64-setup.exe` **6,787,602 B** SHA-256 `98ab94db...fd66` (unsigned; old 0.42 removed); `release:verify` pass; `clean:debug` freed **10.69 GB**; clean release PID **27684** (106,496-byte schema-v8 DB; backups 12-24 89 B + 12-25 617 B + 12-26 879 B; legacy untouched); Linux v1.0.0 not rebuilt (owner-accepted known issue; v0.24 manifest 2/2). ADR 0028 + docs/projects.md + docs/known-issues.md + review; local skills project-scheduling/release-tag; annotated tag `v1.0.0` pushed. Accepted known issues/owner ops: Linux v0.24 artifacts, human live AT sessions deferred, unsigned installers, clean VM, Cloudflare/GitHub Release, hosted-sync/off-device backups, QR pairing last. | Owner (2026-12-26 scope/tag answers); scheduling/schema/UI/drag implementation, tests, smokes, artifacts, tag verified by agent; accepted issues/ops remain owner decisions |

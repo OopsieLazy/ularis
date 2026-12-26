@@ -5,22 +5,24 @@
   automatic rolling desktop backups (`<app data>/backups/ularis-auto-*.json`),
   scheduled server JSON backups (`ULARIS_BACKUP_DIR` -> `ularis-server-*.json`,
   v0.29.0), `/api/v1/backup`, and `/api/v1/sync`.
-- **Current snapshot schema:** `SYNC_SCHEMA_VERSION = 7`
-  (`crates/core/src/domain/sync.rs`), matching SQLite schema v7
-  (`projects`, `projectDependencies`, and task project/parent/end_date/
-  milestone fields added v0.42.0/ADR 0027). Schema v6, v5, and v4 snapshots
-  are still accepted and upgraded to v7 on restore/merge/import (v6 adds
-  empty projects/dependencies and null/false task project fields; v5 also
-  defaults routine `endDate = null`; v4 also defaults task `waitingOn = ""`).
+- **Current snapshot schema:** `SYNC_SCHEMA_VERSION = 8`
+  (`crates/core/src/domain/sync.rs`), matching SQLite schema v8 (project
+  working weekdays/non-working dates/currency/baseline timestamp, task
+  assignee/cost/baseline fields, dependency type/lag added v1.0.0/ADR 0028).
+  Schema v7, v6, v5, and v4 snapshots are still accepted and upgraded to v8
+  on restore/merge/import (v7 adds v8 scheduling defaults while keeping
+  projects/dependencies/task project fields; v6 adds empty projects/
+  dependencies; v5 also routine `endDate = null`; v4 also `waitingOn = ""`).
 
 ## Why this exists
 
 All backup/sync transports share one `SyncSnapshot` JSON format: full rows for
 tasks (including notes, `waitingOn` metadata, and routine links), daily notes,
 routines (weekdays and optional end date), and day tags, plus soft-delete
-tombstones, projects, and project dependencies. The current format is v7.
-Restore/merge/import accept v7, v6 (empty project lists + null/false task
-project fields), v5 (also routine `endDate = null`), and v4 (also
+tombstones, projects (working calendar/currency/baseline timestamp), and
+typed/lagged project dependencies. The current format is v8. Restore/merge/
+import accept v8, v7 (v8 metadata defaults), v6 (empty project lists + null/
+false task project fields), v5 (also routine `endDate = null`), and v4 (also
 `waitingOn = ""`); any other `schemaVersion` is rejected before rows change
 so old or future data is never silently misread.
 
@@ -32,8 +34,8 @@ so old or future data is never silently misread.
    message, leaving the current database untouched.
 2. **Keep checked-in fixtures.** `crates/core/tests/fixtures/backup-v4.json`
    (pre-`waitingOn`), `backup-v5.json` (pre-`endDate`), `backup-v6.json`
-   (pre-projects), and `backup-v7.json` (current) are loaded by
-   `crates/core/tests/backup_compat.rs`. Do not regenerate old
+   (pre-projects), `backup-v7.json` (pre-v1 scheduling), and `backup-v8.json`
+   (current) are loaded by `crates/core/tests/backup_compat.rs`. Do not regenerate old
    fixtures in place to hide a breaking change. Add a new `backup-vN.json`
    fixture for each new wire schema.
 3. **When bumping `SYNC_SCHEMA_VERSION`:**
@@ -66,9 +68,11 @@ so old or future data is never silently misread.
    snapshot schema and fixture rules above still apply. Migration 0005 adds
    `tasks.waiting_on` with an empty default; migration 0006 adds
    `routines.end_date` nullable; migration 0007 adds `projects`,
-   `project_dependencies`, and nullable/defaulted task project fields.
-   Browser-local IndexedDB stores load/upgrade saved v4/v5/v6 snapshots the same
-   way and write canonical v7 snapshots; older/future store versions are
+   `project_dependencies`, and nullable/defaulted task project fields;
+   migration 0008 adds project working calendar/currency/baseline, task
+   assignee/cost/baseline, and dependency type/lag.
+   Browser-local IndexedDB stores load/upgrade saved v4/v5/v6/v7 snapshots the
+   same way and write canonical v8 snapshots; older/future store versions are
    rejected.
 7. **Privacy unchanged.** Backup/snapshot JSON contains plaintext task/note data
    (tombstones included), no sync settings, and no tokens. Keep backups private;
@@ -147,6 +151,37 @@ so old or future data is never silently misread.
   acceptance of v4/v5/v6, atomic rejection, and project sync/edge collapse;
   `browserLocalBackend.test.ts` covers v4/v5/v6 fixture imports and v7
   project fixture import, exporting canonical v7.
+
+## v7 → v8 conversion (implemented v1.0.0, ADR 0028)
+
+- **Accepted input:** `schemaVersion: 8` directly; `schemaVersion: 7`, `6`, `5`,
+  and `4` on manual backup restore, automatic desktop/server backup restore,
+  `/api/v1/backup`, `/api/v1/sync` merges, and browser-local IndexedDB
+  startup/import.
+- **Conversion:** set `schemaVersion = 8`. For a project row add
+  `workWeekdays = [1,2,3,4,5,6,7]`, `nonWorkingDates = []`, `currency = ""`,
+  `baselineSavedAt = null`. For each task add `assignee = ""`,
+  `costCents = null`, `baselineStartDate = null`, `baselineEndDate = null`.
+  For each dependency add `dependencyType = "FS"`, `lagDays = 0`.
+  Projects/dependencies/task project fields are preserved from v7; in v6 and
+  older they remain dropped/defaulted as before. All other rows/fields are
+  preserved exactly; fake v8 fields in old payloads are ignored.
+- **Outputs:** every export/backup/sync response and browser-local persisted
+  snapshot is v8 with all new fields present.
+- **Merge rule:** active duplicate dependency edges for the same
+  `(project_id, predecessor_task_id, successor_task_id)` still collapse to the
+  greatest row so the unique active-edge index stays valid.
+- **Rejected atomically:** `schemaVersion` 3 or earlier and 9 or later return a
+  validation error and leave existing data untouched.
+- **Sync peers:** v1.0.0 clients/servers accept v7/v6/v5/v4 merge input, but a
+  v0.42 peer receiving a v8 response rejects it with a schema-version
+  validation error; update both sides together. Backups/restores remain
+  lossless and automatic.
+- **Tests:** `backup_compat.rs` covers v4/v5/v6/v7→v8 upgrades, v8 exact
+  restore, active/tombstone/calendar/metadata/baseline/typed-dependency
+  coverage, merge acceptance of v4/v5/v6/v7, atomic rejection, and project
+  sync/edge collapse; `browserLocalBackend.test.ts` covers v4-v7 fixture
+  upgrades, v8 fixture import, canonical v8 export, and persistence.
 
 ## Quick checklist for maintainers
 

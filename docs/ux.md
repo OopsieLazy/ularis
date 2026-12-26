@@ -470,6 +470,48 @@ The panel has one DOM container and two views:
 - **Empty/loading:** "Loading recurring tasks…", or dashed empty card "No
   recurring tasks yet." with guidance to add one above and pick its days.
 
+### Projects scheduling upgrades — calendar, baselines, critical path, resources/costs, drag (v1.0.0, ADR 0028)
+
+- **Schedule & budget panel:** keyed per project so background refreshes do not
+  clobber drafts. Contains **Working days** checkbox group (Mon-Sun; default
+  every day), **Non-working date** input + **Add date** + removable date chips
+  (aria-label `Remove non-working date YYYY-MM-DD`), **Currency** input
+  (<=12 chars), baseline status line, local validation alert, and **Save
+  settings**. Working weekdays drive dependency shifts and critical path;
+  dates never move earlier automatically.
+- **Header baseline actions:** **Save baseline** (becomes **Update baseline**
+  once saved) snapshots active task dates; **Clear baseline** removes them.
+  Accessible labels include the visible button text and project title so
+  label-in-name passes; saving shows a status notice.
+- **Task metadata & parent spans:** task create/edit forms include optional
+  **Assignee** (<=80) and **Cost** (decimal, up to 2 decimals, stored in cents)
+  fields; project header shows **Total cost** with the project currency when
+  any cost exists. Table adds a **Details** column with text chips for
+  `Assignee: ...`, `Cost: ...`, `Baseline: ...`. Parent tasks with children
+  show **Follows subtasks** and disable derived start/end/milestone inputs in
+  the edit form (title/assignee/cost remain editable); parent rows show a
+  **Summary** badge and derived date span.
+- **Dependencies:** form labels **Predecessor** / **Successor**, **Type**
+  (FS/SS/FF/SF with full labels), **Lag (working days)** 0-3650; list rows show
+  text meta `FS · Finish-to-start +Nd lag` and Critical when tight. Parent
+  summary tasks are excluded from leaf selectors; validation errors surface
+  in the alert banner.
+- **Critical path & baselines on timeline:** leaf zero-float rows/arrows get
+  **Critical** text badges in the table, summary count in project meta, and
+  timeline emphasis (stroke/arrow marker, not color-only). Baseline bars are
+  thin bars below current bars; timeline summary says "baseline shown" and
+  "critical path marked" when applicable. Timeline remains `role="img"` with a
+  full description; table remains the accessible editor.
+- **Drag editing:** pointer drag on a task bar moves it; left/right bar handle
+  drags resize start/end; milestone diamonds move but cannot resize; summary
+  parent bars are not draggable. Preview overlay + polite live-region text
+  show the drag delta; release commits through the normal project task API so
+  dependency pushes, parent auto-span, and validation run. Escape/keyboard
+  editing remains in the table.
+- **Settings/cost/calendar sync:** all new project/task/dependency fields are
+  in schema/sync v8 backups and browser-local IndexedDB (v7/v6/v5/v4 upgrade
+  defaults); accepted v1.0.0 limits live in `docs/known-issues.md`.
+
 ### Projects tab — focused timeline + accessible task table (v0.42.0, ADR 0027)
 
 - **Header:** three ARIA tabs **Overview / Tasks / Projects** (`role=tablist`,

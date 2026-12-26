@@ -1,6 +1,15 @@
 # Architecture
 
-> **Status:** Current through **v0.42.0 Projects + focused timeline (ADR
+> **Status:** Current through **v1.0.0 project scheduling + final tag (ADR
+> 0028: migration 0008 working calendar/currency/baseline + task assignee/
+> cost/baseline + dependency type/lag; FS/SS/FF/SF + 0-3650 working-day lag;
+> parent date auto-span + progress roll-up; critical path; baselines; pointer
+> drag move/resize with table keyboard alternative; schema/sync v8 with
+> lossless v7/v6/v5/v4 upgrades + `backup-v8.json`; 215 UI/22, 94 core + 8
+> backup-compat + 14 desktop + 25 server lib + 1 server main tests; initial JS
+> 97.05 KB Vite / 95.95 KB check, CSS 11.17/11.04 KB; live browser/WebView2/
+> hosted smokes axe 0; owner-accepted known issues in `docs/known-issues.md`;
+> 2026-12-26)** and **v0.42.0 Projects + focused timeline (ADR
 > 0027: migration 0007 projects/dependencies + task project/parent/end_date/
 > milestone fields, one-level subtasks with completion roll-up, finish-to-start
 > dependencies with cycle rejection + minimal forward push, lazy Projects tab
@@ -199,7 +208,7 @@ Two ways to use Ularis, sharing one UI and one rulebook:
 3. **Static browser/PWA (browser-local, v0.31.0, ADR 0019):** the same built
    UI hosted on any static site with no API server. The browser keeps tasks,
    notes, routines/schedules, summaries, day tags, and backup snapshots in
-   IndexedDB (`ularis-browser` -> `kv` -> `snapshot`, schema-v7 JSON; saved v6/v5/v4
+   IndexedDB (`ularis-browser` -> `kv` -> `snapshot`, schema-v8 JSON; saved v7/v6/v5/v4
    stores upgrade on load/write). The
    app selects it via `?local=1` or the explicit **Use this browser only**
    choice when no server answers, shows a **Browser only** badge, and supports
@@ -226,7 +235,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, Node 22 LTS (`engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.42 build) | Initial **96.83 KB gzipped JS** (`index-CpJQwUcH.js`; 95.72 KB by `check:bundle` zlib level-9 metric; 4.28 KB check headroom / 3.17 KB Vite) + lazy `ProjectsBoard` 7.00 KB (`ProjectsBoard-Cy5OV_XP.js`), `ConsistencyBoard` 3.63 KB (`ConsistencyBoard-DVhEESZH.js`), shared `projectHelpers` 2.36 KB (`projectHelpers-CdzGuG9d.js`), `schedule` 1.08 KB (`schedule-CSpEC9yw.js`), `hostedOfflineBackend` 1.78 KB (`hostedOfflineBackend-B_jVp3QU.js`), `demoBackend` 2.93 KB (`demoBackend-NJKJYaGw.js`), `browserLocalBackend` 6.21 KB (`browserLocalBackend-CfFbfuRA.js`), `builders` 4.76 KB (`builders-Bu6cUj7d.js`), `ShareCardDialog` 3.94 KB (`ShareCardDialog-Dlh5NtlD.js`), `TagsDialog` 3.27 KB (`TagsDialog-BpBNf_LN.js`), `BackupDialog` 1.86 KB (`BackupDialog-BGUpmqZ4.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CPT8DL1p.js`), `ShortcutsDialog` 0.88 KB (`ShortcutsDialog-BOA5xypa.js`); CSS **10.54 KB** raw gzip (`index-pvD9uEzm.css`; 10.43 KB check), HTML 0.49 KB. |
+| Size (v1.0.0 build) | Initial **97.05 KB gzipped JS** (`index-C9kDLKge.js`; 95.95 KB by `check:bundle` zlib level-9 metric; 4.04 KB check headroom / 2.95 KB Vite) + lazy `ProjectsBoard` 10.56 KB (`ProjectsBoard-CrZT5CMO.js`), shared `projectHelpers` 4.18 KB (`projectHelpers-BRbpwNX4.js`), `browserLocalBackend` 7.14 KB (`browserLocalBackend-D7Jsywf5.js`), `demoBackend` 3.44 KB (`demoBackend-CatqF0B6.js`), `hostedOfflineBackend` 1.82 KB (`hostedOfflineBackend-CwbDEKSh.js`), `ConsistencyBoard` 3.63 KB (`ConsistencyBoard-JUrLEFfe.js`), `schedule` 1.08 KB (`schedule-CcPIIXyz.js`), `builders` 4.76 KB (`builders-D2JJolfr.js`), `ShareCardDialog` 3.94 KB (`ShareCardDialog-BbI3AwTu.js`), `TagsDialog` 3.27 KB (`TagsDialog-CBKzm3Ok.js`), `BackupDialog` 1.86 KB (`BackupDialog-DIdENfcH.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CUGzBg6T.js`), `ShortcutsDialog` 0.88 KB (`ShortcutsDialog-LkXgnFnB.js`); CSS **11.17 KB** raw gzip (`index-DjITTnNN.css`; 11.04 KB check), HTML 0.49 KB. |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -329,7 +338,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   in a separate IndexedDB database `ularis-hosted-cache` (never mixed with
   static `ularis-browser`). Hosted mutations save locally first, return
   immediately, and schedule a 350 ms debounced `POST /api/v1/sync` with the
-  stored Bearer token; the server's canonical schema-v7 LWW merge response is
+  stored Bearer token; the server's canonical schema-v8 LWW merge response is
   imported back into the local snapshot. A lock + version guard skips stale
   responses when a local edit landed mid-request and re-merges; failures keep
   local data and retry on online/focus/visibility/next edit. `Root.tsx` opens
@@ -340,17 +349,18 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   the `ularis-hosted-synced` event after remote merges. Backup export reads
   the local snapshot; restore requires connectivity and uses the existing
   `PUT /api/v1/backup` exact replace.
-- **Browser-local IndexedDB backend (v0.31.0, ADR 0019, lazy; schema v7 since v0.42.0):**
+- **Browser-local IndexedDB backend (v0.31.0, ADR 0019, lazy; schema v8 since v1.0.0):**
   `src/data/browserLocalBackend.ts` implements mode `browser`: a serialized
-  mutation queue works on a draft canonical schema-v7 snapshot and persists
+  mutation queue works on a draft canonical schema-v8 snapshot and persists
   one JSON record into IndexedDB database `ularis-browser`, store `kv`, key
   `snapshot` (atomic `readwrite` transaction; failed writes leave in-memory
   state unchanged). It mirrors core/demo task, daily-note clear/revive,
   routine materialization/schedule editing/archive stats and year export
-  behaviour; `importBackup`/startup accepts schemaVersion 7 (and upgrades
-  v6/v5/v4 by defaulting empty projects/dependencies + null/false task project
-  fields, routine `endDate` null, and `waitingOn` empty), validates UUID/date/
-  timestamp/weekday/duplicate rules, title/notes/waiting-on/project/body limits
+  behaviour; `importBackup`/startup accepts schemaVersion 8 (and upgrades
+  v7/v6/v5/v4 by defaulting v8 scheduling metadata, empty projects/dependencies
+  + null/false task project fields, routine `endDate` null, and `waitingOn`
+  empty), validates UUID/date/timestamp/weekday/duplicate/baseline/cost/lag
+  rules, title/notes/waiting-on/project/body limits
   and active-note rules before replacing all data, and `resolveDayTag` can
   resolve imported tags
   for `?tag=` links. `Root.tsx` lazy-imports it only when browser-local mode
@@ -361,23 +371,24 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   (clearing site data erases it unless backed up), has no automatic backup
   status, no browser-to-server sync yet, and no desktop tag-provisioning UI.
 - **Backup/sync compatibility fixtures & policy (v0.26.0, updated v0.33.0/
-  v0.41.0/v0.42.0):** the portable snapshot format
-  (`SYNC_SCHEMA_VERSION = 7`) keeps checked-in `backup-v4.json`,
-  `backup-v5.json`, `backup-v6.json`, and `backup-v7.json` fixtures under
-  `crates/core/tests/fixtures/`, all exercised by
-  `crates/core/tests/backup_compat.rs` (v4/v5/v6→v7 upgrades, exact v7 restore
-  round-trip, active/tombstone/project/dependency/milestone coverage, atomic
-  rejection, and duplicate active dependency edge collapse). Older snapshots
-  upgrade losslessly: v6 adds empty projects/dependencies + null/false task
-  project fields, v5 also defaults routine `endDate` null, v4 also defaults
-  `waitingOn` empty. `docs/backup-compatibility.md` records required
+  v0.41.0/v0.42.0/v1.0.0):** the portable snapshot format
+  (`SYNC_SCHEMA_VERSION = 8`) keeps checked-in `backup-v4.json`,
+  `backup-v5.json`, `backup-v6.json`, `backup-v7.json`, and `backup-v8.json`
+  fixtures under `crates/core/tests/fixtures/`, all exercised by
+  `crates/core/tests/backup_compat.rs` (v4/v5/v6/v7→v8 upgrades, exact v8
+  restore round-trip, active/tombstone/project/dependency/milestone/calendar/
+  metadata/baseline coverage, atomic rejection, and duplicate active dependency
+  edge collapse). Older snapshots upgrade losslessly: v7 adds v8 scheduling
+  defaults (keeps project rows), v6 adds empty projects/dependencies +
+  null/false task project fields, v5 also defaults routine `endDate` null, v4
+  also defaults `waitingOn` empty. `docs/backup-compatibility.md` records required
   migration/rejection tests, conversions, sync-peer update warnings and
   deprecation rules before any future schema bump.
 - **Automatic rolling local backups (v0.25.0, desktop):** after `Database::open`
   succeeds in Tauri `setup`, `create_rolling_backup` writes/refreshes
   `<app data>/backups/ularis-auto-YYYY-MM-DD.json` using
-  `Database::export_sync_snapshot` (same schema v7 as manual backup, v6/v5/v4 auto
-  backups upgrade). It uses
+  `Database::export_sync_snapshot` (same schema v8 as manual backup, v7/v6/v5/v4
+  auto backups upgrade). It uses
   `write_private_file` (0600 Unix), logs failures without blocking startup, and
   prunes only canonical automatic files to the newest 7 days; manual/unrelated
   files are never touched. `get_backup_status` scans metadata for
@@ -386,14 +397,15 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   existing file picker. A non-canonical date is rejected.
 - **Portable JSON backup & restore (v0.23.0, lazy):** `features/backup/BackupDialog.tsx`
   uses `TaskBackend.exportBackup`/`importBackup` to download/restore the core
-  `SyncSnapshot` JSON (schemaVersion 7, v6/v5/v4 accepted/upgraded: tasks incl.
-  project/parent/end/milestone/notes/waiting-on/tombstones, daily notes,
-  routines, day tags, projects, project dependencies). Core
+  `SyncSnapshot` JSON (schemaVersion 8, v7/v6/v5/v4 accepted/upgraded: tasks
+  incl. project/parent/end/milestone/assignee/cost/baseline/notes/waiting-on/
+  tombstones, daily notes, routines, day tags, projects incl. working calendar/
+  currency/baseline timestamp, typed/lagged project dependencies). Core
   `Database::restore_sync_snapshot` validates rows + schema version then
   atomically replaces all snapshot tables (invalid/mismatched backups leave data
   untouched). Server exposes protected `GET`/`PUT /api/v1/backup` (Bearer auth
   + 4 MiB limit); desktop Tauri exposes `export_backup`/`import_backup`;
-  browser-local uses its own validated schema-v7 snapshot store + backup dialog
+  browser-local uses its own validated schema-v8 snapshot store + backup dialog
   copy; demo only hides/rejects it.
   After restore App refreshes today's tasks/heatmap, routines, past day, and
   the day note. Backups are plain JSON user data (no tokens/sync settings).
@@ -459,7 +471,7 @@ Tags/Sync dialogs (its Settings menu offers Year overview and Share card); stand
     `httpBackend.ts` remains the fallback if offline storage/sync setup is
     unavailable;
   - static browser-local mode → lazy-imported `browserLocalBackend.ts`
-    (IndexedDB schema-v7 snapshot upgrading v6/v5/v4; selected by `?local=1`, saved
+    (IndexedDB schema-v8 snapshot upgrading v7/v6/v5/v4; selected by `?local=1`, saved
     `ularis.storageMode=browser`, or explicit **Use this browser only**
     choice; badged **Browser only**; JSON backup/restore available).
 - Components never run SQL and never call `invoke`/`fetch` directly.
@@ -504,7 +516,8 @@ Key files:
 | `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/ularis/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
 | `src/data/hostedOfflineBackend.ts` | Lazy hosted offline cache wrapper (mode `http`): separate `ularis-hosted-cache` IndexedDB snapshot, local-first mutations, debounced `POST /api/v1/sync` merge, in-flight edit guard, offline reopen/online-focus retry, status subscription, online-only backup restore (v0.37.0, ADR 0023) |
 | `src/data/demoBackend.ts` | Lazy-loaded in-memory browser-demo/test adapter (loaded on demand by `Root`): tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries; shares `backendHelpers.ts` + `sortTasks` |
-| `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v7 snapshot store/validation/backup (v6/v5/v4 upgrade), serialized mutation queue, task/note/waiting-on/routine/summary/year-export/day-tag-resolve behaviour; shares `backendHelpers.ts` |
+| `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v8 snapshot store/validation/backup (v7/v6/v5/v4 upgrade), serialized mutation queue, task/note/waiting-on/routine/project/settings/baseline/dependency/summary/year-export/day-tag-resolve behaviour; shares `backendHelpers.ts` + `projectHelpers.ts` |
+| `src/data/projectHelpers.ts` | Lazy shared pure project rules for demo/browser-local: working-day calendar, typed dependency solver, parent date/progress roll-up, critical path, metadata validation |
 | `src/data/browserMode.ts` | Browser-local preference helpers, `?demo` detection, and `ularis.hostedCache=ready` marker for hosted offline-copy reopening: `?local=1`/`?local=0` precedence + remembered `ularis.storageMode=browser` (safe when storage blocked) |
 | `src/features/a11y/modalFocus.ts` | Shared modal focus hook (data-autofocus focus-in, Tab trap, Escape unless busy, trigger captured before focus moves + fallback restore) used by every dialog (v0.32.0/v0.38.0, ADR 0020/0024) |
 | `src/data/backend.ts` | Synchronous transport selection (Tauri/HTTP), `hasDemoRequest`/`shouldUseDemoBackend` detection, shared error/type exports |
@@ -618,23 +631,23 @@ Everything that must behave identically on desktop and server lives here.
 
 | Module | Responsibility |
 | --- | --- |
-| `domain::Task` | Task shape: UUID, title, notes, local `taskDate`, optional project/parent/end date/milestone fields, UTC timestamps |
+| `domain::Task` | Task shape: UUID, title, notes, local `taskDate`, optional project/parent/end date/milestone fields, project assignee/cost/baseline fields, UTC timestamps |
 | `domain::DaySummary` | One heatmap square: date, completed count, heat level |
 | `domain::DayNote` | One local date's note: `date`, `body`, UTC timestamps |
 | `domain::Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap` | Recurring task definition with `weekdays` ISO 1–7 + mask helpers, per-day scheduled/completed flags, consistency stats, year grid + routine |
 | `domain::DayTag` | Physical day tag shape: opaque UUIDv7 ID, optional label, optional assigned local day, timestamps/tombstone (ADR 0015) |
-| `domain::Project`, `ProjectTask`, `ProjectDependency`, `ProjectSummary`, `ProjectDetail` | Project record, task/dependency shapes, progress summary, and detail views (ADR 0027) |
-| `domain::{SyncTask, SyncNote, SyncRoutine, SyncDayTag, SyncProject, SyncProjectDependency, SyncSnapshot}` | M4 full-row sync wire types incl. `deleted_at` tombstones, `schemaVersion` (`SYNC_SCHEMA_VERSION = 7`, accepts/upgrades v6/v5/v4), task `waitingOn` + project/parent/end/milestone fields, projects/dependencies, canonical sorted ordering, camelCase JSON (ADR 0014 + 0015 + 0021 + 0027) |
+| `domain::Project`, `ProjectDependency`, `DependencyType`, `ProjectSummary`, `ProjectDetail`, `WorkCalendar` | Project record (working weekdays/non-working dates/currency/baseline timestamp), typed/lagged dependency, progress summary/detail with critical IDs, working-day calendar helpers and derived critical path (ADR 0027 + 0028) |
+| `domain::{SyncTask, SyncNote, SyncRoutine, SyncDayTag, SyncProject, SyncProjectDependency, SyncSnapshot}` | M4 full-row sync wire types incl. `deleted_at` tombstones, `schemaVersion` (`SYNC_SCHEMA_VERSION = 8`, accepts/upgrades v7/v6/v5/v4), task `waitingOn` + project/parent/end/milestone/assignee/cost/baseline fields, projects incl. working calendar/currency/baseline timestamp, typed/lagged dependencies, canonical sorted ordering, camelCase JSON (ADR 0014 + 0015 + 0021 + 0027 + 0028) |
 | `heatmap` | Adaptive scoring `heat_scale(year_peak) = max(peak, 8)` and `heat_level_for(completed, year_peak)` → 0..4 |
-| `validation` | `validate_title` (trim, 1–200), `validate_project_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
+| `validation` | `validate_title`/`validate_project_title` (trim, 1–200), `validate_notes` (≤4000), `validate_waiting_on` (≤120), `validate_assignee` (≤80), `validate_currency` (≤12), `validate_cost_cents` (0..1e12), `validate_lag_days` (0..3650), `validate_day_note_body` (≤10,000 preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
-| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 `routines.weekdays_mask` default 127, 0004 `day_tags`, 0005 `tasks.waiting_on`, 0006 `routines.end_date`, 0007 `projects`/`project_dependencies` + task `project_id`/`parent_task_id`/`end_date`/`is_milestone`) |
+| `storage::migrations` | Forward-only embedded SQL migrations via `PRAGMA user_version` (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 `routines.weekdays_mask` default 127, 0004 `day_tags`, 0005 `tasks.waiting_on`, 0006 `routines.end_date`, 0007 `projects`/`project_dependencies` + task `project_id`/`parent_task_id`/`end_date`/`is_milestone`, 0008 project working calendar/currency/baseline + task assignee/cost/baseline + dependency type/lag) |
 | `storage::codec` | Shared SQLite date (`YYYY-MM-DD`) and UTC timestamp (ms RFC 3339) encoding |
 | `storage::task_repo` | Task CRUD, soft delete/restore, toggle, one-off transfer between dates (routine occurrences rejected; project tasks rejected), project-task parent roll-up/toggle/delete-detach, yearly adaptive summaries |
 | `storage::day_note_repo` | `get_day_note`, `save_day_note` upsert + soft-delete clear/revive |
 | `storage::routine_repo` | Routine create/rename/archive/list, weekday-aware idempotent materialization, `list_day_tasks`, per-routine heatmaps/stats (scheduled-occurrence streaks) |
 | `storage::sync_repo` | M4 sync snapshot export (`export_sync_snapshot`) + deterministic symmetric LWW merge (`merge_sync_snapshot`, pure `merge_snapshots`), schema-version mismatch rejection, v4/v5/v6→v7 upgrades, validation/normalization, atomic table replacement, cross-device routine-occurrence collapse, duplicate active dependency-edge collapse, day-tag mappings/tombstones |
-| `storage::project_repo` | Project CRUD/summary/detail, one-level subtasks/milestones, parent completion roll-up, finish-to-start dependency validation/cycle rejection + topological minimal forward date push, project/parent delete detach (ADR 0027) |
+| `storage::project_repo` | Project CRUD/summary/detail, typed/lagged dependency validation/cycle rejection, working-calendar topological forward shift, parent completion/date roll-up, baseline save/clear, project/parent delete detach (ADR 0027 + 0028) |
 | `storage::day_tag_repo` | Physical day tag CRUD (UUIDv7 opaque IDs, optional label ≤80/control-free, optional assigned date, rename/assign/unassign/soft-delete tombstones) (ADR 0015) |
 | `error::CoreError` | Typed errors: database, migration, schema, validation, not-found, corrupt data |
 
@@ -691,10 +704,10 @@ Design rules:
 | --- | --- |
 | Stack | Axum 0.8, Tokio, tower-http, tracing, chrono, uuid (workspace crates) |
 | Default bind | `127.0.0.1:4173` (loopback only without a token; non-loopback refuses to start unless `ULARIS_AUTH_TOKEN` is set) |
-| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/routines/{id}/schedule` PATCH (`{weekdays, today}`, v0.28.0), `/projects` GET/POST, `/projects/{id}` GET/PATCH/DELETE, `/projects/{id}/tasks` POST, `/projects/{id}/tasks/{task_id}` PATCH, `/projects/{id}/dependencies` POST, `/projects/{id}/dependencies/{dependency_id}` DELETE (v0.42.0), `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 7 full-snapshot merge incl. tasks/project fields/notes/waitingOn/routines/dayTags/projects/projectDependencies, accepts/upgrades v6/v5/v4), `/backup` GET/PUT (schemaVersion 7 snapshot, v6/v5/v4 accepted/upgraded, 4 MiB limit); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
+| Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/routines/{id}/schedule` PATCH (`{weekdays, today}`, v0.28.0), `/projects` GET/POST, `/projects/{id}` GET/PATCH/DELETE, `/projects/{id}/settings` PATCH, `/projects/{id}/baseline` POST/DELETE, `/projects/{id}/tasks` POST, `/projects/{id}/tasks/{task_id}` PATCH, `/projects/{id}/dependencies` POST, `/projects/{id}/dependencies/{dependency_id}` DELETE (v0.42-v1.0), `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 8 full-snapshot merge incl. tasks/project/scheduling/baseline fields, notes/waitingOn, routines, dayTags, projects incl. calendar/currency/baseline, typed/lagged projectDependencies, accepts/upgrades v7/v6/v5/v4), `/backup` GET/PUT (schemaVersion 8 snapshot, v7/v6/v5/v4 accepted/upgraded, 4 MiB limit); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `ULARIS_BIND`, `ULARIS_DB_PATH`, `ULARIS_WEB_DIR`, `ULARIS_AUTH_TOKEN`, `ULARIS_BACKUP_DIR`, `ULARIS_BACKUP_INTERVAL_HOURS` (default 24, 1-168), `ULARIS_BACKUP_KEEP` (default 7, 1-365), `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005); optional background backup scheduler (`backup.rs`) clones the DB handle for blocking snapshot exports |
-| Tests | 25 lib tests: integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules + v0.28 rescheduling/archived rejection, one-off transfer (routine-occurrence rejection), project CRUD/tasks/subtasks/milestones/dependencies/delete routes, year export snapshot, backup route auth/export/restore/validation, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch; plus v0.29 server backup tests (config defaults/overrides/invalid, canonical filename parser, schema/private/permission/prune/refresh/zero-retention, scheduler startup + periodic writes) |
+| Tests | 25 lib tests: integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules + v0.28 rescheduling/archived rejection, one-off transfer (routine-occurrence rejection), project CRUD/settings/baseline/tasks/subtasks/milestones/typed dependencies/delete routes, year export snapshot, backup route auth/export/restore/validation, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch; plus v0.29 server backup tests (config defaults/overrides/invalid, canonical filename parser, schema/private/permission/prune/refresh/zero-retention, scheduler startup + periodic writes) |
 
 Request handling order and middleware:
 
@@ -727,7 +740,7 @@ unauthorized 401, rateLimited 429, forbidden 403, notFound 404, sanitized
 internal 500). Secrets/tokens are never logged and CORS headers are never sent.
 When `ULARIS_BACKUP_DIR` is set, startup validates `ULARIS_BACKUP_INTERVAL_HOURS`
 / `ULARIS_BACKUP_KEEP` (invalid values fail exit 2) and `start_backup_scheduler`
-writes a complete schema-v7 JSON snapshot (`Database::export_sync_snapshot`)
+writes a complete schema-v8 JSON snapshot (`Database::export_sync_snapshot`)
 immediately and every interval to `ularis-server-<UTC>.json` using private
 temp+rename writes, canonical-only pruning and logged retries (failures never
 stop the API; ADR 0017). See `docs/hosting.md` for systemd/Task Scheduler/
@@ -770,32 +783,40 @@ decision record.
   and links to `./ularis/?local=1` / `./ularis/?demo=1`, docs, source, and
   GitHub Releases. Cloudflare Pages steps live in `docs/hub.md`.
 
-### 3.7 Projects & focused timeline (`features/projects/`, v0.42.0, ADR 0027)
+### 3.7 Projects & focused timeline (`features/projects/`, v0.42.0-v1.0.0, ADR 0027 + 0028)
 
 - **Lazy UI:** `ProjectsBoard.tsx` + pure `projects.ts` are a lazy chunk behind
   the third header tab (the Tasks `ConsistencyBoard` is lazy too); the
   timeline is original inline SVG geometry (no dependency) with role=img
-  summary, bars/progress, milestone diamonds, dependency arrows, Today line,
-  month header/grid, and Week/Month zoom.
+  summary, bars/progress, milestone diamonds, typed dependency arrows,
+  baseline bars, critical highlights, drag move/resize handles, Today line,
+  month header/grid, and Week/Month zoom. A keyed `ProjectSettingsPanel` edits
+  working weekdays, non-working dates, and currency without background detail
+  refreshes clobbering drafts; Save/Update/Clear baseline controls live in the
+  header.
 - **Rules:** `storage/project_repo.rs` owns project CRUD/summary/detail,
   one-level subtasks, milestone validation, parent completion roll-up,
-  finish-to-start cycle/duplicate validation, and topological minimal forward
-  date shifting. `task_repo` integrates parent roll-up on toggle/delete/
-  restore, detaches subtasks/dependencies on delete, and rejects transferring
-  project tasks. `projectHelpers.ts` mirrors these rules only for the lazy
-  demo/browser-local backends.
+  FS/SS/FF/SF validation with 0-3650 working-day lag, cycle/duplicate/parent
+  rejection, topological minimal forward shifting on the project working
+  calendar, parent date auto-span, baseline save/clear, and derived critical
+  paths. `task_repo` integrates parent date/completion roll-up on child
+  toggle/create/delete/restore, detaches subtasks/dependencies on delete, and
+  rejects transferring project tasks. `projectHelpers.ts` mirrors these rules
+  for the lazy demo/browser-local backends.
 - **Transport:** Tauri commands + Bearer HTTP routes `/api/v1/projects` (list/
   create), `/projects/{id}` (detail/rename/delete), `/projects/{id}/tasks`
-  (create), `/projects/{id}/tasks/{task_id}` (edit), `/projects/{id}/
-  dependencies` (add), `/projects/{id}/dependencies/{dependency_id}` (remove);
-  existing task toggle/delete/restore apply to project tasks. Sync/backup v7
-  adds `projects`/`projectDependencies` and task fields, accepts/upgrades
-  v6/v5/v4, and collapses duplicate active dependency edges on merge.
+  (create), `/projects/{id}/tasks/{task_id}` (edit),
+  `/projects/{id}/dependencies` (add), `/projects/{id}/dependencies/{dependency_id}`
+  (remove), `/projects/{id}/settings` (PATCH working calendar/currency),
+  `/projects/{id}/baseline` (POST/DELETE); existing task toggle/delete/restore
+  apply to project tasks. Sync/backup v8 adds scheduling/calendar/baseline/
+  metadata fields, accepts/upgrades v7/v6/v5/v4, and collapses duplicate active
+  dependency edges on merge.
 - **Daily behavior:** project task rows appear on `task_date` in Today/day
   detail with a **Project** badge, hide the Move arrow, remain editable for
   title/notes/waiting-on, and count toward the same heatmap summaries.
 
-## 4. Data model (migrations 0001–0007 — schema v7)
+## 4. Data model (migrations 0001–0008 — schema v8)
 
 ```
 tasks
@@ -813,6 +834,10 @@ tasks
   parent_task_id TEXT NULL         migration 0007: optional one-level parent task in same project
   end_date      TEXT NULL          migration 0007: optional inclusive project bar end date (NULL = single day)
   is_milestone  INTEGER NOT NULL   migration 0007: 0/1 milestone marker (single day; no end date)
+  assignee      TEXT NOT NULL      migration 0008: optional project-only assignee (empty default)
+  cost_cents    INTEGER NULL       migration 0008: optional flat cost in minor units (0..1e12)
+  baseline_start_date TEXT NULL    migration 0008: baseline snapshot start date
+  baseline_end_date   TEXT NULL    migration 0008: baseline snapshot inclusive end date
 
 day_notes
   date          TEXT PK            local day 'YYYY-MM-DD'
@@ -846,6 +871,10 @@ projects                                   -- migration 0007 (ADR 0027)
   created_at    TEXT NOT NULL      UTC ISO-8601
   updated_at    TEXT NOT NULL      UTC ISO-8601
   deleted_at    TEXT NULL          soft-delete tombstone
+  work_weekdays_mask INTEGER NOT NULL default 127  migration 0008: working ISO weekdays bits
+  non_working_dates  TEXT NOT NULL default '[]'   migration 0008: JSON date array (<=500)
+  currency           TEXT NOT NULL default ''     migration 0008: plain label <=12 chars
+  baseline_saved_at  TEXT NULL                     migration 0008: UTC baseline snapshot time
 
 project_dependencies                       -- migration 0007 (ADR 0027)
   id                  TEXT PK      UUIDv7
@@ -855,6 +884,8 @@ project_dependencies                       -- migration 0007 (ADR 0027)
   created_at          TEXT NOT NULL
   updated_at          TEXT NOT NULL
   deleted_at          TEXT NULL    soft-delete tombstone
+  dependency_type     TEXT NOT NULL default 'FS' CHECK (FS/SS/FF/SF)  migration 0008
+  lag_days            INTEGER NOT NULL default 0 CHECK (0..3650)       migration 0008
   unique active edge: (project_id, predecessor_task_id, successor_task_id) WHERE deleted_at IS NULL
 
 indexes
@@ -883,14 +914,18 @@ may select any non-empty subset of ISO weekdays. Migration 0006 adds
 "every day for a week"; ended routines stop materializing/being scheduled after
 that day, hide edit/archive actions, have current streak 0, and keep history.
 Migration 0007 adds `projects`, `project_dependencies`, and task columns
-`project_id`/`parent_task_id`/`end_date`/`is_milestone`. Project tasks
-remain normal task rows (Today/day details/heatmap/exports/sync); one subtask
-level; parent completion rolls up from direct children; milestones are single
-days without subtasks; finish-to-start dependencies reject cycles and push
-successors forward minimally in topological order (duration preserved, never
-pulled earlier). Deleting a project detaches active tasks as ordinary tasks;
-deleting a parent detaches active subtasks and removes touching dependencies.
-The same migration chain covers desktop and server databases.
+`project_id`/`parent_task_id`/`end_date`/`is_milestone`; migration 0008 adds
+project working calendar/currency/baseline fields, task assignee/cost/baseline
+fields, and dependency type/lag. Project tasks remain normal task rows
+(Today/day details/heatmap/exports/sync); one subtask level; parent completion
+and dates roll up from direct children; milestones are single days without
+subtasks; FS/SS/FF/SF dependencies with working-day lag reject cycles/parent
+endpoints and push successors forward minimally in topological order
+(working-day duration preserved, never pulled earlier). Deleting a project
+detaches active tasks and clears project-only fields; deleting a parent
+detaches active subtasks and removes touching dependencies. Baselines snapshot
+active dates; critical path is derived on leaf tasks. The same migration chain
+covers desktop and server databases.
 
 **Date and time invariants**
 
@@ -959,7 +994,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       │   ├── features/layout/   layoutPreference.ts localStorage load/save/parse for Large/Compact+panel
 │       │   ├── features/window/   DesktopFrame.tsx header window-control pill + resize handles
 │       │   ├── features/routines/ ConsistencyBoard (lazy), RoutineHeatmap, useRoutineData, schedule.ts
-│       │   ├── features/projects/ ProjectsBoard (lazy), projects.ts pure tree/timeline helpers
+│       │   ├── features/projects/ ProjectsBoard (lazy; settings/table/timeline/drag), projects.ts pure geometry/cost/weekday helpers
 │       │   ├── features/tasks/    DayPanel, task hooks, useDayNote, past-day task loader
 │       │   ├── features/notes/    Collapsible DayNoteEditor
 │       │   ├── features/share/    ShareCardDialog + privacy-safe progress card SVG/HTML builder
@@ -971,7 +1006,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       └── vite.config.ts       Vite + Vitest config (port 1420 for Tauri)
 ├── crates/
 │   ├── core/                    Domain + SQLite
-│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask, 0004 day_tags, 0005 task waiting_on, 0006 routine end_date, 0007 projects/dependencies/task project fields (forward-only)
+│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask, 0004 day_tags, 0005 task waiting_on, 0006 routine `end_date`, 0007 projects/dependencies/task project fields, 0008 working calendar/currency/baseline/assignee/cost/dependency type/lag (forward-only)
 │   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine/day_tag/project/sync), error
 │   └── server/                  Axum API (/api/v1 tasks/notes/days/routines/projects/project tasks+dependencies/day-tags/sync/backup/export + auth) + static/PWA host
 ├── hub/                         Static app hub source (HTML/CSS/site.json/assets); build output hub/dist git-ignored
@@ -1175,7 +1210,7 @@ Root
   |- ?demo=1 / Vite dev: lazy dynamic import demoBackend -> "Demo · not saved" (opening-demo / retryable demo-error)
   |- ?local=1 or stored ularis.storageMode=browser (or ?local=0 clears):
   |    - dynamic import browserLocalBackend -> open IndexedDB ularis-browser
-  |    - load/validate schema-v7 snapshot (upgrade v4); "Browser only" badge; Backup dialog
+  |    - load/validate schema-v8 snapshot (upgrade v4-v7); "Browser only" badge; Backup dialog
   |    - fail -> gate with Retry / Use a Ularis server instead
   |- production hosted HTTP path:
   |    fetchServerAuthInfo() -> GET /api/v1/health {authRequired}
@@ -1186,7 +1221,7 @@ Root
   |      authRequired, saved token -> checkToken(saved) -> valid: hosted cache + initial sync -> mount App
   |           invalid/401: clear saved token, show gate with explanation
   |- App backend = hostedOfflineBackend: local ularis-hosted-cache IndexedDB snapshot; mutations local-first;
-  |    debounced POST /api/v1/sync (Bearer token) merges LWW schema-v7 snapshot; status badge + live refresh event
+  |    debounced POST /api/v1/sync (Bearer token) merges LWW schema-v8 snapshot; status badge + live refresh event
   |    - 401 clears stored token + asks to reload/re-enter; offline/sync failures keep local edits and retry
   |- App backend = httpBackend fallback: same-origin /api/v1 fetch, Authorization: Bearer <token> when stored
   |- App backend = browserLocalBackend: IndexedDB ularis-browser only, no network calls; JSON backup/restore works offline
@@ -1215,11 +1250,11 @@ reverse proxy/VPN and ops. The UI selects transport at runtime: Tauri
 
 - Both sides store UUIDv7 IDs, UTC `updated_at`, and `deleted_at`. Core adds
   full-row sync wire types (`schemaVersion`/`SyncTask`/`SyncNote`/`SyncRoutine`/
-  `SyncDayTag`/`SyncSnapshot` incl. tombstones), `SYNC_SCHEMA_VERSION = 7`
-  validation (v4 snapshots upgrade by defaulting `waitingOn` to empty; other
-  versions reject atomically), `export_sync_snapshot`/`merge_sync_snapshot`, and
-  authenticated `POST /api/v1/sync` (4 MiB route cap) returning the canonical
-  v5 merged snapshot.
+  `SyncDayTag`/`SyncSnapshot` incl. tombstones), `SYNC_SCHEMA_VERSION = 8`
+  validation (v7/v6/v5/v4 snapshots upgrade with scheduling/project/routine/
+  waiting-on defaults; other versions reject atomically),
+  `export_sync_snapshot`/`merge_sync_snapshot`, and authenticated `POST
+  /api/v1/sync` (4 MiB route cap) returning the canonical v8 merged snapshot.
 - Conflict resolution is a deterministic symmetric last-write-wins union across
   the union of both sides: total row order starts at `updated_at` (fixed field
   tiebreak), incoming rows are validated/normalized first, tables are replaced
@@ -1314,10 +1349,11 @@ reverse proxy/VPN and ops. The UI selects transport at runtime: Tauri
 | Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/ularis/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Ularis/Ularis.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Ularis.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
 | Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `ularis-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
 | Server auth model | Shared `ULARIS_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
-| Server backups | Opt-in built-in scheduler (v0.29.0, ADR 0017): `ULARIS_BACKUP_DIR` writes schema-v7 JSON snapshots at startup + every interval with retention, private atomic writes, canonical-only pruning, logged retries; corrupt-DB recovery documented in `docs/hosting.md` ?7 | **Implemented**; off-machine/encrypted copies, backup status UI, restore-drill automation future |
+| Server backups | Opt-in built-in scheduler (v0.29.0, ADR 0017): `ULARIS_BACKUP_DIR` writes schema-v8 JSON snapshots at startup + every interval with retention, private atomic writes, canonical-only pruning, logged retries; corrupt-DB recovery documented in `docs/hosting.md` ?7 | **Implemented**; off-machine/encrypted copies, backup status UI, restore-drill automation future |
 | Finite recurring tasks | v0.41.0 (ADR 0026): optional inclusive `routines.end_date` (migration 0006, schema/sync v6 with v5/v4 upgrades and `backup-v6.json`); Tasks tab Repeat presets (Ongoing/1 week/2 weeks/1 month/Custom), Ended badge/read-only history, core schedule validation + stats cutoff + resync rejection; all backends + browser-local v6; live browser/WebView2/hosted smokes axe 0 | **Implemented**; end-date editing/occurrence counts future if requested |
-| Projects + focused timeline | v0.42.0 (ADR 0027): migration 0007 projects/dependencies + task project/parent/end_date/is_milestone; one-level subtasks, milestones, parent roll-up, finish-to-start dependency cycle rejection + minimal forward push, project delete detach, lazy Projects tab + lazy Tasks board, task table + original SVG timeline (Week/Month/Today line), schema/sync v7 with v6/v5/v4 upgrades + backup-v7 fixture; browser/WebView2/hosted smokes axe 0 | **Implemented**; FS only, no resources/costs/baselines/critical path/drag yet |\n| Static app hub | v0.40.0 (ADR 0025): plain HTML/CSS hub source + config-driven `hub/dist` assembly (hub at `/`, Ularis static PWA at `/ularis/`, canonical `apps.nottco.com`, hidden donation slot, no scripts/deps/remote assets); `build:hub`/`preview:hub`/`check:hub` wired into `npm run check`; Chrome axe 0 desktop/mobile + demo/local link smoke | **Implemented locally**; Cloudflare Pages deployment/DNS + GitHub Release upload remain owner ops; second app not listed yet |
-| Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; hosted mode lazy-loads `hostedOfflineBackend` (separate `ularis-hosted-cache` IndexedDB, local-first writes, debounced `/api/v1/sync` merge, offline reopen, status badge, ADR 0023 v0.37.0) with direct-HTTP fallback; Tauri IPC and badged dev/demo paths preserved; static browser-local mode lazy-loads `browserLocalBackend` (IndexedDB `ularis-browser` schema-v7 snapshot upgrading v6/v5/v4, `?local=1`/remembered choice, **Browser only** badge, validated JSON backup/restore, offline shell) | **Implemented** (ADR 0005, ADR 0019 v0.31.0, ADR 0023 v0.37.0; schema v5 v0.33.0); static browser-local arbitrary-server sync and automatic off-device/encrypted backup still future; QR pairing moved last by owner |
+| Projects + focused timeline | v0.42.0 (ADR 0027) + v1.0.0 (ADR 0028): migration 0007/0008 projects/dependencies + task project/calendar/currency/baseline/assignee/cost fields; one-level subtasks/milestones, parent date/progress roll-up, FS/SS/FF/SF + working-day lag, working calendar/non-working dates, critical path, baselines, lightweight assignee/flat cost, pointer drag move/resize + table keyboard editor, lazy Projects/Tasks, schema/sync v8 with v7/v6/v5/v4 upgrades + backup-v8 fixture; browser/WebView2/hosted smokes axe 0 | **Implemented (v1.0.0)**; accepted limits in `docs/known-issues.md` |
+| Static app hub | v0.40.0 (ADR 0025): plain HTML/CSS hub source + config-driven `hub/dist` assembly (hub at `/`, Ularis static PWA at `/ularis/`, canonical `apps.nottco.com`, hidden donation slot, no scripts/deps/remote assets); `build:hub`/`preview:hub`/`check:hub` wired into `npm run check`; Chrome axe 0 desktop/mobile + demo/local link smoke | **Implemented locally**; Cloudflare Pages deployment/DNS + GitHub Release upload remain owner ops; second app not listed yet |
+| Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; hosted mode lazy-loads `hostedOfflineBackend` (separate `ularis-hosted-cache` IndexedDB, local-first writes, debounced `/api/v1/sync` merge, offline reopen, status badge, ADR 0023 v0.37.0) with direct-HTTP fallback; Tauri IPC and badged dev/demo paths preserved; static browser-local mode lazy-loads `browserLocalBackend` (IndexedDB `ularis-browser` schema-v8 snapshot upgrading v7/v6/v5/v4, `?local=1`/remembered choice, **Browser only** badge, validated JSON backup/restore, offline shell) | **Implemented** (ADR 0005, ADR 0019 v0.31.0, ADR 0023 v0.37.0; schema v5 v0.33.0, schema v8 v1.0.0); static browser-local arbitrary-server sync and automatic off-device/encrypted backup still future; QR pairing moved last by owner |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
 | Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |
 | Physical day tags / scan station | **Implemented phase 1 + task transfer (ADR 0015, M4.5):** reusable opaque UUIDv7 QR/NFC tags linked to days (`day_tags` migration 0004 / sync v5), authenticated resolve + desktop provisioning commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/routine refresh, lazy desktop Tags dialog/printable local QR SVG labels, recommended NTAG NDEF/phone camera + keyboard-wedge PC workflow; **one-off task transfer** (Move arrow + lazy `MoveTaskDialog`, core/server/desktop/HTTP/demo `transferTask`, routine occurrences rejected/hidden, lists + heatmap refresh) | **Phase 1 + transfer done**; recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**; initial JS headroom ~0.5 KB |

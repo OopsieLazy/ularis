@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.42.0`). Every
+The app version lives in **root `package.json`** (currently `1.0.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -119,7 +119,40 @@ Artifacts are written under `target/release/bundle/deb/` and
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
 
-**v0.42.0 Projects + focused accessible timeline (2026-12-25, ADR 0027):**
+**v1.0.0 Project scheduling upgrades + final tag (2026-12-26, ADR 0028):**
+added migration 0008 (project working calendar/currency/baseline, task
+assignee/cost/baseline, dependency type/lag), working-day scheduling with
+FS/SS/FF/SF + 0-3650 working-day lag, parent date auto-span + progress
+roll-up, derived critical path, baseline save/clear + timeline bars,
+lightweight assignee/flat cost/currency total, pointer drag move/resize +
+accessible table editing, and schema/sync **v8** with lossless v7/v6/v5/v4
+upgrades + `backup-v8.json`. Full `npm run check` exit 0 at 1.0.0: **215
+UI/22 files** + 94 core + 8 backup-compat + 14 desktop + 25 server lib + 1
+server main + 3 doctests + hub build/check; bundle **97.05 KB Vite / 95.95 KB
+check** JS (`index-C9kDLKge.js`, 4.04 KB headroom), CSS **11.17/11.04 KB**
+(`index-DjITTnNN.css`, 8.96 KB headroom), HTML 0.49 KB. Browser smoke (demo/
+Projects settings+calendar+metadata+baseline+FS/lag+critical+pointer drag move/
+resize+parent auto-span axe 0 30, compact 844, 360 mobile axe 0 31, local v8
+backup/offline axe 0 28, gate), release WebView2 (Tauri project settings/task/
+baseline/dependency/critical/schema-8 backup axe 0 31, relaunch persisted
+project) and hosted `ularis-server` 1.0.0 (offline/reconnect axe 0 28/28,
+schema 8) passed with zero exceptions. Rebuilt Windows artifacts: portable
+`release/Ularis/Ularis.exe` **17,991,680 bytes** SHA-256
+`c6b713b0aafc054a4bb90be242f7ed2ad95e9ed1032ae774edb9e3aaf3ef6463`
+(25/25 `SHA256SUMS.txt`, FileVersion/ProductVersion 1.0.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_1.0.0_x64-setup.exe` **6,787,602
+bytes** SHA-256
+`98ab94db2f096e152a89194eb489480f7114bf0458989a0a2ac56e447dbefd66`
+(unsigned; old 0.42 removed); `release:verify` passed; `clean:debug` freed
+**10.69 GB** and `release:verify` re-passed; Linux v1.0.0 not rebuilt
+(owner-accepted known issue; v0.24 manifest 2/2); clean release PID **27684**
+(106,496-byte schema-v8 DB; backups 2026-12-24 89 B + 2026-12-25 617 B +
+2026-12-26 879 B). Owner-accepted v1.0.0 known issues in
+`docs/known-issues.md`; review
+`docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md`. Tag
+`v1.0.0` annotated and pushed with `main`.
+
+**v0.42.0 Projects + focused accessible timeline (2026-12-25, ADR 0027):****v0.42.0 Projects + focused accessible timeline (2026-12-25, ADR 0027):**
 added migration 0007 (`projects`, `project_dependencies`, task `project_id`/
 `parent_task_id`/`end_date`/`is_milestone`), core project rules (one-level
 subtasks/milestones, parent completion roll-up, finish-to-start dependencies
