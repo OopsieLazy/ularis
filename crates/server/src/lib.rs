@@ -53,8 +53,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tower_http::services::{ServeDir, ServeFile};
 use ularis_core::{
-    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, SyncSnapshot, Task,
-    YearExport,
+    CoreError, Database, DayNote, DaySummary, DayTag, Project, ProjectDependency, ProjectDetail,
+    ProjectSummary, Routine, RoutineHeatmap, SyncSnapshot, Task, YearExport,
 };
 use uuid::Uuid;
 
@@ -593,6 +593,42 @@ struct UpdateRoutineScheduleBody {
 }
 
 #[derive(Debug, Deserialize)]
+struct ProjectTitleBody {
+    title: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateProjectTaskBody {
+    title: String,
+    task_date: String,
+    #[serde(default)]
+    end_date: Option<String>,
+    #[serde(default)]
+    is_milestone: bool,
+    #[serde(default)]
+    parent_task_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProjectTaskBody {
+    title: String,
+    task_date: String,
+    #[serde(default)]
+    end_date: Option<String>,
+    #[serde(default)]
+    is_milestone: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AddProjectDependencyBody {
+    predecessor_task_id: String,
+    successor_task_id: String,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateDayTagBody {
     #[serde(default)]
@@ -805,6 +841,134 @@ async fn update_routine_schedule(
     Ok(Json(routine))
 }
 
+async fn list_projects(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<ProjectSummary>>, ApiError> {
+    let projects = with_db(&state, |db| db.list_projects()).await?;
+    Ok(Json(projects))
+}
+
+async fn create_project(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<ProjectTitleBody>,
+) -> Result<(StatusCode, Json<Project>), ApiError> {
+    let project = with_db(&state, move |db| db.create_project(&body.title)).await?;
+    Ok((StatusCode::CREATED, Json(project)))
+}
+
+async fn rename_project(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<ProjectTitleBody>,
+) -> Result<Json<Project>, ApiError> {
+    let id = parse_id(&id)?;
+    let project = with_db(&state, move |db| db.rename_project(id, &body.title)).await?;
+    Ok(Json(project))
+}
+
+async fn delete_project(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let id = parse_id(&id)?;
+    with_db(&state, move |db| db.delete_project(id)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn get_project_detail(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<ProjectDetail>, ApiError> {
+    let id = parse_id(&id)?;
+    let detail = with_db(&state, move |db| db.get_project_detail(id)).await?;
+    Ok(Json(detail))
+}
+
+async fn create_project_task(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<CreateProjectTaskBody>,
+) -> Result<(StatusCode, Json<Task>), ApiError> {
+    let project_id = parse_id(&id)?;
+    let task_date = parse_date(&body.task_date)?;
+    let end_date = body.end_date.as_deref().map(parse_date).transpose()?;
+    let parent_task_id = body.parent_task_id.as_deref().map(parse_id).transpose()?;
+    let task = with_db(&state, move |db| {
+        db.create_project_task(
+            project_id,
+            &body.title,
+            task_date,
+            end_date,
+            body.is_milestone,
+            parent_task_id,
+        )
+    })
+    .await?;
+    Ok((StatusCode::CREATED, Json(task)))
+}
+
+async fn update_project_task(
+    State(state): State<AppState>,
+    axum::extract::Path((project_id, task_id)): axum::extract::Path<(String, String)>,
+    ApiJson(body): ApiJson<UpdateProjectTaskBody>,
+) -> Result<Json<Task>, ApiError> {
+    let project_id = parse_id(&project_id)?;
+    let task_id = parse_id(&task_id)?;
+    let task_date = parse_date(&body.task_date)?;
+    let end_date = body.end_date.as_deref().map(parse_date).transpose()?;
+    let task = with_db(&state, move |db| {
+        let detail = db.get_project_detail(project_id)?;
+        if !detail.tasks.iter().any(|task| task.id == task_id) {
+            return Err(CoreError::NotFound {
+                entity: "task",
+                id: task_id.to_string(),
+            });
+        }
+        db.update_project_task(task_id, &body.title, task_date, end_date, body.is_milestone)
+    })
+    .await?;
+    Ok(Json(task))
+}
+
+async fn add_project_dependency(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<AddProjectDependencyBody>,
+) -> Result<(StatusCode, Json<ProjectDependency>), ApiError> {
+    let project_id = parse_id(&id)?;
+    let predecessor = parse_id(&body.predecessor_task_id)?;
+    let successor = parse_id(&body.successor_task_id)?;
+    let dependency = with_db(&state, move |db| {
+        db.add_project_dependency(project_id, predecessor, successor)
+    })
+    .await?;
+    Ok((StatusCode::CREATED, Json(dependency)))
+}
+
+async fn remove_project_dependency(
+    State(state): State<AppState>,
+    axum::extract::Path((project_id, dependency_id)): axum::extract::Path<(String, String)>,
+) -> Result<StatusCode, ApiError> {
+    let project_id = parse_id(&project_id)?;
+    let dependency_id = parse_id(&dependency_id)?;
+    with_db(&state, move |db| {
+        let detail = db.get_project_detail(project_id)?;
+        if !detail
+            .dependencies
+            .iter()
+            .any(|dep| dep.id == dependency_id)
+        {
+            return Err(CoreError::NotFound {
+                entity: "project dependency",
+                id: dependency_id.to_string(),
+            });
+        }
+        db.remove_project_dependency(dependency_id)
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn list_day_tags(State(state): State<AppState>) -> Result<Json<Vec<DayTag>>, ApiError> {
     let tags = with_db(&state, |db| db.list_day_tags()).await?;
     Ok(Json(tags))
@@ -930,6 +1094,26 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
         .route("/v1/routines/{id}", patch(rename_routine))
         .route("/v1/routines/{id}/archive", post(archive_routine))
         .route("/v1/routines/{id}/schedule", patch(update_routine_schedule))
+        .route("/v1/projects", get(list_projects).post(create_project))
+        .route(
+            "/v1/projects/{id}",
+            get(get_project_detail)
+                .patch(rename_project)
+                .delete(delete_project),
+        )
+        .route("/v1/projects/{id}/tasks", post(create_project_task))
+        .route(
+            "/v1/projects/{id}/tasks/{task_id}",
+            patch(update_project_task),
+        )
+        .route(
+            "/v1/projects/{id}/dependencies",
+            post(add_project_dependency),
+        )
+        .route(
+            "/v1/projects/{id}/dependencies/{dependency_id}",
+            axum::routing::delete(remove_project_dependency),
+        )
         .route("/v1/export", get(get_year_export))
         .route("/v1/day-tags", get(list_day_tags).post(create_day_tag))
         .route(
@@ -1920,6 +2104,237 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn project_routes_create_tasks_subtasks_dependencies_and_delete() {
+        let router = test_app();
+
+        let (status, _, project) = send(
+            &router,
+            Method::POST,
+            "/api/v1/projects",
+            Some(json!({ "title": "  Launch  " })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(project["title"], "Launch");
+        let project_id = project["id"].as_str().expect("project id").to_owned();
+
+        let (status, _, renamed) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/projects/{project_id}"),
+            Some(json!({ "title": "Launch v2" })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(renamed["title"], "Launch v2");
+
+        // Parent task with an inclusive range, a milestone, and a subtask.
+        let (status, _, parent) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/projects/{project_id}/tasks"),
+            Some(json!({
+                "title": "Build",
+                "taskDate": "2026-12-20",
+                "endDate": "2026-12-22"
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(parent["projectId"], project_id);
+        assert_eq!(parent["endDate"], "2026-12-22");
+        let parent_id = parent["id"].as_str().expect("parent id").to_owned();
+
+        let (status, _, milestone) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/projects/{project_id}/tasks"),
+            Some(json!({
+                "title": "Ship",
+                "taskDate": "2026-12-21",
+                "isMilestone": true
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(milestone["isMilestone"], true);
+        let milestone_id = milestone["id"].as_str().expect("milestone id").to_owned();
+
+        let (status, _, subtask) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/projects/{project_id}/tasks"),
+            Some(json!({
+                "title": "Draft",
+                "taskDate": "2026-12-20",
+                "parentTaskId": parent_id
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(subtask["parentTaskId"], parent_id);
+        let subtask_id = subtask["id"].as_str().expect("subtask id").to_owned();
+
+        // Project tasks stay normal day tasks.
+        let (_, _, day_tasks) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-20",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(day_tasks.as_array().expect("tasks").len(), 2);
+
+        // Finish-to-start dependency pushes the milestone forward.
+        let (status, _, dependency) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/projects/{project_id}/dependencies"),
+            Some(json!({
+                "predecessorTaskId": parent_id,
+                "successorTaskId": milestone_id
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let dependency_id = dependency["id"].as_str().expect("dep id").to_owned();
+
+        let (_, _, detail) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/projects/{project_id}"),
+            None,
+            None,
+        )
+        .await;
+        let milestone_row = detail["tasks"]
+            .as_array()
+            .expect("detail tasks")
+            .iter()
+            .find(|task| task["id"] == milestone_id)
+            .expect("milestone row");
+        assert_eq!(milestone_row["taskDate"], "2026-12-23");
+
+        // Update task dates/title through the project task route.
+        let (status, _, updated) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/projects/{project_id}/tasks/{parent_id}"),
+            Some(json!({
+                "title": "Build v2",
+                "taskDate": "2026-12-21",
+                "endDate": "2026-12-23"
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(updated["title"], "Build v2");
+        let (_, _, detail) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/projects/{project_id}"),
+            None,
+            None,
+        )
+        .await;
+        let milestone_row = detail["tasks"]
+            .as_array()
+            .expect("detail tasks")
+            .iter()
+            .find(|task| task["id"] == milestone_id)
+            .expect("milestone row");
+        assert_eq!(milestone_row["taskDate"], "2026-12-24");
+
+        // Completing the subtask rolls completion up to the parent.
+        let (status, _, _) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/tasks/{subtask_id}/toggle"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, _, detail) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/projects/{project_id}"),
+            None,
+            None,
+        )
+        .await;
+        let parent_row = detail["tasks"]
+            .as_array()
+            .expect("detail tasks")
+            .iter()
+            .find(|task| task["id"] == parent_id)
+            .expect("parent row");
+        assert!(parent_row["completedAt"].is_string());
+
+        // Summary reflects top-level task counts and date span.
+        let (_, _, list) = send(&router, Method::GET, "/api/v1/projects", None, None).await;
+        assert_eq!(list[0]["project"]["title"], "Launch v2");
+        assert_eq!(list[0]["taskCount"], 2);
+        assert_eq!(list[0]["completedCount"], 1);
+
+        // Cycle/duplicate/self dependencies are validation errors.
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/projects/{project_id}/dependencies"),
+            Some(json!({
+                "predecessorTaskId": milestone_id,
+                "successorTaskId": parent_id
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+
+        let (status, _, _) = send(
+            &router,
+            Method::DELETE,
+            &format!("/api/v1/projects/{project_id}/dependencies/{dependency_id}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+
+        // Deleting the project keeps its tasks as ordinary tasks.
+        let (status, _, _) = send(
+            &router,
+            Method::DELETE,
+            &format!("/api/v1/projects/{project_id}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (_, _, after) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-21",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(after.as_array().expect("tasks").len(), 1);
+        assert!(after[0]["projectId"].is_null());
+        let (_, _, list) = send(&router, Method::GET, "/api/v1/projects", None, None).await;
+        assert_eq!(list, json!([]));
+    }
+
+    #[tokio::test]
     async fn year_export_endpoint_returns_active_tasks_and_notes_for_the_year() {
         let router = test_app();
         let (_, _, task) = send(
@@ -2192,11 +2607,13 @@ mod tests {
         assert_eq!(
             merged,
             json!({
-                "schemaVersion": 6,
+                "schemaVersion": 7,
                 "tasks": [],
                 "notes": [],
                 "routines": [],
-                "dayTags": []
+                "dayTags": [],
+                "projects": [],
+                "projectDependencies": []
             })
         );
 
@@ -2410,7 +2827,7 @@ mod tests {
         let (status, _, backup) =
             send(&router, Method::GET, "/api/v1/backup", None, Some(token)).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(backup["schemaVersion"], 6);
+        assert_eq!(backup["schemaVersion"], 7);
         assert_eq!(backup["tasks"][0]["title"], "Backup task");
         assert_eq!(backup["notes"][0]["body"], "Backup daily note");
         assert_eq!(backup["dayTags"][0]["label"], "Backup tag");

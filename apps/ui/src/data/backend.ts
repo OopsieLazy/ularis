@@ -16,12 +16,18 @@ import type { TaskBackend } from './types';
 export { BackendError, toBackendError, toUserMessage } from './errors';
 export { DAY_NOTE_MAX_CHARS } from './types';
 export type {
+  AddProjectDependencyInput,
   BackendMode,
   BackupStatus,
+  CreateProjectTaskInput,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
   DaySummary,
+  Project,
+  ProjectDependency,
+  ProjectDetail,
+  ProjectSummary,
   RenameRoutineInput,
   Routine,
   RoutineDay,
@@ -29,6 +35,7 @@ export type {
   RoutineStats,
   Task,
   TaskBackend,
+  UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,

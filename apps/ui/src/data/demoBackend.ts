@@ -26,16 +26,32 @@ import {
   validateWaitingOn,
 } from './backendHelpers';
 import { BackendError } from './errors';
+import {
+  buildProjectSummary,
+  enforceProjectSchedule,
+  normalizeProjectTaskDates,
+  refreshParentCompletion,
+  toggleProjectAware,
+  validateProjectTitle,
+  wouldCreateCycle,
+} from './projectHelpers';
 import type {
+  AddProjectDependencyInput,
+  CreateProjectTaskInput,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
   DaySummary,
+  Project,
+  ProjectDependency,
+  ProjectDetail,
+  ProjectSummary,
   RenameRoutineInput,
   Routine,
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
@@ -44,6 +60,24 @@ import type {
 interface DemoNoteRow {
   date: string;
   body: string;
+  createdAt: string;
+  updatedAt: string;
+  deleted: boolean;
+}
+
+interface DemoProjectRow {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  deleted: boolean;
+}
+
+interface DemoDependencyRow {
+  id: string;
+  projectId: string;
+  predecessorTaskId: string;
+  successorTaskId: string;
   createdAt: string;
   updatedAt: string;
   deleted: boolean;
@@ -106,6 +140,58 @@ export function createDemoBackend(): TaskBackend {
   const notes = new Map<string, DemoNoteRow>();
   /** Routine definitions by id. */
   const routines = new Map<string, DemoRoutineRow>();
+  /** Project definitions and finish-to-start dependencies by id. */
+  const projects = new Map<string, DemoProjectRow>();
+  const dependencies = new Map<string, DemoDependencyRow>();
+
+  function activeTasks(): Task[] {
+    return [...tasks.values()].filter((task) => !deletedIds.has(task.id));
+  }
+
+  function findActiveProject(id: string): DemoProjectRow {
+    const row = projects.get(id);
+    if (!row || row.deleted) {
+      throw new BackendError('notFound', 'That project no longer exists.');
+    }
+    return row;
+  }
+
+  function changeTask(task: Task): void {
+    tasks.set(task.id, task);
+  }
+
+  function toProject(row: DemoProjectRow): Project {
+    return {
+      id: row.id,
+      title: row.title,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  function toDependency(row: DemoDependencyRow): ProjectDependency {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      predecessorTaskId: row.predecessorTaskId,
+      successorTaskId: row.successorTaskId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  function projectEdges(projectId: string): { predecessorTaskId: string; successorTaskId: string }[] {
+    return [...dependencies.values()]
+      .filter((row) => !row.deleted && row.projectId === projectId)
+      .map((row) => ({
+        predecessorTaskId: row.predecessorTaskId,
+        successorTaskId: row.successorTaskId,
+      }));
+  }
+
+  function projectTasks(projectId: string): Task[] {
+    return activeTasks().filter((task) => task.projectId === projectId);
+  }
 
   /**
    * Insert today's open occurrence for every routine scheduled on `date`.
@@ -135,6 +221,10 @@ export function createDemoBackend(): TaskBackend {
         taskDate: date,
         completedAt: null,
         routineId: routine.id,
+        projectId: null,
+        parentTaskId: null,
+        endDate: null,
+        isMilestone: false,
         createdAt: now,
         updatedAt: now,
       };
@@ -231,6 +321,10 @@ export function createDemoBackend(): TaskBackend {
         taskDate: input.taskDate,
         completedAt: null,
         routineId: null,
+        projectId: null,
+        parentTaskId: null,
+        endDate: null,
+        isMilestone: false,
         createdAt: now,
         updatedAt: now,
       };
@@ -257,13 +351,9 @@ export function createDemoBackend(): TaskBackend {
 
     async toggleTask(id: string): Promise<Task> {
       const existing = findActiveTask(id);
-      const updated: Task = {
-        ...existing,
-        completedAt: existing.completedAt === null ? new Date().toISOString() : null,
-        updatedAt: nextTimestamp(existing.updatedAt),
-      };
-      tasks.set(id, updated);
-      return cloneTask(updated);
+      const now = nextTimestamp(existing.updatedAt);
+      toggleProjectAware(activeTasks(), id, now);
+      return cloneTask(existing);
     },
 
     async transferTask(input: { id: string; taskDate: string }): Promise<Task> {
@@ -272,6 +362,12 @@ export function createDemoBackend(): TaskBackend {
         throw new BackendError(
           'validation',
           "Recurring task occurrences can't be moved to another day.",
+        );
+      }
+      if ((existing.projectId ?? null) !== null) {
+        throw new BackendError(
+          'validation',
+          'Project tasks are rescheduled in the Projects tab.',
         );
       }
       if (existing.taskDate === input.taskDate) {
@@ -287,8 +383,25 @@ export function createDemoBackend(): TaskBackend {
     },
 
     async deleteTask(id: string): Promise<void> {
-      findActiveTask(id);
+      const existing = findActiveTask(id);
+      const now = nextTimestamp(existing.updatedAt);
       deletedIds.add(id);
+      for (const child of activeTasks()) {
+        if ((child.parentTaskId ?? null) === id) {
+          changeTask({ ...child, parentTaskId: null, updatedAt: now });
+        }
+      }
+      for (const dep of dependencies.values()) {
+        if (
+          !dep.deleted &&
+          (dep.predecessorTaskId === id || dep.successorTaskId === id)
+        ) {
+          dependencies.set(dep.id, { ...dep, deleted: true, updatedAt: now });
+        }
+      }
+      if ((existing.parentTaskId ?? null) !== null) {
+        refreshParentCompletion(activeTasks(), existing.parentTaskId!, now);
+      }
     },
 
     async restoreTask(id: string): Promise<Task> {
@@ -297,12 +410,250 @@ export function createDemoBackend(): TaskBackend {
         throw new BackendError('notFound', 'That task no longer exists.');
       }
       deletedIds.delete(id);
-      const updated: Task = {
-        ...existing,
-        updatedAt: nextTimestamp(existing.updatedAt),
-      };
+      const now = nextTimestamp(existing.updatedAt);
+      const updated: Task = { ...existing, updatedAt: now };
       tasks.set(id, updated);
+      if ((updated.parentTaskId ?? null) !== null) {
+        refreshParentCompletion(activeTasks(), updated.parentTaskId!, now);
+      }
       return cloneTask(updated);
+    },
+
+    async listProjects(): Promise<ProjectSummary[]> {
+      const active = activeTasks();
+      return [...projects.values()]
+        .filter((row) => !row.deleted)
+        .sort(
+          (left, right) =>
+            left.createdAt.localeCompare(right.createdAt) ||
+            left.id.localeCompare(right.id),
+        )
+        .map((row) => buildProjectSummary(toProject(row), active));
+    },
+
+    async createProject(input: { title: string }): Promise<Project> {
+      const title = validateProjectTitle(input.title);
+      const now = new Date().toISOString();
+      const row: DemoProjectRow = {
+        id: makeId(),
+        title,
+        createdAt: now,
+        updatedAt: now,
+        deleted: false,
+      };
+      projects.set(row.id, row);
+      return toProject(row);
+    },
+
+    async renameProject(input: { id: string; title: string }): Promise<Project> {
+      const row = findActiveProject(input.id);
+      row.title = validateProjectTitle(input.title);
+      row.updatedAt = nextTimestamp(row.updatedAt);
+      return toProject(row);
+    },
+
+    async deleteProject(id: string): Promise<void> {
+      const row = findActiveProject(id);
+      const now = nextTimestamp(row.updatedAt);
+      row.deleted = true;
+      row.updatedAt = now;
+      for (const task of activeTasks()) {
+        if (task.projectId === id) {
+          changeTask({
+            ...task,
+            projectId: null,
+            parentTaskId: null,
+            endDate: null,
+            isMilestone: false,
+            updatedAt: now,
+          });
+        }
+      }
+      for (const dep of dependencies.values()) {
+        if (!dep.deleted && dep.projectId === id) {
+          dependencies.set(dep.id, { ...dep, deleted: true, updatedAt: now });
+        }
+      }
+    },
+
+    async getProjectDetail(id: string): Promise<ProjectDetail> {
+      const project = findActiveProject(id);
+      const projectTaskList = projectTasks(id)
+        .slice()
+        .sort(
+          (left, right) =>
+            left.taskDate.localeCompare(right.taskDate) ||
+            left.createdAt.localeCompare(right.createdAt) ||
+            left.id.localeCompare(right.id),
+        )
+        .map(cloneTask);
+      const dependencyList = [...dependencies.values()]
+        .filter((dep) => !dep.deleted && dep.projectId === id)
+        .sort(
+          (left, right) =>
+            left.createdAt.localeCompare(right.createdAt) ||
+            left.id.localeCompare(right.id),
+        )
+        .map(toDependency);
+      return { project: toProject(project), tasks: projectTaskList, dependencies: dependencyList };
+    },
+
+    async createProjectTask(input: CreateProjectTaskInput): Promise<Task> {
+      findActiveProject(input.projectId);
+      const title = validateTitle(input.title);
+      const endDate = normalizeProjectTaskDates(
+        input.taskDate,
+        input.endDate,
+        input.isMilestone,
+      );
+      const isMilestone = Boolean(input.isMilestone);
+      const parentTaskId = input.parentTaskId ?? null;
+      if (parentTaskId !== null) {
+        const parent = findActiveTask(parentTaskId);
+        if (parent.projectId !== input.projectId) {
+          throw new BackendError(
+            'validation',
+            'Parent task must belong to this project.',
+          );
+        }
+        if ((parent.parentTaskId ?? null) !== null) {
+          throw new BackendError('validation', 'Subtasks can only be one level deep.');
+        }
+        if (parent.isMilestone) {
+          throw new BackendError('validation', "Milestones can't have subtasks.");
+        }
+      }
+      const now = new Date().toISOString();
+      const task: Task = {
+        id: makeId(),
+        title,
+        notes: '',
+        waitingOn: '',
+        taskDate: input.taskDate,
+        completedAt: null,
+        routineId: null,
+        projectId: input.projectId,
+        parentTaskId,
+        endDate,
+        isMilestone,
+        createdAt: now,
+        updatedAt: now,
+      };
+      tasks.set(task.id, task);
+      if (parentTaskId !== null) {
+        refreshParentCompletion(activeTasks(), parentTaskId, now);
+      }
+      return cloneTask(task);
+    },
+
+    async updateProjectTask(input: UpdateProjectTaskInput): Promise<Task> {
+      findActiveProject(input.projectId);
+      const task = findActiveTask(input.id);
+      if (task.projectId !== input.projectId) {
+        throw new BackendError('notFound', 'That task no longer exists.');
+      }
+      if (task.routineId !== null) {
+        throw new BackendError(
+          'validation',
+          "Recurring task occurrences can't be edited as project tasks.",
+        );
+      }
+      if (
+        Boolean(input.isMilestone) &&
+        activeTasks().some((row) => row.parentTaskId === task.id)
+      ) {
+        throw new BackendError('validation', "Milestones can't have subtasks.");
+      }
+      const title = validateTitle(input.title);
+      const endDate = normalizeProjectTaskDates(
+        input.taskDate,
+        input.endDate,
+        input.isMilestone,
+      );
+      const now = nextTimestamp(task.updatedAt);
+      const updated: Task = {
+        ...task,
+        title,
+        taskDate: input.taskDate,
+        endDate,
+        isMilestone: Boolean(input.isMilestone),
+        updatedAt: now,
+      };
+      tasks.set(task.id, updated);
+      const activeProjectTasks = activeTasks().filter(
+        (row) => row.projectId === input.projectId,
+      );
+      enforceProjectSchedule(activeProjectTasks, projectEdges(input.projectId), now);
+      return cloneTask(tasks.get(task.id)!);
+    },
+
+    async addProjectDependency(
+      input: AddProjectDependencyInput,
+    ): Promise<ProjectDependency> {
+      findActiveProject(input.projectId);
+      if (input.predecessorTaskId === input.successorTaskId) {
+        throw new BackendError('validation', "A task can't depend on itself.");
+      }
+      const predecessor = findActiveTask(input.predecessorTaskId);
+      const successor = findActiveTask(input.successorTaskId);
+      if (
+        predecessor.projectId !== input.projectId ||
+        successor.projectId !== input.projectId
+      ) {
+        throw new BackendError(
+          'validation',
+          'Both tasks must belong to this project.',
+        );
+      }
+      const edges = projectEdges(input.projectId);
+      if (
+        edges.some(
+          (dep) =>
+            dep.predecessorTaskId === input.predecessorTaskId &&
+            dep.successorTaskId === input.successorTaskId,
+        )
+      ) {
+        throw new BackendError('validation', 'That dependency already exists.');
+      }
+      if (
+        wouldCreateCycle(edges, input.predecessorTaskId, input.successorTaskId)
+      ) {
+        throw new BackendError(
+          'validation',
+          'That dependency would create a cycle.',
+        );
+      }
+      const now = new Date().toISOString();
+      const row: DemoDependencyRow = {
+        id: makeId(),
+        projectId: input.projectId,
+        predecessorTaskId: input.predecessorTaskId,
+        successorTaskId: input.successorTaskId,
+        createdAt: now,
+        updatedAt: now,
+        deleted: false,
+      };
+      dependencies.set(row.id, row);
+      enforceProjectSchedule(projectTasks(input.projectId), [
+        ...edges,
+        {
+          predecessorTaskId: row.predecessorTaskId,
+          successorTaskId: row.successorTaskId,
+        },
+      ], now);
+      return toDependency(row);
+    },
+
+    async removeProjectDependency(input: {
+      id: string;
+      projectId: string;
+    }): Promise<void> {
+      const row = dependencies.get(input.id);
+      if (!row || row.deleted || row.projectId !== input.projectId) {
+        throw new BackendError('notFound', 'That dependency no longer exists.');
+      }
+      row.deleted = true;
+      row.updatedAt = new Date().toISOString();
     },
 
     async getDayNote(date: string): Promise<DayNote | null> {

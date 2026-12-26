@@ -16,17 +16,24 @@
  */
 import { BackendError, toBackendError } from './errors';
 import type {
+  AddProjectDependencyInput,
   BackupStatus,
+  CreateProjectTaskInput,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
   DaySummary,
   DayTag,
+  Project,
+  ProjectDependency,
+  ProjectDetail,
+  ProjectSummary,
   RenameRoutineInput,
   Routine,
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
@@ -323,6 +330,66 @@ export function createHttpBackend(): TaskBackend {
         method: 'PATCH',
         body: jsonBody({ weekdays: input.weekdays, today: input.today }),
       }),
+
+    listProjects: (): Promise<ProjectSummary[]> => request('/projects'),
+
+    createProject: (input: { title: string }): Promise<Project> =>
+      request('/projects', { method: 'POST', body: jsonBody({ title: input.title }) }),
+
+    renameProject: (input: { id: string; title: string }): Promise<Project> =>
+      request(`/projects/${encodeURIComponent(input.id)}`, {
+        method: 'PATCH',
+        body: jsonBody({ title: input.title }),
+      }),
+
+    deleteProject: (id: string): Promise<void> =>
+      request(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+    getProjectDetail: (id: string): Promise<ProjectDetail> =>
+      request(`/projects/${encodeURIComponent(id)}`),
+
+    createProjectTask: (input: CreateProjectTaskInput): Promise<Task> =>
+      request(`/projects/${encodeURIComponent(input.projectId)}/tasks`, {
+        method: 'POST',
+        body: jsonBody({
+          title: input.title,
+          taskDate: input.taskDate,
+          ...(input.endDate ? { endDate: input.endDate } : {}),
+          ...(input.isMilestone ? { isMilestone: true } : {}),
+          ...(input.parentTaskId ? { parentTaskId: input.parentTaskId } : {}),
+        }),
+      }),
+
+    updateProjectTask: (input: UpdateProjectTaskInput): Promise<Task> =>
+      request(
+        `/projects/${encodeURIComponent(input.projectId)}/tasks/${encodeURIComponent(input.id)}`,
+        {
+          method: 'PATCH',
+          body: jsonBody({
+            title: input.title,
+            taskDate: input.taskDate,
+            ...(input.endDate ? { endDate: input.endDate } : {}),
+            ...(input.isMilestone ? { isMilestone: true } : {}),
+          }),
+        },
+      ),
+
+    addProjectDependency: (
+      input: AddProjectDependencyInput,
+    ): Promise<ProjectDependency> =>
+      request(`/projects/${encodeURIComponent(input.projectId)}/dependencies`, {
+        method: 'POST',
+        body: jsonBody({
+          predecessorTaskId: input.predecessorTaskId,
+          successorTaskId: input.successorTaskId,
+        }),
+      }),
+
+    removeProjectDependency: (input: { id: string; projectId: string }): Promise<void> =>
+      request(
+        `/projects/${encodeURIComponent(input.projectId)}/dependencies/${encodeURIComponent(input.id)}`,
+        { method: 'DELETE' },
+      ),
 
     getYearExport: (year: number): Promise<YearExport> =>
       request(`/export?year=${encodeURIComponent(String(year))}`),

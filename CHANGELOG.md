@@ -6,6 +6,81 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.42.0] - 2026-12-25
+
+### Added
+
+- **Projects with one-level subtasks and a focused accessible timeline
+  (ADR 0027; research in `docs/projects.md`):**
+  - New **Projects** tab (lazy-loaded) with project cards, project workspace,
+    inline rename/delete confirmation, task/subtask/milestone creation, inline
+    task editing (dates/milestone, Escape cancels), two-step delete, and
+    finish-to-start dependency form/list.
+  - Project tasks remain ordinary tasks: they appear in Today/day details on
+    their start date, count on the heatmap, show a **Project** badge, hide the
+    Move arrow (dates live in Projects), and support title/notes/waiting-on
+    edits plus completion.
+  - Parent completion rolls up from direct children (toggling a parent toggles
+    its direct subtasks together); parent progress shows `done/total`.
+  - Milestones are single-day diamond markers; subtasks are limited to one
+    level under a same-project non-milestone parent.
+  - Finish-to-start dependencies reject self/cross-project/missing/duplicate
+    links and cycles; adding a link or editing dates pushes successors forward
+    minimally (preserving multi-day duration); removing a link leaves dates.
+  - Original inline SVG timeline with bars/progress fills, milestone diamonds,
+    month header/grid, dependency elbow arrows, Today dashed line when in
+    range, Week (24 px/day, min 2 weeks) and Month (9 px/day, min 45 days) zoom,
+    horizontal scroll region, `role="img"` summary/tooltips, and an accessible
+    task table/list as the keyboard editor.
+  - Deleting a project detaches its active tasks as ordinary tasks and removes
+    dependencies; deleting a parent task detaches active subtasks as top-level
+    tasks and removes dependencies touching it.
+  - Migration 0007 adds `projects`, `project_dependencies`, and task
+    `project_id`/`parent_task_id`/`end_date`/`is_milestone`; sync/backup schema
+    bumps to **v7** with lossless v4/v5/v6 upgrades (new fields default
+    empty/null/false), duplicate active dependency-edge collapse on merge, and
+    checked-in `backup-v7.json` fixture. HTTP/Tauri/browser-local/hosted/demo
+    backend parity.
+  - Tasks consistency board is now lazy-loaded alongside Projects, keeping the
+    shell responsive and increasing initial-JS headroom.
+
+### Changed
+
+- Version bumped to **0.42.0**. UI tests **209 / 22 files** (+ new Projects
+  lazy-tab workflow, demo/browser-local/HTTP project tests, 4 pure
+  project/timeline helper tests), core **87** unit tests (+ project
+  CRUD/rollup/dependency/migration tests), **7** backup-compat tests (+ v7
+  fixture + project sync/merge), 14 desktop, 25 server lib (+ project HTTP
+  route test), 1 server main, 3 doctests; `npm run check` exit 0 at 0.42.0.
+- Bundle: initial JS **95.72 KB check / 96.83 KB Vite gzip** (`index-CpJQwUcH.js`;
+  4.28 KB check / 3.17 KB Vite headroom), CSS **10.43/10.54 KB gzip**
+  (`index-pvD9uEzm.css`; 9.57 KB headroom at 20 KB), HTML 0.49 KB. Lazy chunks:
+  `ProjectsBoard` 7.00 KB, `ConsistencyBoard` 3.63 KB, `projectHelpers`
+  2.36 KB, `schedule` 1.08 KB, `browserLocalBackend` 6.21 KB, `demoBackend`
+  2.93 KB, `hostedOfflineBackend` 1.78 KB, `builders` 4.76 KB, plus existing
+  dialogs.
+- Live smokes: browser Chrome (demo project/subtask/dependency/timeline flow
+  axe 0 30 passes; compact 844 header fits three tabs; 360 mobile Projects
+  reflows with internal timeline scroll axe 0 31 passes; browser-local v7
+  backup/offline reload; unreachable gate still offers browser-local; zero
+  exceptions/errors), release WebView2 (Tauri project commands + lazy
+  ProjectsBoard chunk, project timeline + Project badge, axe 0 29 passes;
+  delete bar 26/default 28/menu 28; relaunch persisted task + project task),
+  hosted `ularis-server` 0.42.0 offline/reconnect (axe 0 28/28, sync schema 7)
+  — all zero exceptions/errors.
+- Rebuilt Windows artifacts under Node 22.24.0: portable
+  `release/Ularis/Ularis.exe` **17,586,688 bytes** SHA-256
+  `5a066af271191672193cc496fa7100299f162b720cd0d7f18aec751ed4cabfe8`
+  (`SHA256SUMS.txt` 25/25 verified, FileVersion/ProductVersion 0.42.0);
+  NSIS `Ularis_0.42.0_x64-setup.exe` **6,697,868 bytes** SHA-256
+  `38a52e1fd5d5ec9dd1a5ff003b4eea0a8ca9424c701b6d43c5707c99fd2c1392`
+  (unsigned; old 0.41 removed); `release:verify` passed; `clean:debug` freed
+  **7.47 GB**; clean release left running PID **27276** (106,496-byte
+  schema-v7 DB; backups 2026-12-24 89 B + 2026-12-25 617 B + 2026-12-26 768 B;
+  legacy untouched). Linux v0.42 not rebuilt (WSL removed; v0.24 manifest 2/2
+  expected). Review
+  `docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`.
+
 ## [0.41.0] - 2026-12-25
 
 ### Added

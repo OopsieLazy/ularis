@@ -20,13 +20,14 @@ use rusqlite::{params, Connection, Row};
 use uuid::Uuid;
 
 use crate::domain::sync::{
-    SyncDayTag, SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION,
+    SyncDayTag, SyncNote, SyncProject, SyncProjectDependency, SyncRoutine, SyncSnapshot, SyncTask,
+    SYNC_SCHEMA_VERSION,
 };
 use crate::domain::{validate_routine_schedule, weekdays_from_mask, weekdays_to_mask};
 use crate::error::CoreError;
 use crate::validation::{
-    validate_day_note_body, validate_day_tag_label, validate_notes, validate_title,
-    validate_waiting_on,
+    validate_day_note_body, validate_day_tag_label, validate_notes, validate_project_title,
+    validate_title, validate_waiting_on,
 };
 
 use super::codec::{format_date, format_timestamp, parse_stored_date, parse_stored_timestamp};
@@ -46,7 +47,7 @@ fn parse_routine_id(value: Option<String>) -> Result<Option<Uuid>, CoreError> {
 fn load_tasks(conn: &Connection) -> Result<Vec<SyncTask>, CoreError> {
     let mut statement = conn.prepare(
         "SELECT id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
-                routine_id, waiting_on
+                routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone
          FROM tasks ORDER BY id ASC",
     )?;
     let mut rows = statement.query([])?;
@@ -55,6 +56,13 @@ fn load_tasks(conn: &Connection) -> Result<Vec<SyncTask>, CoreError> {
         out.push(sync_task_from_row(row)?);
     }
     Ok(out)
+}
+
+fn parse_optional_uuid(value: Option<String>, label: &str) -> Result<Option<Uuid>, CoreError> {
+    value
+        .as_deref()
+        .map(|raw| parse_uuid(raw, label))
+        .transpose()
 }
 
 fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
@@ -76,6 +84,23 @@ fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
         .transpose()?;
     let routine_id = parse_routine_id(row.get::<_, Option<String>>(8)?)?;
     let waiting_on: String = row.get(9)?;
+    let project_id = parse_optional_uuid(row.get::<_, Option<String>>(10)?, "project id")?;
+    let parent_task_id = parse_optional_uuid(row.get::<_, Option<String>>(11)?, "parent task id")?;
+    let end_date = row
+        .get::<_, Option<String>>(12)?
+        .as_deref()
+        .map(parse_stored_date)
+        .transpose()?;
+    let is_milestone_raw: i64 = row.get(13)?;
+    let is_milestone = match is_milestone_raw {
+        0 => false,
+        1 => true,
+        other => {
+            return Err(CoreError::CorruptData(format!(
+                "invalid is_milestone value {other}"
+            )))
+        }
+    };
     Ok(SyncTask {
         updated_at,
         created_at,
@@ -87,6 +112,10 @@ fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
         title,
         notes,
         waiting_on,
+        project_id,
+        parent_task_id,
+        end_date,
+        is_milestone,
     })
 }
 
@@ -179,12 +208,68 @@ fn load_day_tags(conn: &Connection) -> Result<Vec<SyncDayTag>, CoreError> {
     Ok(out)
 }
 
+fn load_projects(conn: &Connection) -> Result<Vec<SyncProject>, CoreError> {
+    let mut statement = conn.prepare(
+        "SELECT id, title, created_at, updated_at, deleted_at FROM projects ORDER BY id ASC",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(SyncProject {
+            updated_at: parse_stored_timestamp(&row.get::<_, String>(3)?, "updated_at")?,
+            created_at: parse_stored_timestamp(&row.get::<_, String>(2)?, "created_at")?,
+            deleted_at: row
+                .get::<_, Option<String>>(4)?
+                .as_deref()
+                .map(|value| parse_stored_timestamp(value, "deleted_at"))
+                .transpose()?,
+            id: parse_uuid(&row.get::<_, String>(0)?, "project id")?,
+            title: row.get(1)?,
+        });
+    }
+    Ok(out)
+}
+
+fn load_project_dependencies(conn: &Connection) -> Result<Vec<SyncProjectDependency>, CoreError> {
+    let mut statement = conn.prepare(
+        "SELECT id, project_id, predecessor_task_id, successor_task_id, created_at, updated_at,
+                deleted_at
+         FROM project_dependencies ORDER BY id ASC",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        out.push(SyncProjectDependency {
+            updated_at: parse_stored_timestamp(&row.get::<_, String>(5)?, "updated_at")?,
+            created_at: parse_stored_timestamp(&row.get::<_, String>(4)?, "created_at")?,
+            deleted_at: row
+                .get::<_, Option<String>>(6)?
+                .as_deref()
+                .map(|value| parse_stored_timestamp(value, "deleted_at"))
+                .transpose()?,
+            id: parse_uuid(&row.get::<_, String>(0)?, "dependency id")?,
+            project_id: parse_uuid(&row.get::<_, String>(1)?, "dependency project id")?,
+            predecessor_task_id: parse_uuid(
+                &row.get::<_, String>(2)?,
+                "dependency predecessor task id",
+            )?,
+            successor_task_id: parse_uuid(
+                &row.get::<_, String>(3)?,
+                "dependency successor task id",
+            )?,
+        });
+    }
+    Ok(out)
+}
+
 fn load_snapshot(conn: &Connection) -> Result<SyncSnapshot, CoreError> {
     Ok(SyncSnapshot::current(
         load_tasks(conn)?,
         load_notes(conn)?,
         load_routines(conn)?,
         load_day_tags(conn)?,
+        load_projects(conn)?,
+        load_project_dependencies(conn)?,
     ))
 }
 
@@ -192,10 +277,45 @@ fn load_snapshot(conn: &Connection) -> Result<SyncSnapshot, CoreError> {
 fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError> {
     let mut tasks = Vec::with_capacity(snapshot.tasks.len());
     for row in &snapshot.tasks {
+        let title = validate_title(&row.title)?;
+        let notes = validate_notes(&row.notes)?;
+        let waiting_on = validate_waiting_on(&row.waiting_on)?;
+        if row.parent_task_id.is_some() && row.project_id.is_none() {
+            return Err(CoreError::Validation(
+                "Subtasks must belong to a project.".to_owned(),
+            ));
+        }
+        if row.parent_task_id == Some(row.id) {
+            return Err(CoreError::Validation(
+                "A task cannot be its own parent.".to_owned(),
+            ));
+        }
+        if row.project_id.is_none()
+            && (row.end_date.is_some() || row.is_milestone || row.parent_task_id.is_some())
+        {
+            return Err(CoreError::Validation(
+                "Only project tasks can have a parent, date range, or milestone flag.".to_owned(),
+            ));
+        }
+        if row.end_date.is_some() && row.is_milestone {
+            return Err(CoreError::Validation(
+                "Milestones use a single date; endDate must be null.".to_owned(),
+            ));
+        }
+        if row.end_date.is_some_and(|end| end < row.task_date) {
+            return Err(CoreError::Validation(
+                "End date cannot be before the start date.".to_owned(),
+            ));
+        }
+        if row.project_id.is_some() && row.routine_id.is_some() {
+            return Err(CoreError::Validation(
+                "Project tasks cannot be routine occurrences.".to_owned(),
+            ));
+        }
         tasks.push(SyncTask {
-            title: validate_title(&row.title)?,
-            notes: validate_notes(&row.notes)?,
-            waiting_on: validate_waiting_on(&row.waiting_on)?,
+            title,
+            notes,
+            waiting_on,
             ..row.clone()
         });
     }
@@ -233,7 +353,30 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
             ..row.clone()
         });
     }
-    Ok(SyncSnapshot::current(tasks, notes, routines, day_tags))
+    let mut projects = Vec::with_capacity(snapshot.projects.len());
+    for row in &snapshot.projects {
+        projects.push(SyncProject {
+            title: validate_project_title(&row.title)?,
+            ..row.clone()
+        });
+    }
+    let mut project_dependencies = Vec::with_capacity(snapshot.project_dependencies.len());
+    for row in &snapshot.project_dependencies {
+        if row.predecessor_task_id == row.successor_task_id {
+            return Err(CoreError::Validation(
+                "A task can't depend on itself.".to_owned(),
+            ));
+        }
+        project_dependencies.push(row.clone());
+    }
+    Ok(SyncSnapshot::current(
+        tasks,
+        notes,
+        routines,
+        day_tags,
+        projects,
+        project_dependencies,
+    ))
 }
 
 /// Pure symmetric merge of two snapshots (existing + incoming).
@@ -312,11 +455,69 @@ pub fn merge_snapshots(existing: &SyncSnapshot, incoming: &SyncSnapshot) -> Sync
             .or_insert_with(|| row.clone());
     }
 
+    let mut projects: HashMap<Uuid, SyncProject> = HashMap::new();
+    for row in existing.projects.iter().chain(incoming.projects.iter()) {
+        projects
+            .entry(row.id)
+            .and_modify(|current| {
+                if row > current {
+                    *current = row.clone();
+                }
+            })
+            .or_insert_with(|| row.clone());
+    }
+
+    // Merge dependencies by id, then collapse active duplicates created for the
+    // same project/edge with different ids (keep the greatest row).
+    let mut deps_by_id: HashMap<Uuid, SyncProjectDependency> = HashMap::new();
+    for row in existing
+        .project_dependencies
+        .iter()
+        .chain(incoming.project_dependencies.iter())
+    {
+        deps_by_id
+            .entry(row.id)
+            .and_modify(|current| {
+                if row > current {
+                    *current = row.clone();
+                }
+            })
+            .or_insert_with(|| row.clone());
+    }
+    let mut active_edge_winners: HashMap<(Uuid, Uuid, Uuid), SyncProjectDependency> =
+        HashMap::new();
+    let mut final_deps: HashMap<Uuid, SyncProjectDependency> = HashMap::new();
+    for dep in deps_by_id.into_values() {
+        if dep.deleted_at.is_none() {
+            let key = (
+                dep.project_id,
+                dep.predecessor_task_id,
+                dep.successor_task_id,
+            );
+            match active_edge_winners.get(&key) {
+                Some(current) if *current >= dep => {}
+                Some(_) => {
+                    active_edge_winners.insert(key, dep);
+                }
+                None => {
+                    active_edge_winners.insert(key, dep);
+                }
+            }
+        } else {
+            final_deps.insert(dep.id, dep);
+        }
+    }
+    for (_, dep) in active_edge_winners {
+        final_deps.insert(dep.id, dep);
+    }
+
     SyncSnapshot::current(
         final_tasks.into_values().collect(),
         notes.into_values().collect(),
         routines.into_values().collect(),
         day_tags.into_values().collect(),
+        projects.into_values().collect(),
+        final_deps.into_values().collect(),
     )
     .sorted()
 }
@@ -331,6 +532,38 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
     tx.execute("DELETE FROM day_notes", [])?;
     tx.execute("DELETE FROM routines", [])?;
     tx.execute("DELETE FROM day_tags", [])?;
+    tx.execute("DELETE FROM project_dependencies", [])?;
+    tx.execute("DELETE FROM projects", [])?;
+    for project in &snapshot.projects {
+        tx.execute(
+            "INSERT INTO projects (id, title, created_at, updated_at, deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                project.id.to_string(),
+                project.title,
+                format_timestamp(project.created_at),
+                format_timestamp(project.updated_at),
+                format_opt_timestamp(project.deleted_at),
+            ],
+        )?;
+    }
+    for dep in &snapshot.project_dependencies {
+        tx.execute(
+            "INSERT INTO project_dependencies
+                (id, project_id, predecessor_task_id, successor_task_id, created_at, updated_at,
+                 deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                dep.id.to_string(),
+                dep.project_id.to_string(),
+                dep.predecessor_task_id.to_string(),
+                dep.successor_task_id.to_string(),
+                format_timestamp(dep.created_at),
+                format_timestamp(dep.updated_at),
+                format_opt_timestamp(dep.deleted_at),
+            ],
+        )?;
+    }
     for tag in &snapshot.day_tags {
         tx.execute(
             "INSERT INTO day_tags (id, label, assigned_date, created_at, updated_at, deleted_at)
@@ -382,8 +615,8 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
         tx.execute(
             "INSERT INTO tasks
                 (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
-                 routine_id, waiting_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 task.id.to_string(),
                 task.title,
@@ -395,6 +628,10 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
                 format_opt_timestamp(task.deleted_at),
                 task.routine_id.map(|id| id.to_string()),
                 task.waiting_on,
+                task.project_id.map(|id| id.to_string()),
+                task.parent_task_id.map(|id| id.to_string()),
+                task.end_date.map(format_date),
+                i64::from(task.is_milestone),
             ],
         )?;
     }
@@ -410,37 +647,44 @@ impl Database {
 
     /// Convert a supported snapshot version to the current wire schema.
     ///
-    /// - v4 predates `waiting_on` and `routines.end_date`: waitingOn defaults to
-    ///   empty and routines stay ongoing.
-    /// - v5 predates `routines.end_date`: routines stay ongoing.
+    /// - v4 predates `waiting_on`, routine `end_date`, and project fields:
+    ///   waitingOn defaults to empty, routines stay ongoing, and tasks have no
+    ///   project/parent/range/milestone data.
+    /// - v5 predates routine `end_date` and project fields.
+    /// - v6 predates projects/dependencies and task project fields.
     ///
     /// Older or future versions are rejected before any row is touched.
     fn upgrade_supported_sync_schema(incoming: &SyncSnapshot) -> Result<SyncSnapshot, CoreError> {
-        match incoming.schema_version {
-            SYNC_SCHEMA_VERSION => Ok(incoming.clone()),
-            4 => {
-                let mut upgraded = incoming.clone();
-                upgraded.schema_version = SYNC_SCHEMA_VERSION;
-                for task in &mut upgraded.tasks {
-                    task.waiting_on = String::new();
-                }
-                for routine in &mut upgraded.routines {
-                    routine.end_date = None;
-                }
-                Ok(upgraded)
-            }
-            5 => {
-                let mut upgraded = incoming.clone();
-                upgraded.schema_version = SYNC_SCHEMA_VERSION;
-                for routine in &mut upgraded.routines {
-                    routine.end_date = None;
-                }
-                Ok(upgraded)
-            }
-            version => Err(CoreError::Validation(format!(
-                "Unsupported sync schema version {version} (this app supports {SYNC_SCHEMA_VERSION} and can upgrade 4 and 5). Update Ularis on both devices."
-            ))),
+        let version = incoming.schema_version;
+        if version == SYNC_SCHEMA_VERSION {
+            return Ok(incoming.clone());
         }
+        if !(4..SYNC_SCHEMA_VERSION).contains(&version) {
+            return Err(CoreError::Validation(format!(
+                "Unsupported sync schema version {version} (this app supports {SYNC_SCHEMA_VERSION} and can upgrade 4, 5, and 6). Update Ularis on both devices."
+            )));
+        }
+        let mut upgraded = incoming.clone();
+        upgraded.schema_version = SYNC_SCHEMA_VERSION;
+        if version == 4 {
+            for task in &mut upgraded.tasks {
+                task.waiting_on = String::new();
+            }
+        }
+        if version <= 5 {
+            for routine in &mut upgraded.routines {
+                routine.end_date = None;
+            }
+        }
+        for task in &mut upgraded.tasks {
+            task.project_id = None;
+            task.parent_task_id = None;
+            task.end_date = None;
+            task.is_milestone = false;
+        }
+        upgraded.projects.clear();
+        upgraded.project_dependencies.clear();
+        Ok(upgraded)
     }
 
     /// Merge an incoming snapshot with the local database using deterministic
@@ -503,7 +747,13 @@ mod tests {
                 title: title.to_owned(),
                 notes: String::new(),
                 waiting_on: String::new(),
+                project_id: None,
+                parent_task_id: None,
+                end_date: None,
+                is_milestone: false,
             }],
+            vec![],
+            vec![],
             vec![],
             vec![],
             vec![],
@@ -563,8 +813,10 @@ mod tests {
                 weekdays: vec![1, 3, 5],
             }],
             vec![],
+            vec![],
+            vec![],
         );
-        let snap_b = SyncSnapshot::current(vec![b.clone()], vec![], vec![], vec![]);
+        let snap_b = SyncSnapshot::current(vec![b.clone()], vec![], vec![], vec![], vec![], vec![]);
         let merged = merge_snapshots(&snap_a, &snap_b);
         assert_eq!(merged.tasks.len(), 1);
         assert_eq!(merged.tasks[0].id, b.id);
@@ -664,6 +916,8 @@ mod tests {
                 date: day(2026, 12, 21),
                 body: "  ".into(),
             }],
+            vec![],
+            vec![],
             vec![],
             vec![],
         );
@@ -770,7 +1024,7 @@ mod tests {
         );
 
         // Restoring an empty snapshot wipes every row (including the routine).
-        let empty = SyncSnapshot::current(vec![], vec![], vec![], vec![]);
+        let empty = SyncSnapshot::current(vec![], vec![], vec![], vec![], vec![], vec![]);
         target
             .restore_sync_snapshot(&empty)
             .expect("restore empty snapshot");

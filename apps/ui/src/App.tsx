@@ -64,7 +64,6 @@ import {
   loadLayoutPreference,
   saveLayoutPreference,
 } from './features/layout/layoutPreference';
-import { ConsistencyBoard } from './features/routines/ConsistencyBoard';
 import { useRoutineData } from './features/routines/useRoutineData';
 import { DayPanel } from './features/tasks/DayPanel';
 import { useDayNote } from './features/tasks/useDayNote';
@@ -95,7 +94,13 @@ const EARLIEST_YEAR = 2000;
 const LATEST_YEAR = 2100;
 
 const TagsDialog = lazy(() => import('./features/tags/TagsDialog'));
+const ConsistencyBoard = lazy(() =>
+  import('./features/routines/ConsistencyBoard').then((module) => ({
+    default: module.ConsistencyBoard,
+  })),
+);
 const MoveTaskDialog = lazy(() => import('./features/tasks/MoveTaskDialog'));
+const ProjectsBoard = lazy(() => import('./features/projects/ProjectsBoard'));
 const ShareCardDialog = lazy(() => import('./features/share/ShareCardDialog'));
 const BackupDialog = lazy(() => import('./features/backup/BackupDialog'));
 const ShortcutsDialog = lazy(() => import('./features/help/ShortcutsDialog'));
@@ -331,8 +336,10 @@ export default function App({ backend }: AppProps) {
   // size, so restore a remembered compact/panel-hidden footprint once.
   const restoreCompactWindowOnLaunch =
     initialLayout.heatmapSize === 'compact' || !initialLayout.panelOpen;
-  /** Header tab: overall heatmap + day panel, or per-task consistency cards. */
-  const [activeTab, setActiveTab] = useState<'overview' | 'tasks'>('overview');
+  /** Header tab: overall heatmap + day panel, consistency cards, or projects. */
+  const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'projects'>(
+    'overview',
+  );
   // Quick-add takes focus on launch and when the day panel is opened, but not
   // when returning from the Tasks tab or changing heatmap size (keyboard focus
   // stays on the control that was activated).
@@ -1295,22 +1302,29 @@ export default function App({ backend }: AppProps) {
     [currentYear, flushNote, pickedDate, year],
   );
 
+  // Projects refresh Today/day detail/heatmap after project task changes.
+  const handleProjectDataChanged = useCallback(async () => {
+    await refreshTasks();
+    refreshSummaries();
+    refreshPastDay();
+  }, [refreshPastDay, refreshSummaries, refreshTasks]);
+
   /**
-   * Switch between Overview (heatmap + Day panel) and Tasks (consistency
-   * board). The Tasks board uses the full 1140 px width, so if the Day panel
-   * was hidden (compact 820 px window) the shell is asked to widen while on
-   * Tasks; returning to Overview restores whichever width the panel state
-   * implies. In a browser/demo tab `setTaskPanelOpen` is a harmless no-op.
+   * Switch between Overview (heatmap + Day panel), Tasks (consistency board),
+   * and Projects (lazy timeline workspace). Tasks/Projects use the full
+   * 1140 px width, so the shell is asked to widen while on them; returning to
+   * Overview restores whichever width the panel state implies. In a
+   * browser/demo tab `setTaskPanelOpen` is a harmless no-op.
    */
   const handleTabChange = useCallback(
-    (next: 'overview' | 'tasks') => {
+    (next: 'overview' | 'tasks' | 'projects') => {
       if (next === activeTab) {
         return;
       }
-      if (next === 'tasks') {
+      if (next === 'tasks' || next === 'projects') {
         void flushNote();
         void backend.setTaskPanelOpen(true).catch(() => undefined);
-        setActiveTab('tasks');
+        setActiveTab(next);
       } else {
         // Returning via the tab keeps focus on the tab instead of jumping into
         // a freshly mounted quick-add input.
@@ -1324,8 +1338,8 @@ export default function App({ backend }: AppProps) {
   );
 
   // Global single-key shortcuts (ignored while typing or when a dialog/menu is
-  // open). N opens Today + focuses quick-add; T returns to Today; 1/2 switch
-  // tabs; ? opens the lazy shortcut sheet; Esc closes the shortcut sheet.
+  // open). N opens Today + focuses quick-add; T returns to Today; 1/2/3 switch
+  // tabs (Overview/Tasks/Projects); ? opens the lazy shortcut sheet.
   useEffect(() => {
     function onShortcutKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
@@ -1370,6 +1384,9 @@ export default function App({ backend }: AppProps) {
       } else if (event.key === '2') {
         event.preventDefault();
         handleTabChange('tasks');
+      } else if (event.key === '3') {
+        event.preventDefault();
+        handleTabChange('projects');
       }
     }
     document.addEventListener('keydown', onShortcutKeyDown);
@@ -1392,13 +1409,20 @@ export default function App({ backend }: AppProps) {
       return;
     }
     event.preventDefault();
-    let next: 'overview' | 'tasks';
+    const order: Array<'overview' | 'tasks' | 'projects'> = [
+      'overview',
+      'tasks',
+      'projects',
+    ];
+    let next: 'overview' | 'tasks' | 'projects';
     if (event.key === 'Home') {
       next = 'overview';
     } else if (event.key === 'End') {
-      next = 'tasks';
+      next = 'projects';
     } else {
-      next = activeTab === 'overview' ? 'tasks' : 'overview';
+      const current = order.indexOf(activeTab);
+      const offset = event.key === 'ArrowRight' ? 1 : -1;
+      next = order[(current + offset + order.length) % order.length]!;
     }
     handleTabChange(next);
     document.getElementById(`tab-${next}`)?.focus();
@@ -1484,6 +1508,19 @@ export default function App({ backend }: AppProps) {
               onKeyDown={handleTabKeyDown}
             >
               Tasks
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-projects"
+              className="view-tab"
+              aria-selected={activeTab === 'projects'}
+              aria-controls={activeTab === 'projects' ? 'projects-panel' : undefined}
+              tabIndex={activeTab === 'projects' ? 0 : -1}
+              onClick={() => handleTabChange('projects')}
+              onKeyDown={handleTabKeyDown}
+            >
+              Projects
             </button>
           </div>
 
@@ -1720,7 +1757,7 @@ export default function App({ backend }: AppProps) {
 
         <div
           className="tab-panel"
-          id={activeTab === 'overview' ? 'overview-panel' : 'tasks-panel'}
+          id={`${activeTab}-panel`}
           role="tabpanel"
           aria-labelledby={`tab-${activeTab}`}
         >
@@ -1825,15 +1862,27 @@ export default function App({ backend }: AppProps) {
             />
           ) : null}
             </div>
+          ) : activeTab === 'tasks' ? (
+            <Suspense
+              fallback={<p className="board-loading">Loading recurring tasks…</p>}
+            >
+              <ConsistencyBoard
+                todayIso={todayIso}
+                heatmaps={routineData.items}
+                onAddRoutine={handleAddRoutine}
+                onRenameRoutine={handleRenameRoutine}
+                onArchiveRoutine={handleArchiveRoutine}
+                onUpdateSchedule={handleUpdateRoutineSchedule}
+              />
+            </Suspense>
           ) : (
-            <ConsistencyBoard
-              todayIso={todayIso}
-              heatmaps={routineData.items}
-              onAddRoutine={handleAddRoutine}
-              onRenameRoutine={handleRenameRoutine}
-              onArchiveRoutine={handleArchiveRoutine}
-              onUpdateSchedule={handleUpdateRoutineSchedule}
-            />
+            <Suspense fallback={<p className="board-loading">Loading projects…</p>}>
+              <ProjectsBoard
+                backend={backend}
+                todayIso={todayIso}
+                onDataChanged={handleProjectDataChanged}
+              />
+            </Suspense>
           )}
         </div>
       </main>

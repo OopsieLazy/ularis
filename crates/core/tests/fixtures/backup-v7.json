@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 7,
+  "tasks": [
+    {
+      "updatedAt": "2026-12-20T09:15:00Z",
+      "createdAt": "2026-12-20T08:00:00Z",
+      "deletedAt": null,
+      "taskDate": "2026-12-20",
+      "completedAt": "2026-12-20T09:15:00Z",
+      "id": "0193a5b0-0000-7000-8000-000000000201",
+      "routineId": null,
+      "title": "Backup fixture task",
+      "notes": "Line one\nLine two",
+      "waitingOn": "Alex",
+      "projectId": null,
+      "parentTaskId": null,
+      "endDate": null,
+      "isMilestone": false
+    },
+    {
+      "updatedAt": "2026-12-21T07:00:00Z",
+      "createdAt": "2026-12-21T07:00:00Z",
+      "deletedAt": null,
+      "taskDate": "2026-12-21",
+      "completedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000202",
+      "routineId": "0193a5b0-0000-7000-8000-000000000101",
+      "title": "Fixture routine",
+      "notes": "",
+      "waitingOn": "",
+      "projectId": null,
+      "parentTaskId": null,
+      "endDate": null,
+      "isMilestone": false
+    },
+    {
+      "updatedAt": "2026-12-19T11:00:00Z",
+      "createdAt": "2026-12-19T10:00:00Z",
+      "deletedAt": "2026-12-19T11:00:00Z",
+      "taskDate": "2026-12-19",
+      "completedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000203",
+      "routineId": null,
+      "title": "Deleted fixture task",
+      "notes": "",
+      "waitingOn": "Old contact",
+      "projectId": null,
+      "parentTaskId": null,
+      "endDate": null,
+      "isMilestone": false
+    },
+    {
+      "updatedAt": "2026-12-18T10:00:00Z",
+      "createdAt": "2026-12-15T08:00:00Z",
+      "deletedAt": null,
+      "taskDate": "2026-12-15",
+      "completedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000401",
+      "routineId": null,
+      "title": "Fixture project task",
+      "notes": "",
+      "waitingOn": "",
+      "projectId": "0193a5b0-0000-7000-8000-000000000501",
+      "parentTaskId": null,
+      "endDate": "2026-12-18",
+      "isMilestone": false
+    },
+    {
+      "updatedAt": "2026-12-16T09:00:00Z",
+      "createdAt": "2026-12-16T08:00:00Z",
+      "deletedAt": null,
+      "taskDate": "2026-12-16",
+      "completedAt": "2026-12-16T09:00:00Z",
+      "id": "0193a5b0-0000-7000-8000-000000000402",
+      "routineId": null,
+      "title": "Fixture subtask",
+      "notes": "",
+      "waitingOn": "",
+      "projectId": "0193a5b0-0000-7000-8000-000000000501",
+      "parentTaskId": "0193a5b0-0000-7000-8000-000000000401",
+      "endDate": null,
+      "isMilestone": false
+    },
+    {
+      "updatedAt": "2026-12-20T10:00:00Z",
+      "createdAt": "2026-12-20T08:00:00Z",
+      "deletedAt": null,
+      "taskDate": "2026-12-20",
+      "completedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000403",
+      "routineId": null,
+      "title": "Fixture milestone",
+      "notes": "",
+      "waitingOn": "",
+      "projectId": "0193a5b0-0000-7000-8000-000000000501",
+      "parentTaskId": null,
+      "endDate": null,
+      "isMilestone": true
+    }
+  ],
+  "notes": [
+    {
+      "updatedAt": "2026-12-20T18:30:00Z",
+      "createdAt": "2026-12-20T18:00:00Z",
+      "deletedAt": null,
+      "date": "2026-12-20",
+      "body": "Fixture daily note\nwith two lines"
+    },
+    {
+      "updatedAt": "2026-12-18T12:00:00Z",
+      "createdAt": "2026-12-18T11:00:00Z",
+      "deletedAt": "2026-12-18T12:00:00Z",
+      "date": "2026-12-18",
+      "body": ""
+    }
+  ],
+  "routines": [
+    {
+      "updatedAt": "2026-12-15T07:00:00Z",
+      "createdAt": "2026-12-15T07:00:00Z",
+      "deletedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000101",
+      "title": "Fixture routine",
+      "startDate": "2026-12-15",
+      "archivedOn": null,
+      "endDate": "2026-12-21",
+      "weekdays": [
+        1,
+        3,
+        5
+      ]
+    },
+    {
+      "updatedAt": "2026-12-16T07:00:00Z",
+      "createdAt": "2026-12-14T07:00:00Z",
+      "deletedAt": "2026-12-16T07:00:00Z",
+      "id": "0193a5b0-0000-7000-8000-000000000102",
+      "title": "Deleted fixture routine",
+      "startDate": "2026-12-14",
+      "archivedOn": null,
+      "endDate": null,
+      "weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "dayTags": [
+    {
+      "updatedAt": "2026-12-20T07:00:00Z",
+      "createdAt": "2026-12-20T07:00:00Z",
+      "deletedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000301",
+      "label": "Week 51",
+      "assignedDate": "2026-12-20"
+    },
+    {
+      "updatedAt": "2026-12-18T12:00:00Z",
+      "createdAt": "2026-12-18T11:00:00Z",
+      "deletedAt": "2026-12-18T12:00:00Z",
+      "id": "0193a5b0-0000-7000-8000-000000000302",
+      "label": "Old tag",
+      "assignedDate": null
+    }
+  ],
+  "projects": [
+    {
+      "updatedAt": "2026-12-15T08:00:00Z",
+      "createdAt": "2026-12-15T08:00:00Z",
+      "deletedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000501",
+      "title": "Fixture project"
+    },
+    {
+      "updatedAt": "2026-12-17T08:00:00Z",
+      "createdAt": "2026-12-14T08:00:00Z",
+      "deletedAt": "2026-12-17T08:00:00Z",
+      "id": "0193a5b0-0000-7000-8000-000000000502",
+      "title": "Deleted project"
+    }
+  ],
+  "projectDependencies": [
+    {
+      "updatedAt": "2026-12-18T10:00:00Z",
+      "createdAt": "2026-12-18T10:00:00Z",
+      "deletedAt": null,
+      "id": "0193a5b0-0000-7000-8000-000000000601",
+      "projectId": "0193a5b0-0000-7000-8000-000000000501",
+      "predecessorTaskId": "0193a5b0-0000-7000-8000-000000000401",
+      "successorTaskId": "0193a5b0-0000-7000-8000-000000000403"
+    },
+    {
+      "updatedAt": "2026-12-19T10:00:00Z",
+      "createdAt": "2026-12-19T09:00:00Z",
+      "deletedAt": "2026-12-19T10:00:00Z",
+      "id": "0193a5b0-0000-7000-8000-000000000602",
+      "projectId": "0193a5b0-0000-7000-8000-000000000501",
+      "predecessorTaskId": "0193a5b0-0000-7000-8000-000000000402",
+      "successorTaskId": "0193a5b0-0000-7000-8000-000000000403"
+    }
+  ]
+}

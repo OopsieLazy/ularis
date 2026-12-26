@@ -30,25 +30,41 @@ import {
   validateWaitingOn,
 } from './backendHelpers';
 import { BackendError } from './errors';
+import {
+  buildProjectSummary,
+  enforceProjectSchedule,
+  normalizeProjectTaskDates,
+  refreshParentCompletion,
+  toggleProjectAware,
+  validateProjectTitle,
+  wouldCreateCycle,
+} from './projectHelpers';
 import { DAY_TAG_LABEL_MAX_CHARS } from './types';
 import type {
+  AddProjectDependencyInput,
+  CreateProjectTaskInput,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
   DaySummary,
   DayTag,
+  Project,
+  ProjectDependency,
+  ProjectDetail,
+  ProjectSummary,
   RenameRoutineInput,
   Routine,
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
 } from './types';
 
-const SYNC_SCHEMA_VERSION = 6;
-const PREVIOUS_BACKUP_SCHEMA_VERSION = 5;
+const SYNC_SCHEMA_VERSION = 7;
+const PREVIOUS_BACKUP_SCHEMA_VERSION = 6;
 const OLDEST_BACKUP_SCHEMA_VERSION = 4;
 const NOTE_CLEAR_MESSAGE =
   'An active daily note cannot be empty; clear it with an empty body.';
@@ -64,6 +80,28 @@ interface SnapshotTask {
   title: string;
   notes: string;
   waitingOn: string;
+  projectId: string | null;
+  parentTaskId: string | null;
+  endDate: string | null;
+  isMilestone: boolean;
+}
+
+interface SnapshotProject {
+  updatedAt: string;
+  createdAt: string;
+  deletedAt: string | null;
+  id: string;
+  title: string;
+}
+
+interface SnapshotDependency {
+  updatedAt: string;
+  createdAt: string;
+  deletedAt: string | null;
+  id: string;
+  projectId: string;
+  predecessorTaskId: string;
+  successorTaskId: string;
 }
 
 interface SnapshotNote {
@@ -96,11 +134,13 @@ interface SnapshotDayTag {
 }
 
 interface Snapshot {
-  schemaVersion: 6;
+  schemaVersion: 7;
   tasks: SnapshotTask[];
   notes: SnapshotNote[];
   routines: SnapshotRoutine[];
   dayTags: SnapshotDayTag[];
+  projects: SnapshotProject[];
+  projectDependencies: SnapshotDependency[];
 }
 
 /** Storage boundary used by the engine; tests substitute an in-memory store. */
@@ -116,6 +156,8 @@ function emptySnapshot(): Snapshot {
     notes: [],
     routines: [],
     dayTags: [],
+    projects: [],
+    projectDependencies: [],
   };
 }
 
@@ -352,6 +394,46 @@ function requireWeekdaysField(
   return normalizeWeekdays(requireField(object, 'weekdays', detail));
 }
 
+function requireBooleanField(
+  object: Record<string, unknown>,
+  key: string,
+  detail: string,
+): boolean {
+  const value = requireField(object, key, detail);
+  if (typeof value !== 'boolean') {
+    throw invalidBackup(`${detail}.${key} must be true or false.`);
+  }
+  return value;
+}
+
+function validateParsedProjectTask(task: SnapshotTask, detail: string): void {
+  if (task.parentTaskId !== null && task.projectId === null) {
+    throw validationError(`${detail}: subtasks must belong to a project.`);
+  }
+  if (task.parentTaskId === task.id) {
+    throw validationError(`${detail}: a task cannot be its own parent.`);
+  }
+  if (
+    task.projectId === null &&
+    (task.endDate !== null || task.isMilestone || task.parentTaskId !== null)
+  ) {
+    throw validationError(
+      `${detail}: only project tasks can have a parent, date range, or milestone.`,
+    );
+  }
+  if (task.isMilestone && task.endDate !== null) {
+    throw validationError(
+      `${detail}: milestones use a single date; endDate must be null.`,
+    );
+  }
+  if (task.endDate !== null && task.endDate < task.taskDate) {
+    throw validationError(`${detail}: end date cannot be before the start date.`);
+  }
+  if (task.projectId !== null && task.routineId !== null) {
+    throw validationError(`${detail}: project tasks cannot be routine occurrences.`);
+  }
+}
+
 function parseSnapshot(raw: unknown): Snapshot {
   if (!isRecord(raw)) {
     throw invalidBackup('the file must contain a JSON object.');
@@ -360,20 +442,26 @@ function parseSnapshot(raw: unknown): Snapshot {
   if (
     incomingVersion !== SYNC_SCHEMA_VERSION &&
     incomingVersion !== PREVIOUS_BACKUP_SCHEMA_VERSION &&
+    incomingVersion !== 5 &&
     incomingVersion !== OLDEST_BACKUP_SCHEMA_VERSION
   ) {
     if (incomingVersion === undefined) {
       throw invalidBackup('schemaVersion is missing.');
     }
     throw validationError(
-      `Unsupported backup schema version ${String(incomingVersion)} (this app supports ${SYNC_SCHEMA_VERSION} and can upgrade ${OLDEST_BACKUP_SCHEMA_VERSION} or ${PREVIOUS_BACKUP_SCHEMA_VERSION}). Update Ularis before restoring this backup.`,
+      `Unsupported backup schema version ${String(incomingVersion)} (this app supports ${SYNC_SCHEMA_VERSION} and can upgrade 4, 5, or ${PREVIOUS_BACKUP_SCHEMA_VERSION}). Update Ularis before restoring this backup.`,
     );
   }
+  const isCurrentVersion = incomingVersion === SYNC_SCHEMA_VERSION;
 
   const tasksRaw = requireField(raw, 'tasks', 'backup');
   const notesRaw = requireField(raw, 'notes', 'backup');
   const routinesRaw = requireField(raw, 'routines', 'backup');
   const dayTagsRaw = raw.dayTags === undefined ? [] : raw.dayTags;
+  const projectsRaw = isCurrentVersion ? requireField(raw, 'projects', 'backup') : [];
+  const dependenciesRaw = isCurrentVersion
+    ? requireField(raw, 'projectDependencies', 'backup')
+    : [];
   if (!Array.isArray(tasksRaw)) {
     throw invalidBackup('tasks must be a list.');
   }
@@ -385,6 +473,12 @@ function parseSnapshot(raw: unknown): Snapshot {
   }
   if (!Array.isArray(dayTagsRaw)) {
     throw invalidBackup('dayTags must be a list.');
+  }
+  if (!Array.isArray(projectsRaw)) {
+    throw invalidBackup('projects must be a list.');
+  }
+  if (!Array.isArray(dependenciesRaw)) {
+    throw invalidBackup('projectDependencies must be a list.');
   }
 
   const taskIds = new Set<string>();
@@ -398,7 +492,7 @@ function parseSnapshot(raw: unknown): Snapshot {
       throw invalidBackup(`duplicate task id ${id}.`);
     }
     taskIds.add(id);
-    return {
+    const task: SnapshotTask = {
       updatedAt: requireTimestampField(entry, 'updatedAt', detail),
       createdAt: requireTimestampField(entry, 'createdAt', detail),
       deletedAt: nullableTimestampField(entry, 'deletedAt', detail),
@@ -412,7 +506,17 @@ function parseSnapshot(raw: unknown): Snapshot {
         incomingVersion === OLDEST_BACKUP_SCHEMA_VERSION
           ? ''
           : validateWaitingOn(requireStringField(entry, 'waitingOn', detail)),
+      projectId: isCurrentVersion ? nullableUuidField(entry, 'projectId', detail) : null,
+      parentTaskId: isCurrentVersion
+        ? nullableUuidField(entry, 'parentTaskId', detail)
+        : null,
+      endDate: isCurrentVersion ? nullableDateField(entry, 'endDate', detail) : null,
+      isMilestone: isCurrentVersion
+        ? requireBooleanField(entry, 'isMilestone', detail)
+        : false,
     };
+    validateParsedProjectTask(task, detail);
+    return task;
   });
 
   const noteDates = new Set<string>();
@@ -458,7 +562,7 @@ function parseSnapshot(raw: unknown): Snapshot {
     const archivedOn = nullableDateField(entry, 'archivedOn', detail);
     const weekdays = requireWeekdaysField(entry, detail);
     const endDate =
-      incomingVersion === SYNC_SCHEMA_VERSION
+      incomingVersion === 6 || incomingVersion === SYNC_SCHEMA_VERSION
         ? nullableDateField(entry, 'endDate', detail)
         : null;
     validateRoutineEndDate(startDate, weekdays, endDate);
@@ -496,7 +600,64 @@ function parseSnapshot(raw: unknown): Snapshot {
     };
   });
 
-  return canonicalSnapshot({ schemaVersion: SYNC_SCHEMA_VERSION, tasks, notes, routines, dayTags });
+  const projectIds = new Set<string>();
+  const projects: SnapshotProject[] = (projectsRaw as unknown[]).map((entry, index) => {
+    const detail = `projects[${index}]`;
+    if (!isRecord(entry)) {
+      throw invalidBackup(`${detail} must be an object.`);
+    }
+    const id = requireUuidField(entry, 'id', detail);
+    if (projectIds.has(id)) {
+      throw invalidBackup(`duplicate project id ${id}.`);
+    }
+    projectIds.add(id);
+    return {
+      updatedAt: requireTimestampField(entry, 'updatedAt', detail),
+      createdAt: requireTimestampField(entry, 'createdAt', detail),
+      deletedAt: nullableTimestampField(entry, 'deletedAt', detail),
+      id,
+      title: validateProjectTitle(requireStringField(entry, 'title', detail)),
+    };
+  });
+
+  const dependencyIds = new Set<string>();
+  const projectDependencies: SnapshotDependency[] = (dependenciesRaw as unknown[]).map(
+    (entry, index) => {
+      const detail = `projectDependencies[${index}]`;
+      if (!isRecord(entry)) {
+        throw invalidBackup(`${detail} must be an object.`);
+      }
+      const id = requireUuidField(entry, 'id', detail);
+      if (dependencyIds.has(id)) {
+        throw invalidBackup(`duplicate dependency id ${id}.`);
+      }
+      dependencyIds.add(id);
+      const predecessorTaskId = requireUuidField(entry, 'predecessorTaskId', detail);
+      const successorTaskId = requireUuidField(entry, 'successorTaskId', detail);
+      if (predecessorTaskId === successorTaskId) {
+        throw validationError(`${detail}: a task cannot depend on itself.`);
+      }
+      return {
+        updatedAt: requireTimestampField(entry, 'updatedAt', detail),
+        createdAt: requireTimestampField(entry, 'createdAt', detail),
+        deletedAt: nullableTimestampField(entry, 'deletedAt', detail),
+        id,
+        projectId: requireUuidField(entry, 'projectId', detail),
+        predecessorTaskId,
+        successorTaskId,
+      };
+    },
+  );
+
+  return canonicalSnapshot({
+    schemaVersion: SYNC_SCHEMA_VERSION,
+    tasks,
+    notes,
+    routines,
+    dayTags,
+    projects,
+    projectDependencies,
+  });
 }
 
 function compareText(left: string, right: string): number {
@@ -513,6 +674,8 @@ function cloneSnapshot(snapshot: Snapshot): Snapshot {
       weekdays: [...row.weekdays],
     })),
     dayTags: snapshot.dayTags.map((row) => ({ ...row })),
+    projects: snapshot.projects.map((row) => ({ ...row })),
+    projectDependencies: snapshot.projectDependencies.map((row) => ({ ...row })),
   };
 }
 
@@ -530,6 +693,12 @@ function canonicalSnapshot(snapshot: Snapshot): Snapshot {
       .map((row) => ({ ...row, weekdays: [...row.weekdays] }))
       .sort((left, right) => compareText(left.id, right.id)),
     dayTags: snapshot.dayTags
+      .map((row) => ({ ...row }))
+      .sort((left, right) => compareText(left.id, right.id)),
+    projects: snapshot.projects
+      .map((row) => ({ ...row }))
+      .sort((left, right) => compareText(left.id, right.id)),
+    projectDependencies: snapshot.projectDependencies
       .map((row) => ({ ...row }))
       .sort((left, right) => compareText(left.id, right.id)),
   };
@@ -567,9 +736,59 @@ function toTask(row: SnapshotTask): Task {
     taskDate: row.taskDate,
     completedAt: row.completedAt,
     routineId: row.routineId,
+    projectId: row.projectId,
+    parentTaskId: row.parentTaskId,
+    endDate: row.endDate,
+    isMilestone: row.isMilestone,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+function toProject(row: SnapshotProject): Project {
+  return {
+    id: row.id,
+    title: row.title,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function toDependency(row: SnapshotDependency): ProjectDependency {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    predecessorTaskId: row.predecessorTaskId,
+    successorTaskId: row.successorTaskId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function findActiveProject(state: Snapshot, id: string): SnapshotProject {
+  const row = state.projects.find(
+    (project) => project.id === id && project.deletedAt === null,
+  );
+  if (!row) {
+    throw new BackendError('notFound', 'That project no longer exists.');
+  }
+  return row;
+}
+
+function activeProjectTasks(state: Snapshot, projectId: string): SnapshotTask[] {
+  return state.tasks.filter(
+    (task) =>
+      task.deletedAt === null && task.projectId === projectId,
+  );
+}
+
+function activeProjectDependencies(
+  state: Snapshot,
+  projectId: string,
+): SnapshotDependency[] {
+  return state.projectDependencies.filter(
+    (dep) => dep.deletedAt === null && dep.projectId === projectId,
+  );
 }
 
 function toDayTag(row: SnapshotDayTag): DayTag {
@@ -640,6 +859,10 @@ function materializeRoutinesFor(state: Snapshot, date: string): number {
       title: routine.title,
       notes: '',
       waitingOn: '',
+      projectId: null,
+      parentTaskId: null,
+      endDate: null,
+      isMilestone: false,
     });
     created += 1;
   }
@@ -788,6 +1011,10 @@ export async function createBrowserLocalBackendWithPersistence(
           title,
           notes,
           waitingOn: '',
+          projectId: null,
+          parentTaskId: null,
+          endDate: null,
+          isMilestone: false,
         };
         const draft = cloneSnapshot(state);
         draft.tasks.push(row);
@@ -823,17 +1050,11 @@ export async function createBrowserLocalBackendWithPersistence(
       enqueue(async () => {
         const draft = cloneSnapshot(state);
         const existing = findActiveTask(draft, id);
-        const updatedAt = nextTimestamp(existing.updatedAt);
-        const updated: SnapshotTask = {
-          ...existing,
-          completedAt: existing.completedAt === null ? updatedAt : null,
-          updatedAt,
-        };
-        draft.tasks = draft.tasks.map((row) =>
-          row.id === existing.id ? updated : row,
-        );
+        const now = nextTimestamp(existing.updatedAt);
+        const active = draft.tasks.filter((row) => row.deletedAt === null);
+        toggleProjectAware(active, id, now);
         await commit(draft);
-        return toTask(updated);
+        return toTask(existing);
       }),
 
     transferTask: (input: { id: string; taskDate: string }): Promise<Task> =>
@@ -844,6 +1065,9 @@ export async function createBrowserLocalBackendWithPersistence(
           throw validationError(
             "Recurring task occurrences can't be moved to another day.",
           );
+        }
+        if (existing.projectId !== null) {
+          throw validationError('Project tasks are rescheduled in the Projects tab.');
         }
         if (!isIsoDate(input.taskDate)) {
           throw validationError('Task date must be a YYYY-MM-DD date.');
@@ -870,6 +1094,28 @@ export async function createBrowserLocalBackendWithPersistence(
         const now = nextTimestamp(existing.updatedAt);
         existing.deletedAt = now;
         existing.updatedAt = now;
+        for (const child of draft.tasks) {
+          if (child.deletedAt === null && child.parentTaskId === id) {
+            child.parentTaskId = null;
+            child.updatedAt = now;
+          }
+        }
+        for (const dep of draft.projectDependencies) {
+          if (
+            dep.deletedAt === null &&
+            (dep.predecessorTaskId === id || dep.successorTaskId === id)
+          ) {
+            dep.deletedAt = now;
+            dep.updatedAt = now;
+          }
+        }
+        if (existing.parentTaskId !== null) {
+          refreshParentCompletion(
+            draft.tasks.filter((row) => row.deletedAt === null),
+            existing.parentTaskId,
+            now,
+          );
+        }
         await commit(draft);
       }),
 
@@ -877,16 +1123,287 @@ export async function createBrowserLocalBackendWithPersistence(
       enqueue(async () => {
         const draft = cloneSnapshot(state);
         const existing = findTask(draft, id);
-        const updated: SnapshotTask = {
-          ...existing,
+        const now = nextTimestamp(existing.updatedAt);
+        existing.deletedAt = null;
+        existing.updatedAt = now;
+        if (existing.parentTaskId !== null) {
+          refreshParentCompletion(
+            draft.tasks.filter((row) => row.deletedAt === null),
+            existing.parentTaskId,
+            now,
+          );
+        }
+        await commit(draft);
+        return toTask(existing);
+      }),
+
+    listProjects: (): Promise<ProjectSummary[]> =>
+      enqueue(async () => {
+        const activeTasks = state.tasks
+          .filter((row) => row.deletedAt === null)
+          .map(toTask);
+        return state.projects
+          .filter((row) => row.deletedAt === null)
+          .slice()
+          .sort(
+            (left, right) =>
+              timestampMs(left.createdAt) - timestampMs(right.createdAt) ||
+              compareText(left.id, right.id),
+          )
+          .map((row) => buildProjectSummary(toProject(row), activeTasks));
+      }),
+
+    createProject: (input: { title: string }): Promise<Project> =>
+      enqueue(async () => {
+        const title = validateProjectTitle(input.title);
+        const now = new Date().toISOString();
+        const row: SnapshotProject = {
+          updatedAt: now,
+          createdAt: now,
           deletedAt: null,
-          updatedAt: nextTimestamp(existing.updatedAt),
+          id: makeUuid(),
+          title,
         };
-        draft.tasks = draft.tasks.map((row) =>
-          row.id === existing.id ? updated : row,
+        const draft = cloneSnapshot(state);
+        draft.projects.push(row);
+        await commit(draft);
+        return toProject(row);
+      }),
+
+    renameProject: (input: { id: string; title: string }): Promise<Project> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        const row = findActiveProject(draft, input.id);
+        row.title = validateProjectTitle(input.title);
+        row.updatedAt = nextTimestamp(row.updatedAt);
+        await commit(draft);
+        return toProject(row);
+      }),
+
+    deleteProject: (id: string): Promise<void> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        const row = findActiveProject(draft, id);
+        const now = nextTimestamp(row.updatedAt);
+        row.deletedAt = now;
+        row.updatedAt = now;
+        for (const task of draft.tasks) {
+          if (task.deletedAt === null && task.projectId === id) {
+            task.projectId = null;
+            task.parentTaskId = null;
+            task.endDate = null;
+            task.isMilestone = false;
+            task.updatedAt = now;
+          }
+        }
+        for (const dep of draft.projectDependencies) {
+          if (dep.deletedAt === null && dep.projectId === id) {
+            dep.deletedAt = now;
+            dep.updatedAt = now;
+          }
+        }
+        await commit(draft);
+      }),
+
+    getProjectDetail: (id: string): Promise<ProjectDetail> =>
+      enqueue(async () => {
+        const project = findActiveProject(state, id);
+        const tasks = activeProjectTasks(state, id)
+          .map(toTask)
+          .sort(
+            (left, right) =>
+              compareText(left.taskDate, right.taskDate) ||
+              timestampMs(left.createdAt) - timestampMs(right.createdAt) ||
+              compareText(left.id, right.id),
+          );
+        const dependencies = activeProjectDependencies(state, id)
+          .map(toDependency)
+          .sort(
+            (left, right) =>
+              timestampMs(left.createdAt) - timestampMs(right.createdAt) ||
+              compareText(left.id, right.id),
+          );
+        return { project: toProject(project), tasks, dependencies };
+      }),
+
+    createProjectTask: (input: CreateProjectTaskInput): Promise<Task> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        findActiveProject(draft, input.projectId);
+        const title = validateTitle(input.title);
+        const endDate = normalizeProjectTaskDates(
+          input.taskDate,
+          input.endDate,
+          input.isMilestone,
+        );
+        const isMilestone = Boolean(input.isMilestone);
+        const parentTaskId = input.parentTaskId ?? null;
+        if (parentTaskId !== null) {
+          const parent = findActiveTask(draft, parentTaskId);
+          if (parent.projectId !== input.projectId) {
+            throw validationError('Parent task must belong to this project.');
+          }
+          if (parent.parentTaskId !== null) {
+            throw validationError('Subtasks can only be one level deep.');
+          }
+          if (parent.isMilestone) {
+            throw validationError("Milestones can't have subtasks.");
+          }
+        }
+        const now = new Date().toISOString();
+        const row: SnapshotTask = {
+          updatedAt: now,
+          createdAt: now,
+          deletedAt: null,
+          taskDate: input.taskDate,
+          completedAt: null,
+          id: makeUuid(),
+          routineId: null,
+          title,
+          notes: '',
+          waitingOn: '',
+          projectId: input.projectId,
+          parentTaskId,
+          endDate,
+          isMilestone,
+        };
+        draft.tasks.push(row);
+        if (parentTaskId !== null) {
+          refreshParentCompletion(
+            draft.tasks.filter((task) => task.deletedAt === null),
+            parentTaskId,
+            now,
+          );
+        }
+        await commit(draft);
+        return toTask(row);
+      }),
+
+    updateProjectTask: (input: UpdateProjectTaskInput): Promise<Task> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        findActiveProject(draft, input.projectId);
+        const task = findActiveTask(draft, input.id);
+        if (task.projectId !== input.projectId) {
+          throw new BackendError('notFound', 'That task no longer exists.');
+        }
+        if (task.routineId !== null) {
+          throw validationError(
+            "Recurring task occurrences can't be edited as project tasks.",
+          );
+        }
+        if (
+          Boolean(input.isMilestone) &&
+          draft.tasks.some(
+            (row) => row.deletedAt === null && row.parentTaskId === task.id,
+          )
+        ) {
+          throw validationError("Milestones can't have subtasks.");
+        }
+        const title = validateTitle(input.title);
+        const endDate = normalizeProjectTaskDates(
+          input.taskDate,
+          input.endDate,
+          input.isMilestone,
+        );
+        const now = nextTimestamp(task.updatedAt);
+        task.title = title;
+        task.taskDate = input.taskDate;
+        task.endDate = endDate;
+        task.isMilestone = Boolean(input.isMilestone);
+        task.updatedAt = now;
+        const active = activeProjectTasks(draft, input.projectId);
+        const edges = activeProjectDependencies(draft, input.projectId).map((dep) => ({
+          predecessorTaskId: dep.predecessorTaskId,
+          successorTaskId: dep.successorTaskId,
+        }));
+        enforceProjectSchedule(active, edges, now);
+        await commit(draft);
+        return toTask(task);
+      }),
+
+    addProjectDependency: (
+      input: AddProjectDependencyInput,
+    ): Promise<ProjectDependency> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        findActiveProject(draft, input.projectId);
+        if (input.predecessorTaskId === input.successorTaskId) {
+          throw validationError("A task can't depend on itself.");
+        }
+        const predecessor = findActiveTask(draft, input.predecessorTaskId);
+        const successor = findActiveTask(draft, input.successorTaskId);
+        if (
+          predecessor.projectId !== input.projectId ||
+          successor.projectId !== input.projectId
+        ) {
+          throw validationError('Both tasks must belong to this project.');
+        }
+        const existing = activeProjectDependencies(draft, input.projectId);
+        if (
+          existing.some(
+            (dep) =>
+              dep.predecessorTaskId === input.predecessorTaskId &&
+              dep.successorTaskId === input.successorTaskId,
+          )
+        ) {
+          throw validationError('That dependency already exists.');
+        }
+        const edges = existing.map((dep) => ({
+          predecessorTaskId: dep.predecessorTaskId,
+          successorTaskId: dep.successorTaskId,
+        }));
+        if (
+          wouldCreateCycle(edges, input.predecessorTaskId, input.successorTaskId)
+        ) {
+          throw validationError('That dependency would create a cycle.');
+        }
+        const now = new Date().toISOString();
+        const row: SnapshotDependency = {
+          updatedAt: now,
+          createdAt: now,
+          deletedAt: null,
+          id: makeUuid(),
+          projectId: input.projectId,
+          predecessorTaskId: input.predecessorTaskId,
+          successorTaskId: input.successorTaskId,
+        };
+        draft.projectDependencies.push(row);
+        const active = activeProjectTasks(draft, input.projectId);
+        enforceProjectSchedule(
+          active,
+          [
+            ...edges,
+            {
+              predecessorTaskId: row.predecessorTaskId,
+              successorTaskId: row.successorTaskId,
+            },
+          ],
+          now,
         );
         await commit(draft);
-        return toTask(updated);
+        return toDependency(row);
+      }),
+
+    removeProjectDependency: (input: {
+      id: string;
+      projectId: string;
+    }): Promise<void> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        const row = draft.projectDependencies.find(
+          (dep) =>
+            dep.id === input.id &&
+            dep.projectId === input.projectId &&
+            dep.deletedAt === null,
+        );
+        if (!row) {
+          throw new BackendError('notFound', 'That dependency no longer exists.');
+        }
+        const now = new Date().toISOString();
+        row.deletedAt = now;
+        row.updatedAt = now;
+        await commit(draft);
       }),
 
     getDayNote: (date: string): Promise<DayNote | null> =>

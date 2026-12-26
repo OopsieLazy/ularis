@@ -258,6 +258,113 @@ describe('httpBackend task, note, and routine mapping', () => {
     expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 
+  it('maps project routes and project task/dependency requests', async () => {
+    const backend = createHttpBackend();
+    const project = {
+      id: '0193a5b0-0000-7000-8000-000000000777',
+      title: 'Launch',
+      createdAt: DATE,
+      updatedAt: DATE,
+    };
+    const summary = {
+      project,
+      taskCount: 1,
+      completedCount: 0,
+      startDate: DATE,
+      endDate: DATE,
+    };
+    const detail = { project, tasks: [], dependencies: [] };
+    const task = { ...sampleTask, projectId: project.id };
+
+    fetchMock.mockResolvedValueOnce(jsonResponse([summary]));
+    expect(await backend.listProjects()).toEqual([summary]);
+    expect(lastCall().url).toBe('/api/v1/projects');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(project, 201));
+    await backend.createProject({ title: 'Launch' });
+    expect(lastCall().url).toBe('/api/v1/projects');
+    expect(lastCall().init.method).toBe('POST');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(project));
+    await backend.renameProject({ id: project.id, title: 'Launch v2' });
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}`);
+    expect(lastCall().init.method).toBe('PATCH');
+
+    fetchMock.mockResolvedValueOnce(emptyResponse());
+    await backend.deleteProject(project.id);
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}`);
+    expect(lastCall().init.method).toBe('DELETE');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(detail));
+    expect(await backend.getProjectDetail(project.id)).toEqual(detail);
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}`);
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(task, 201));
+    await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Draft',
+      taskDate: DATE,
+      endDate: '2026-12-20',
+      parentTaskId: '0193a5b0-0000-7000-8000-000000000778',
+    });
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}/tasks`);
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      title: 'Draft',
+      taskDate: DATE,
+      endDate: '2026-12-20',
+      parentTaskId: '0193a5b0-0000-7000-8000-000000000778',
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(task));
+    await backend.updateProjectTask({
+      id: task.id,
+      projectId: project.id,
+      title: 'Draft v2',
+      taskDate: DATE,
+      endDate: null,
+      isMilestone: true,
+    });
+    expect(lastCall().url).toBe(
+      `/api/v1/projects/${project.id}/tasks/${task.id}`,
+    );
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      title: 'Draft v2',
+      taskDate: DATE,
+      isMilestone: true,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        id: '0193a5b0-0000-7000-8000-000000000779',
+        projectId: project.id,
+        predecessorTaskId: task.id,
+        successorTaskId: sampleTask.id,
+        createdAt: DATE,
+        updatedAt: DATE,
+      }, 201),
+    );
+    await backend.addProjectDependency({
+      projectId: project.id,
+      predecessorTaskId: task.id,
+      successorTaskId: sampleTask.id,
+    });
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}/dependencies`);
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      predecessorTaskId: task.id,
+      successorTaskId: sampleTask.id,
+    });
+
+    fetchMock.mockResolvedValueOnce(emptyResponse());
+    await backend.removeProjectDependency({
+      id: '0193a5b0-0000-7000-8000-000000000779',
+      projectId: project.id,
+    });
+    expect(lastCall().url).toBe(
+      `/api/v1/projects/${project.id}/dependencies/0193a5b0-0000-7000-8000-000000000779`,
+    );
+    expect(lastCall().init.method).toBe('DELETE');
+  });
+
   it('sends selected weekdays and end date when creating a scheduled routine', async () => {
     const backend = createHttpBackend();
     fetchMock.mockResolvedValueOnce(jsonResponse(sampleRoutine, 201));

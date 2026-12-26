@@ -15,6 +15,7 @@ export default function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     ['T', 'Return to Today'],
     ['1', 'Overview tab'],
     ['2', 'Tasks tab'],
+    ['3', 'Projects tab'],
     ['?', 'Show this shortcut sheet'],
     ['Esc', 'Close this sheet or cancel an inline edit'],
   ];

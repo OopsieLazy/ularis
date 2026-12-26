@@ -19,8 +19,8 @@ use serde::Serialize;
 use tauri::{Manager, State};
 use tokio::sync::oneshot;
 use ularis_core::{
-    CoreError, Database, DayNote, DaySummary, DayTag, Routine, RoutineHeatmap, SyncSnapshot, Task,
-    YearExport,
+    CoreError, Database, DayNote, DaySummary, DayTag, Project, ProjectDependency, ProjectDetail,
+    ProjectSummary, Routine, RoutineHeatmap, SyncSnapshot, Task, YearExport,
 };
 use ularis_server::{app as server_app, AppState as ServerState};
 use uuid::Uuid;
@@ -627,6 +627,125 @@ fn update_routine_schedule(
     Ok(db.set_routine_weekdays(id, &weekdays, today)?)
 }
 
+/// Project cards with roll-up counts and date spans.
+#[tauri::command]
+fn list_projects(state: State<'_, AppState>) -> Result<Vec<ProjectSummary>, CommandError> {
+    let db = state.lock()?;
+    Ok(db.list_projects()?)
+}
+
+#[tauri::command]
+fn create_project(state: State<'_, AppState>, title: String) -> Result<Project, CommandError> {
+    let mut db = state.lock()?;
+    Ok(db.create_project(&title)?)
+}
+
+#[tauri::command]
+fn rename_project(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+) -> Result<Project, CommandError> {
+    let id = parse_task_id(&id)
+        .map_err(|_| CommandError::validation("That project id is not valid."))?;
+    let mut db = state.lock()?;
+    Ok(db.rename_project(id, &title)?)
+}
+
+#[tauri::command]
+fn delete_project(state: State<'_, AppState>, id: String) -> Result<(), CommandError> {
+    let id = parse_task_id(&id)
+        .map_err(|_| CommandError::validation("That project id is not valid."))?;
+    let mut db = state.lock()?;
+    Ok(db.delete_project(id)?)
+}
+
+#[tauri::command]
+fn get_project_detail(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<ProjectDetail, CommandError> {
+    let id = parse_task_id(&id)
+        .map_err(|_| CommandError::validation("That project id is not valid."))?;
+    let db = state.lock()?;
+    Ok(db.get_project_detail(id)?)
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+fn create_project_task(
+    state: State<'_, AppState>,
+    project_id: String,
+    title: String,
+    task_date: String,
+    end_date: Option<String>,
+    is_milestone: bool,
+    parent_task_id: Option<String>,
+) -> Result<Task, CommandError> {
+    let project_id = parse_task_id(&project_id)
+        .map_err(|_| CommandError::validation("That project id is not valid."))?;
+    let task_date = parse_date(&task_date)?;
+    let end_date = end_date.as_deref().map(parse_date).transpose()?;
+    let parent_task_id = parent_task_id
+        .as_deref()
+        .map(|raw| {
+            parse_task_id(raw)
+                .map_err(|_| CommandError::validation("That parent task id is not valid."))
+        })
+        .transpose()?;
+    let mut db = state.lock()?;
+    Ok(db.create_project_task(
+        project_id,
+        &title,
+        task_date,
+        end_date,
+        is_milestone,
+        parent_task_id,
+    )?)
+}
+
+#[tauri::command]
+fn update_project_task(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    task_date: String,
+    end_date: Option<String>,
+    is_milestone: bool,
+) -> Result<Task, CommandError> {
+    let id =
+        parse_task_id(&id).map_err(|_| CommandError::validation("That task id is not valid."))?;
+    let task_date = parse_date(&task_date)?;
+    let end_date = end_date.as_deref().map(parse_date).transpose()?;
+    let mut db = state.lock()?;
+    Ok(db.update_project_task(id, &title, task_date, end_date, is_milestone)?)
+}
+
+#[tauri::command]
+fn add_project_dependency(
+    state: State<'_, AppState>,
+    project_id: String,
+    predecessor_task_id: String,
+    successor_task_id: String,
+) -> Result<ProjectDependency, CommandError> {
+    let project_id = parse_task_id(&project_id)
+        .map_err(|_| CommandError::validation("That project id is not valid."))?;
+    let predecessor_task_id = parse_task_id(&predecessor_task_id)
+        .map_err(|_| CommandError::validation("That predecessor task id is not valid."))?;
+    let successor_task_id = parse_task_id(&successor_task_id)
+        .map_err(|_| CommandError::validation("That successor task id is not valid."))?;
+    let mut db = state.lock()?;
+    Ok(db.add_project_dependency(project_id, predecessor_task_id, successor_task_id)?)
+}
+
+#[tauri::command]
+fn remove_project_dependency(state: State<'_, AppState>, id: String) -> Result<(), CommandError> {
+    let id = parse_task_id(&id)
+        .map_err(|_| CommandError::validation("That dependency id is not valid."))?;
+    let mut db = state.lock()?;
+    Ok(db.remove_project_dependency(id)?)
+}
+
 /// Read-only snapshot of one year's active tasks and daily notes for exports
 /// (M3.8). Thin wrapper over core; no new permissions/plugins.
 #[tauri::command]
@@ -924,6 +1043,15 @@ pub fn run() {
             rename_routine,
             archive_routine,
             update_routine_schedule,
+            list_projects,
+            create_project,
+            rename_project,
+            delete_project,
+            get_project_detail,
+            create_project_task,
+            update_project_task,
+            add_project_dependency,
+            remove_project_dependency,
             get_year_export,
             export_backup,
             import_backup,

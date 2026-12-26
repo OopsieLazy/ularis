@@ -2149,6 +2149,89 @@ describe('<App /> tasks tab (per-task consistency)', () => {
     expect(within(card).queryByRole('button', { name: /Archive/ })).toBeNull();
   });
 
+  it('opens the lazy Projects tab and adds a task, subtask, dependency, and visual timeline', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const endIso = addDaysIso(todayIso, 2) ?? todayIso;
+    const base = createDemoBackend();
+    render(<App backend={wrapBackend({}, base)} />);
+    await screen.findByText('Nothing here yet.');
+
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Projects' }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Projects' }),
+    ).toBeTruthy();
+    expect(await screen.findByText('No projects yet.')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('New project name'), {
+      target: { value: 'Launch' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add project' }));
+    await screen.findByRole('heading', { level: 3, name: 'Launch' });
+
+    // Add a top-level task spanning today..+2.
+    fireEvent.change(screen.getByLabelText('New project task title'), {
+      target: { value: 'Build' },
+    });
+    fireEvent.change(screen.getByLabelText('New task start date'), {
+      target: { value: todayIso },
+    });
+    fireEvent.change(screen.getByLabelText('New task end date'), {
+      target: { value: endIso },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await screen.findByRole('button', { name: 'Edit "Build"' });
+
+    // Add a subtask under Build.
+    fireEvent.change(screen.getByLabelText('New project task title'), {
+      target: { value: 'Draft' },
+    });
+    const parentSelect = screen.getByLabelText('Parent task') as HTMLSelectElement;
+    const buildOption = within(parentSelect).getByRole('option', {
+      name: 'Build',
+    }) as HTMLOptionElement;
+    fireEvent.change(parentSelect, { target: { value: buildOption.value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await screen.findByRole('button', { name: 'Edit "Draft"' });
+
+    // Timeline visualization and accessible table are both rendered.
+    const timeline = await screen.findByRole('img', {
+      name: /Timeline for Launch: 2 tasks/,
+    });
+    expect(timeline).toBeTruthy();
+    expect(screen.getByRole('table', { name: /Tasks and subtasks for Launch/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    expect(
+      screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    // Add a finish-to-start dependency Build -> Draft (pushes Draft forward).
+    const predSelect = screen.getByLabelText('Predecessor task') as HTMLSelectElement;
+    const succSelect = screen.getByLabelText('Successor task') as HTMLSelectElement;
+    const buildPred = within(predSelect).getByRole('option', {
+      name: 'Build',
+    }) as HTMLOptionElement;
+    const draftSucc = within(succSelect).getByRole('option', {
+      name: '↳ Draft',
+    }) as HTMLOptionElement;
+    fireEvent.change(predSelect, { target: { value: buildPred.value } });
+    fireEvent.change(succSelect, { target: { value: draftSucc.value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add dependency' }));
+    await screen.findByRole('button', {
+      name: 'Remove dependency Build to Draft',
+    });
+
+    // Completing the subtask rolls the parent up, and Today shows Project badges.
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Mark "Draft" as done' }),
+    );
+    await screen.findByRole('checkbox', { name: 'Mark "Build" as not done' });
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Overview' }));
+    expect(
+      await panelQueries().findByRole('checkbox', { name: 'Mark "Build" as not done' }),
+    ).toBeTruthy();
+    expect(panelQueries().getByText('Project')).toBeTruthy();
+  });
+
   it('supports arrow-key navigation between Overview and Tasks tabs', async () => {
     render(<App backend={wrapBackend()} />);
     await screen.findByText('Nothing here yet.');

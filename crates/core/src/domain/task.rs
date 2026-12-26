@@ -32,6 +32,22 @@ pub struct Task {
     /// ("routine"); `None` for ordinary one-off tasks. Routine occurrences are
     /// generated automatically and should be managed through their routine.
     pub routine_id: Option<Uuid>,
+    /// Optional project that owns this task (ADR 0027). Project tasks are
+    /// ordinary tasks for Today/day details/heatmap and can carry an inclusive
+    /// date range for the focused project timeline.
+    #[serde(default)]
+    pub project_id: Option<Uuid>,
+    /// Optional top-level project task this row is a subtask of (one level
+    /// only). `None` for top-level tasks and ordinary one-off tasks.
+    #[serde(default)]
+    pub parent_task_id: Option<Uuid>,
+    /// Optional inclusive end date for project timeline bars; `None` means a
+    /// single-day task (or a milestone, whose date is `task_date`).
+    #[serde(default)]
+    pub end_date: Option<NaiveDate>,
+    /// True for a zero-duration project milestone marker on `task_date`.
+    #[serde(default)]
+    pub is_milestone: bool,
     /// Row creation time in UTC.
     pub created_at: DateTime<Utc>,
     /// Last modification time in UTC; used by future sync to detect changes.
@@ -42,6 +58,16 @@ impl Task {
     /// Returns `true` when the task has been marked complete.
     pub fn is_completed(&self) -> bool {
         self.completed_at.is_some()
+    }
+
+    /// Inclusive last day used by project timeline bars (milestones are single
+    /// day; tasks without an explicit end date are single day).
+    pub fn effective_end_date(&self) -> NaiveDate {
+        if self.is_milestone {
+            self.task_date
+        } else {
+            self.end_date.unwrap_or(self.task_date)
+        }
     }
 }
 
@@ -64,6 +90,10 @@ mod tests {
             task_date,
             completed_at: None,
             routine_id: None,
+            project_id: None,
+            parent_task_id: None,
+            end_date: None,
+            is_milestone: false,
             created_at,
             updated_at: created_at,
         }
@@ -90,5 +120,9 @@ mod tests {
         assert_eq!(json["createdAt"], "2026-12-18T08:00:00Z");
         assert!(json["completedAt"].is_null());
         assert_eq!(json["waitingOn"], "");
+        assert!(json["projectId"].is_null());
+        assert!(json["parentTaskId"].is_null());
+        assert!(json["endDate"].is_null());
+        assert_eq!(json["isMilestone"], false);
     }
 }

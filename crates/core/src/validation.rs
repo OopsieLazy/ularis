@@ -56,6 +56,22 @@ pub fn validate_title(raw: &str) -> Result<String, CoreError> {
     Ok(trimmed.to_owned())
 }
 
+/// Validate and normalize a project name (same 1–200 character limit as tasks).
+pub fn validate_project_title(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(CoreError::Validation(
+            "Project name cannot be empty.".to_owned(),
+        ));
+    }
+    if trimmed.chars().count() > TITLE_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Project name must be {TITLE_MAX_CHARS} characters or fewer."
+        )));
+    }
+    Ok(trimmed.to_owned())
+}
+
 /// Validate a task's notes without altering their formatting.
 ///
 /// Notes may be empty and may contain line breaks; only an excessive total

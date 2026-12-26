@@ -22,8 +22,72 @@ export interface Task {
   completedAt: string | null;
   /** Set when this task is a scheduled occurrence of a daily routine. */
   routineId: string | null;
+  /** Optional project ownership + timeline fields (v0.42.0, ADR 0027). */
+  projectId?: string | null;
+  parentTaskId?: string | null;
+  endDate?: string | null;
+  isMilestone?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A project grouping larger tasks/subtasks on a focused timeline. */
+export interface Project {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Project card roll-up data computed in core. */
+export interface ProjectSummary {
+  project: Project;
+  /** Active top-level tasks (subtasks are counted through their parent). */
+  taskCount: number;
+  completedCount: number;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+/** One finish-to-start project dependency. */
+export interface ProjectDependency {
+  id: string;
+  projectId: string;
+  predecessorTaskId: string;
+  successorTaskId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One project with its active tasks and dependencies. */
+export interface ProjectDetail {
+  project: Project;
+  tasks: Task[];
+  dependencies: ProjectDependency[];
+}
+
+export interface CreateProjectTaskInput {
+  projectId: string;
+  title: string;
+  taskDate: string;
+  endDate?: string | null;
+  isMilestone?: boolean;
+  parentTaskId?: string | null;
+}
+
+export interface UpdateProjectTaskInput {
+  id: string;
+  projectId: string;
+  title: string;
+  taskDate: string;
+  endDate?: string | null;
+  isMilestone?: boolean;
+}
+
+export interface AddProjectDependencyInput {
+  projectId: string;
+  predecessorTaskId: string;
+  successorTaskId: string;
 }
 
 /** One day of heatmap data. `heatLevel` is the authoritative 0–4 score. */
@@ -230,6 +294,16 @@ export interface TaskBackend {
   archiveRoutine(input: { id: string; onDate: string }): Promise<Routine>;
   /** Replace a routine's weekday schedule, syncing today's occurrence. */
   updateRoutineSchedule(input: UpdateRoutineScheduleInput): Promise<Routine>;
+  /** Project cards with roll-up counts and date spans (v0.42.0). */
+  listProjects(): Promise<ProjectSummary[]>;
+  createProject(input: { title: string }): Promise<Project>;
+  renameProject(input: { id: string; title: string }): Promise<Project>;
+  deleteProject(id: string): Promise<void>;
+  getProjectDetail(id: string): Promise<ProjectDetail>;
+  createProjectTask(input: CreateProjectTaskInput): Promise<Task>;
+  updateProjectTask(input: UpdateProjectTaskInput): Promise<Task>;
+  addProjectDependency(input: AddProjectDependencyInput): Promise<ProjectDependency>;
+  removeProjectDependency(input: { id: string; projectId: string }): Promise<void>;
   /** Active tasks + daily notes for a calendar year, for export (M3.8). */
   getYearExport(year: number): Promise<YearExport>;
   /** Complete portable JSON backup snapshot (all rows incl. tombstones). */

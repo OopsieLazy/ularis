@@ -53,6 +53,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "routine_end_date",
         sql: include_str!("../../migrations/0006_routine_end_date.sql"),
     },
+    Migration {
+        version: 7,
+        name: "projects_and_timeline",
+        sql: include_str!("../../migrations/0007_projects_and_timeline.sql"),
+    },
 ];
 
 /// Highest schema version understood by this build.
@@ -113,12 +118,12 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
         assert_eq!(version, latest_version());
-        assert_eq!(version, 6, "update this assertion when adding a migration");
+        assert_eq!(version, 7, "update this assertion when adding a migration");
 
         let mut stmt = conn
             .prepare(
                 "SELECT name FROM sqlite_master
-                 WHERE type = 'table' AND name IN ('tasks', 'day_notes', 'routines', 'day_tags')
+                 WHERE type = 'table' AND name IN ('tasks', 'day_notes', 'routines', 'day_tags', 'projects', 'project_dependencies')
                  ORDER BY name",
             )
             .expect("prepare table query");
@@ -133,6 +138,8 @@ mod tests {
             vec![
                 "day_notes".to_owned(),
                 "day_tags".to_owned(),
+                "project_dependencies".to_owned(),
+                "projects".to_owned(),
                 "routines".to_owned(),
                 "tasks".to_owned()
             ]
@@ -163,6 +170,65 @@ mod tests {
             error,
             CoreError::UnsupportedSchema { found: 999, .. }
         ));
+    }
+
+    #[test]
+    fn upgrading_a_v6_database_adds_project_schema_without_losing_tasks() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory database");
+        for migration in MIGRATIONS.iter().filter(|m| m.version <= 6) {
+            conn.execute_batch(migration.sql)
+                .expect("apply old migration");
+            conn.pragma_update(None, "user_version", migration.version)
+                .expect("record old schema version");
+        }
+        conn.execute(
+            "INSERT INTO tasks (id, title, task_date, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?4)",
+            rusqlite::params![
+                "0193a5b0-0000-7000-8000-000000000030",
+                "Before projects",
+                "2026-12-20",
+                "2026-12-20T08:00:00Z",
+            ],
+        )
+        .expect("insert v6 task");
+
+        migrate(&mut conn).expect("apply v7 migration");
+        let version: u32 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("read schema version");
+        assert_eq!(version, latest_version());
+        let (title, project_id, parent_task_id, end_date, milestone): (
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            i64,
+        ) = conn
+            .query_row(
+                "SELECT title, project_id, parent_task_id, end_date, is_milestone
+                 FROM tasks WHERE id = ?1",
+                rusqlite::params!["0193a5b0-0000-7000-8000-000000000030"],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .expect("read upgraded task");
+        assert_eq!(title, "Before projects");
+        assert_eq!(project_id, None);
+        assert_eq!(parent_task_id, None);
+        assert_eq!(end_date, None);
+        assert_eq!(milestone, 0);
+        let projects_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM projects", [], |row| row.get(0))
+            .expect("count projects");
+        assert_eq!(projects_count, 0);
     }
 
     #[test]

@@ -280,6 +280,102 @@ describe('demo backend (browser-only preview transport)', () => {
     ).rejects.toMatchObject({ code: 'validation' });
   });
 
+  it('creates projects, subtasks, milestones, and moving dependencies', async () => {
+    const backend = createDemoBackend();
+    const project = await backend.createProject({ title: '  Launch  ' });
+    expect(project.title).toBe('Launch');
+    const renamed = await backend.renameProject({
+      id: project.id,
+      title: 'Launch v2',
+    });
+    expect(renamed.title).toBe('Launch v2');
+
+    const parent = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Build',
+      taskDate: '2026-12-20',
+      endDate: '2026-12-22',
+    });
+    const child = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Draft',
+      taskDate: '2026-12-20',
+      parentTaskId: parent.id,
+    });
+    const milestone = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Ship',
+      taskDate: '2026-12-21',
+      isMilestone: true,
+    });
+    expect(milestone.isMilestone).toBe(true);
+    expect(milestone.endDate).toBeNull();
+    expect(await backend.listTasks('2026-12-20')).toHaveLength(2);
+    await expect(
+      backend.createProjectTask({
+        projectId: project.id,
+        title: 'Too deep',
+        taskDate: '2026-12-21',
+        parentTaskId: child.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    // Parent completion rolls up from direct children and toggles together.
+    await backend.toggleTask(child.id);
+    let detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === parent.id)?.completedAt).not.toBeNull();
+    await backend.toggleTask(parent.id);
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === parent.id)?.completedAt).toBeNull();
+    expect(detail.tasks.find((task) => task.id === child.id)?.completedAt).toBeNull();
+    await backend.toggleTask(parent.id);
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === child.id)?.completedAt).not.toBeNull();
+    const summaries = await backend.listProjects();
+    expect(summaries[0]?.taskCount).toBe(2);
+    expect(summaries[0]?.completedCount).toBe(1);
+
+    await backend.addProjectDependency({
+      projectId: project.id,
+      predecessorTaskId: parent.id,
+      successorTaskId: milestone.id,
+    });
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
+      '2026-12-23',
+    );
+    await expect(
+      backend.addProjectDependency({
+        projectId: project.id,
+        predecessorTaskId: milestone.id,
+        successorTaskId: parent.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    await backend.updateProjectTask({
+      id: parent.id,
+      projectId: project.id,
+      title: 'Build v2',
+      taskDate: '2026-12-21',
+      endDate: '2026-12-22',
+    });
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
+      '2026-12-23',
+    );
+    const depId = detail.dependencies[0]!.id;
+    await backend.removeProjectDependency({ id: depId, projectId: project.id });
+    expect((await backend.getProjectDetail(project.id)).dependencies).toEqual([]);
+
+    await backend.deleteProject(project.id);
+    expect(await backend.listProjects()).toEqual([]);
+    expect(
+      (await backend.listTasks('2026-12-21')).every(
+        (task) => (task.projectId ?? null) === null,
+      ),
+    ).toBe(true);
+  });
+
   it('reschedules a routine and syncs today occurrences', async () => {
     const backend = createDemoBackend();
     // 2026-12-14 is a Monday; start Monday-only and complete it.

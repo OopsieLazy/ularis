@@ -4,7 +4,7 @@
  *
  * The hosted browser/PWA normally calls `/api/v1` for every read and mutation,
  * so a phone without a connection cannot log tasks. This lazy-loaded wrapper
- * keeps a complete schema-v6 sync snapshot in a separate IndexedDB database
+ * keeps a complete schema-v7 sync snapshot in a separate IndexedDB database
  * (`ularis-hosted-cache`), delegates every TaskBackend operation to that
  * durable local store, and reconciles with the server through the existing
  * authenticated `POST /api/v1/sync` full-snapshot merge (ADR 0014).
@@ -24,18 +24,25 @@ import { createBrowserLocalBackend } from './browserLocalBackend';
 import { BackendError } from './errors';
 import { importServerBackup, syncServerSnapshot } from './httpBackend';
 import type {
+  AddProjectDependencyInput,
   BackupStatus,
+  CreateProjectTaskInput,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
   DaySummary,
   DayTag,
   HostedSyncInfo,
+  Project,
+  ProjectDependency,
+  ProjectDetail,
+  ProjectSummary,
   RenameRoutineInput,
   Routine,
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
@@ -49,11 +56,13 @@ export const HOSTED_SYNC_EVENT = 'ularis-hosted-synced';
 
 const SYNC_DEBOUNCE_MS = 350;
 const EMPTY_SNAPSHOT = {
-  schemaVersion: 6,
+  schemaVersion: 7,
   tasks: [],
   notes: [],
   routines: [],
   dayTags: [],
+  projects: [],
+  projectDependencies: [],
 };
 
 export interface HostedOfflineOptions {
@@ -362,6 +371,25 @@ export function createHostedOfflineBackendWith(
       mutate(() => local.archiveRoutine(input)),
     updateRoutineSchedule: (input: UpdateRoutineScheduleInput): Promise<Routine> =>
       mutate(() => local.updateRoutineSchedule(input)),
+    listProjects: (): Promise<ProjectSummary[]> => local.listProjects(),
+    createProject: (input: { title: string }): Promise<Project> =>
+      mutate(() => local.createProject(input)),
+    renameProject: (input: { id: string; title: string }): Promise<Project> =>
+      mutate(() => local.renameProject(input)),
+    deleteProject: (id: string): Promise<void> =>
+      mutate(() => local.deleteProject(id)),
+    getProjectDetail: (id: string): Promise<ProjectDetail> =>
+      local.getProjectDetail(id),
+    createProjectTask: (input: CreateProjectTaskInput): Promise<Task> =>
+      mutate(() => local.createProjectTask(input)),
+    updateProjectTask: (input: UpdateProjectTaskInput): Promise<Task> =>
+      mutate(() => local.updateProjectTask(input)),
+    addProjectDependency: (
+      input: AddProjectDependencyInput,
+    ): Promise<ProjectDependency> =>
+      mutate(() => local.addProjectDependency(input)),
+    removeProjectDependency: (input: { id: string; projectId: string }): Promise<void> =>
+      mutate(() => local.removeProjectDependency(input)),
     getYearExport: (year: number): Promise<YearExport> => local.getYearExport(year),
     exportBackup: (): Promise<unknown> => local.exportBackup(),
     importBackup,

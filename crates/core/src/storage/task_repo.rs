@@ -31,13 +31,13 @@ use super::Database;
 
 /// Columns selected whenever a full `Task` is loaded. Kept in one place so the
 /// row-reading code and every SELECT stay in sync.
-const TASK_COLUMNS: &str =
-    "id, title, notes, task_date, completed_at, created_at, updated_at, routine_id, waiting_on";
+pub(super) const TASK_COLUMNS: &str = "id, title, notes, task_date, completed_at, created_at, \
+     updated_at, routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone";
 
 /// Raw text columns exactly as SQLite stores them. Converting to typed values
 /// happens in `TaskRow::into_task`, where parse failures become `CorruptData`
 /// instead of being hidden inside a generic SQLite error.
-struct TaskRow {
+pub(super) struct TaskRow {
     id: String,
     title: String,
     notes: String,
@@ -47,10 +47,14 @@ struct TaskRow {
     updated_at: String,
     routine_id: Option<String>,
     waiting_on: String,
+    project_id: Option<String>,
+    parent_task_id: Option<String>,
+    end_date: Option<String>,
+    is_milestone: i64,
 }
 
 impl TaskRow {
-    fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
+    pub(super) fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
         Ok(Self {
             id: row.get(0)?,
             title: row.get(1)?,
@@ -61,10 +65,14 @@ impl TaskRow {
             updated_at: row.get(6)?,
             routine_id: row.get(7)?,
             waiting_on: row.get(8)?,
+            project_id: row.get(9)?,
+            parent_task_id: row.get(10)?,
+            end_date: row.get(11)?,
+            is_milestone: row.get(12)?,
         })
     }
 
-    fn into_task(self) -> Result<Task, CoreError> {
+    pub(super) fn into_task(self) -> Result<Task, CoreError> {
         let id = Uuid::parse_str(&self.id)
             .map_err(|_| CoreError::CorruptData(format!("invalid task id '{}'", self.id)))?;
         let task_date = parse_stored_date(&self.task_date)?;
@@ -75,14 +83,31 @@ impl TaskRow {
             .as_deref()
             .map(|value| parse_stored_timestamp(value, "completed_at"))
             .transpose()?;
-        let routine_id = self
-            .routine_id
+        let parse_optional_id =
+            |raw: Option<&str>, label: &str| -> Result<Option<Uuid>, CoreError> {
+                raw.map(|value| {
+                    Uuid::parse_str(value)
+                        .map_err(|_| CoreError::CorruptData(format!("invalid {label} '{value}'")))
+                })
+                .transpose()
+            };
+        let routine_id = parse_optional_id(self.routine_id.as_deref(), "routine id")?;
+        let project_id = parse_optional_id(self.project_id.as_deref(), "project id")?;
+        let parent_task_id = parse_optional_id(self.parent_task_id.as_deref(), "parent task id")?;
+        let end_date = self
+            .end_date
             .as_deref()
-            .map(|value| {
-                Uuid::parse_str(value)
-                    .map_err(|_| CoreError::CorruptData(format!("invalid routine id '{value}'")))
-            })
+            .map(parse_stored_date)
             .transpose()?;
+        let is_milestone = match self.is_milestone {
+            0 => false,
+            1 => true,
+            other => {
+                return Err(CoreError::CorruptData(format!(
+                    "invalid is_milestone value {other}"
+                )))
+            }
+        };
 
         Ok(Task {
             id,
@@ -92,6 +117,10 @@ impl TaskRow {
             task_date,
             completed_at,
             routine_id,
+            project_id,
+            parent_task_id,
+            end_date,
+            is_milestone,
             created_at,
             updated_at,
         })
@@ -99,7 +128,7 @@ impl TaskRow {
 }
 
 /// Error returned when an operation names a task that is missing or deleted.
-fn task_not_found(id: Uuid) -> CoreError {
+pub(super) fn task_not_found(id: Uuid) -> CoreError {
     CoreError::NotFound {
         entity: "task",
         id: id.to_string(),
@@ -107,12 +136,72 @@ fn task_not_found(id: Uuid) -> CoreError {
 }
 
 /// Load one non-deleted task inside an existing connection or transaction.
-fn find_active_task(conn: &Connection, id: Uuid) -> Result<Option<Task>, CoreError> {
+pub(super) fn find_active_task(conn: &Connection, id: Uuid) -> Result<Option<Task>, CoreError> {
     let sql = format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1 AND deleted_at IS NULL");
     let row = conn
         .query_row(&sql, params![id.to_string()], TaskRow::from_row)
         .optional()?;
     row.map(TaskRow::into_task).transpose()
+}
+
+/// Count active direct subtasks and how many are completed for a parent task.
+fn child_completion(conn: &Connection, parent_id: Uuid) -> Result<(u32, u32), CoreError> {
+    let (total, done): (u32, u32) = conn.query_row(
+        "SELECT COUNT(*),
+                COALESCE(SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END), 0)
+         FROM tasks
+         WHERE parent_task_id = ?1 AND deleted_at IS NULL",
+        params![parent_id.to_string()],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok((total, done))
+}
+
+/// Keep a parent's `completed_at` aligned with its direct children (ADR 0027).
+/// A parent with active subtasks is complete exactly when all of them are.
+fn sync_parent_completion(
+    conn: &Connection,
+    parent_id: Uuid,
+    now_text: &str,
+) -> Result<(), CoreError> {
+    let (total, done) = child_completion(conn, parent_id)?;
+    if total == 0 {
+        return Ok(());
+    }
+    let parent_completed: Option<Option<String>> = conn
+        .query_row(
+            "SELECT completed_at FROM tasks WHERE id = ?1 AND deleted_at IS NULL",
+            params![parent_id.to_string()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(parent_completed) = parent_completed else {
+        return Ok(());
+    };
+    let should_complete = done == total;
+    if should_complete && parent_completed.is_none() {
+        conn.execute(
+            "UPDATE tasks SET completed_at = ?1, updated_at = ?1
+             WHERE id = ?2 AND deleted_at IS NULL",
+            params![now_text, parent_id.to_string()],
+        )?;
+    } else if !should_complete && parent_completed.is_some() {
+        conn.execute(
+            "UPDATE tasks SET completed_at = NULL, updated_at = ?1
+             WHERE id = ?2 AND deleted_at IS NULL",
+            params![now_text, parent_id.to_string()],
+        )?;
+    }
+    Ok(())
+}
+
+/// Shared by project task creation/deletion/toggle helpers in project_repo.
+pub(super) fn sync_parent_after_child_change(
+    conn: &Connection,
+    parent_id: Uuid,
+    now_text: &str,
+) -> Result<(), CoreError> {
+    sync_parent_completion(conn, parent_id, now_text)
 }
 
 impl Database {
@@ -141,6 +230,10 @@ impl Database {
             task_date,
             completed_at: None,
             routine_id: None,
+            project_id: None,
+            parent_task_id: None,
+            end_date: None,
+            is_milestone: false,
             created_at: now,
             updated_at: now,
         };
@@ -195,7 +288,29 @@ impl Database {
         let task = find_active_task(&tx, id)?.ok_or_else(|| task_not_found(id))?;
 
         let now = now_utc();
-        let completed_at = if task.completed_at.is_some() {
+        let now_text = format_timestamp(now);
+        let (child_total, _) = child_completion(&tx, id)?;
+        let completed_at = if child_total > 0 {
+            // Parent tasks roll up from their direct children: toggling the
+            // parent completes/uncompletes every direct subtask together.
+            let target_complete = task.completed_at.is_none();
+            let target_value = if target_complete {
+                Some(now_text.clone())
+            } else {
+                None
+            };
+            tx.execute(
+                "UPDATE tasks
+                 SET completed_at = ?1, updated_at = ?2
+                 WHERE parent_task_id = ?3 AND deleted_at IS NULL",
+                params![target_value.clone(), now_text.clone(), id.to_string()],
+            )?;
+            if target_complete {
+                Some(now)
+            } else {
+                None
+            }
+        } else if task.completed_at.is_some() {
             None
         } else {
             Some(now)
@@ -207,10 +322,15 @@ impl Database {
              WHERE id = ?3 AND deleted_at IS NULL",
             params![
                 completed_at.map(format_timestamp),
-                format_timestamp(now),
+                now_text.clone(),
                 id.to_string(),
             ],
         )?;
+        if child_total == 0 {
+            if let Some(parent_id) = task.parent_task_id {
+                sync_parent_completion(&tx, parent_id, &now_text)?;
+            }
+        }
         tx.commit()?;
 
         Ok(Task {
@@ -254,6 +374,10 @@ impl Database {
             task_date: task.task_date,
             completed_at: task.completed_at,
             routine_id: task.routine_id,
+            project_id: task.project_id,
+            parent_task_id: task.parent_task_id,
+            end_date: task.end_date,
+            is_milestone: task.is_milestone,
             created_at: task.created_at,
             updated_at: now,
         };
@@ -289,6 +413,11 @@ impl Database {
                 "Recurring task occurrences can't be moved to another day. Complete it here or manage the routine in the Tasks tab.".to_owned(),
             ));
         }
+        if task.project_id.is_some() {
+            return Err(CoreError::Validation(
+                "Project tasks are rescheduled in the Projects tab.".to_owned(),
+            ));
+        }
         if task.task_date == new_date {
             return Ok(task);
         }
@@ -311,17 +440,33 @@ impl Database {
     /// as a tombstone for future sync but disappears from lists and heatmap
     /// counts. Use [`Database::restore_task`] to undo.
     pub fn delete_task(&mut self, id: Uuid) -> Result<(), CoreError> {
+        let tx = self.conn.transaction()?;
+        let task = find_active_task(&tx, id)?.ok_or_else(|| task_not_found(id))?;
         let now_text = format_timestamp(now_utc());
-        let changed = self.conn.execute(
+        tx.execute(
             "UPDATE tasks
              SET deleted_at = ?1, updated_at = ?1
              WHERE id = ?2 AND deleted_at IS NULL",
             params![now_text, id.to_string()],
         )?;
-
-        if changed == 0 {
-            return Err(task_not_found(id));
+        // One subtask level: deleting a parent keeps its active subtasks as
+        // top-level project tasks instead of hiding or deleting their history.
+        tx.execute(
+            "UPDATE tasks SET parent_task_id = NULL, updated_at = ?1
+             WHERE parent_task_id = ?2 AND deleted_at IS NULL",
+            params![now_text, id.to_string()],
+        )?;
+        // Dependencies involving removed tasks disappear with them.
+        tx.execute(
+            "UPDATE project_dependencies SET deleted_at = ?1, updated_at = ?1
+             WHERE deleted_at IS NULL
+               AND (predecessor_task_id = ?2 OR successor_task_id = ?2)",
+            params![now_text, id.to_string()],
+        )?;
+        if let Some(parent_id) = task.parent_task_id {
+            sync_parent_completion(&tx, parent_id, &now_text)?;
         }
+        tx.commit()?;
         Ok(())
     }
 
@@ -339,10 +484,14 @@ impl Database {
         let task = row.into_task()?;
 
         let now = now_utc();
+        let now_text = format_timestamp(now);
         tx.execute(
             "UPDATE tasks SET deleted_at = NULL, updated_at = ?1 WHERE id = ?2",
-            params![format_timestamp(now), id.to_string()],
+            params![now_text, id.to_string()],
         )?;
+        if let Some(parent_id) = task.parent_task_id {
+            sync_parent_completion(&tx, parent_id, &now_text)?;
+        }
         tx.commit()?;
 
         Ok(Task {

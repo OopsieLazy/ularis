@@ -24,6 +24,15 @@ pub struct SyncTask {
     /// Optional "waiting on / delegated to" note (empty when unused).
     #[serde(default)]
     pub waiting_on: String,
+    /// Optional project ownership and timeline fields (ADR 0027 / schema v7).
+    #[serde(default)]
+    pub project_id: Option<Uuid>,
+    #[serde(default)]
+    pub parent_task_id: Option<Uuid>,
+    #[serde(default)]
+    pub end_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub is_milestone: bool,
 }
 
 /// One daily-note row including its tombstone.
@@ -66,11 +75,35 @@ pub struct SyncDayTag {
     pub assigned_date: Option<NaiveDate>,
 }
 
-/// Wire schema version for `SyncSnapshot` (matches SQLite schema v6:
-/// `routines.end_date`, `tasks.waiting_on`, `day_tags`). The restore/merge
-/// paths explicitly accept and upgrade v4 and v5 snapshots per the backup
-/// policy.
-pub const SYNC_SCHEMA_VERSION: u32 = 6;
+/// One project row including its tombstone (schema v7).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncProject {
+    pub updated_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub id: Uuid,
+    pub title: String,
+}
+
+/// One finish-to-start project dependency row including its tombstone.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncProjectDependency {
+    pub updated_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub id: Uuid,
+    pub project_id: Uuid,
+    pub predecessor_task_id: Uuid,
+    pub successor_task_id: Uuid,
+}
+
+/// Wire schema version for `SyncSnapshot` (matches SQLite schema v7:
+/// projects, project_dependencies, task project/parent/date-range/milestone
+/// fields, routine `end_date`). The restore/merge paths explicitly accept and
+/// upgrade v4, v5, and v6 snapshots per the backup policy.
+pub const SYNC_SCHEMA_VERSION: u32 = 7;
 
 fn default_sync_schema_version() -> u32 {
     SYNC_SCHEMA_VERSION
@@ -88,6 +121,10 @@ pub struct SyncSnapshot {
     pub routines: Vec<SyncRoutine>,
     #[serde(default)]
     pub day_tags: Vec<SyncDayTag>,
+    #[serde(default)]
+    pub projects: Vec<SyncProject>,
+    #[serde(default)]
+    pub project_dependencies: Vec<SyncProjectDependency>,
 }
 
 impl SyncSnapshot {
@@ -97,6 +134,8 @@ impl SyncSnapshot {
         notes: Vec<SyncNote>,
         routines: Vec<SyncRoutine>,
         day_tags: Vec<SyncDayTag>,
+        projects: Vec<SyncProject>,
+        project_dependencies: Vec<SyncProjectDependency>,
     ) -> Self {
         Self {
             schema_version: SYNC_SCHEMA_VERSION,
@@ -104,6 +143,8 @@ impl SyncSnapshot {
             notes,
             routines,
             day_tags,
+            projects,
+            project_dependencies,
         }
     }
 
@@ -113,6 +154,8 @@ impl SyncSnapshot {
         self.notes.sort_by_key(|row| row.date);
         self.routines.sort_by_key(|row| row.id);
         self.day_tags.sort_by_key(|row| row.id);
+        self.projects.sort_by_key(|row| row.id);
+        self.project_dependencies.sort_by_key(|row| row.id);
         self
     }
 }

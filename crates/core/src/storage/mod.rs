@@ -15,6 +15,7 @@ mod day_tag_repo;
 pub mod db;
 mod export_repo;
 pub mod migrations;
+mod project_repo;
 mod routine_repo;
 mod sync_repo;
 mod task_repo;

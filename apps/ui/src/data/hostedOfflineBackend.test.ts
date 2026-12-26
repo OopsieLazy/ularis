@@ -36,6 +36,10 @@ function serverTask(id: string, title: string, updatedAt = '2026-12-24T10:00:00.
     taskDate: '2026-12-24',
     completedAt: null,
     routineId: null,
+    projectId: null,
+    parentTaskId: null,
+    endDate: null,
+    isMilestone: false,
     createdAt: updatedAt,
     updatedAt,
     deletedAt: null,
@@ -44,11 +48,13 @@ function serverTask(id: string, title: string, updatedAt = '2026-12-24T10:00:00.
 
 function snapshotWith(tasks: Array<Record<string, unknown>>) {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     tasks,
     notes: [],
     routines: [],
     dayTags: [],
+    projects: [],
+    projectDependencies: [],
   };
 }
 

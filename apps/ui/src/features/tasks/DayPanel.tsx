@@ -314,13 +314,19 @@ function TaskRow({
         </button>
       )}
 
+      {!isEditing && (task.projectId ?? null) !== null ? (
+        <span className="project-badge" title="Project task — dates live in Projects">
+          Project
+        </span>
+      ) : null}
+
       {!isEditing && task.waitingOn !== '' && !isComplete ? (
         <span className="waiting-chip" title={`Waiting on ${task.waitingOn}`}>
           Waiting on {task.waitingOn}
         </span>
       ) : null}
 
-      {!isEditing && !isRoutine ? (
+      {!isEditing && !isRoutine && (task.projectId ?? null) === null ? (
         <button
           type="button"
           className="task-move"
@@ -412,13 +418,16 @@ function PastTaskRow({
         {task.routineId !== null ? (
           <span className="routine-badge routine-badge--inline">Routine</span>
         ) : null}
+        {(task.projectId ?? null) !== null ? (
+          <span className="project-badge">Project</span>
+        ) : null}
       </span>
       {task.waitingOn !== '' && !isComplete ? (
         <span className="waiting-chip" title={`Waiting on ${task.waitingOn}`}>
           Waiting on {task.waitingOn}
         </span>
       ) : null}
-      {interactive && task.routineId === null ? (
+      {interactive && task.routineId === null && (task.projectId ?? null) === null ? (
         <button
           type="button"
           className="task-move"

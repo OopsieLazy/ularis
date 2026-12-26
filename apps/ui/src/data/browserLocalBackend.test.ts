@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fixtureText from '../../../../crates/core/tests/fixtures/backup-v4.json?raw';
 import fixtureV5Text from '../../../../crates/core/tests/fixtures/backup-v5.json?raw';
 import fixtureV6Text from '../../../../crates/core/tests/fixtures/backup-v6.json?raw';
+import fixtureV7Text from '../../../../crates/core/tests/fixtures/backup-v7.json?raw';
 import {
   createBrowserLocalBackendWithPersistence,
   type BrowserLocalPersistence,
@@ -77,7 +78,7 @@ describe('browser-local IndexedDB backend', () => {
     ]);
   });
 
-  it('upgrades the shared v4 backup fixture and exports canonical v6 tombstones', async () => {
+  it('upgrades the shared v4 backup fixture and exports canonical v7 tombstones', async () => {
     const persistence = memoryPersistence();
     const backend = await createBrowserLocalBackendWithPersistence(persistence);
     await backend.importBackup(fixtureSnapshot());
@@ -89,7 +90,7 @@ describe('browser-local IndexedDB backend', () => {
       routines: Array<{ id: string; weekdays: number[] }>;
       dayTags: Array<{ id: string; label: string }>;
     };
-    expect(exported.schemaVersion).toBe(6);
+    expect(exported.schemaVersion).toBe(7);
     expect(exported.tasks).toHaveLength(3);
     expect(exported.tasks.every((row) => row.waitingOn === '')).toBe(true);
     expect(exported.tasks.map((row) => row.id)).toEqual([
@@ -132,7 +133,7 @@ describe('browser-local IndexedDB backend', () => {
       schemaVersion: number;
       tasks: Array<{ id: string; deletedAt: string | null; waitingOn: string }>;
     };
-    expect(exported.schemaVersion).toBe(6);
+    expect(exported.schemaVersion).toBe(7);
     const active = exported.tasks.find(
       (row) => row.id === '0193a5b0-0000-7000-8000-000000000201',
     );
@@ -188,10 +189,10 @@ describe('browser-local IndexedDB backend', () => {
     });
     expect(updated.waitingOn).toBe('Alex');
     const exported = (await backend.exportBackup()) as { schemaVersion: number };
-    expect(exported.schemaVersion).toBe(6);
+    expect(exported.schemaVersion).toBe(7);
   });
 
-  it('imports the v6 fixture with finite routine end dates and exports v6', async () => {
+  it('imports the v6 fixture with finite routine end dates and exports v7', async () => {
     const backend = await createBrowserLocalBackendWithPersistence(
       memoryPersistence(),
     );
@@ -200,7 +201,7 @@ describe('browser-local IndexedDB backend', () => {
       schemaVersion: number;
       routines: Array<{ id: string; endDate: string | null }>;
     };
-    expect(exported.schemaVersion).toBe(6);
+    expect(exported.schemaVersion).toBe(7);
     const active = exported.routines.find(
       (row) => row.id === '0193a5b0-0000-7000-8000-000000000101',
     );
@@ -222,6 +223,143 @@ describe('browser-local IndexedDB backend', () => {
     expect(activeCard?.stats.scheduledDays).toBe(3);
     expect(activeCard?.stats.currentStreak).toBe(0);
     expect(await backend.listTasks('2026-12-22')).toEqual([]);
+  });
+
+  it('imports the v7 project/subtask/dependency fixture and exports v7', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    await backend.importBackup(fixtureSnapshot(fixtureV7Text));
+    const exported = (await backend.exportBackup()) as {
+      schemaVersion: number;
+      projects: Array<{ id: string; title: string; deletedAt: string | null }>;
+      projectDependencies: Array<{ id: string; deletedAt: string | null }>;
+    };
+    expect(exported.schemaVersion).toBe(7);
+    expect(exported.projects).toHaveLength(2);
+    expect(exported.projectDependencies).toHaveLength(2);
+    const projects = await backend.listProjects();
+    const summary = projects.find(
+      (item) => item.project.id === '0193a5b0-0000-7000-8000-000000000501',
+    );
+    expect(summary?.project.title).toBe('Fixture project');
+    expect(summary?.taskCount).toBe(2);
+    expect(summary?.startDate).toBe('2026-12-15');
+    expect(summary?.endDate).toBe('2026-12-20');
+    const detail = await backend.getProjectDetail(
+      '0193a5b0-0000-7000-8000-000000000501',
+    );
+    expect(detail.tasks).toHaveLength(3);
+    expect(detail.dependencies).toHaveLength(1);
+    const milestone = detail.tasks.find((task) => task.isMilestone);
+    expect(milestone?.title).toBe('Fixture milestone');
+  });
+
+  it('runs project task/subtask rollup, dependencies, cycle rejection, and delete cleanup', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    const project = await backend.createProject({ title: 'Launch' });
+    const parent = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Build',
+      taskDate: '2026-12-20',
+      endDate: '2026-12-22',
+    });
+    const childA = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Draft',
+      taskDate: '2026-12-20',
+      parentTaskId: parent.id,
+    });
+    const childB = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Review',
+      taskDate: '2026-12-21',
+      parentTaskId: parent.id,
+    });
+    const milestone = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Ship',
+      taskDate: '2026-12-21',
+      isMilestone: true,
+    });
+    expect(milestone.isMilestone).toBe(true);
+    expect(milestone.endDate).toBeNull();
+    await expect(
+      backend.createProjectTask({
+        projectId: project.id,
+        title: 'Too deep',
+        taskDate: '2026-12-21',
+        parentTaskId: childA.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    await backend.toggleTask(childA.id);
+    await backend.toggleTask(childB.id);
+    let detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === parent.id)?.completedAt).not.toBeNull();
+    expect(detail.tasks.find((task) => task.id === childA.id)?.completedAt).not.toBeNull();
+    let summaries = await backend.listProjects();
+    expect(summaries[0]?.completedCount).toBe(1);
+
+    await backend.addProjectDependency({
+      projectId: project.id,
+      predecessorTaskId: parent.id,
+      successorTaskId: milestone.id,
+    });
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
+      '2026-12-23',
+    );
+    await expect(
+      backend.addProjectDependency({
+        projectId: project.id,
+        predecessorTaskId: milestone.id,
+        successorTaskId: parent.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      backend.addProjectDependency({
+        projectId: project.id,
+        predecessorTaskId: parent.id,
+        successorTaskId: milestone.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    const updated = await backend.updateProjectTask({
+      id: parent.id,
+      projectId: project.id,
+      title: 'Build v2',
+      taskDate: '2026-12-22',
+      endDate: '2026-12-24',
+      isMilestone: false,
+    });
+    expect(updated.title).toBe('Build v2');
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
+      '2026-12-25',
+    );
+
+    const dependencyId = detail.dependencies[0]!.id;
+    await backend.removeProjectDependency({
+      id: dependencyId,
+      projectId: project.id,
+    });
+    expect((await backend.getProjectDetail(project.id)).dependencies).toEqual([]);
+
+    // Deleting a parent keeps active children as top-level project tasks.
+    await backend.deleteTask(parent.id);
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.some((task) => task.id === parent.id)).toBe(false);
+    expect(detail.tasks.find((task) => task.id === childA.id)?.parentTaskId).toBeNull();
+
+    await backend.deleteProject(project.id);
+    expect(await backend.listProjects()).toEqual([]);
+    const remaining = await backend.listTasks('2026-12-20');
+    expect(remaining.every((task) => (task.projectId ?? null) === null)).toBe(true);
+    summaries = await backend.listProjects();
+    expect(summaries).toEqual([]);
   });
 
   it('creates finite routines, stops after the end date, and validates the window', async () => {

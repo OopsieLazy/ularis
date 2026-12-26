@@ -8,16 +8,23 @@
 import { invoke } from '@tauri-apps/api/core';
 import { BackendError, toBackendError } from './errors';
 import type {
+  AddProjectDependencyInput,
   BackupStatus,
+  CreateProjectTaskInput,
   CreateRoutineInput,
   CreateTaskInput,
   DayNote,
   DayTag,
+  Project,
+  ProjectDependency,
+  ProjectDetail,
+  ProjectSummary,
   RenameRoutineInput,
   Routine,
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
@@ -112,6 +119,50 @@ export function createTauriBackend(): TaskBackend {
         weekdays: input.weekdays,
         today: input.today,
       }),
+
+    listProjects: (): Promise<ProjectSummary[]> => call('list_projects'),
+
+    createProject: (input: { title: string }): Promise<Project> =>
+      call('create_project', { title: input.title }),
+
+    renameProject: (input: { id: string; title: string }): Promise<Project> =>
+      call('rename_project', { id: input.id, title: input.title }),
+
+    deleteProject: (id: string): Promise<void> => call('delete_project', { id }),
+
+    getProjectDetail: (id: string): Promise<ProjectDetail> =>
+      call('get_project_detail', { id }),
+
+    createProjectTask: (input: CreateProjectTaskInput): Promise<Task> =>
+      call('create_project_task', {
+        projectId: input.projectId,
+        title: input.title,
+        taskDate: input.taskDate,
+        endDate: input.endDate ?? null,
+        isMilestone: input.isMilestone ?? false,
+        parentTaskId: input.parentTaskId ?? null,
+      }),
+
+    updateProjectTask: (input: UpdateProjectTaskInput): Promise<Task> =>
+      call('update_project_task', {
+        id: input.id,
+        title: input.title,
+        taskDate: input.taskDate,
+        endDate: input.endDate ?? null,
+        isMilestone: input.isMilestone ?? false,
+      }),
+
+    addProjectDependency: (
+      input: AddProjectDependencyInput,
+    ): Promise<ProjectDependency> =>
+      call('add_project_dependency', {
+        projectId: input.projectId,
+        predecessorTaskId: input.predecessorTaskId,
+        successorTaskId: input.successorTaskId,
+      }),
+
+    removeProjectDependency: (input: { id: string; projectId: string }): Promise<void> =>
+      call('remove_project_dependency', { id: input.id }),
 
     getYearExport: (year: number): Promise<YearExport> =>
       call('get_year_export', { year }),
