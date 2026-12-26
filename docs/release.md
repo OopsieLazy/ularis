@@ -161,10 +161,22 @@ Windows artifacts (unsigned): portable `release/Ularis/Ularis.exe`
 bytes** SHA-256
 `c04496c12ada17479f3153222714e7aade07f61d5738b27415a21c7de4e4b8ad`
 with updater signature `Ularis_1.1.0_x64-setup.exe.sig` (436 chars);
-`release:verify` passed (Authenticode NotSigned notes expected). No v1.1.0
-tag/GitHub Release pushed; GitHub secrets/certificate not added; Linux v1.1.0
-not rebuilt locally (workflow builds it on tag). See `docs/signing.md`,
-`docs/known-issues.md`, `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`.
+`release:verify` passed (Authenticode NotSigned notes expected). **Published
+release:** `v1.1.0` tag (commit `5d7e9a0`) pushed after configuring GitHub
+secret `TAURI_SIGNING_PRIVATE_KEY` and a green manual dry-run `52022612375`;
+tag run `52024140503` built both platforms and published
+https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 with Windows portable
+7,592,732 B SHA-256 `56a3e170...2584`, NSIS `Ularis_1.1.0_x64-setup.exe`
+7,125,126 B SHA-256 `393fa37f...b4a7` + `.exe.sig`, Linux `.deb` 8,596,616 B
+SHA-256 `f1f53e85...9f83`, AppImage 91,392,504 B SHA-256 `c3131a24...7b22` +
+`.AppImage.sig`, checksums and `latest.json` (4,720 B; both signatures matched
+release `.sig` assets; downloaded NSIS hash matched). No Authenticode
+certificate was supplied (published Windows builds remain unsigned). Local
+`release/linux/` remains v0.24.0; CI built the published Linux 1.1.0 packages.
+Live portable update check against the published manifest reports "Ularis 1.1.0
+is up to date." Real installed old?new update transition/clean-VM remain owner
+checks. See `docs/signing.md`, `docs/known-issues.md`,
+`docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`.
 
 **v1.0.0 Project scheduling upgrades + final tag (2026-12-26, ADR 0028):**
 added migration 0008 (project working calendar/currency/baseline, task
@@ -910,7 +922,8 @@ completed **success** (UI checks, Rust checks, Dependency audits).
 
 ## GitHub Actions tag release + auto-update (v1.1.0)
 
-`.github/workflows/release.yml` is public and runs on pushed `v*` tags:
+`.github/workflows/release.yml` is public and runs on pushed `v*` tags
+(also supports `workflow_dispatch` for dry-run builds without publishing):
 `verify` runs the full check, `windows` builds portable + NSIS + updater
 signature (and imports optional PFX certificate secrets), `linux` builds
 `.deb` + AppImage + updater signature, and `publish` generates
@@ -927,9 +940,11 @@ notes: [`docs/signing.md`](signing.md).
 
 ## Out of scope / open items
 
-- Windows Authenticode certificate purchase/cloud signing and GitHub secrets /
-  tag publishing are owner ops (scaffold/workflow implemented; current v1.1.0
-  builds are unsigned). Store publishing remains out of scope.
+- Windows Authenticode certificate purchase/cloud signing remain owner ops
+  (scaffold/workflow implemented; published v1.1.0 builds are unsigned). The
+  updater secret, v1.1.0 tag and GitHub Release are configured/published; later
+  releases use the same tag workflow. Real installed update transition,
+  clean-VM checks and store publishing remain out of scope.
 - Owner Linux server DNS/TLS deploy and real remote sync/hardware tests remain
   separate ops tasks.
 - M4.5 physical hardware (recommended NTAG213/215 NFC tags + printed QR labels,

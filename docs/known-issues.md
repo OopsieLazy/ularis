@@ -6,14 +6,17 @@
   are explicitly accepted for the v1.0.0 tag; they are not hidden claims of
   completion.
 - **v1.1.0 update (2026-12-26):** desktop auto-update from signed GitHub
-  Releases is implemented (prompt before install; optional launch check), and
-  the GitHub Actions release workflow plus conditional Windows Authenticode
-  signing hook are ready. v1.1.0 builds remain **unsigned** until the owner
-  supplies a certificate/cloud-signing secrets; GitHub secrets, tag `v1.1.0`,
-  and GitHub Release publishing are owner ops. Accessibility hardening shipped
-  (skip link, shortcut metadata, modal background `inert`, `prefers-contrast`
-  tokens, focus/status fixes); human live assistive-tech sessions remain
-  deferred as noted below.
+  Releases shipped (prompt before install; optional launch check), the updater
+  secret `TAURI_SIGNING_PRIVATE_KEY` was added via the existing repository
+  credential, dry-run run `52022612375` passed, and tag `v1.1.0` / run
+  `52024140503` published the GitHub Release
+  (https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0) with Windows
+  portable/NSIS + updater signature, Linux `.deb`/AppImage + updater signature,
+  checksums and `latest.json`. All v1.1.0 Windows builds remain **unsigned**
+  because no Authenticode certificate/cloud-signing account was purchased or
+  supplied. Accessibility hardening shipped (skip link, shortcut metadata, modal
+  background `inert`, `prefers-contrast` tokens, focus/status fixes); human live
+  assistive-tech sessions remain deferred as noted below.
 
 ## Accepted for v1.0.0 (owner ops / deferred)
 
@@ -28,18 +31,21 @@
    Narrator/keyboard session and external disabled-user/native NVDA/JAWS/
    VoiceOver/TalkBack/switch/voice sessions remain follow-ups. No strict
    heatmap 2.5.8 conformance is claimed.
-3. **Installers are unsigned (v1.0.0 and current v1.1.0 local builds) and
-   auto-update requires release setup.** v1.1.0 adds the signed-manifest
-   updater, lazy update dialog, release workflow, and optional Authenticode
-   hooks (`docs/signing.md`), but a code-signing certificate/Azure Artifact
-   Signing account and GitHub repository secrets have not been purchased/added
-   yet. SmartScreen may warn until then. Clean-VM/interactive wizard visual
-   check, MSI, and auto-update without GitHub secrets/Release remain owner
-   decisions/ops.
-4. **Static hub deployment and GitHub Release upload are owner ops.**
+3. **Installers are unsigned (v1.0.0 and published v1.1.0 builds).** v1.1.0
+   adds the signed-manifest updater, lazy update dialog, release workflow, and
+   optional Authenticode hooks (`docs/signing.md`); the updater secret and
+   v1.1.0 GitHub Release are configured, but no code-signing
+   certificate/Azure Artifact Signing account has been purchased/supplied.
+   SmartScreen may warn until then. Clean-VM/interactive wizard visual check,
+   MSI, certificate purchase/cloud-signer wiring, a real installed
+   older-version?newer-version update run, and local Linux clean-VM checks
+   remain owner ops.
+4. **Static hub deployment and later release ops remain owner ops.**
    `hub/dist` builds/checks locally with canonical `apps.nottco.com`, hidden
-   donation slot, one Ularis card; Cloudflare Pages/DNS, GitHub Release binary
-   upload, second card, and donation URL are not performed here.
+   donation slot, one Ularis card; Cloudflare Pages/DNS, second card, and
+   donation URL are not performed here. The v1.1.0 GitHub Release, artifacts and
+   `latest.json` were published by the public tag workflow; future releases use
+   the same tag push.
 5. **Hosted/server and off-device backup limits documented in hosting/release
    docs.** Manual JSON backups and rolling desktop/server backups exist; off-
    machine/encrypted copies and periodic restore drills remain operator tasks.
@@ -89,6 +95,8 @@
   `TAURI_SIGNING_PRIVATE_KEY` and back it up). Losing the key prevents existing
   installs from accepting updates signed by a new key.
 - GitHub Actions tag releases were added as the public workflow exception;
-  GitHub secrets and the first `v1.1.0` tag/publish are still owner ops. Windows
-  Authenticode signing is conditional on certificate secrets and is not active
-  in the current unsigned local builds.
+  `TAURI_SIGNING_PRIVATE_KEY` is configured, dry-run run `52022612375` and
+  tag run `52024140503` passed, and `v1.1.0` is published. Windows Authenticode
+  signing remains conditional on certificate secrets and is not active in the
+  published unsigned builds; a real installed update transition and clean-VM
+  Linux/Windows checks remain open.

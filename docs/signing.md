@@ -168,8 +168,9 @@ secrets (owner decision, not enabled by default).
 2. Bump version + fill `CHANGELOG.md` (this chunk sets **1.1.0**).
 3. Run `npm run check`; build local Windows artifacts if desired; run
    `npm run release:verify`.
-4. Commit and push `main`; tag and push `v1.1.0`. The tag triggers
-   `.github/workflows/release.yml`.
+4. Commit and push `main`; optionally trigger a manual `workflow_dispatch`
+   dry-run (builds/tests both platforms without publishing). Then tag and push
+   `vX.Y.Z`; the tag triggers `.github/workflows/release.yml` and publishes.
 5. The workflow runs the full checks, builds Windows portable/NSIS + signed
    updater artifact and Linux `.deb`/AppImage + signed updater artifact, writes
    `latest.json` + release notes from `CHANGELOG.md`, and publishes the GitHub
@@ -178,13 +179,28 @@ secrets (owner decision, not enabled by default).
 6. Smoke-test an installed older version -> update prompt -> install, and check
    the Authenticode signature on the downloaded artifacts.
 
-**Current status (2026-12-26):** the workflow and local v1.1.0 Windows builds
-are verified unsigned; the updater signature (`Ularis_1.1.0_x64-setup.exe.sig`)
-is generated and verified locally; GitHub secrets have **not** been added yet;
-no v1.1.0 tag or GitHub Release has been pushed by the agent. Linux updater
-artifacts are built by CI (local Linux artifacts remain v0.24.0). `.deb`
-installs do not use the AppImage updater path; only the NSIS-installed Windows
-app and AppImage support automatic install.
+**Current status (2026-12-26):** `TAURI_SIGNING_PRIVATE_KEY` is configured
+in GitHub Actions secrets (added through the existing repository credential),
+manual dry-run run `52022612375` passed all three build/verify jobs (publish
+skipped), and tag push `v1.1.0` (commit `5d7e9a0`) triggered successful run
+`52024140503`. The GitHub Release
+https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 is public with:
+- Windows portable zip 7,592,732 B SHA-256 `56a3e170...2584`;
+  NSIS `Ularis_1.1.0_x64-setup.exe` 7,125,126 B SHA-256 `393fa37f...b4a7` +
+  signature `.exe.sig`; `SHA256SUMS-windows.txt`;
+- Linux `.deb` 8,596,616 B SHA-256 `f1f53e85...9f83`, AppImage 91,392,504 B
+  SHA-256 `c3131a24...7b22` + `.AppImage.sig`; `SHA256SUMS-linux.txt`
+  (artifacts built on GitHub Actions; local `release/linux/` remains v0.24.0);
+- `latest.json` (4,720 B) with verified Windows/Linux signatures and matching
+  release URLs; downloaded NSIS hash was checked against the published manifest.
+
+All published v1.1.0 Windows builds remain **unsigned** because no Authenticode
+certificate/cloud signer has been supplied; no `WINDOWS_CERTIFICATE` secret
+exists. A local portable copy regular check against the live manifest now
+shows "Ularis 1.1.0 is up to date." A real installed
+older-version?newer-version install test, certificate signing, and clean-VM
+checks remain open. `.deb` installs do not use the AppImage updater path; only
+the NSIS-installed Windows app and AppImage support automatic install.
 
 ## Update/rollback notes
 

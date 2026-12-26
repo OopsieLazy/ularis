@@ -43,11 +43,13 @@ portable folder to uninstall the app.
   legacy `com.tabular.desktop` folder. The v1.1.0 installer was rebuilt
   locally and is unsigned; a separate clean Windows VM and visual interactive-
   wizard/license-page check are still recommended.
-- **Updates (v1.1.0):** the installed NSIS app can use Settings -> Check for
-  updates (signed GitHub Releases manifest; asks before download/install; an
-  optional launch check defaults On and can be turned off in the dialog). The
-  first updater-capable build must be installed manually once; portable copies
-  and `.deb` installs update manually.
+- **Updates (v1.1.0, published):** download the current release from
+  https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0. The installed NSIS
+  app can use Settings -> Check for updates (signed GitHub Releases manifest;
+  asks before download/install; an optional launch check defaults On and can be
+  turned off in the dialog). The first updater-capable build must be installed
+  manually once; portable copies and `.deb` installs update manually. v1.1.0
+  Windows builds are unsigned (SmartScreen may warn).
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
   install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
   you delete it yourself.
@@ -87,7 +89,13 @@ v0.24.0 local build evidence (Ubuntu 24.04 under WSL2):
 - AppImage: make executable (`chmod +x`) and run. In environments without a
   FUSE mount (such as WSL), run with `APPIMAGE_EXTRACT_AND_RUN=1`.
 - Local build copies/checksums are in git-ignored `release/linux/`
-  (`SHA256SUMS.txt`); artifacts are not published as a GitHub Release yet.
+  (`SHA256SUMS.txt`; local artifacts remain v0.24.0). v1.1.0 Linux
+  `.deb`/AppImage were built by GitHub Actions and published on the
+  `v1.1.0` GitHub Release (`Ularis_1.1.0_amd64.deb` 8,596,616 B SHA-256
+  `f1f53e8575e4055fcfa73931211cf4b8d89545f3d1051273cd3ee89f10e69f83`,
+  AppImage 91,392,504 B SHA-256
+  `c3131a24bf911465a3690495198292856ccfade65ecb407320ac32dd0e6f7b22`,
+  AppImage signature 436 B); clean-VM/real Linux compositor checks remain open.
 - Launch smoke verified under Xvfb + openbox (no real compositor): both the
   extracted `.deb` binary and AppImage opened a `Ularis` window at 1164x444 and
   created `~/.local/share/com.ularis.desktop/ularis.db` (61,440 bytes, empty

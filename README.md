@@ -93,9 +93,13 @@ people with ADHD.
 > check (default On, preference in the dialog). Portable copies are told to
 > update manually; the NSIS-installed app updates in place. A public tag-release
 > workflow builds Windows + Linux artifacts and publishes the GitHub Release +
-> signed manifest; Windows Authenticode signing activates when certificate
-> secrets are supplied (see [`docs/signing.md`](docs/signing.md) for costs and
-> the lone-exe trade-off). Accessibility hardening adds a skip link, shortcut
+> signed manifest; **v1.1.0 is published** at
+> https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 (Windows portable +
+> NSIS signed updater artifact, Linux `.deb`/AppImage signed updater artifact,
+> checksums, `latest.json`). Windows Authenticode signing activates when
+> certificate secrets are supplied (published v1.1.0 Windows builds remain
+> unsigned; see [`docs/signing.md`](docs/signing.md) for costs and the lone-exe
+> trade-off). Accessibility hardening adds a skip link, shortcut
 > metadata, modal background `inert`, `prefers-contrast: more` tokens, stable
 > focus after project/task actions, and clearer loading/error descriptions.
 > Initial JS **96.52 KB check / 97.60 KB Vite gzip**, CSS **11.35/11.48 KB**.
@@ -523,10 +527,13 @@ in [`docs/assets/`](docs/assets/)._
   `releases/latest/download/latest.json` on GitHub (it does not watch git
   commits). Updates are verified, confirmed by the user, and never install
   automatically; the portable exe stays manual. A public tag workflow
-  (`.github/workflows/release.yml`) builds/signs/publishes releases once
-  GitHub secrets are added; optional Windows Authenticode signing is wired
-  through certificate secrets and `release:verify --require-signed` (current
-  builds remain unsigned until the owner supplies a certificate). Accessibility
+  (`.github/workflows/release.yml`, also manual `workflow_dispatch` dry-run)
+  built/signed/published **v1.1.0** using repository secret
+  `TAURI_SIGNING_PRIVATE_KEY` (dry-run run 52022612375 and tag release run
+  52024140503 succeeded); optional Windows Authenticode signing is wired
+  through certificate secrets and `release:verify --require-signed` (published
+  v1.1.0 builds remain unsigned until the owner supplies a certificate).
+  Accessibility
   adds a skip link, `aria-keyshortcuts`, modal background `inert`,
   `prefers-contrast: more` tokens, focus restoration after project/task
   changes, timeline hint linkage, loading status announcements, and token-gate

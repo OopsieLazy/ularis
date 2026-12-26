@@ -323,10 +323,14 @@
 > Tauri updater signing key (public key committed; private key outside repo),
 > optional Authenticode certificate secret path + `docs/signing.md`, and
 > accessibility hardening (skip link, shortcut metadata, modal background
-> `inert`, `prefers-contrast: more`, focus/status/error descriptions). v1.1.0
-> is committed locally with unsigned Windows build artifacts; certificate
-> purchase/GitHub secrets/tag+Release publishing remain owner ops (not tagged
-> in this chunk).
+> `inert`, `prefers-contrast: more`, focus/status/error descriptions).
+> Hands-off follow-up: agent configured secret `TAURI_SIGNING_PRIVATE_KEY`,
+> added `workflow_dispatch` dry-run, ran dry-run `52022612375` and tag release
+> run `52024140503` (both success), and published **v1.1.0** GitHub Release
+> https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 with Windows/Linux
+> artifacts, signatures and `latest.json`; published Windows builds remain
+> unsigned (no Authenticode certificate); real installed update transition and
+> clean-VM/real Linux checks remain owner ops.
 
 ## Summary
 
@@ -344,7 +348,7 @@
 | M3.9 | Built-in desktop Phone host + standalone host script (owner-directed) | Desktop header Phone pill starts/stops embedded token-protected PWA/API server with Tailscale/LAN URLs + token dialog; `npm run host:pwa` builds/hosts on Windows/Linux | **Done** (2026-12-20) |
 | M4 | Sync | Desktop and server stay in sync with conflict-safe merge (elevated priority) | **Done** (2026-12-20) — phase 1 merge engine + `/api/v1/sync`; phase 2 desktop reqwest client/settings/Sync UI/manual+auto/offline status/schema guard/live refresh verified (honest limits: LWW clock skew, token reuse, 4 MiB cap, phone PWA online-only) |
 | M4.5 | Physical day tags & scan station (owner-directed) | QR/NFC unique-ID day tags (7–31 reusable), sync schema v4 mappings, scan `?tag=` deep links, past-day completion, printable QR labels, one-off task transfer/reschedule, recommended station hardware workflow | **In progress** — phase 1 + one-off task transfer done 2026-12-20 (data/server/desktop/UI/QR/deep-link/past completion/Move dialog); recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**, recommended path approved |
-| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11; v0.18 adds single-source version + release checklist/changelog, SHA-256 portable manifest, NSIS installer build, Linux bundle script + tag release/CI audit workflow config; v0.20 adds completed NSIS config + verified install/upgrade/uninstall on Windows, MIT license, Linux `.deb`/AppImage built + launch-smoke verified in WSL Ubuntu 24.04, and `docs/install.md`; v0.26 adds `version:bump` and `release:verify` | **In progress** - Windows portable/NSIS rebuilds verified through v0.26.0; local Linux artifacts remain v0.24.0 because WSL Ubuntu was removed during disk cleanup. Remaining real Linux compositor/frameless check, clean-VM/package-manager + optional interactive installer check, owner release/install sign-off; workflows local-only/git-ignored. v1.0.0 Windows portable/NSIS built/tagged; Linux v0.24 artifacts owner-accepted known issue. |
+| M5 | Packaging & installers | Windows and Linux desktop installers built repeatably; Windows portable folder + Desktop shortcut done v0.11; v0.18 adds single-source version + release checklist/changelog, SHA-256 portable manifest, NSIS installer build, Linux bundle script + tag release/CI audit workflow config; v0.20 adds completed NSIS config + verified install/upgrade/uninstall on Windows, MIT license, Linux `.deb`/AppImage built + launch-smoke verified in WSL Ubuntu 24.04, and `docs/install.md`; v0.26 adds `version:bump` and `release:verify` | **In progress** - Windows portable/NSIS rebuilds verified through v0.26.0; local Linux artifacts remain v0.24.0 because WSL Ubuntu was removed during disk cleanup. Remaining real Linux compositor/frameless check, clean-VM/package-manager + optional interactive installer check, owner release/install sign-off; workflows local-only/git-ignored. v1.0.0 Windows portable/NSIS built/tagged; v1.1.0 tag-release workflow published Windows portable/NSIS + Linux .deb/AppImage + updater signatures + latest.json on GitHub Release (runs 52022612375 dry-run / 52024140503 tag), Windows builds unsigned; local Linux artifacts remain v0.24.0. Remaining: Authenticode certificate/cloud-signer, real installed old?new update transition, clean-VM/real Linux compositor checks, owner install sign-off. |
 | M6 | Hardening & v1.0 | Budgets verified, backups/export, security & a11y audits | **Done (v1.0.0, 2026-12-26; known issues owner-accepted)** - MIT v0.20.0; backups/export/import v0.23.0-v0.29.0; performance/a11y evidence v0.30.0; browser-local PWA v0.31.0; Disability accessibility pass assisted/automated v0.32.0 + quick pass v0.38.0; waiting-on v0.33.0; Always on top v0.34.0; simplification v0.35.0; Undo/empty v0.36.0; hosted offline cache v0.37.0; Node 22 v0.39.0; static hub v0.40.0; finite routines v0.41.0; Projects + focused timeline v0.42.0; project scheduling upgrades (working calendar, FS/SS/FF/SF + lag, parent auto-span, critical path, baselines, assignee/flat cost/currency, drag + table) v1.0.0; schema/sync v8 with lossless v7/v6/v5/v4 upgrades + backup-v8 fixture; full check + browser/WebView2/hosted smokes axe 0; Windows artifacts/PID 27684; owner-accepted known issues docs/known-issues.md; annotated tag v1.0.0 pushed |
 
 ---
@@ -1394,23 +1398,33 @@ installers, Cloudflare hub deployment/GitHub Release upload, hosted-sync/off-
 device encrypted backups, QR pairing last, native mobile decision/future
 roadmap).
 
-**v1.1.0** continues assistive measures and begins signed/auto-updating
-installers (ADR 0029): Rust `check_for_updates`/`install_update` commands with
+**v1.1.0** continues assistive measures and ships auto-updating installers
+(ADR 0029): Rust `check_for_updates`/`install_update` commands with
 `tauri-plugin-updater` 2.14.1 + pinned public key + GitHub Releases
 `latest.json` endpoint; lazy `UpdateDialog` prompting before install, progress
 live region/progress bar, portable-copy manual notice, optional launch check
-default On (`ularis.updates.autoCheck`); public tag release workflow building
-Windows/Linux artifacts + updater signatures and publishing GitHub Release +
-`latest.json`; optional Windows Authenticode certificate secrets +
-`windows-signing.mjs` + `release:verify --require-signed`; accessibility skip
-link/shortcut metadata/modal `inert`/`prefers-contrast: more`/focus/status/
-error descriptions. Full `npm run check` exit 0 at 1.1.0: 224 UI/23 + 94 core +
-8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests; bundle
+default On (`ularis.updates.autoCheck`); public tag release workflow with
+`workflow_dispatch` dry-run building Windows/Linux artifacts + updater
+signatures and publishing GitHub Release + `latest.json`; optional Windows
+Authenticode certificate secrets + `windows-signing.mjs` +
+`release:verify --require-signed`; accessibility skip link/shortcut
+metadata/modal `inert`/`prefers-contrast: more`/focus/status/error
+descriptions. Full `npm run check` exit 0 at 1.1.0: 224 UI/23 + 94 core + 8
+backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests; bundle
 97.60 KB Vite / 96.52 KB check JS, CSS 11.48/11.35 KB, HTML 0.49 KB; release
-WebView2 smoke axe 0/zero exceptions; unsigned Windows artifacts portable SHA
+WebView2 smoke axe 0/zero exceptions; local unsigned artifacts portable SHA
 `9b20fa9f...a770` (19,445,760 B) / NSIS `c04496c1...b8ad` (7,137,942 B) +
-`Ularis_1.1.0_x64-setup.exe.sig`; `release:verify` pass. Remaining owner ops:
-certificate/GitHub secrets, v1.1.0 tag/GitHub Release, local Linux rebuild;
+`Ularis_1.1.0_x64-setup.exe.sig`. **Published v1.1.0:** secret
+`TAURI_SIGNING_PRIVATE_KEY` configured; dry-run run `52022612375` green; tag
+`v1.1.0` on `5d7e9a0` / run `52024140503` published
+https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 with Windows portable
+zip 7,592,732 B SHA `56a3e170...2584`, NSIS 7,125,126 B SHA `393fa37f...b4a7`
++ `.exe.sig`, Linux .deb 8,596,616 B SHA `f1f53e85...9f83`, AppImage
+91,392,504 B SHA `c3131a24...7b22` + `.AppImage.sig`, checksums and
+`latest.json` 4,720 B; manifest signatures/asset hashes verified; live portable
+update check reports "Ularis 1.1.0 is up to date." Published Windows builds
+remain unsigned (no cert). Remaining owner ops: Authenticode certificate/cloud
+signer, real installed old?new update transition, clean-VM/real Linux checks;
 human live assistive-tech sessions deferred (see `docs/known-issues.md`,
 `docs/signing.md`, review `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`).
 
@@ -1669,7 +1683,8 @@ local-first and user-approved.
   Rust counts; release WebView2 smoke axe 0/zero exceptions; unsigned artifacts
   portable SHA `9b20fa9f...a770` / NSIS `c04496c1...b8ad` + updater sig;
   review `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`;
-  owner ops certificate/GitHub secrets/tag+Release.
+  v1.1.0 GitHub Release published (tag on `5d7e9a0`, runs 52022612375/52024140503);
+  owner ops certificate/real installed update/clean-VM and real Linux checks.
 - [x] v1.0.0 project scheduling upgrades + final tag (ADR 0028): working
   weekdays/non-working dates, FS/SS/FF/SF + 0-3650 working-day lag, parent date
   auto-span, critical path, baselines, optional assignee/flat cost/currency,
@@ -1770,3 +1785,5 @@ local-first and user-approved.
 | 2026-12-26 | **v1.0.0 project scheduling upgrades + final tag (ADR 0028):** Owner asked to fix the known v0.42 project limits and complete the final tag, choosing: **all listed, lightweight**; **per-project working weekdays default every day + non-working dates**; **optional assignee + flat cost**; **tag v1.0.0 with owner-accepted known issues**. Implemented migration 0008 + schema/sync v8 with lossless v7/v6/v5/v4 upgrades + `backup-v8.json`; per-project working weekdays/non-working dates/currency; FS/SS/FF/SF dependencies with 0-3650 working-day lag and working-day normalization; parent date auto-span + completion roll-up; derived critical path IDs badges/highlights; baseline save/update/clear + timeline bars; optional task assignee/flat cost cents + project total; pointer drag move/resize + accessible table editing; Tauri/HTTP/browser-local/demo/hosted parity (settings/baseline routes/commands + extended task/dependency bodies). Tests: **215 UI/22 files** + **94 core + 8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests**; full `npm run check` exit 0 at 1.0.0; bundle **97.05 KB Vite / 95.95 KB check** JS (`index-C9kDLKge.js`, 4.04 KB headroom), CSS **11.17/11.04 KB** (`index-DjITTnNN.css`), HTML 0.49 KB; lazy ProjectsBoard 10.56 / projectHelpers 4.18 / browserLocal 7.14 / demo 3.44 / hostedOffline 1.82 KB gzip. Browser smoke (settings/calendar/metadata/baseline/FS+lag/critical/real pointer drag move+resize/parent auto-span axe 0 30; compact 844; 360 mobile axe 0 31; local v8/offline axe 0 28; gate), release WebView2 smoke (Tauri project settings/task/baseline/dependency/critical/schema-8 backup axe 0 31; relaunch persisted project/task) and hosted `ularis-server` 1.0.0 smoke (offline/reconnect axe 0 28/28, schema 8) all zero exceptions/errors. Windows artifacts rebuilt under Node 22.24.0: portable `release/Ularis/Ularis.exe` **17,991,680 bytes** SHA-256 `c6b713b0aafc054a4bb90be242f7ed2ad95e9ed1032ae774edb9e3aaf3ef6463` (25/25, FileVersion/ProductVersion 1.0.0), NSIS `Ularis_1.0.0_x64-setup.exe` **6,787,602 bytes** SHA-256 `98ab94db2f096e152a89194eb489480f7114bf0458989a0a2ac56e447dbefd66` (unsigned; old 0.42 removed); `release:verify` passed; `clean:debug` freed **10.69 GB**; clean release PID **27684** (106,496-byte schema-v8 DB; backups 12-24 89 B + 12-25 617 B + 12-26 879 B); Linux v1.0.0 not rebuilt (owner-accepted known issue; v0.24 manifest 2/2). ADR 0028 + docs/projects.md + docs/known-issues.md + review; local skills project-scheduling/release-tag; annotated tag `v1.0.0` pushed. Known issues owner-accepted: Linux v0.24 artifacts, human live assistive-tech sessions deferred, unsigned installers, owner ops/hosted-offline backup follow-ups. | Owner (2026-12-26 scope/tag answers); scheduling/schema/UI/drag implementation, tests, smokes, Windows artifacts, tag verified by agent; Linux/human AT/owner ops remain accepted known issues |
 
 | 2026-12-26 | **v1.1.0 desktop updater + release workflow + accessibility hardening (ADR 0029):** Owner asked to "continue assistive measures, and begin signed installers (with auto update), whether it is watching for changes on git repo or etc"; answered **Accessibility hardening now**, **GitHub Releases + prompt**, **GitHub Actions on tags**, and asked certificate prices/lone-exe trade-off. Implemented `tauri-plugin-updater` 2.14.1 Rust-only commands `check_for_updates`/`install_update`, pinned public key + GitHub `latest.json` endpoint, lazy `UpdateDialog` prompt/progress/portable notice/optional launch check (default On, `ularis.updates.autoCheck`), public `.github/workflows/release.yml` tag pipeline (full check, Windows portable/NSIS + updater signature, Linux deb/AppImage + updater signature, GitHub Release + `latest.json` + CHANGELOG notes), `scripts/generate-updater-manifest.mjs`, optional Authenticode `windows-signing.mjs`/PFX workflow + `release:verify --require-signed`, `docs/signing.md`; accessibility skip link, `aria-keyshortcuts`, modal background `inert`, `prefers-contrast: more` tokens, Projects/Tasks focus returns + timeline hint describedby, loading statuses, token-gate `aria-invalid`/error description. Full `npm run check` exit 0 at 1.1.0: **224 UI/23** + 94 core + 8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests + hub build/check; bundle **97.60 KB Vite / 96.52 KB check** JS (`index-Ca1dkXN0.js`, 3.48 KB check headroom), CSS **11.48/11.35 KB** (`index-Dcs6Onju.css`), HTML 0.49 KB; lazy UpdateDialog 1.89 KB gzip. Release WebView2 smoke (skip link/shortcuts/prefers-contrast tokens, Check for updates dialog calm manifest error + header/main inert + focus inside + auto-check persistence + close restore, dialog axe 0 21, default axe 0 28, schema v8, zero exceptions). Rebuilt unsigned Windows artifacts: portable `Ularis.exe` **19,445,760 B** SHA-256 `9b20fa9f...a770` (26/26, 1.1.0), NSIS `Ularis_1.1.0_x64-setup.exe` **7,137,942 B** SHA-256 `c04496c1...b8ad` + updater signature `Ularis_1.1.0_x64-setup.exe.sig`; `release:verify` pass. GitHub secrets/certificate, v1.1.0 tag/Release and local Linux rebuild remain owner ops/CI; Tauri signing private key kept outside repo at `%USERPROFILE%\.tauri\ularis-updater.key`. | Owner (scope answers + cert question); implementation/tests/smoke/scripts/docs by agent; owner ops certificate/secrets/tag/Release remain |
+
+| 2026-12-26 | **v1.1.0 hands-off release:** Owner said "what is next? i prefer hands off approach. Continue, get as close to release as possible." Agent configured repo secret `TAURI_SIGNING_PRIVATE_KEY` using existing GitHub credential, added `workflow_dispatch` dry-run (5d7e9a0), ran dry-run `52022612375` (verify/Windows/Linux all green, publish skipped), pushed annotated tag `v1.1.0` (tag 15c5f4c on 5d7e9a0) and tag run `52024140503` published GitHub Release https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 with Windows portable zip 7,592,732 B SHA `56a3e170...2584`, NSIS 7,125,126 B SHA `393fa37f...b4a7` + .exe.sig, Linux .deb 8,596,616 B SHA `f1f53e85...9f83`, AppImage 91,392,504 B SHA `c3131a24...7b22` + .AppImage.sig, checksums, latest.json 4,720 B. Verified manifest signatures equal release .sig assets, downloaded NSIS hash matches, live portable Check for updates reports "Ularis 1.1.0 is up to date." (axe 0 21/28, zero exceptions); clean release PID 36732. Published Windows builds remain unsigned (no Authenticode cert); real installed old?new update transition/clean-VM/real Linux checks and cert purchase remain owner ops. | Owner ("hands off", get close to release); agent secret/dry-run/tag/release/verification; cert/real update install owner ops |

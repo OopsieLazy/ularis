@@ -11,9 +11,11 @@
   manual), public tag release workflow, optional Windows Authenticode signing
   scaffold + cost research (docs/signing.md), and continued accessibility
   hardening (skip link, shortcut metadata, modal inert, prefers-contrast more,
-  focus/status/error descriptions). v1.1.0 builds remain unsigned until the
-  owner supplies a certificate/GitHub secrets; human assistive-tech sessions
-  are still deferred.
+  focus/status/error descriptions). v1.1.0 was tagged and published on GitHub
+  Releases (Windows/Linux artifacts + signed updater manifest; updater secret
+  configured); published Windows builds remain unsigned until the owner
+  supplies an Authenticode certificate; human assistive-tech sessions are still
+  deferred.
   complete **self-hosted web/PWA** when paired with its Rust server, and since
   v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
   lazy backend, schema-v8 JSON snapshot with lossless v7/v6/v5/v4 upgrade, validated

@@ -32,7 +32,8 @@ other manifests by `npm run version:check`. Dates are local development dates
     matching CHANGELOG release notes from the signed artifacts, validating the
     tag/version and signature files.
 - **Release workflow published (owner-approved GitHub Actions on tags):**
-  `.github/workflows/release.yml` verifies version/checks, builds Windows
+  `.github/workflows/release.yml` (plus manual `workflow_dispatch` dry-run
+  builds that skip publishing) verifies version/checks, builds Windows
   portable + NSIS + signed updater artifact and Linux `.deb`/AppImage + signed
   updater artifact, runs `verify-release-artifacts`, and publishes a GitHub
   Release with `latest.json` via `gh`. Repository secrets carry the updater
@@ -60,11 +61,20 @@ other manifests by `npm run version:check`. Dates are local development dates
 
 ### Notes
 
-- Code signing certificate/Azure Artifact Signing credentials and GitHub
-  repository secrets were not purchased/added by the agent; the release
-  workflow and local scripts are ready for them. Existing v1.0.0 builds are
-  unsigned and have no updater, so the first auto-updatable release must still
-  be installed manually once.
+- The free Tauri updater private key was backed locally outside the repo and
+  added to GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` using the
+  existing repository credential. Dry-run workflow run
+  `52022612375` (Windows + Linux builds, publish skipped) and tag release run
+  `52024140503` both succeeded; annotated tag `v1.1.0` and the GitHub Release
+  https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 were published with
+  Windows portable/NSIS + updater signature and Linux `.deb`/AppImage +
+  updater signature plus `latest.json` and `CHANGELOG.md` notes.
+- No Windows Authenticode certificate/cloud-signing account was purchased or
+  configured, so all published v1.1.0 Windows builds remain **unsigned**
+  (SmartScreen may warn). Existing v1.0.0 builds are unsigned and have no
+  updater, so the first auto-updatable release must still be installed manually
+  once; later tagged releases can update the NSIS-installed app (portable copies
+  and `.deb` installs remain manual).
 
 ## [1.0.0] - 2026-12-26
 
