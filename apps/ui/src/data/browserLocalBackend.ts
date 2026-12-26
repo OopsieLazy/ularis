@@ -3,11 +3,11 @@
  *
  * This module is lazy-loaded only when the app runs in browser-local mode, so
  * the IndexedDB + snapshot code never counts against the initial JS budget.
- * It stores one canonical schema-v6 snapshot (the same shape as the desktop
+ * It stores one canonical schema-v8 snapshot (the same shape as the desktop
  * and server JSON backup) in IndexedDB and validates imports before replacing
- * any saved data. Schema-v4/v5 backups are upgraded on import by defaulting
- * `waitingOn` (v4 only) and routine `endDate` to empty/null, matching the core
- * compatibility policy.
+ * any saved data. Schema-v4–v7 backups are upgraded on import with defaults
+ * matching the core compatibility policy (project fields, routine end dates,
+ * waiting-on, and v1 scheduling metadata).
  *
  * The behaviour mirrors the Rust core / demo backend: trimmed task titles,
  * soft deletes and tombstones, daily-note clear/revive, routine occurrence
@@ -31,11 +31,21 @@ import {
 } from './backendHelpers';
 import { BackendError } from './errors';
 import {
+  buildProjectDetail,
   buildProjectSummary,
   enforceProjectSchedule,
+  normalizeNonWorkingDates,
   normalizeProjectTaskDates,
+  normalizeWorkWeekdays,
+  parseDependencyType,
+  projectCalendar,
   refreshParentCompletion,
+  refreshProjectParentDates,
   toggleProjectAware,
+  validateAssignee,
+  validateCostCents,
+  validateCurrency,
+  validateLagDays,
   validateProjectTitle,
   wouldCreateCycle,
 } from './projectHelpers';
@@ -48,6 +58,7 @@ import type {
   DayNote,
   DaySummary,
   DayTag,
+  DependencyType,
   Project,
   ProjectDependency,
   ProjectDetail,
@@ -57,15 +68,16 @@ import type {
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectSettingsInput,
   UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
   YearExport,
 } from './types';
 
-const SYNC_SCHEMA_VERSION = 7;
-const PREVIOUS_BACKUP_SCHEMA_VERSION = 6;
+const SYNC_SCHEMA_VERSION = 8;
 const OLDEST_BACKUP_SCHEMA_VERSION = 4;
+const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [4, 5, 6, 7, 8];
 const NOTE_CLEAR_MESSAGE =
   'An active daily note cannot be empty; clear it with an empty body.';
 
@@ -84,6 +96,10 @@ interface SnapshotTask {
   parentTaskId: string | null;
   endDate: string | null;
   isMilestone: boolean;
+  assignee: string;
+  costCents: number | null;
+  baselineStartDate: string | null;
+  baselineEndDate: string | null;
 }
 
 interface SnapshotProject {
@@ -92,6 +108,10 @@ interface SnapshotProject {
   deletedAt: string | null;
   id: string;
   title: string;
+  workWeekdays: number[];
+  nonWorkingDates: string[];
+  currency: string;
+  baselineSavedAt: string | null;
 }
 
 interface SnapshotDependency {
@@ -102,6 +122,8 @@ interface SnapshotDependency {
   projectId: string;
   predecessorTaskId: string;
   successorTaskId: string;
+  dependencyType: DependencyType;
+  lagDays: number;
 }
 
 interface SnapshotNote {
@@ -134,7 +156,7 @@ interface SnapshotDayTag {
 }
 
 interface Snapshot {
-  schemaVersion: 7;
+  schemaVersion: 8;
   tasks: SnapshotTask[];
   notes: SnapshotNote[];
   routines: SnapshotRoutine[];
@@ -406,6 +428,76 @@ function requireBooleanField(
   return value;
 }
 
+function requireNullableIntegerField(
+  object: Record<string, unknown>,
+  key: string,
+  detail: string,
+): number | null {
+  const value = requireField(object, key, detail);
+  if (value === null) {
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw invalidBackup(`${detail}.${key} must be an integer or null.`);
+  }
+  return value;
+}
+
+function requireIntegerField(
+  object: Record<string, unknown>,
+  key: string,
+  detail: string,
+): number {
+  const value = requireField(object, key, detail);
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw invalidBackup(`${detail}.${key} must be an integer.`);
+  }
+  return value;
+}
+
+function requireStringArrayField(
+  object: Record<string, unknown>,
+  key: string,
+  detail: string,
+): string[] {
+  const value = requireField(object, key, detail);
+  if (!Array.isArray(value)) {
+    throw invalidBackup(`${detail}.${key} must be a list of strings.`);
+  }
+  return value.map((entry, index) => {
+    if (typeof entry !== 'string') {
+      throw invalidBackup(`${detail}.${key}[${index}] must be text.`);
+    }
+    return entry;
+  });
+}
+
+function requireProjectWeekdaysField(
+  object: Record<string, unknown>,
+  key: string,
+  detail: string,
+): number[] {
+  const value = requireField(object, key, detail);
+  if (!Array.isArray(value)) {
+    throw invalidBackup(`${detail}.${key} must be a list of weekdays.`);
+  }
+  return normalizeWorkWeekdays(value as number[]);
+}
+
+function parseNonWorkingDatesField(
+  object: Record<string, unknown>,
+  key: string,
+  detail: string,
+): string[] {
+  const values = requireStringArrayField(object, key, detail);
+  for (const value of values) {
+    if (!isIsoDate(value)) {
+      throw invalidBackup(`${detail}.${key} entries must be YYYY-MM-DD dates.`);
+    }
+  }
+  return normalizeNonWorkingDates(values);
+}
+
 function validateParsedProjectTask(task: SnapshotTask, detail: string): void {
   if (task.parentTaskId !== null && task.projectId === null) {
     throw validationError(`${detail}: subtasks must belong to a project.`);
@@ -415,10 +507,16 @@ function validateParsedProjectTask(task: SnapshotTask, detail: string): void {
   }
   if (
     task.projectId === null &&
-    (task.endDate !== null || task.isMilestone || task.parentTaskId !== null)
+    (task.endDate !== null ||
+      task.isMilestone ||
+      task.parentTaskId !== null ||
+      task.assignee !== '' ||
+      task.costCents !== null ||
+      task.baselineStartDate !== null ||
+      task.baselineEndDate !== null)
   ) {
     throw validationError(
-      `${detail}: only project tasks can have a parent, date range, or milestone.`,
+      `${detail}: only project tasks can have a parent, date range, milestone, assignee, cost, or baseline metadata.`,
     );
   }
   if (task.isMilestone && task.endDate !== null) {
@@ -428,6 +526,22 @@ function validateParsedProjectTask(task: SnapshotTask, detail: string): void {
   }
   if (task.endDate !== null && task.endDate < task.taskDate) {
     throw validationError(`${detail}: end date cannot be before the start date.`);
+  }
+  if (
+    (task.baselineStartDate === null) !== (task.baselineEndDate === null)
+  ) {
+    throw validationError(
+      `${detail}: baselineStartDate and baselineEndDate must both be set or both be null.`,
+    );
+  }
+  if (
+    task.baselineStartDate !== null &&
+    task.baselineEndDate !== null &&
+    task.baselineEndDate < task.baselineStartDate
+  ) {
+    throw validationError(
+      `${detail}: baseline end date cannot be before the baseline start date.`,
+    );
   }
   if (task.projectId !== null && task.routineId !== null) {
     throw validationError(`${detail}: project tasks cannot be routine occurrences.`);
@@ -440,26 +554,26 @@ function parseSnapshot(raw: unknown): Snapshot {
   }
   const incomingVersion = raw.schemaVersion;
   if (
-    incomingVersion !== SYNC_SCHEMA_VERSION &&
-    incomingVersion !== PREVIOUS_BACKUP_SCHEMA_VERSION &&
-    incomingVersion !== 5 &&
-    incomingVersion !== OLDEST_BACKUP_SCHEMA_VERSION
+    typeof incomingVersion !== 'number' ||
+    !SUPPORTED_BACKUP_SCHEMA_VERSIONS.includes(incomingVersion)
   ) {
     if (incomingVersion === undefined) {
       throw invalidBackup('schemaVersion is missing.');
     }
     throw validationError(
-      `Unsupported backup schema version ${String(incomingVersion)} (this app supports ${SYNC_SCHEMA_VERSION} and can upgrade 4, 5, or ${PREVIOUS_BACKUP_SCHEMA_VERSION}). Update Ularis before restoring this backup.`,
+      `Unsupported backup schema version ${String(incomingVersion)} (this app supports ${SYNC_SCHEMA_VERSION} and can upgrade 4, 5, 6, and 7). Update Ularis before restoring this backup.`,
     );
   }
-  const isCurrentVersion = incomingVersion === SYNC_SCHEMA_VERSION;
+  const version: number = incomingVersion;
+  const hasProjectFields = version >= 7;
+  const hasV8Fields = version >= 8;
 
   const tasksRaw = requireField(raw, 'tasks', 'backup');
   const notesRaw = requireField(raw, 'notes', 'backup');
   const routinesRaw = requireField(raw, 'routines', 'backup');
   const dayTagsRaw = raw.dayTags === undefined ? [] : raw.dayTags;
-  const projectsRaw = isCurrentVersion ? requireField(raw, 'projects', 'backup') : [];
-  const dependenciesRaw = isCurrentVersion
+  const projectsRaw = hasProjectFields ? requireField(raw, 'projects', 'backup') : [];
+  const dependenciesRaw = hasProjectFields
     ? requireField(raw, 'projectDependencies', 'backup')
     : [];
   if (!Array.isArray(tasksRaw)) {
@@ -503,17 +617,29 @@ function parseSnapshot(raw: unknown): Snapshot {
       title: validateTitle(requireStringField(entry, 'title', detail)),
       notes: validateNotes(requireStringField(entry, 'notes', detail)),
       waitingOn:
-        incomingVersion === OLDEST_BACKUP_SCHEMA_VERSION
+        version === OLDEST_BACKUP_SCHEMA_VERSION
           ? ''
           : validateWaitingOn(requireStringField(entry, 'waitingOn', detail)),
-      projectId: isCurrentVersion ? nullableUuidField(entry, 'projectId', detail) : null,
-      parentTaskId: isCurrentVersion
+      projectId: hasProjectFields ? nullableUuidField(entry, 'projectId', detail) : null,
+      parentTaskId: hasProjectFields
         ? nullableUuidField(entry, 'parentTaskId', detail)
         : null,
-      endDate: isCurrentVersion ? nullableDateField(entry, 'endDate', detail) : null,
-      isMilestone: isCurrentVersion
+      endDate: hasProjectFields ? nullableDateField(entry, 'endDate', detail) : null,
+      isMilestone: hasProjectFields
         ? requireBooleanField(entry, 'isMilestone', detail)
         : false,
+      assignee: hasV8Fields
+        ? validateAssignee(requireStringField(entry, 'assignee', detail))
+        : '',
+      costCents: hasV8Fields
+        ? validateCostCents(requireNullableIntegerField(entry, 'costCents', detail))
+        : null,
+      baselineStartDate: hasV8Fields
+        ? nullableDateField(entry, 'baselineStartDate', detail)
+        : null,
+      baselineEndDate: hasV8Fields
+        ? nullableDateField(entry, 'baselineEndDate', detail)
+        : null,
     };
     validateParsedProjectTask(task, detail);
     return task;
@@ -562,9 +688,7 @@ function parseSnapshot(raw: unknown): Snapshot {
     const archivedOn = nullableDateField(entry, 'archivedOn', detail);
     const weekdays = requireWeekdaysField(entry, detail);
     const endDate =
-      incomingVersion === 6 || incomingVersion === SYNC_SCHEMA_VERSION
-        ? nullableDateField(entry, 'endDate', detail)
-        : null;
+      version >= 6 ? nullableDateField(entry, 'endDate', detail) : null;
     validateRoutineEndDate(startDate, weekdays, endDate);
     return {
       updatedAt: requireTimestampField(entry, 'updatedAt', detail),
@@ -617,6 +741,18 @@ function parseSnapshot(raw: unknown): Snapshot {
       deletedAt: nullableTimestampField(entry, 'deletedAt', detail),
       id,
       title: validateProjectTitle(requireStringField(entry, 'title', detail)),
+      workWeekdays: hasV8Fields
+        ? requireProjectWeekdaysField(entry, 'workWeekdays', detail)
+        : [...ALL_WEEKDAYS],
+      nonWorkingDates: hasV8Fields
+        ? parseNonWorkingDatesField(entry, 'nonWorkingDates', detail)
+        : [],
+      currency: hasV8Fields
+        ? validateCurrency(requireStringField(entry, 'currency', detail))
+        : '',
+      baselineSavedAt: hasV8Fields
+        ? nullableTimestampField(entry, 'baselineSavedAt', detail)
+        : null,
     };
   });
 
@@ -645,6 +781,12 @@ function parseSnapshot(raw: unknown): Snapshot {
         projectId: requireUuidField(entry, 'projectId', detail),
         predecessorTaskId,
         successorTaskId,
+        dependencyType: hasV8Fields
+          ? parseDependencyType(requireStringField(entry, 'dependencyType', detail))
+          : 'FS',
+        lagDays: hasV8Fields
+          ? validateLagDays(requireIntegerField(entry, 'lagDays', detail))
+          : 0,
       };
     },
   );
@@ -674,7 +816,11 @@ function cloneSnapshot(snapshot: Snapshot): Snapshot {
       weekdays: [...row.weekdays],
     })),
     dayTags: snapshot.dayTags.map((row) => ({ ...row })),
-    projects: snapshot.projects.map((row) => ({ ...row })),
+    projects: snapshot.projects.map((row) => ({
+      ...row,
+      workWeekdays: [...row.workWeekdays],
+      nonWorkingDates: [...row.nonWorkingDates],
+    })),
     projectDependencies: snapshot.projectDependencies.map((row) => ({ ...row })),
   };
 }
@@ -696,7 +842,11 @@ function canonicalSnapshot(snapshot: Snapshot): Snapshot {
       .map((row) => ({ ...row }))
       .sort((left, right) => compareText(left.id, right.id)),
     projects: snapshot.projects
-      .map((row) => ({ ...row }))
+      .map((row) => ({
+        ...row,
+        workWeekdays: [...row.workWeekdays],
+        nonWorkingDates: [...row.nonWorkingDates],
+      }))
       .sort((left, right) => compareText(left.id, right.id)),
     projectDependencies: snapshot.projectDependencies
       .map((row) => ({ ...row }))
@@ -740,6 +890,10 @@ function toTask(row: SnapshotTask): Task {
     parentTaskId: row.parentTaskId,
     endDate: row.endDate,
     isMilestone: row.isMilestone,
+    assignee: row.assignee,
+    costCents: row.costCents,
+    baselineStartDate: row.baselineStartDate,
+    baselineEndDate: row.baselineEndDate,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -749,6 +903,10 @@ function toProject(row: SnapshotProject): Project {
   return {
     id: row.id,
     title: row.title,
+    workWeekdays: [...row.workWeekdays],
+    nonWorkingDates: [...row.nonWorkingDates],
+    currency: row.currency,
+    baselineSavedAt: row.baselineSavedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -760,6 +918,8 @@ function toDependency(row: SnapshotDependency): ProjectDependency {
     projectId: row.projectId,
     predecessorTaskId: row.predecessorTaskId,
     successorTaskId: row.successorTaskId,
+    dependencyType: row.dependencyType,
+    lagDays: row.lagDays,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -789,6 +949,68 @@ function activeProjectDependencies(
   return state.projectDependencies.filter(
     (dep) => dep.deletedAt === null && dep.projectId === projectId,
   );
+}
+
+function applySnapshotSchedule(
+  draft: Snapshot,
+  projectId: string,
+  now: string,
+): void {
+  const project = findActiveProject(draft, projectId);
+  const tasks = activeProjectTasks(draft, projectId).map(toTask);
+  const dependencies = activeProjectDependencies(draft, projectId).map(toDependency);
+  enforceProjectSchedule(
+    tasks,
+    dependencies,
+    now,
+    projectCalendar(toProject(project)),
+  );
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  for (const row of activeProjectTasks(draft, projectId)) {
+    const task = byId.get(row.id);
+    if (!task) continue;
+    row.taskDate = task.taskDate;
+    row.endDate = task.endDate ?? null;
+    row.updatedAt = task.updatedAt;
+  }
+}
+
+function syncSnapshotParentDates(
+  draft: Snapshot,
+  projectId: string,
+  now: string,
+): void {
+  const tasks = activeProjectTasks(draft, projectId).map(toTask);
+  const changed = refreshProjectParentDates(tasks, now);
+  const changedById = new Map(changed.map((task) => [task.id, task]));
+  for (const row of draft.tasks) {
+    const updated = changedById.get(row.id);
+    if (updated) {
+      row.taskDate = updated.taskDate;
+      row.endDate = updated.endDate ?? null;
+      row.updatedAt = updated.updatedAt;
+    }
+  }
+}
+
+function detailForSnapshot(state: Snapshot, id: string): ProjectDetail {
+  const project = findActiveProject(state, id);
+  const tasks = activeProjectTasks(state, id)
+    .map(toTask)
+    .sort(
+      (left, right) =>
+        compareText(left.taskDate, right.taskDate) ||
+        timestampMs(left.createdAt) - timestampMs(right.createdAt) ||
+        compareText(left.id, right.id),
+    );
+  const dependencies = activeProjectDependencies(state, id)
+    .map(toDependency)
+    .sort(
+      (left, right) =>
+        timestampMs(left.createdAt) - timestampMs(right.createdAt) ||
+        compareText(left.id, right.id),
+    );
+  return buildProjectDetail(toProject(project), tasks, dependencies);
 }
 
 function toDayTag(row: SnapshotDayTag): DayTag {
@@ -863,6 +1085,10 @@ function materializeRoutinesFor(state: Snapshot, date: string): number {
       parentTaskId: null,
       endDate: null,
       isMilestone: false,
+      assignee: '',
+      costCents: null,
+      baselineStartDate: null,
+      baselineEndDate: null,
     });
     created += 1;
   }
@@ -1015,6 +1241,10 @@ export async function createBrowserLocalBackendWithPersistence(
           parentTaskId: null,
           endDate: null,
           isMilestone: false,
+          assignee: '',
+          costCents: null,
+          baselineStartDate: null,
+          baselineEndDate: null,
         };
         const draft = cloneSnapshot(state);
         draft.tasks.push(row);
@@ -1116,6 +1346,9 @@ export async function createBrowserLocalBackendWithPersistence(
             now,
           );
         }
+        if (existing.projectId !== null) {
+          syncSnapshotParentDates(draft, existing.projectId, now);
+        }
         await commit(draft);
       }),
 
@@ -1132,6 +1365,9 @@ export async function createBrowserLocalBackendWithPersistence(
             existing.parentTaskId,
             now,
           );
+        }
+        if (existing.projectId !== null) {
+          syncSnapshotParentDates(draft, existing.projectId, now);
         }
         await commit(draft);
         return toTask(existing);
@@ -1163,6 +1399,10 @@ export async function createBrowserLocalBackendWithPersistence(
           deletedAt: null,
           id: makeUuid(),
           title,
+          workWeekdays: [...ALL_WEEKDAYS],
+          nonWorkingDates: [],
+          currency: '',
+          baselineSavedAt: null,
         };
         const draft = cloneSnapshot(state);
         draft.projects.push(row);
@@ -1180,6 +1420,78 @@ export async function createBrowserLocalBackendWithPersistence(
         return toProject(row);
       }),
 
+    updateProjectSettings: (input: UpdateProjectSettingsInput): Promise<Project> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        const row = findActiveProject(draft, input.id);
+        const title =
+          input.title === undefined ? row.title : validateProjectTitle(input.title);
+        const workWeekdays =
+          input.workWeekdays === undefined
+            ? [...row.workWeekdays]
+            : normalizeWorkWeekdays(input.workWeekdays);
+        const nonWorkingDates =
+          input.nonWorkingDates === undefined
+            ? [...row.nonWorkingDates]
+            : normalizeNonWorkingDates(input.nonWorkingDates);
+        const currency =
+          input.currency === undefined ? row.currency : validateCurrency(input.currency);
+        const now = nextTimestamp(row.updatedAt);
+        row.title = title;
+        row.workWeekdays = workWeekdays;
+        row.nonWorkingDates = nonWorkingDates;
+        row.currency = currency;
+        row.updatedAt = now;
+        applySnapshotSchedule(draft, row.id, now);
+        await commit(draft);
+        return toProject(row);
+      }),
+
+    saveProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        const project = findActiveProject(draft, id);
+        const now = nextTimestamp(project.updatedAt);
+        for (const task of draft.tasks) {
+          if (task.projectId === id) {
+            task.baselineStartDate = null;
+            task.baselineEndDate = null;
+            task.updatedAt = now;
+          }
+        }
+        for (const task of draft.tasks) {
+          if (task.deletedAt === null && task.projectId === id) {
+            task.baselineStartDate = task.taskDate;
+            task.baselineEndDate = task.isMilestone
+              ? task.taskDate
+              : (task.endDate ?? task.taskDate);
+            task.updatedAt = now;
+          }
+        }
+        project.baselineSavedAt = now;
+        project.updatedAt = now;
+        await commit(draft);
+        return detailForSnapshot(state, id);
+      }),
+
+    clearProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      enqueue(async () => {
+        const draft = cloneSnapshot(state);
+        const project = findActiveProject(draft, id);
+        const now = nextTimestamp(project.updatedAt);
+        for (const task of draft.tasks) {
+          if (task.projectId === id) {
+            task.baselineStartDate = null;
+            task.baselineEndDate = null;
+            task.updatedAt = now;
+          }
+        }
+        project.baselineSavedAt = null;
+        project.updatedAt = now;
+        await commit(draft);
+        return detailForSnapshot(state, id);
+      }),
+
     deleteProject: (id: string): Promise<void> =>
       enqueue(async () => {
         const draft = cloneSnapshot(state);
@@ -1193,6 +1505,10 @@ export async function createBrowserLocalBackendWithPersistence(
             task.parentTaskId = null;
             task.endDate = null;
             task.isMilestone = false;
+            task.assignee = '';
+            task.costCents = null;
+            task.baselineStartDate = null;
+            task.baselineEndDate = null;
             task.updatedAt = now;
           }
         }
@@ -1206,25 +1522,7 @@ export async function createBrowserLocalBackendWithPersistence(
       }),
 
     getProjectDetail: (id: string): Promise<ProjectDetail> =>
-      enqueue(async () => {
-        const project = findActiveProject(state, id);
-        const tasks = activeProjectTasks(state, id)
-          .map(toTask)
-          .sort(
-            (left, right) =>
-              compareText(left.taskDate, right.taskDate) ||
-              timestampMs(left.createdAt) - timestampMs(right.createdAt) ||
-              compareText(left.id, right.id),
-          );
-        const dependencies = activeProjectDependencies(state, id)
-          .map(toDependency)
-          .sort(
-            (left, right) =>
-              timestampMs(left.createdAt) - timestampMs(right.createdAt) ||
-              compareText(left.id, right.id),
-          );
-        return { project: toProject(project), tasks, dependencies };
-      }),
+      enqueue(async () => detailForSnapshot(state, id)),
 
     createProjectTask: (input: CreateProjectTaskInput): Promise<Task> =>
       enqueue(async () => {
@@ -1236,6 +1534,8 @@ export async function createBrowserLocalBackendWithPersistence(
           input.endDate,
           input.isMilestone,
         );
+        const assignee = validateAssignee(input.assignee ?? '');
+        const costCents = validateCostCents(input.costCents ?? null);
         const isMilestone = Boolean(input.isMilestone);
         const parentTaskId = input.parentTaskId ?? null;
         if (parentTaskId !== null) {
@@ -1266,6 +1566,10 @@ export async function createBrowserLocalBackendWithPersistence(
           parentTaskId,
           endDate,
           isMilestone,
+          assignee,
+          costCents,
+          baselineStartDate: null,
+          baselineEndDate: null,
         };
         draft.tasks.push(row);
         if (parentTaskId !== null) {
@@ -1274,6 +1578,9 @@ export async function createBrowserLocalBackendWithPersistence(
             parentTaskId,
             now,
           );
+        }
+        if (parentTaskId !== null) {
+          applySnapshotSchedule(draft, input.projectId, now);
         }
         await commit(draft);
         return toTask(row);
@@ -1292,12 +1599,10 @@ export async function createBrowserLocalBackendWithPersistence(
             "Recurring task occurrences can't be edited as project tasks.",
           );
         }
-        if (
-          Boolean(input.isMilestone) &&
-          draft.tasks.some(
-            (row) => row.deletedAt === null && row.parentTaskId === task.id,
-          )
-        ) {
+        const hasChildren = draft.tasks.some(
+          (row) => row.deletedAt === null && row.parentTaskId === task.id,
+        );
+        if (Boolean(input.isMilestone) && hasChildren) {
           throw validationError("Milestones can't have subtasks.");
         }
         const title = validateTitle(input.title);
@@ -1306,20 +1611,19 @@ export async function createBrowserLocalBackendWithPersistence(
           input.endDate,
           input.isMilestone,
         );
+        const assignee = validateAssignee(input.assignee ?? '');
+        const costCents = validateCostCents(input.costCents ?? null);
         const now = nextTimestamp(task.updatedAt);
         task.title = title;
-        task.taskDate = input.taskDate;
-        task.endDate = endDate;
+        task.taskDate = hasChildren ? task.taskDate : input.taskDate;
+        task.endDate = hasChildren ? task.endDate : endDate;
         task.isMilestone = Boolean(input.isMilestone);
+        task.assignee = assignee;
+        task.costCents = costCents;
         task.updatedAt = now;
-        const active = activeProjectTasks(draft, input.projectId);
-        const edges = activeProjectDependencies(draft, input.projectId).map((dep) => ({
-          predecessorTaskId: dep.predecessorTaskId,
-          successorTaskId: dep.successorTaskId,
-        }));
-        enforceProjectSchedule(active, edges, now);
+        applySnapshotSchedule(draft, input.projectId, now);
         await commit(draft);
-        return toTask(task);
+        return toTask(findActiveTask(state, input.id));
       }),
 
     addProjectDependency: (
@@ -1339,6 +1643,19 @@ export async function createBrowserLocalBackendWithPersistence(
         ) {
           throw validationError('Both tasks must belong to this project.');
         }
+        if (
+          draft.tasks.some(
+            (row) =>
+              row.deletedAt === null &&
+              (row.parentTaskId === predecessor.id || row.parentTaskId === successor.id),
+          )
+        ) {
+          throw validationError(
+            'Dependencies can only connect leaf tasks; edit subtasks instead.',
+          );
+        }
+        const dependencyType = parseDependencyType(input.dependencyType);
+        const lagDays = validateLagDays(input.lagDays);
         const existing = activeProjectDependencies(draft, input.projectId);
         if (
           existing.some(
@@ -1352,6 +1669,8 @@ export async function createBrowserLocalBackendWithPersistence(
         const edges = existing.map((dep) => ({
           predecessorTaskId: dep.predecessorTaskId,
           successorTaskId: dep.successorTaskId,
+          dependencyType: dep.dependencyType,
+          lagDays: dep.lagDays,
         }));
         if (
           wouldCreateCycle(edges, input.predecessorTaskId, input.successorTaskId)
@@ -1367,20 +1686,11 @@ export async function createBrowserLocalBackendWithPersistence(
           projectId: input.projectId,
           predecessorTaskId: input.predecessorTaskId,
           successorTaskId: input.successorTaskId,
+          dependencyType,
+          lagDays,
         };
         draft.projectDependencies.push(row);
-        const active = activeProjectTasks(draft, input.projectId);
-        enforceProjectSchedule(
-          active,
-          [
-            ...edges,
-            {
-              predecessorTaskId: row.predecessorTaskId,
-              successorTaskId: row.successorTaskId,
-            },
-          ],
-          now,
-        );
+        applySnapshotSchedule(draft, input.projectId, now);
         await commit(draft);
         return toDependency(row);
       }),

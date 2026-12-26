@@ -1,10 +1,121 @@
 # Changelog
 
 All notable changes to Ularis (formerly developed under the working name
-Tabular) are recorded here. The project uses pre-1.0 semantic-style milestone
-versions (`0.x.0`); the single source of truth is the root `package.json`,
-verified against the other manifests by `npm run version:check`. Dates are
-local development dates (UTC offsets may differ on release).
+Tabular) are recorded here. Releases use semantic-style milestone versions;
+the single source of truth is the root `package.json`, verified against the
+other manifests by `npm run version:check`. Dates are local development dates
+(UTC offsets may differ on release).
+
+## [1.0.0] - 2026-12-26
+
+### Added
+
+- **Advanced project scheduling, baselines, critical path, drag editing, and
+  lightweight resources/costs (ADR 0028; research updated in
+  `docs/projects.md`):**
+  - **Working calendars:** each project has working ISO weekdays (Mon-Sun
+    checkboxes; default every day so existing projects keep dates), explicit
+    non-working dates (up to 500), and a plain optional currency label
+    (default empty). Working days drive dependency shifts, task durations, and
+    critical-path float; changing settings normalizes dates forward only.
+  - **Dependency types + lag:** FS (finish-to-start), SS (start-to-start), FF
+    (finish-to-finish), and SF (start-to-finish) with non-negative working-day
+    lag 0..3650; minimal forward date push preserves working-day duration.
+    Duplicate/self/cross-project/cycle links and dependencies touching parent
+    summary tasks are rejected.
+  - **Parent auto-span:** parent task dates automatically span their active
+    direct subtasks (single day -> no end date); parent date fields are derived
+    and read-only in the edit form, while parent completion/progress roll-up is
+    unchanged. Deleting/restoring/moving a child re-derives parent dates.
+  - **Critical path:** zero-float leaf tasks and tight critical dependency links
+    are computed in core (`ProjectDetail.criticalTaskIds` /
+    `criticalDependencyIds`) and mirrored in lazy demo/browser-local helpers;
+    Projects shows **Critical** badges (non-color-only), highlights timeline
+    bars/arrows, and reports the critical task count.
+  - **Baselines:** Save/Update/Clear baseline snapshots active task start/end
+    dates (`project.baselineSavedAt`); timeline draws baseline bars beneath
+    current bars and the table shows baseline date ranges; moving dates or
+    editing metadata never alters the saved baseline.
+  - **Lightweight assignee + flat cost:** optional task assignee (<=80 chars)
+    and flat cost in minor units (`costCents`, >=0 <=1e12) plus project currency;
+    project header shows total cost when any cost is set. No rates, time
+    entries, or accounting.
+  - **Drag editing:** in the SVG timeline, drag a task bar to move dates or drag
+    bar edges to resize start/end (milestones move; single-day tasks can grow
+    from their end); parent summary rows are not draggable. Updates use the
+    normal project task API and re-run dependency/parent normalization. The
+    accessible task table remains the keyboard editor (drag is a pointer
+    enhancement only) and a live region announces drag previews.
+  - **Schema/migration 0008 + sync/backup v8:** new project columns
+    (`work_weekdays_mask`, `non_working_dates`, `currency`, `baseline_saved_at`),
+    task columns (`assignee`, `cost_cents`, `baseline_start_date`,
+    `baseline_end_date`), and dependency columns (`dependency_type`,
+    `lag_days`). Sync/backup schema bumps to **v8** with lossless upgrades from
+    v7/v6/v5/v4 (v8 defaults shown above; v7 keeps projects/dependencies/task
+    project fields), new checked-in `backup-v8.json` fixture, merge/sanitize
+    validation, and duplicate active dependency-edge collapse retained.
+  - **Transport surfaces:** new HTTP routes `PATCH /api/v1/projects/{id}/settings`,
+    `POST/DELETE /api/v1/projects/{id}/baseline`, extended project task create/
+    edit bodies (`assignee`, `costCents`) and dependency create body
+    (`dependencyType`, `lagDays`), plus Tauri commands
+    `update_project_settings`, `save_project_baseline`,
+    `clear_project_baseline` and extended `create_project_task`/
+    `update_project_task`/`add_project_dependency` arguments; HTTP/Tauri/demo/
+    browser-local/hosted-offline all implement the new `TaskBackend` methods.
+
+### Changed
+
+- Version bumped to **1.0.0** and tagged **v1.0.0** with owner-accepted known
+  issues recorded in `docs/known-issues.md` (`M6` exit criteria; Linux
+  artifacts remain v0.24.0, human live assistive-tech sessions and external
+  audits deferred, unsigned installers, owner ops unchanged).
+- Project settings panel is a keyed `ProjectSettingsPanel` component so
+  background detail refreshes cannot clobber unsaved working-day/currency edits.
+- UI tests **215 / 22 files** (+ project calendar/metadata/baseline/typed
+  dependency UI workflow, demo/browser-local/HTTP parity tests, v8 fixture
+  import, pure timeline baseline/critical/cost/weekday tests); core **94** unit
+  tests (+ working calendar/type/lag/FF/SF/critical path tests); **8**
+  backup-compat tests; 14 desktop; 25 server lib; 1 server main; 3 doctests;
+  `npm run check` exit 0 at 1.0.0 (including hub build/check).
+- Bundle: initial JS **95.95 KB check / 97.05 KB Vite gzip**
+  (`index-C9kDLKge.js`; 4.04 KB check / 2.95 KB Vite headroom), CSS **11.04 /
+  11.17 KB** (`index-DjITTnNN.css`; 8.96 KB check headroom at 20 KB), HTML
+  0.49 KB. Lazy chunks: `ProjectsBoard` 10.56 KB
+  (`ProjectsBoard-CrZT5CMO.js`), shared `projectHelpers` 4.18 KB
+  (`projectHelpers-BRbpwNX4.js`), `browserLocalBackend` 7.14 KB
+  (`browserLocalBackend-D7Jsywf5.js`), `demoBackend` 3.44 KB
+  (`demoBackend-CatqF0B6.js`), `hostedOfflineBackend` 1.82 KB
+  (`hostedOfflineBackend-CwbDEKSh.js`), `ConsistencyBoard` 3.63 KB
+  (`ConsistencyBoard-JUrLEFfe.js`), `schedule` 1.08 KB
+  (`schedule-CcPIIXyz.js`), `builders` 4.76 KB (`builders-D2JJolfr.js`),
+  `ShareCardDialog` 3.94 KB, `TagsDialog` 3.27 KB, `BackupDialog` 1.86 KB,
+  `MoveTaskDialog` 1.09 KB, `ShortcutsDialog` 0.88 KB.
+- Live smokes: browser Chrome (`smoke-v100-browser.mjs`: demo lazy chunks/empty
+  hint/restore/axe 0 28; Projects settings/working calendar, assignee/cost,
+  baseline bars, FS+lag dependency, critical badges, real pointer drag move +
+  resize, parent auto-span/roll-up/axe 0 30; compact 844 header and 360 mobile
+  reflow/axe 0 31; browser-local v8 backup/offline reload/axe 0 28; unreachable
+  gate; zero exceptions/errors), release WebView2 (`smoke-v100-desktop.mjs`:
+  hashed entry only, Tauri project settings/tasks/baseline/dependency/critical
+  commands, schema-v8 backup with project, Project badge in Today, axe 0
+  26/31/28/28, relaunch persisted task + project/task; zero exceptions/errors),
+  and hosted `ularis-server` 1.0.0 (`smoke-v100-hosted.mjs`: token gate,
+  online/offline/reconnect merge, axe 0 28/28, schemaVersion 8; zero
+  exceptions/errors).
+- Rebuilt Windows artifacts under Node 22.24.0: portable
+  `release/Ularis/Ularis.exe` **17,991,680 bytes** SHA-256
+  `c6b713b0aafc054a4bb90be242f7ed2ad95e9ed1032ae774edb9e3aaf3ef6463`
+  (`SHA256SUMS.txt` **25/25 verified**, FileVersion/ProductVersion 1.0.0);
+  NSIS `Ularis_1.0.0_x64-setup.exe` **6,787,602 bytes** SHA-256
+  `98ab94db2f096e152a89194eb489480f7114bf0458989a0a2ac56e447dbefd66`
+  (unsigned; old 0.42 removed); `release:verify` passed; `clean:debug` freed
+  **10.69 GB** and `release:verify` re-passed; clean release left running PID
+  **27684** (106,496-byte schema-v8 DB; backups 2026-12-24 89 B + 2026-12-25
+  617 B + 2026-12-26 879 B; legacy untouched). Linux v1.0.0 not rebuilt (WSL
+  removed; accepted known issue; v0.24 manifest 2/2). Review
+  `docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md`; ADR 0028;
+  `docs/known-issues.md`; `docs/projects.md`; new local skills
+  `project-scheduling` and `release-tag`.
 
 ## [0.42.0] - 2026-12-25
 

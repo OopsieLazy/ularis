@@ -24,6 +24,7 @@ import type {
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectSettingsInput,
   UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
@@ -128,6 +129,21 @@ export function createTauriBackend(): TaskBackend {
     renameProject: (input: { id: string; title: string }): Promise<Project> =>
       call('rename_project', { id: input.id, title: input.title }),
 
+    updateProjectSettings: (input: UpdateProjectSettingsInput): Promise<Project> =>
+      call('update_project_settings', {
+        id: input.id,
+        title: input.title ?? null,
+        workWeekdays: input.workWeekdays ?? null,
+        nonWorkingDates: input.nonWorkingDates ?? null,
+        currency: input.currency ?? null,
+      }),
+
+    saveProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      call('save_project_baseline', { id }),
+
+    clearProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      call('clear_project_baseline', { id }),
+
     deleteProject: (id: string): Promise<void> => call('delete_project', { id }),
 
     getProjectDetail: (id: string): Promise<ProjectDetail> =>
@@ -141,6 +157,8 @@ export function createTauriBackend(): TaskBackend {
         endDate: input.endDate ?? null,
         isMilestone: input.isMilestone ?? false,
         parentTaskId: input.parentTaskId ?? null,
+        assignee: input.assignee ?? '',
+        costCents: input.costCents ?? null,
       }),
 
     updateProjectTask: (input: UpdateProjectTaskInput): Promise<Task> =>
@@ -150,6 +168,8 @@ export function createTauriBackend(): TaskBackend {
         taskDate: input.taskDate,
         endDate: input.endDate ?? null,
         isMilestone: input.isMilestone ?? false,
+        assignee: input.assignee ?? '',
+        costCents: input.costCents ?? null,
       }),
 
     addProjectDependency: (
@@ -159,6 +179,8 @@ export function createTauriBackend(): TaskBackend {
         projectId: input.projectId,
         predecessorTaskId: input.predecessorTaskId,
         successorTaskId: input.successorTaskId,
+        dependencyType: input.dependencyType ?? 'FS',
+        lagDays: input.lagDays ?? 0,
       }),
 
     removeProjectDependency: (input: { id: string; projectId: string }): Promise<void> =>

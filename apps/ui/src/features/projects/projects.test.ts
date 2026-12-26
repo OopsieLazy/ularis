@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectDependency, Task } from '../../data/types';
 import {
   buildTimelineGeometry,
+  costInputFromCents,
+  formatBaselineRange,
+  formatCostCents,
   formatTaskDateRange,
   orderProjectTasks,
+  parseCostInputCents,
   projectProgress,
   taskProgress,
+  weekdaysLabel,
 } from './projects';
 
 function task(overrides: Partial<Task>): Task {
@@ -21,6 +26,10 @@ function task(overrides: Partial<Task>): Task {
     parentTaskId: null,
     endDate: null,
     isMilestone: false,
+    assignee: '',
+    costCents: null,
+    baselineStartDate: null,
+    baselineEndDate: null,
     createdAt: '2026-12-20T08:00:00Z',
     updatedAt: '2026-12-20T08:00:00Z',
     ...overrides,
@@ -133,6 +142,8 @@ describe('buildTimelineGeometry', () => {
         projectId: 'p1',
         predecessorTaskId: 'parent',
         successorTaskId: 'milestone',
+        dependencyType: 'FS',
+        lagDays: 0,
         createdAt: '2026-12-20T08:00:00Z',
         updatedAt: '2026-12-20T08:00:00Z',
       },
@@ -175,5 +186,84 @@ describe('buildTimelineGeometry', () => {
     expect(month.width).toBeGreaterThan(400);
     expect(month.months.length).toBeGreaterThanOrEqual(1);
     expect(buildTimelineGeometry([], deps, '2026-12-21', 'week')).toBeNull();
+  });
+
+  it('renders baseline bars, critical markers, and typed dependency arrows', () => {
+    const pred = task({
+      id: 'pred',
+      title: 'Plan',
+      taskDate: '2026-12-20',
+      endDate: '2026-12-22',
+      assignee: 'Me',
+      costCents: 12500,
+      baselineStartDate: '2026-12-19',
+      baselineEndDate: '2026-12-21',
+    });
+    const succ = task({
+      id: 'succ',
+      title: 'Build',
+      taskDate: '2026-12-22',
+      endDate: '2026-12-24',
+      isMilestone: false,
+    });
+    const dep: ProjectDependency = {
+      id: 'dep-ss',
+      projectId: 'p1',
+      predecessorTaskId: 'pred',
+      successorTaskId: 'succ',
+      dependencyType: 'SS',
+      lagDays: 2,
+      createdAt: '2026-12-20T08:00:00Z',
+      updatedAt: '2026-12-20T08:00:00Z',
+    };
+    const geometry = buildTimelineGeometry(
+      [pred, succ],
+      [dep],
+      '2026-12-21',
+      'week',
+      { criticalTaskIds: ['pred', 'succ'], criticalDependencyIds: ['dep-ss'] },
+    )!;
+    expect(geometry.rows[0]?.critical).toBe(true);
+    expect(geometry.rows[0]?.baseline).not.toBeNull();
+    expect(geometry.rows[0]?.baseline?.width).toBe(72);
+    expect(geometry.rows[1]?.baseline).toBeNull();
+    expect(geometry.dependencies[0]).toMatchObject({
+      id: 'dep-ss',
+      critical: true,
+      dependencyType: 'SS',
+      lagDays: 2,
+      description: 'Start-to-start +2d lag: Plan → Build',
+    });
+    // Baseline range starts one day before the task date, extending padding.
+    expect(geometry.startIso).toBe('2026-12-17');
+  });
+});
+
+describe('project metadata formatting', () => {
+  it('formats and parses flat costs and weekday labels', () => {
+    expect(formatCostCents(12500, 'USD')).toBe('USD 125.00');
+    expect(formatCostCents(5, '')).toBe('0.05');
+    expect(formatCostCents(null, '$')).toBe('');
+    expect(costInputFromCents(1250)).toBe('12.5');
+    expect(costInputFromCents(1200)).toBe('12');
+    expect(costInputFromCents(null)).toBe('');
+    expect(parseCostInputCents('')).toBeNull();
+    expect(parseCostInputCents('12')).toBe(1200);
+    expect(parseCostInputCents('12.5')).toBe(1250);
+    expect(parseCostInputCents('12.50')).toBe(1250);
+    expect(() => parseCostInputCents('-1')).toThrow();
+    expect(() => parseCostInputCents('1.234')).toThrow();
+    expect(weekdaysLabel([1, 2, 3, 4, 5])).toBe('Mon–Fri');
+    expect(weekdaysLabel([1, 2, 3, 4, 5, 6, 7])).toBe('Every day');
+    expect(weekdaysLabel([1, 3, 5])).toBe('Mon, Wed, Fri');
+    expect(
+      formatBaselineRange({
+        ...task({
+          baselineStartDate: '2026-12-19',
+          baselineEndDate: '2026-12-21',
+        }),
+      }),
+    ).toBe('Dec 19, 2026 – Dec 21, 2026');
+    expect(formatBaselineRange(task({}))).toBeNull();
   });
 });

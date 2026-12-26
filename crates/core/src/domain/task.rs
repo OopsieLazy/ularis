@@ -48,6 +48,18 @@ pub struct Task {
     /// True for a zero-duration project milestone marker on `task_date`.
     #[serde(default)]
     pub is_milestone: bool,
+    /// Optional project-only assignee label (empty when unused).
+    #[serde(default)]
+    pub assignee: String,
+    /// Optional project-only flat cost in minor units (cents).
+    #[serde(default)]
+    pub cost_cents: Option<i64>,
+    /// Optional planned baseline start date snapshot (project tasks only).
+    #[serde(default)]
+    pub baseline_start_date: Option<NaiveDate>,
+    /// Optional planned baseline inclusive end date snapshot (project tasks only).
+    #[serde(default)]
+    pub baseline_end_date: Option<NaiveDate>,
     /// Row creation time in UTC.
     pub created_at: DateTime<Utc>,
     /// Last modification time in UTC; used by future sync to detect changes.
@@ -94,6 +106,10 @@ mod tests {
             parent_task_id: None,
             end_date: None,
             is_milestone: false,
+            assignee: String::new(),
+            cost_cents: None,
+            baseline_start_date: None,
+            baseline_end_date: None,
             created_at,
             updated_at: created_at,
         }
@@ -124,5 +140,9 @@ mod tests {
         assert!(json["parentTaskId"].is_null());
         assert!(json["endDate"].is_null());
         assert_eq!(json["isMilestone"], false);
+        assert_eq!(json["assignee"], "");
+        assert!(json["costCents"].is_null());
+        assert!(json["baselineStartDate"].is_null());
+        assert!(json["baselineEndDate"].is_null());
     }
 }

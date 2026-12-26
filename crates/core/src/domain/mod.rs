@@ -15,7 +15,11 @@ pub mod year_export;
 pub use day_note::DayNote;
 pub use day_summary::DaySummary;
 pub use day_tag::DayTag;
-pub use project::{Project, ProjectDependency, ProjectDetail, ProjectSummary};
+pub use project::{
+    compute_critical_path, normalize_non_working_dates, normalize_work_weekdays,
+    project_weekdays_from_mask, CriticalPath, DependencyType, Project, ProjectDependency,
+    ProjectDetail, ProjectSummary, WorkCalendar,
+};
 pub use routine::{
     mask_contains_date, validate_routine_schedule, weekdays_from_mask, weekdays_to_mask, Routine,
     RoutineDay, RoutineHeatmap, RoutineStats, ALL_WEEKDAYS,

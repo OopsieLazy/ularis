@@ -33,6 +33,15 @@ pub struct SyncTask {
     pub end_date: Option<NaiveDate>,
     #[serde(default)]
     pub is_milestone: bool,
+    /// Project-only optional metadata added in schema v8 (ADR 0028).
+    #[serde(default)]
+    pub assignee: String,
+    #[serde(default)]
+    pub cost_cents: Option<i64>,
+    #[serde(default)]
+    pub baseline_start_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub baseline_end_date: Option<NaiveDate>,
 }
 
 /// One daily-note row including its tombstone.
@@ -75,7 +84,7 @@ pub struct SyncDayTag {
     pub assigned_date: Option<NaiveDate>,
 }
 
-/// One project row including its tombstone (schema v7).
+/// One project row including its tombstone (schema v7; scheduling v8).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncProject {
@@ -84,9 +93,17 @@ pub struct SyncProject {
     pub deleted_at: Option<DateTime<Utc>>,
     pub id: Uuid,
     pub title: String,
+    #[serde(default = "crate::domain::project::default_work_weekdays")]
+    pub work_weekdays: Vec<u8>,
+    #[serde(default)]
+    pub non_working_dates: Vec<NaiveDate>,
+    #[serde(default)]
+    pub currency: String,
+    #[serde(default)]
+    pub baseline_saved_at: Option<DateTime<Utc>>,
 }
 
-/// One finish-to-start project dependency row including its tombstone.
+/// One project dependency row with type/lag and tombstone (schema v8).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncProjectDependency {
@@ -97,13 +114,17 @@ pub struct SyncProjectDependency {
     pub project_id: Uuid,
     pub predecessor_task_id: Uuid,
     pub successor_task_id: Uuid,
+    #[serde(default)]
+    pub dependency_type: crate::domain::DependencyType,
+    #[serde(default)]
+    pub lag_days: i32,
 }
 
-/// Wire schema version for `SyncSnapshot` (matches SQLite schema v7:
-/// projects, project_dependencies, task project/parent/date-range/milestone
-/// fields, routine `end_date`). The restore/merge paths explicitly accept and
-/// upgrade v4, v5, and v6 snapshots per the backup policy.
-pub const SYNC_SCHEMA_VERSION: u32 = 7;
+/// Wire schema version for `SyncSnapshot` (matches SQLite schema v8:
+/// projects/project_dependencies + task project/scheduling/baseline fields,
+/// routine `end_date`). The restore/merge paths explicitly accept and upgrade
+/// v4, v5, v6, and v7 snapshots per the backup policy.
+pub const SYNC_SCHEMA_VERSION: u32 = 8;
 
 fn default_sync_schema_version() -> u32 {
     SYNC_SCHEMA_VERSION

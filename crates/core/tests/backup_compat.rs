@@ -1,21 +1,42 @@
 //! Backup/sync schema compatibility fixture tests.
 //!
-//! `fixtures/backup-v4.json` .. `backup-v7.json` are checked-in snapshots in
+//! `fixtures/backup-v4.json` .. `backup-v8.json` are checked-in snapshots in
 //! the portable backup format used by manual JSON backups, automatic rolling
 //! backups, and `/api/v1/sync`. When `SYNC_SCHEMA_VERSION` changes, follow
 //! `docs/backup-compatibility.md`: keep old fixtures and add an explicit
 //! conversion/upgrade test instead of silently dropping backups.
 
 use chrono::NaiveDate;
+use ularis_core::domain::DependencyType;
 use ularis_core::{Database, SyncSnapshot, SYNC_SCHEMA_VERSION};
 
 const V4_FIXTURE: &str = include_str!("fixtures/backup-v4.json");
 const V5_FIXTURE: &str = include_str!("fixtures/backup-v5.json");
 const V6_FIXTURE: &str = include_str!("fixtures/backup-v6.json");
 const V7_FIXTURE: &str = include_str!("fixtures/backup-v7.json");
+const V8_FIXTURE: &str = include_str!("fixtures/backup-v8.json");
 
 fn day(year: i32, month: u32, day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(year, month, day).expect("valid fixture date")
+}
+
+fn clear_v8_scheduling_fields(snapshot: &mut SyncSnapshot) {
+    for task in &mut snapshot.tasks {
+        task.assignee = String::new();
+        task.cost_cents = None;
+        task.baseline_start_date = None;
+        task.baseline_end_date = None;
+    }
+    for project in &mut snapshot.projects {
+        project.work_weekdays = vec![1, 2, 3, 4, 5, 6, 7];
+        project.non_working_dates.clear();
+        project.currency = String::new();
+        project.baseline_saved_at = None;
+    }
+    for dependency in &mut snapshot.project_dependencies {
+        dependency.dependency_type = DependencyType::Fs;
+        dependency.lag_days = 0;
+    }
 }
 
 fn clear_project_task_fields(snapshot: &mut SyncSnapshot) {
@@ -24,6 +45,10 @@ fn clear_project_task_fields(snapshot: &mut SyncSnapshot) {
         task.parent_task_id = None;
         task.end_date = None;
         task.is_milestone = false;
+        task.assignee = String::new();
+        task.cost_cents = None;
+        task.baseline_start_date = None;
+        task.baseline_end_date = None;
     }
     snapshot.projects.clear();
     snapshot.project_dependencies.clear();
@@ -35,12 +60,12 @@ fn v4_backup_fixture_upgrades_and_restores_exactly() {
         serde_json::from_str(V4_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
     assert_eq!(fixture.schema_version, 4);
     assert_eq!(
-        SYNC_SCHEMA_VERSION, 7,
+        SYNC_SCHEMA_VERSION, 8,
         "SYNC_SCHEMA_VERSION changed: add explicit old-backup conversion/upgrade coverage and update the compatibility policy first"
     );
 
     let mut expected = fixture.clone();
-    expected.schema_version = 7;
+    expected.schema_version = SYNC_SCHEMA_VERSION;
     for task in &mut expected.tasks {
         task.waiting_on = String::new();
     }
@@ -115,7 +140,7 @@ fn v5_backup_fixture_upgrades_and_restores_exactly() {
         .restore_sync_snapshot(&fixture)
         .expect("restore v5 fixture");
     assert_eq!(restored, expected);
-    assert_eq!(restored.schema_version, 7);
+    assert_eq!(restored.schema_version, SYNC_SCHEMA_VERSION);
     assert_eq!(
         database.export_sync_snapshot().expect("export restored"),
         expected
@@ -151,7 +176,7 @@ fn v6_backup_fixture_upgrades_and_restores_exactly() {
         .restore_sync_snapshot(&fixture)
         .expect("restore v6 fixture");
     assert_eq!(restored, expected);
-    assert_eq!(restored.schema_version, 7);
+    assert_eq!(restored.schema_version, SYNC_SCHEMA_VERSION);
     assert!(restored.projects.is_empty());
     assert!(restored.tasks.iter().all(|task| task.project_id.is_none()));
     assert_eq!(
@@ -168,20 +193,37 @@ fn v6_backup_fixture_upgrades_and_restores_exactly() {
 }
 
 #[test]
-fn v7_backup_fixture_parses_and_restores_exactly() {
+fn v7_backup_fixture_upgrades_with_v8_scheduling_defaults() {
     let fixture: SyncSnapshot =
         serde_json::from_str(V7_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
-    assert_eq!(fixture.schema_version, SYNC_SCHEMA_VERSION);
     assert_eq!(fixture.schema_version, 7);
     assert_eq!(fixture.projects.len(), 2);
     assert_eq!(fixture.project_dependencies.len(), 2);
 
-    let expected = fixture.clone().sorted();
+    let mut expected = fixture.clone();
+    expected.schema_version = SYNC_SCHEMA_VERSION;
+    clear_v8_scheduling_fields(&mut expected);
+    let expected = expected.sorted();
+
     let mut database = Database::open_in_memory().expect("open in-memory database");
     let restored = database
         .restore_sync_snapshot(&fixture)
         .expect("restore v7 fixture");
     assert_eq!(restored, expected);
+    assert_eq!(restored.schema_version, SYNC_SCHEMA_VERSION);
+    assert!(restored.projects.iter().all(|project| project.work_weekdays
+        == vec![1, 2, 3, 4, 5, 6, 7]
+        && project.non_working_dates.is_empty()
+        && project.currency.is_empty()
+        && project.baseline_saved_at.is_none()));
+    assert!(restored.tasks.iter().all(|task| task.assignee.is_empty()
+        && task.cost_cents.is_none()
+        && task.baseline_start_date.is_none()
+        && task.baseline_end_date.is_none()));
+    assert!(restored
+        .project_dependencies
+        .iter()
+        .all(|dep| dep.dependency_type == DependencyType::Fs && dep.lag_days == 0));
     assert_eq!(
         database.export_sync_snapshot().expect("export restored"),
         expected
@@ -215,20 +257,81 @@ fn v7_backup_fixture_parses_and_restores_exactly() {
     assert!(subtask.completed_at.is_some());
 }
 
+#[test]
+fn v8_backup_fixture_parses_and_restores_scheduling_metadata_exactly() {
+    let fixture: SyncSnapshot =
+        serde_json::from_str(V8_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
+    assert_eq!(fixture.schema_version, SYNC_SCHEMA_VERSION);
+    assert_eq!(fixture.schema_version, 8);
+    assert_eq!(fixture.projects.len(), 2);
+    assert_eq!(fixture.project_dependencies.len(), 2);
+    let project = fixture
+        .projects
+        .iter()
+        .find(|row| row.deleted_at.is_none())
+        .expect("active project");
+    assert_eq!(project.work_weekdays, vec![1, 2, 3, 4, 5]);
+    assert_eq!(project.non_working_dates, vec![day(2026, 12, 25)]);
+    assert_eq!(project.currency, "USD");
+    assert!(project.baseline_saved_at.is_some());
+    let active_task = fixture
+        .tasks
+        .iter()
+        .find(|row| row.title == "Fixture project task")
+        .expect("project task");
+    assert_eq!(active_task.assignee, "Me");
+    assert_eq!(active_task.cost_cents, Some(12_500));
+    assert_eq!(active_task.baseline_start_date, Some(day(2026, 12, 15)));
+    assert_eq!(active_task.baseline_end_date, Some(day(2026, 12, 18)));
+    let subtask = fixture
+        .tasks
+        .iter()
+        .find(|row| row.title == "Fixture subtask")
+        .expect("subtask");
+    assert_eq!(subtask.assignee, "Alex");
+    assert_eq!(subtask.cost_cents, Some(500));
+    assert!(fixture
+        .project_dependencies
+        .iter()
+        .any(|dep| dep.dependency_type == DependencyType::Ss && dep.lag_days == 1));
+
+    let expected = fixture.clone().sorted();
+    let mut database = Database::open_in_memory().expect("open in-memory database");
+    let restored = database
+        .restore_sync_snapshot(&fixture)
+        .expect("restore v8 fixture");
+    assert_eq!(restored, expected);
+    assert_eq!(
+        database.export_sync_snapshot().expect("export restored"),
+        expected
+    );
+    let detail = database.get_project_detail(project.id).expect("detail");
+    assert_eq!(detail.project.currency, "USD");
+    assert_eq!(detail.project.non_working_dates, vec![day(2026, 12, 25)]);
+    assert_eq!(detail.tasks.len(), 3);
+    assert_eq!(detail.dependencies.len(), 1);
+}
+
 fn day_id(suffix: u64) -> uuid::Uuid {
     uuid::Uuid::parse_str(&format!("0193a5b0-0000-7000-8000-{suffix:012}")).expect("fixture uuid")
 }
 
 #[test]
-fn v7_fixture_covers_active_and_tombstone_rows_for_every_table() {
+fn v8_fixture_covers_active_and_tombstone_rows_for_every_table() {
     let fixture: SyncSnapshot =
-        serde_json::from_str(V7_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
+        serde_json::from_str(V8_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
     assert!(fixture.tasks.iter().any(|row| row.deleted_at.is_none()));
     assert!(fixture.tasks.iter().any(|row| row.deleted_at.is_some()));
     assert!(fixture.tasks.iter().any(|row| row.project_id.is_some()));
     assert!(fixture.tasks.iter().any(|row| row.parent_task_id.is_some()));
     assert!(fixture.tasks.iter().any(|row| row.is_milestone));
     assert!(fixture.tasks.iter().any(|row| row.end_date.is_some()));
+    assert!(fixture.tasks.iter().any(|row| !row.assignee.is_empty()));
+    assert!(fixture.tasks.iter().any(|row| row.cost_cents.is_some()));
+    assert!(fixture
+        .tasks
+        .iter()
+        .any(|row| row.baseline_start_date.is_some() && row.baseline_end_date.is_some()));
     assert!(fixture.notes.iter().any(|row| row.deleted_at.is_none()));
     assert!(fixture.notes.iter().any(|row| row.deleted_at.is_some()));
     assert!(fixture.routines.iter().any(|row| row.deleted_at.is_none()));
@@ -245,10 +348,19 @@ fn v7_fixture_covers_active_and_tombstone_rows_for_every_table() {
         .project_dependencies
         .iter()
         .any(|row| row.deleted_at.is_some()));
+    assert!(fixture.projects.iter().any(|row| row.currency == "USD"));
+    assert!(fixture
+        .projects
+        .iter()
+        .any(|row| row.work_weekdays != vec![1, 2, 3, 4, 5, 6, 7]));
+    assert!(fixture
+        .project_dependencies
+        .iter()
+        .any(|row| row.dependency_type == DependencyType::Ss && row.lag_days == 1));
 }
 
 #[test]
-fn merge_accepts_v4_v5_v6_and_rejects_unsupported_versions_atomically() {
+fn merge_accepts_v4_v5_v6_v7_and_rejects_unsupported_versions_atomically() {
     let mut database = Database::open_in_memory().expect("open in-memory database");
     let existing = database
         .create_task("Local task", "keep", day(2026, 12, 20))
@@ -275,6 +387,10 @@ fn merge_accepts_v4_v5_v6_and_rejects_unsupported_versions_atomically() {
         .routines
         .iter()
         .all(|routine| routine.end_date.is_none()));
+    assert!(merged_v5
+        .tasks
+        .iter()
+        .all(|task| task.assignee.is_empty() && task.cost_cents.is_none()));
 
     let v6: SyncSnapshot =
         serde_json::from_str(V6_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
@@ -287,6 +403,30 @@ fn merge_accepts_v4_v5_v6_and_rejects_unsupported_versions_atomically() {
         .routines
         .iter()
         .any(|routine| routine.end_date == Some(day(2026, 12, 21))));
+
+    let v7: SyncSnapshot =
+        serde_json::from_str(V7_FIXTURE).expect("fixture must be valid SyncSnapshot JSON");
+    let merged_v7 = database
+        .merge_sync_snapshot(&v7)
+        .expect("merge v7 snapshot");
+    assert_eq!(merged_v7.schema_version, SYNC_SCHEMA_VERSION);
+    assert_eq!(merged_v7.projects.len(), 2);
+    assert!(merged_v7.projects.iter().all(|project| {
+        project.work_weekdays == vec![1, 2, 3, 4, 5, 6, 7]
+            && project.non_working_dates.is_empty()
+            && project.currency.is_empty()
+            && project.baseline_saved_at.is_none()
+    }));
+    assert!(merged_v7
+        .project_dependencies
+        .iter()
+        .all(|dep| dep.dependency_type == DependencyType::Fs && dep.lag_days == 0));
+    assert!(merged_v7.tasks.iter().all(|task| {
+        task.assignee.is_empty()
+            && task.cost_cents.is_none()
+            && task.baseline_start_date.is_none()
+            && task.baseline_end_date.is_none()
+    }));
 
     let before = database.export_sync_snapshot().expect("before invalid");
     let mut too_old = v4.clone();
@@ -309,28 +449,58 @@ fn project_sync_merges_projects_tasks_and_dependencies_with_tombstones() {
     let mut device_a = Database::open_in_memory().expect("device a");
     let mut device_b = Database::open_in_memory().expect("device b");
     let project = device_a.create_project("Sync launch").expect("project");
+    device_a
+        .update_project_settings(
+            project.id,
+            None,
+            Some(&[1, 2, 3, 4, 5]),
+            Some(&[day(2026, 12, 25)]),
+            Some("USD"),
+        )
+        .expect("settings");
     let first = device_a
-        .create_project_task(
+        .create_project_task_with_details(
             project.id,
             "Plan",
             day(2026, 12, 20),
             Some(day(2026, 12, 22)),
             false,
             None,
+            "Me",
+            Some(12_500),
         )
         .expect("first");
     let second = device_a
         .create_project_task(project.id, "Ship", day(2026, 12, 24), None, true, None)
         .expect("second");
     device_a
-        .add_project_dependency(project.id, first.id, second.id)
+        .add_project_dependency_typed(project.id, first.id, second.id, DependencyType::Ss, 1)
         .expect("dependency");
+    let saved = device_a
+        .save_project_baseline(project.id)
+        .expect("baseline");
+    assert!(saved.project.baseline_saved_at.is_some());
     let snapshot = device_a.export_sync_snapshot().expect("snapshot");
     device_b.merge_sync_snapshot(&snapshot).expect("merge a->b");
 
     let detail_b = device_b.get_project_detail(project.id).expect("detail b");
+    assert_eq!(detail_b.project.work_weekdays, vec![1, 2, 3, 4, 5]);
+    assert_eq!(detail_b.project.non_working_dates, vec![day(2026, 12, 25)]);
+    assert_eq!(detail_b.project.currency, "USD");
+    assert!(detail_b.project.baseline_saved_at.is_some());
     assert_eq!(detail_b.tasks.len(), 2);
     assert_eq!(detail_b.dependencies.len(), 1);
+    assert_eq!(detail_b.dependencies[0].dependency_type, DependencyType::Ss);
+    assert_eq!(detail_b.dependencies[0].lag_days, 1);
+    let first_b = detail_b
+        .tasks
+        .iter()
+        .find(|task| task.id == first.id)
+        .expect("first on b");
+    assert_eq!(first_b.assignee, "Me");
+    assert_eq!(first_b.cost_cents, Some(12_500));
+    assert_eq!(first_b.baseline_start_date, Some(day(2026, 12, 20)));
+    assert_eq!(first_b.baseline_end_date, Some(day(2026, 12, 22)));
     assert!(
         detail_b
             .tasks

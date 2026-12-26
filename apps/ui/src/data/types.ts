@@ -27,6 +27,12 @@ export interface Task {
   parentTaskId?: string | null;
   endDate?: string | null;
   isMilestone?: boolean;
+  /** Project-only optional assignee label (empty when unused, v1.0.0). */
+  assignee: string;
+  /** Project-only optional flat cost in minor units (cents). */
+  costCents: number | null;
+  baselineStartDate: string | null;
+  baselineEndDate: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,6 +41,13 @@ export interface Task {
 export interface Project {
   id: string;
   title: string;
+  /** Working ISO weekdays 1 = Monday … 7 = Sunday (sorted, unique). */
+  workWeekdays: number[];
+  /** Explicit non-working dates (`YYYY-MM-DD`, sorted, unique). */
+  nonWorkingDates: string[];
+  /** Optional plain currency label such as `$` or `USD`. */
+  currency: string;
+  baselineSavedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,21 +62,35 @@ export interface ProjectSummary {
   endDate: string | null;
 }
 
-/** One finish-to-start project dependency. */
+export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
+
+/** One typed project dependency with non-negative working-day lag. */
 export interface ProjectDependency {
   id: string;
   projectId: string;
   predecessorTaskId: string;
   successorTaskId: string;
+  dependencyType: DependencyType;
+  lagDays: number;
   createdAt: string;
   updatedAt: string;
 }
 
-/** One project with its active tasks and dependencies. */
+/** One project with its active tasks, dependencies, and derived critical path. */
 export interface ProjectDetail {
   project: Project;
   tasks: Task[];
   dependencies: ProjectDependency[];
+  criticalTaskIds: string[];
+  criticalDependencyIds: string[];
+}
+
+export interface UpdateProjectSettingsInput {
+  id: string;
+  title?: string;
+  workWeekdays?: number[];
+  nonWorkingDates?: string[];
+  currency?: string;
 }
 
 export interface CreateProjectTaskInput {
@@ -73,6 +100,8 @@ export interface CreateProjectTaskInput {
   endDate?: string | null;
   isMilestone?: boolean;
   parentTaskId?: string | null;
+  assignee?: string;
+  costCents?: number | null;
 }
 
 export interface UpdateProjectTaskInput {
@@ -82,12 +111,16 @@ export interface UpdateProjectTaskInput {
   taskDate: string;
   endDate?: string | null;
   isMilestone?: boolean;
+  assignee?: string;
+  costCents?: number | null;
 }
 
 export interface AddProjectDependencyInput {
   projectId: string;
   predecessorTaskId: string;
   successorTaskId: string;
+  dependencyType?: DependencyType;
+  lagDays?: number;
 }
 
 /** One day of heatmap data. `heatLevel` is the authoritative 0–4 score. */
@@ -298,6 +331,9 @@ export interface TaskBackend {
   listProjects(): Promise<ProjectSummary[]>;
   createProject(input: { title: string }): Promise<Project>;
   renameProject(input: { id: string; title: string }): Promise<Project>;
+  updateProjectSettings(input: UpdateProjectSettingsInput): Promise<Project>;
+  saveProjectBaseline(id: string): Promise<ProjectDetail>;
+  clearProjectBaseline(id: string): Promise<ProjectDetail>;
   deleteProject(id: string): Promise<void>;
   getProjectDetail(id: string): Promise<ProjectDetail>;
   createProjectTask(input: CreateProjectTaskInput): Promise<Task>;

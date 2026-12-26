@@ -19,14 +19,20 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection, Row};
 use uuid::Uuid;
 
+use crate::domain::project::{
+    default_work_weekdays, normalize_non_working_dates, normalize_work_weekdays,
+};
 use crate::domain::sync::{
     SyncDayTag, SyncNote, SyncProject, SyncProjectDependency, SyncRoutine, SyncSnapshot, SyncTask,
     SYNC_SCHEMA_VERSION,
 };
-use crate::domain::{validate_routine_schedule, weekdays_from_mask, weekdays_to_mask};
+use crate::domain::{
+    validate_routine_schedule, weekdays_from_mask, weekdays_to_mask, DependencyType,
+};
 use crate::error::CoreError;
 use crate::validation::{
-    validate_day_note_body, validate_day_tag_label, validate_notes, validate_project_title,
+    validate_assignee, validate_cost_cents, validate_currency, validate_day_note_body,
+    validate_day_tag_label, validate_lag_days, validate_notes, validate_project_title,
     validate_title, validate_waiting_on,
 };
 
@@ -47,7 +53,8 @@ fn parse_routine_id(value: Option<String>) -> Result<Option<Uuid>, CoreError> {
 fn load_tasks(conn: &Connection) -> Result<Vec<SyncTask>, CoreError> {
     let mut statement = conn.prepare(
         "SELECT id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
-                routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone
+                routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone,
+                assignee, cost_cents, baseline_start_date, baseline_end_date
          FROM tasks ORDER BY id ASC",
     )?;
     let mut rows = statement.query([])?;
@@ -101,6 +108,18 @@ fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
             )))
         }
     };
+    let assignee: String = row.get(14)?;
+    let cost_cents: Option<i64> = row.get(15)?;
+    let baseline_start_date = row
+        .get::<_, Option<String>>(16)?
+        .as_deref()
+        .map(parse_stored_date)
+        .transpose()?;
+    let baseline_end_date = row
+        .get::<_, Option<String>>(17)?
+        .as_deref()
+        .map(parse_stored_date)
+        .transpose()?;
     Ok(SyncTask {
         updated_at,
         created_at,
@@ -116,6 +135,10 @@ fn sync_task_from_row(row: &Row<'_>) -> Result<SyncTask, CoreError> {
         parent_task_id,
         end_date,
         is_milestone,
+        assignee,
+        cost_cents,
+        baseline_start_date,
+        baseline_end_date,
     })
 }
 
@@ -210,21 +233,39 @@ fn load_day_tags(conn: &Connection) -> Result<Vec<SyncDayTag>, CoreError> {
 
 fn load_projects(conn: &Connection) -> Result<Vec<SyncProject>, CoreError> {
     let mut statement = conn.prepare(
-        "SELECT id, title, created_at, updated_at, deleted_at FROM projects ORDER BY id ASC",
+        "SELECT id, title, work_weekdays_mask, non_working_dates, currency, baseline_saved_at,
+                created_at, updated_at, deleted_at
+         FROM projects ORDER BY id ASC",
     )?;
     let mut rows = statement.query([])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
+        let mask_raw: i64 = row.get(2)?;
+        let mask = u8::try_from(mask_raw).map_err(|_| {
+            CoreError::CorruptData(format!("invalid project work weekdays mask {mask_raw}"))
+        })?;
+        let non_working_json: String = row.get(3)?;
+        let non_working_dates: Vec<NaiveDate> = serde_json::from_str(&non_working_json)
+            .map_err(|_| CoreError::CorruptData("invalid project non-working dates".to_owned()))?;
+        let baseline_saved_at = row
+            .get::<_, Option<String>>(5)?
+            .as_deref()
+            .map(|value| parse_stored_timestamp(value, "baseline_saved_at"))
+            .transpose()?;
         out.push(SyncProject {
-            updated_at: parse_stored_timestamp(&row.get::<_, String>(3)?, "updated_at")?,
-            created_at: parse_stored_timestamp(&row.get::<_, String>(2)?, "created_at")?,
+            updated_at: parse_stored_timestamp(&row.get::<_, String>(7)?, "updated_at")?,
+            created_at: parse_stored_timestamp(&row.get::<_, String>(6)?, "created_at")?,
             deleted_at: row
-                .get::<_, Option<String>>(4)?
+                .get::<_, Option<String>>(8)?
                 .as_deref()
                 .map(|value| parse_stored_timestamp(value, "deleted_at"))
                 .transpose()?,
             id: parse_uuid(&row.get::<_, String>(0)?, "project id")?,
             title: row.get(1)?,
+            work_weekdays: crate::domain::project::project_weekdays_from_mask(mask)?,
+            non_working_dates,
+            currency: row.get(4)?,
+            baseline_saved_at,
         });
     }
     Ok(out)
@@ -232,18 +273,20 @@ fn load_projects(conn: &Connection) -> Result<Vec<SyncProject>, CoreError> {
 
 fn load_project_dependencies(conn: &Connection) -> Result<Vec<SyncProjectDependency>, CoreError> {
     let mut statement = conn.prepare(
-        "SELECT id, project_id, predecessor_task_id, successor_task_id, created_at, updated_at,
-                deleted_at
+        "SELECT id, project_id, predecessor_task_id, successor_task_id, dependency_type,
+                lag_days, created_at, updated_at, deleted_at
          FROM project_dependencies ORDER BY id ASC",
     )?;
     let mut rows = statement.query([])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
+        let dependency_type_raw: String = row.get(4)?;
+        let lag_raw: i64 = row.get(5)?;
         out.push(SyncProjectDependency {
-            updated_at: parse_stored_timestamp(&row.get::<_, String>(5)?, "updated_at")?,
-            created_at: parse_stored_timestamp(&row.get::<_, String>(4)?, "created_at")?,
+            updated_at: parse_stored_timestamp(&row.get::<_, String>(7)?, "updated_at")?,
+            created_at: parse_stored_timestamp(&row.get::<_, String>(6)?, "created_at")?,
             deleted_at: row
-                .get::<_, Option<String>>(6)?
+                .get::<_, Option<String>>(8)?
                 .as_deref()
                 .map(|value| parse_stored_timestamp(value, "deleted_at"))
                 .transpose()?,
@@ -257,6 +300,9 @@ fn load_project_dependencies(conn: &Connection) -> Result<Vec<SyncProjectDepende
                 &row.get::<_, String>(3)?,
                 "dependency successor task id",
             )?,
+            dependency_type: DependencyType::from_db(&dependency_type_raw)?,
+            lag_days: i32::try_from(lag_raw)
+                .map_err(|_| CoreError::CorruptData(format!("invalid dependency lag {lag_raw}")))?,
         });
     }
     Ok(out)
@@ -280,6 +326,8 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
         let title = validate_title(&row.title)?;
         let notes = validate_notes(&row.notes)?;
         let waiting_on = validate_waiting_on(&row.waiting_on)?;
+        let assignee = validate_assignee(&row.assignee)?;
+        let cost_cents = validate_cost_cents(row.cost_cents)?;
         if row.parent_task_id.is_some() && row.project_id.is_none() {
             return Err(CoreError::Validation(
                 "Subtasks must belong to a project.".to_owned(),
@@ -291,10 +339,16 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
             ));
         }
         if row.project_id.is_none()
-            && (row.end_date.is_some() || row.is_milestone || row.parent_task_id.is_some())
+            && (row.end_date.is_some()
+                || row.is_milestone
+                || row.parent_task_id.is_some()
+                || !assignee.is_empty()
+                || cost_cents.is_some()
+                || row.baseline_start_date.is_some()
+                || row.baseline_end_date.is_some())
         {
             return Err(CoreError::Validation(
-                "Only project tasks can have a parent, date range, or milestone flag.".to_owned(),
+                "Only project tasks can have a parent, date range, milestone, assignee, cost, or baseline metadata.".to_owned(),
             ));
         }
         if row.end_date.is_some() && row.is_milestone {
@@ -307,6 +361,20 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
                 "End date cannot be before the start date.".to_owned(),
             ));
         }
+        match (row.baseline_start_date, row.baseline_end_date) {
+            (None, None) => {}
+            (Some(start), Some(end)) if end >= start => {}
+            (Some(_), Some(_)) => {
+                return Err(CoreError::Validation(
+                    "Baseline end date cannot be before the baseline start date.".to_owned(),
+                ));
+            }
+            _ => {
+                return Err(CoreError::Validation(
+                    "Baseline start and end dates must both be set or both be empty.".to_owned(),
+                ));
+            }
+        }
         if row.project_id.is_some() && row.routine_id.is_some() {
             return Err(CoreError::Validation(
                 "Project tasks cannot be routine occurrences.".to_owned(),
@@ -316,6 +384,8 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
             title,
             notes,
             waiting_on,
+            assignee,
+            cost_cents,
             ..row.clone()
         });
     }
@@ -357,6 +427,9 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
     for row in &snapshot.projects {
         projects.push(SyncProject {
             title: validate_project_title(&row.title)?,
+            work_weekdays: normalize_work_weekdays(&row.work_weekdays)?,
+            non_working_dates: normalize_non_working_dates(&row.non_working_dates)?,
+            currency: validate_currency(&row.currency)?,
             ..row.clone()
         });
     }
@@ -367,7 +440,10 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
                 "A task can't depend on itself.".to_owned(),
             ));
         }
-        project_dependencies.push(row.clone());
+        project_dependencies.push(SyncProjectDependency {
+            lag_days: validate_lag_days(row.lag_days)?,
+            ..row.clone()
+        });
     }
     Ok(SyncSnapshot::current(
         tasks,
@@ -535,12 +611,21 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
     tx.execute("DELETE FROM project_dependencies", [])?;
     tx.execute("DELETE FROM projects", [])?;
     for project in &snapshot.projects {
+        let mask = weekdays_to_mask(&project.work_weekdays)?;
+        let non_working = serde_json::to_string(&project.non_working_dates)
+            .map_err(|_| CoreError::Validation("Invalid project non-working dates.".to_owned()))?;
         tx.execute(
-            "INSERT INTO projects (id, title, created_at, updated_at, deleted_at)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO projects
+                (id, title, work_weekdays_mask, non_working_dates, currency, baseline_saved_at,
+                 created_at, updated_at, deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 project.id.to_string(),
                 project.title,
+                i64::from(mask),
+                non_working,
+                project.currency,
+                format_opt_timestamp(project.baseline_saved_at),
                 format_timestamp(project.created_at),
                 format_timestamp(project.updated_at),
                 format_opt_timestamp(project.deleted_at),
@@ -550,14 +635,16 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
     for dep in &snapshot.project_dependencies {
         tx.execute(
             "INSERT INTO project_dependencies
-                (id, project_id, predecessor_task_id, successor_task_id, created_at, updated_at,
-                 deleted_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                (id, project_id, predecessor_task_id, successor_task_id, dependency_type,
+                 lag_days, created_at, updated_at, deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 dep.id.to_string(),
                 dep.project_id.to_string(),
                 dep.predecessor_task_id.to_string(),
                 dep.successor_task_id.to_string(),
+                dep.dependency_type.as_str(),
+                dep.lag_days,
                 format_timestamp(dep.created_at),
                 format_timestamp(dep.updated_at),
                 format_opt_timestamp(dep.deleted_at),
@@ -615,8 +702,10 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
         tx.execute(
             "INSERT INTO tasks
                 (id, title, notes, task_date, completed_at, created_at, updated_at, deleted_at,
-                 routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                 routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone,
+                 assignee, cost_cents, baseline_start_date, baseline_end_date)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+                     ?17, ?18)",
             params![
                 task.id.to_string(),
                 task.title,
@@ -632,6 +721,10 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
                 task.parent_task_id.map(|id| id.to_string()),
                 task.end_date.map(format_date),
                 i64::from(task.is_milestone),
+                task.assignee,
+                task.cost_cents,
+                task.baseline_start_date.map(format_date),
+                task.baseline_end_date.map(format_date),
             ],
         )?;
     }
@@ -652,6 +745,8 @@ impl Database {
     ///   project/parent/range/milestone data.
     /// - v5 predates routine `end_date` and project fields.
     /// - v6 predates projects/dependencies and task project fields.
+    /// - v7 predates working calendars, dependency types/lag, baselines,
+    ///   assignees, and costs (ADR 0028).
     ///
     /// Older or future versions are rejected before any row is touched.
     fn upgrade_supported_sync_schema(incoming: &SyncSnapshot) -> Result<SyncSnapshot, CoreError> {
@@ -661,7 +756,7 @@ impl Database {
         }
         if !(4..SYNC_SCHEMA_VERSION).contains(&version) {
             return Err(CoreError::Validation(format!(
-                "Unsupported sync schema version {version} (this app supports {SYNC_SCHEMA_VERSION} and can upgrade 4, 5, and 6). Update Ularis on both devices."
+                "Unsupported sync schema version {version} (this app supports {SYNC_SCHEMA_VERSION} and can upgrade 4, 5, 6, and 7). Update Ularis on both devices."
             )));
         }
         let mut upgraded = incoming.clone();
@@ -676,14 +771,32 @@ impl Database {
                 routine.end_date = None;
             }
         }
-        for task in &mut upgraded.tasks {
-            task.project_id = None;
-            task.parent_task_id = None;
-            task.end_date = None;
-            task.is_milestone = false;
+        for project in &mut upgraded.projects {
+            project.work_weekdays = default_work_weekdays();
+            project.non_working_dates.clear();
+            project.currency = String::new();
+            project.baseline_saved_at = None;
         }
-        upgraded.projects.clear();
-        upgraded.project_dependencies.clear();
+        for dependency in &mut upgraded.project_dependencies {
+            dependency.dependency_type = DependencyType::Fs;
+            dependency.lag_days = 0;
+        }
+        for task in &mut upgraded.tasks {
+            task.assignee = String::new();
+            task.cost_cents = None;
+            task.baseline_start_date = None;
+            task.baseline_end_date = None;
+        }
+        if version <= 6 {
+            for task in &mut upgraded.tasks {
+                task.project_id = None;
+                task.parent_task_id = None;
+                task.end_date = None;
+                task.is_milestone = false;
+            }
+            upgraded.projects.clear();
+            upgraded.project_dependencies.clear();
+        }
         Ok(upgraded)
     }
 
@@ -751,6 +864,10 @@ mod tests {
                 parent_task_id: None,
                 end_date: None,
                 is_milestone: false,
+                assignee: String::new(),
+                cost_cents: None,
+                baseline_start_date: None,
+                baseline_end_date: None,
             }],
             vec![],
             vec![],

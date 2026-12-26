@@ -3855,8 +3855,96 @@ html.desktop-shell .app.app--desktop .brand:active {
 
 .project-header-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 5px;
-  flex: none;
+  flex: 1 1 auto;
+}
+
+.project-input--short {
+  width: 112px;
+  min-width: 90px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid #cfdcd2;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.project-task-add .project-input.project-input--short {
+  flex: 0 0 112px;
+  min-width: 90px;
+}
+
+.project-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.project-settings-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+}
+
+.project-weekday-fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.project-weekday-fieldset legend {
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.project-nonworking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  flex-basis: 100%;
+}
+
+.project-nonworking-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.project-nonworking-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 3px 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f8fbf9;
+  font-size: 10.5px;
+}
+
+.project-baseline-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.5px;
 }
 
 .project-rename-form {
@@ -4025,6 +4113,68 @@ html.desktop-shell .app.app--desktop .brand:active {
   white-space: nowrap;
 }
 
+.project-derived-note {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-style: italic;
+}
+
+.project-task-details {
+  color: var(--muted);
+  font-size: 10.5px;
+  min-width: 120px;
+}
+
+.project-detail-chip,
+.project-baseline-note {
+  display: block;
+  white-space: nowrap;
+}
+
+.project-detail-muted {
+  color: var(--muted);
+}
+
+.project-badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.project-badge-row .project-milestone-badge,
+.project-badge-row .project-subtask-tag,
+.project-summary-tag,
+.project-critical-badge {
+  margin-left: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid #d6dfd7;
+  border-radius: 999px;
+  background: #eef2ee;
+  color: var(--muted);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.project-summary-tag {
+  border-style: solid;
+}
+
+.project-critical-badge {
+  border-color: #e3c29f;
+  background: #fdf2e4;
+  color: #6f3f16;
+}
+
 .project-task-status {
   color: var(--muted);
   font-size: 10.5px;
@@ -4108,6 +4258,13 @@ html.desktop-shell .app.app--desktop .brand:active {
   font-size: 11px;
 }
 
+.project-row-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
 .project-confirm {
   display: inline-flex;
   align-items: center;
@@ -4132,6 +4289,22 @@ html.desktop-shell .app.app--desktop .brand:active {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+
+.project-dependency-form {
+  align-items: flex-end;
+}
+
+.project-dependency-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.project-dependency-meta {
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .project-section-head {
@@ -4205,6 +4378,7 @@ html.desktop-shell .app.app--desktop .brand:active {
 .project-timeline-svg {
   display: block;
   font-family: inherit;
+  user-select: none;
 }
 
 .timeline-header-bg {
@@ -4244,8 +4418,14 @@ html.desktop-shell .app.app--desktop .brand:active {
   stroke: var(--accent);
 }
 
+.timeline-bar-base.is-critical {
+  stroke: #a9562b;
+  stroke-width: 1.6;
+}
+
 .timeline-bar-progress {
   fill: var(--accent);
+  pointer-events: none;
 }
 
 .timeline-milestone {
@@ -4258,6 +4438,17 @@ html.desktop-shell .app.app--desktop .brand:active {
   fill: var(--accent);
 }
 
+.timeline-milestone.is-critical {
+  stroke: #a9562b;
+  stroke-width: 2;
+}
+
+.timeline-baseline {
+  fill: #8fa198;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
 .timeline-dependency {
   fill: none;
   stroke: #557568;
@@ -4265,8 +4456,56 @@ html.desktop-shell .app.app--desktop .brand:active {
   opacity: 0.78;
 }
 
+.timeline-dependency.is-critical {
+  stroke: #a9562b;
+  stroke-width: 1.7;
+  opacity: 0.95;
+}
+
 .timeline-arrow-head {
   fill: #557568;
+}
+
+.timeline-arrow-head--critical {
+  fill: #a9562b;
+}
+
+.timeline-row:not(.timeline-row--summary) .timeline-bar-base,
+.timeline-row:not(.timeline-row--summary) .timeline-milestone {
+  cursor: grab;
+  touch-action: none;
+}
+
+.timeline-row--summary .timeline-bar-base {
+  cursor: default;
+  stroke-dasharray: 4 2;
+}
+
+.timeline-drag-handle {
+  fill: rgba(47, 111, 93, 0.22);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.timeline-row:hover .timeline-drag-handle {
+  fill: rgba(47, 111, 93, 0.45);
+}
+
+.project-timeline-svg.is-dragging {
+  cursor: grabbing;
+}
+
+.project-timeline-svg.is-dragging .timeline-bar-base,
+.project-timeline-svg.is-dragging .timeline-milestone {
+  cursor: grabbing;
+}
+
+.timeline-drag-preview {
+  fill: rgba(47, 111, 93, 0.18);
+  stroke: var(--accent-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 2;
+  pointer-events: none;
 }
 
 .timeline-today line {
@@ -4440,6 +4679,32 @@ html.desktop-shell .app.app--desktop .brand:active {
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .project-header-actions {
+    justify-content: flex-start;
+  }
+
+  .project-settings-form,
+  .project-weekday-fieldset,
+  .project-nonworking {
+    align-items: stretch;
+  }
+
+  .project-input--short,
+  .project-task-add .project-input.project-input--short {
+    flex: 1 1 110px;
+    width: auto;
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .project-settings-form .project-primary {
+    flex: 1 1 100%;
+  }
+
+  .project-dependency-label {
+    flex-basis: 100%;
+  }
 }
 
 @media (pointer: coarse) {
@@ -4510,5 +4775,32 @@ html.desktop-shell .app.app--desktop .brand:active {
 
   .project-progress-fill {
     background: Highlight;
+  }
+
+  .timeline-baseline {
+    fill: CanvasText;
+  }
+
+  .timeline-bar-base.is-critical,
+  .timeline-milestone.is-critical,
+  .timeline-dependency.is-critical {
+    stroke: Highlight;
+  }
+
+  .timeline-arrow-head--critical {
+    fill: Highlight;
+  }
+
+  .timeline-drag-handle,
+  .timeline-drag-preview {
+    forced-color-adjust: none;
+    fill: Canvas;
+    stroke: Highlight;
+  }
+
+  .project-critical-badge {
+    border-color: Highlight;
+    color: CanvasText;
+    background: Canvas;
   }
 }

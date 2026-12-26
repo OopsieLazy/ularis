@@ -4,7 +4,7 @@
  *
  * The hosted browser/PWA normally calls `/api/v1` for every read and mutation,
  * so a phone without a connection cannot log tasks. This lazy-loaded wrapper
- * keeps a complete schema-v7 sync snapshot in a separate IndexedDB database
+ * keeps a complete schema-v8 sync snapshot in a separate IndexedDB database
  * (`ularis-hosted-cache`), delegates every TaskBackend operation to that
  * durable local store, and reconciles with the server through the existing
  * authenticated `POST /api/v1/sync` full-snapshot merge (ADR 0014).
@@ -42,6 +42,7 @@ import type {
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectSettingsInput,
   UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
@@ -56,7 +57,7 @@ export const HOSTED_SYNC_EVENT = 'ularis-hosted-synced';
 
 const SYNC_DEBOUNCE_MS = 350;
 const EMPTY_SNAPSHOT = {
-  schemaVersion: 7,
+  schemaVersion: 8,
   tasks: [],
   notes: [],
   routines: [],
@@ -376,6 +377,12 @@ export function createHostedOfflineBackendWith(
       mutate(() => local.createProject(input)),
     renameProject: (input: { id: string; title: string }): Promise<Project> =>
       mutate(() => local.renameProject(input)),
+    updateProjectSettings: (input: UpdateProjectSettingsInput): Promise<Project> =>
+      mutate(() => local.updateProjectSettings(input)),
+    saveProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      mutate(() => local.saveProjectBaseline(id)),
+    clearProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      mutate(() => local.clearProjectBaseline(id)),
     deleteProject: (id: string): Promise<void> =>
       mutate(() => local.deleteProject(id)),
     getProjectDetail: (id: string): Promise<ProjectDetail> =>

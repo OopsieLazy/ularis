@@ -335,34 +335,46 @@ describe('demo backend (browser-only preview transport)', () => {
     expect(summaries[0]?.taskCount).toBe(2);
     expect(summaries[0]?.completedCount).toBe(1);
 
+    // Dependencies connect leaf tasks only; parent endpoints are rejected.
+    await expect(
+      backend.addProjectDependency({
+        projectId: project.id,
+        predecessorTaskId: parent.id,
+        successorTaskId: milestone.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
     await backend.addProjectDependency({
       projectId: project.id,
-      predecessorTaskId: parent.id,
+      predecessorTaskId: child.id,
       successorTaskId: milestone.id,
     });
     detail = await backend.getProjectDetail(project.id);
     expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
-      '2026-12-23',
+      '2026-12-21',
     );
     await expect(
       backend.addProjectDependency({
         projectId: project.id,
         predecessorTaskId: milestone.id,
-        successorTaskId: parent.id,
+        successorTaskId: child.id,
       }),
     ).rejects.toMatchObject({ code: 'validation' });
 
     await backend.updateProjectTask({
-      id: parent.id,
+      id: child.id,
       projectId: project.id,
-      title: 'Build v2',
-      taskDate: '2026-12-21',
-      endDate: '2026-12-22',
+      title: 'Draft v2',
+      taskDate: '2026-12-22',
+      endDate: null,
     });
     detail = await backend.getProjectDetail(project.id);
     expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
       '2026-12-23',
     );
+    // Parent summary dates follow its direct child.
+    const parentAfterChildMove = detail.tasks.find((task) => task.id === parent.id);
+    expect(parentAfterChildMove?.taskDate).toBe('2026-12-22');
+    expect(parentAfterChildMove?.endDate).toBeNull();
     const depId = detail.dependencies[0]!.id;
     await backend.removeProjectDependency({ id: depId, projectId: project.id });
     expect((await backend.getProjectDetail(project.id)).dependencies).toEqual([]);
@@ -372,6 +384,161 @@ describe('demo backend (browser-only preview transport)', () => {
     expect(
       (await backend.listTasks('2026-12-21')).every(
         (task) => (task.projectId ?? null) === null,
+      ),
+    ).toBe(true);
+  });
+
+  it('supports project calendars, typed dependencies, parent spans, metadata, and baselines', async () => {
+    const backend = createDemoBackend();
+    const project = await backend.createProject({ title: 'v1 Plan' });
+    const updatedProject = await backend.updateProjectSettings({
+      id: project.id,
+      workWeekdays: [1, 2, 3, 4, 5],
+      nonWorkingDates: ['2026-12-25'],
+      currency: 'USD',
+    });
+    expect(updatedProject.workWeekdays).toEqual([1, 2, 3, 4, 5]);
+    expect(updatedProject.nonWorkingDates).toEqual(['2026-12-25']);
+    expect(updatedProject.currency).toBe('USD');
+    await expect(
+      backend.updateProjectSettings({ id: project.id, workWeekdays: [] }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    const parent = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Build',
+      taskDate: '2026-12-21',
+      endDate: '2026-12-22',
+      assignee: 'Me',
+      costCents: 12500,
+    });
+    const childA = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Draft',
+      taskDate: '2026-12-21',
+      parentTaskId: parent.id,
+      assignee: 'Alex',
+      costCents: 500,
+    });
+    const childB = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Review',
+      taskDate: '2026-12-22',
+      parentTaskId: parent.id,
+    });
+    const milestone = await backend.createProjectTask({
+      projectId: project.id,
+      title: 'Ship',
+      taskDate: '2026-12-21',
+      isMilestone: true,
+    });
+    await expect(
+      backend.createProjectTask({
+        projectId: project.id,
+        title: 'Bad cost',
+        taskDate: '2026-12-21',
+        costCents: -1,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    let detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === childB.id)?.title).toBe('Review');
+    let parentRow = detail.tasks.find((task) => task.id === parent.id)!;
+    expect(parentRow.taskDate).toBe('2026-12-21');
+    expect(parentRow.endDate).toBe('2026-12-22');
+    expect(parentRow.assignee).toBe('Me');
+    expect(parentRow.costCents).toBe(12500);
+
+    // SS +2 working-day lag from Mon Dec 21 pushes the milestone to Wed Dec 23.
+    await expect(
+      backend.addProjectDependency({
+        projectId: project.id,
+        predecessorTaskId: parent.id,
+        successorTaskId: milestone.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await backend.addProjectDependency({
+      projectId: project.id,
+      predecessorTaskId: childA.id,
+      successorTaskId: milestone.id,
+      dependencyType: 'SS',
+      lagDays: 2,
+    });
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
+      '2026-12-23',
+    );
+    expect(detail.dependencies[0]).toMatchObject({
+      dependencyType: 'SS',
+      lagDays: 2,
+    });
+    expect(detail.criticalTaskIds).toContain(milestone.id);
+    await expect(
+      backend.addProjectDependency({
+        projectId: project.id,
+        predecessorTaskId: milestone.id,
+        successorTaskId: childA.id,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      backend.addProjectDependency({
+        projectId: project.id,
+        predecessorTaskId: childA.id,
+        successorTaskId: milestone.id,
+        lagDays: 3651,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+
+    const saved = await backend.saveProjectBaseline(project.id);
+    expect(saved.project.baselineSavedAt).not.toBeNull();
+    expect(
+      saved.tasks.find((task) => task.id === childA.id)?.baselineStartDate,
+    ).toBe('2026-12-21');
+    expect(
+      saved.tasks.find((task) => task.id === parent.id)?.baselineEndDate,
+    ).toBe('2026-12-22');
+
+    await backend.updateProjectTask({
+      id: childA.id,
+      projectId: project.id,
+      title: 'Draft',
+      taskDate: '2026-12-22',
+      endDate: null,
+      assignee: 'Alex',
+      costCents: 700,
+    });
+    detail = await backend.getProjectDetail(project.id);
+    expect(detail.tasks.find((task) => task.id === milestone.id)?.taskDate).toBe(
+      '2026-12-24',
+    );
+    parentRow = detail.tasks.find((task) => task.id === parent.id)!;
+    expect(parentRow.taskDate).toBe('2026-12-22');
+    expect(parentRow.endDate).toBeNull();
+    expect(
+      detail.tasks.find((task) => task.id === childA.id)?.baselineStartDate,
+    ).toBe('2026-12-21');
+    expect(
+      detail.tasks.find((task) => task.id === childA.id)?.costCents,
+    ).toBe(700);
+
+    const cleared = await backend.clearProjectBaseline(project.id);
+    expect(cleared.project.baselineSavedAt).toBeNull();
+    expect(
+      cleared.tasks.every(
+        (task) => task.baselineStartDate === null && task.baselineEndDate === null,
+      ),
+    ).toBe(true);
+
+    await backend.deleteProject(project.id);
+    const detached = await backend.listTasks('2026-12-22');
+    expect(detached.length).toBeGreaterThan(0);
+    expect(
+      detached.every(
+        (task) =>
+          task.projectId === null &&
+          task.assignee === '' &&
+          task.costCents === null &&
+          task.baselineStartDate === null,
       ),
     ).toBe(true);
   });

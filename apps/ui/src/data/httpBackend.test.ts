@@ -21,6 +21,10 @@ const sampleTask: Task = {
   taskDate: DATE,
   completedAt: null,
   routineId: null,
+  assignee: '',
+  costCents: null,
+  baselineStartDate: null,
+  baselineEndDate: null,
   createdAt: '2026-12-18T08:00:00.000Z',
   updatedAt: '2026-12-18T08:00:00.000Z',
 };
@@ -290,6 +294,43 @@ describe('httpBackend task, note, and routine mapping', () => {
     expect(lastCall().url).toBe(`/api/v1/projects/${project.id}`);
     expect(lastCall().init.method).toBe('PATCH');
 
+    const settingsProject = {
+      ...project,
+      workWeekdays: [1, 2, 3, 4, 5],
+      nonWorkingDates: ['2026-12-25'],
+      currency: 'USD',
+      baselineSavedAt: null,
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(settingsProject));
+    await backend.updateProjectSettings({
+      id: project.id,
+      workWeekdays: [1, 2, 3, 4, 5],
+      nonWorkingDates: ['2026-12-25'],
+      currency: 'USD',
+    });
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}/settings`);
+    expect(lastCall().init.method).toBe('PATCH');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({
+      workWeekdays: [1, 2, 3, 4, 5],
+      nonWorkingDates: ['2026-12-25'],
+      currency: 'USD',
+    });
+
+    const baselineDetail = {
+      ...detail,
+      project: { ...project, baselineSavedAt: DATE },
+      criticalTaskIds: [],
+      criticalDependencyIds: [],
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(baselineDetail));
+    expect(await backend.saveProjectBaseline(project.id)).toEqual(baselineDetail);
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}/baseline`);
+    expect(lastCall().init.method).toBe('POST');
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ...baselineDetail, project }));
+    await backend.clearProjectBaseline(project.id);
+    expect(lastCall().url).toBe(`/api/v1/projects/${project.id}/baseline`);
+    expect(lastCall().init.method).toBe('DELETE');
+
     fetchMock.mockResolvedValueOnce(emptyResponse());
     await backend.deleteProject(project.id);
     expect(lastCall().url).toBe(`/api/v1/projects/${project.id}`);
@@ -313,6 +354,8 @@ describe('httpBackend task, note, and routine mapping', () => {
       taskDate: DATE,
       endDate: '2026-12-20',
       parentTaskId: '0193a5b0-0000-7000-8000-000000000778',
+      assignee: '',
+      costCents: null,
     });
 
     fetchMock.mockResolvedValueOnce(jsonResponse(task));
@@ -331,6 +374,8 @@ describe('httpBackend task, note, and routine mapping', () => {
       title: 'Draft v2',
       taskDate: DATE,
       isMilestone: true,
+      assignee: '',
+      costCents: null,
     });
 
     fetchMock.mockResolvedValueOnce(
@@ -347,11 +392,15 @@ describe('httpBackend task, note, and routine mapping', () => {
       projectId: project.id,
       predecessorTaskId: task.id,
       successorTaskId: sampleTask.id,
+      dependencyType: 'SS',
+      lagDays: 2,
     });
     expect(lastCall().url).toBe(`/api/v1/projects/${project.id}/dependencies`);
     expect(JSON.parse(String(lastCall().init.body))).toEqual({
       predecessorTaskId: task.id,
       successorTaskId: sampleTask.id,
+      dependencyType: 'SS',
+      lagDays: 2,
     });
 
     fetchMock.mockResolvedValueOnce(emptyResponse());

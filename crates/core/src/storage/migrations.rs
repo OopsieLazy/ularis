@@ -58,6 +58,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "projects_and_timeline",
         sql: include_str!("../../migrations/0007_projects_and_timeline.sql"),
     },
+    Migration {
+        version: 8,
+        name: "project_scheduling",
+        sql: include_str!("../../migrations/0008_project_scheduling.sql"),
+    },
 ];
 
 /// Highest schema version understood by this build.
@@ -118,7 +123,7 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
         assert_eq!(version, latest_version());
-        assert_eq!(version, 7, "update this assertion when adding a migration");
+        assert_eq!(version, 8, "update this assertion when adding a migration");
 
         let mut stmt = conn
             .prepare(
@@ -229,6 +234,70 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM projects", [], |row| row.get(0))
             .expect("count projects");
         assert_eq!(projects_count, 0);
+    }
+
+    #[test]
+    fn upgrading_a_v7_database_adds_v1_scheduling_defaults_without_losing_rows() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory database");
+        for migration in MIGRATIONS.iter().filter(|m| m.version <= 7) {
+            conn.execute_batch(migration.sql)
+                .expect("apply old migration");
+            conn.pragma_update(None, "user_version", migration.version)
+                .expect("record old schema version");
+        }
+        conn.execute(
+            "INSERT INTO projects (id, title, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?3)",
+            rusqlite::params![
+                "0193a5b0-0000-7000-8000-0000000000a1",
+                "Before v1",
+                "2026-12-25T08:00:00Z",
+            ],
+        )
+        .expect("insert v7 project");
+        conn.execute(
+            "INSERT INTO tasks (id, title, task_date, created_at, updated_at, project_id)
+             VALUES (?1, ?2, ?3, ?4, ?4, ?5)",
+            rusqlite::params![
+                "0193a5b0-0000-7000-8000-0000000000b1",
+                "Before v1 task",
+                "2026-12-25",
+                "2026-12-25T08:00:00Z",
+                "0193a5b0-0000-7000-8000-0000000000a1",
+            ],
+        )
+        .expect("insert v7 task");
+
+        migrate(&mut conn).expect("apply v8 migration");
+        let (mask, non_working, currency, baseline): (i64, String, String, Option<String>) = conn
+            .query_row(
+                "SELECT work_weekdays_mask, non_working_dates, currency, baseline_saved_at
+                 FROM projects WHERE id = ?1",
+                rusqlite::params!["0193a5b0-0000-7000-8000-0000000000a1"],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .expect("read upgraded project");
+        assert_eq!(mask, 127);
+        assert_eq!(non_working, "[]");
+        assert_eq!(currency, "");
+        assert_eq!(baseline, None);
+        let (assignee, cost, baseline_start, baseline_end): (
+            String,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+        ) = conn
+            .query_row(
+                "SELECT assignee, cost_cents, baseline_start_date, baseline_end_date
+                 FROM tasks WHERE id = ?1",
+                rusqlite::params!["0193a5b0-0000-7000-8000-0000000000b1"],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .expect("read upgraded task");
+        assert_eq!(assignee, "");
+        assert_eq!(cost, None);
+        assert_eq!(baseline_start, None);
+        assert_eq!(baseline_end, None);
     }
 
     #[test]

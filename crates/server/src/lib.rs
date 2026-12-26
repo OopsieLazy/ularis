@@ -53,8 +53,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tower_http::services::{ServeDir, ServeFile};
 use ularis_core::{
-    CoreError, Database, DayNote, DaySummary, DayTag, Project, ProjectDependency, ProjectDetail,
-    ProjectSummary, Routine, RoutineHeatmap, SyncSnapshot, Task, YearExport,
+    CoreError, Database, DayNote, DaySummary, DayTag, DependencyType, Project, ProjectDependency,
+    ProjectDetail, ProjectSummary, Routine, RoutineHeatmap, SyncSnapshot, Task, YearExport,
 };
 use uuid::Uuid;
 
@@ -599,6 +599,19 @@ struct ProjectTitleBody {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct UpdateProjectSettingsBody {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    work_weekdays: Option<Vec<u8>>,
+    #[serde(default)]
+    non_working_dates: Option<Vec<String>>,
+    #[serde(default)]
+    currency: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CreateProjectTaskBody {
     title: String,
     task_date: String,
@@ -608,6 +621,10 @@ struct CreateProjectTaskBody {
     is_milestone: bool,
     #[serde(default)]
     parent_task_id: Option<String>,
+    #[serde(default)]
+    assignee: String,
+    #[serde(default)]
+    cost_cents: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -619,6 +636,10 @@ struct UpdateProjectTaskBody {
     end_date: Option<String>,
     #[serde(default)]
     is_milestone: bool,
+    #[serde(default)]
+    assignee: String,
+    #[serde(default)]
+    cost_cents: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -626,6 +647,10 @@ struct UpdateProjectTaskBody {
 struct AddProjectDependencyBody {
     predecessor_task_id: String,
     successor_task_id: String,
+    #[serde(default)]
+    dependency_type: Option<String>,
+    #[serde(default)]
+    lag_days: Option<i32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -866,6 +891,53 @@ async fn rename_project(
     Ok(Json(project))
 }
 
+async fn update_project_settings(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    ApiJson(body): ApiJson<UpdateProjectSettingsBody>,
+) -> Result<Json<Project>, ApiError> {
+    let id = parse_id(&id)?;
+    let non_working_dates = body
+        .non_working_dates
+        .as_ref()
+        .map(|values| {
+            values
+                .iter()
+                .map(|raw| parse_date(raw))
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()?;
+    let project = with_db(&state, move |db| {
+        db.update_project_settings(
+            id,
+            body.title.as_deref(),
+            body.work_weekdays.as_deref(),
+            non_working_dates.as_deref(),
+            body.currency.as_deref(),
+        )
+    })
+    .await?;
+    Ok(Json(project))
+}
+
+async fn save_project_baseline(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<ProjectDetail>, ApiError> {
+    let id = parse_id(&id)?;
+    let detail = with_db(&state, move |db| db.save_project_baseline(id)).await?;
+    Ok(Json(detail))
+}
+
+async fn clear_project_baseline(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<ProjectDetail>, ApiError> {
+    let id = parse_id(&id)?;
+    let detail = with_db(&state, move |db| db.clear_project_baseline(id)).await?;
+    Ok(Json(detail))
+}
+
 async fn delete_project(
     State(state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -894,13 +966,15 @@ async fn create_project_task(
     let end_date = body.end_date.as_deref().map(parse_date).transpose()?;
     let parent_task_id = body.parent_task_id.as_deref().map(parse_id).transpose()?;
     let task = with_db(&state, move |db| {
-        db.create_project_task(
+        db.create_project_task_with_details(
             project_id,
             &body.title,
             task_date,
             end_date,
             body.is_milestone,
             parent_task_id,
+            &body.assignee,
+            body.cost_cents,
         )
     })
     .await?;
@@ -924,7 +998,15 @@ async fn update_project_task(
                 id: task_id.to_string(),
             });
         }
-        db.update_project_task(task_id, &body.title, task_date, end_date, body.is_milestone)
+        db.update_project_task_with_details(
+            task_id,
+            &body.title,
+            task_date,
+            end_date,
+            body.is_milestone,
+            &body.assignee,
+            body.cost_cents,
+        )
     })
     .await?;
     Ok(Json(task))
@@ -938,8 +1020,16 @@ async fn add_project_dependency(
     let project_id = parse_id(&id)?;
     let predecessor = parse_id(&body.predecessor_task_id)?;
     let successor = parse_id(&body.successor_task_id)?;
+    let dependency_type = DependencyType::parse(body.dependency_type.as_deref().unwrap_or("FS"))?;
+    let lag_days = body.lag_days.unwrap_or(0);
     let dependency = with_db(&state, move |db| {
-        db.add_project_dependency(project_id, predecessor, successor)
+        db.add_project_dependency_typed(
+            project_id,
+            predecessor,
+            successor,
+            dependency_type,
+            lag_days,
+        )
     })
     .await?;
     Ok((StatusCode::CREATED, Json(dependency)))
@@ -1100,6 +1190,14 @@ pub fn app(state: AppState, web_dir: PathBuf) -> Router {
             get(get_project_detail)
                 .patch(rename_project)
                 .delete(delete_project),
+        )
+        .route(
+            "/v1/projects/{id}/settings",
+            axum::routing::patch(update_project_settings),
+        )
+        .route(
+            "/v1/projects/{id}/baseline",
+            post(save_project_baseline).delete(clear_project_baseline),
         )
         .route("/v1/projects/{id}/tasks", post(create_project_task))
         .route(
@@ -2117,6 +2215,10 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(project["title"], "Launch");
+        assert_eq!(project["workWeekdays"], json!([1, 2, 3, 4, 5, 6, 7]));
+        assert_eq!(project["nonWorkingDates"], json!([]));
+        assert_eq!(project["currency"], "");
+        assert!(project["baselineSavedAt"].is_null());
         let project_id = project["id"].as_str().expect("project id").to_owned();
 
         let (status, _, renamed) = send(
@@ -2130,7 +2232,24 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(renamed["title"], "Launch v2");
 
-        // Parent task with an inclusive range, a milestone, and a subtask.
+        let (status, _, settings) = send(
+            &router,
+            Method::PATCH,
+            &format!("/api/v1/projects/{project_id}/settings"),
+            Some(json!({
+                "workWeekdays": [1, 2, 3, 4, 5],
+                "nonWorkingDates": ["2026-12-25"],
+                "currency": "USD"
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(settings["workWeekdays"], json!([1, 2, 3, 4, 5]));
+        assert_eq!(settings["nonWorkingDates"], json!(["2026-12-25"]));
+        assert_eq!(settings["currency"], "USD");
+
+        // Parent task, milestone, and subtask with v1 metadata.
         let (status, _, parent) = send(
             &router,
             Method::POST,
@@ -2145,7 +2264,6 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(parent["projectId"], project_id);
-        assert_eq!(parent["endDate"], "2026-12-22");
         let parent_id = parent["id"].as_str().expect("parent id").to_owned();
 
         let (status, _, milestone) = send(
@@ -2180,6 +2298,23 @@ mod tests {
         assert_eq!(subtask["parentTaskId"], parent_id);
         let subtask_id = subtask["id"].as_str().expect("subtask id").to_owned();
 
+        // Parent dates auto-span the subtask.
+        let (_, _, detail) = send(
+            &router,
+            Method::GET,
+            &format!("/api/v1/projects/{project_id}"),
+            None,
+            None,
+        )
+        .await;
+        let parent_row = detail["tasks"]
+            .as_array()
+            .expect("detail tasks")
+            .iter()
+            .find(|task| task["id"] == parent_id)
+            .expect("parent row");
+        assert_eq!(parent_row["taskDate"], "2026-12-20");
+
         // Project tasks stay normal day tasks.
         let (_, _, day_tasks) = send(
             &router,
@@ -2191,8 +2326,9 @@ mod tests {
         .await;
         assert_eq!(day_tasks.as_array().expect("tasks").len(), 2);
 
-        // Finish-to-start dependency pushes the milestone forward.
-        let (status, _, dependency) = send(
+        // Parent endpoints are rejected; typed leaf dependency with lag shifts
+        // the milestone in working days (Dec 20 Sun -> next Mon Dec 21 +1 lag).
+        let (status, _, error) = send(
             &router,
             Method::POST,
             &format!("/api/v1/projects/{project_id}/dependencies"),
@@ -2203,7 +2339,25 @@ mod tests {
             None,
         )
         .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+
+        let (status, _, dependency) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/projects/{project_id}/dependencies"),
+            Some(json!({
+                "predecessorTaskId": subtask_id,
+                "successorTaskId": milestone_id,
+                "dependencyType": "FS",
+                "lagDays": 1
+            })),
+            None,
+        )
+        .await;
         assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(dependency["dependencyType"], "FS");
+        assert_eq!(dependency["lagDays"], 1);
         let dependency_id = dependency["id"].as_str().expect("dep id").to_owned();
 
         let (_, _, detail) = send(
@@ -2220,23 +2374,31 @@ mod tests {
             .iter()
             .find(|task| task["id"] == milestone_id)
             .expect("milestone row");
-        assert_eq!(milestone_row["taskDate"], "2026-12-23");
+        assert_eq!(milestone_row["taskDate"], "2026-12-22");
+        assert!(!detail["criticalTaskIds"]
+            .as_array()
+            .expect("critical")
+            .is_empty());
 
-        // Update task dates/title through the project task route.
+        // Update task metadata/dates; FS+1 from Thu Dec 24 crosses excluded
+        // Fri Dec 25 + weekend, so the milestone shifts to Tue Dec 29.
         let (status, _, updated) = send(
             &router,
             Method::PATCH,
-            &format!("/api/v1/projects/{project_id}/tasks/{parent_id}"),
+            &format!("/api/v1/projects/{project_id}/tasks/{subtask_id}"),
             Some(json!({
-                "title": "Build v2",
-                "taskDate": "2026-12-21",
-                "endDate": "2026-12-23"
+                "title": "Draft v2",
+                "taskDate": "2026-12-24",
+                "assignee": "Me",
+                "costCents": 12500
             })),
             None,
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(updated["title"], "Build v2");
+        assert_eq!(updated["title"], "Draft v2");
+        assert_eq!(updated["assignee"], "Me");
+        assert_eq!(updated["costCents"], 12500);
         let (_, _, detail) = send(
             &router,
             Method::GET,
@@ -2251,7 +2413,37 @@ mod tests {
             .iter()
             .find(|task| task["id"] == milestone_id)
             .expect("milestone row");
-        assert_eq!(milestone_row["taskDate"], "2026-12-24");
+        assert_eq!(milestone_row["taskDate"], "2026-12-29");
+
+        // Baseline routes snapshot dates and clear them again.
+        let (status, _, baseline) = send(
+            &router,
+            Method::POST,
+            &format!("/api/v1/projects/{project_id}/baseline"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(baseline["project"]["baselineSavedAt"].is_string());
+        let draft_row = baseline["tasks"]
+            .as_array()
+            .expect("baseline tasks")
+            .iter()
+            .find(|task| task["id"] == subtask_id)
+            .expect("draft row");
+        assert_eq!(draft_row["baselineStartDate"], "2026-12-24");
+        assert_eq!(draft_row["baselineEndDate"], "2026-12-24");
+        let (status, _, cleared) = send(
+            &router,
+            Method::DELETE,
+            &format!("/api/v1/projects/{project_id}/baseline"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(cleared["project"]["baselineSavedAt"].is_null());
 
         // Completing the subtask rolls completion up to the parent.
         let (status, _, _) = send(
@@ -2285,14 +2477,14 @@ mod tests {
         assert_eq!(list[0]["taskCount"], 2);
         assert_eq!(list[0]["completedCount"], 1);
 
-        // Cycle/duplicate/self dependencies are validation errors.
+        // Cycle dependency is a validation error.
         let (status, _, error) = send(
             &router,
             Method::POST,
             &format!("/api/v1/projects/{project_id}/dependencies"),
             Some(json!({
                 "predecessorTaskId": milestone_id,
-                "successorTaskId": parent_id
+                "successorTaskId": subtask_id
             })),
             None,
         )
@@ -2323,13 +2515,15 @@ mod tests {
         let (_, _, after) = send(
             &router,
             Method::GET,
-            "/api/v1/tasks?date=2026-12-21",
+            "/api/v1/tasks?date=2026-12-24",
             None,
             None,
         )
         .await;
-        assert_eq!(after.as_array().expect("tasks").len(), 1);
+        assert_eq!(after.as_array().expect("tasks").len(), 2);
         assert!(after[0]["projectId"].is_null());
+        assert_eq!(after[0]["assignee"], "");
+        assert!(after[0]["costCents"].is_null());
         let (_, _, list) = send(&router, Method::GET, "/api/v1/projects", None, None).await;
         assert_eq!(list, json!([]));
     }
@@ -2607,7 +2801,7 @@ mod tests {
         assert_eq!(
             merged,
             json!({
-                "schemaVersion": 7,
+                "schemaVersion": 8,
                 "tasks": [],
                 "notes": [],
                 "routines": [],
@@ -2827,7 +3021,7 @@ mod tests {
         let (status, _, backup) =
             send(&router, Method::GET, "/api/v1/backup", None, Some(token)).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(backup["schemaVersion"], 7);
+        assert_eq!(backup["schemaVersion"], 8);
         assert_eq!(backup["tasks"][0]["title"], "Backup task");
         assert_eq!(backup["notes"][0]["body"], "Backup daily note");
         assert_eq!(backup["dayTags"][0]["label"], "Backup tag");

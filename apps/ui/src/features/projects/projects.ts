@@ -1,12 +1,12 @@
 /**
- * Pure project/timeline helpers (lazy Projects chunk, ADR 0027).
+ * Pure project/timeline helpers (lazy Projects chunk, ADR 0027 + ADR 0028).
  *
  * Task hierarchy is one subtask level; parent progress rolls up from direct
- * children. Timeline geometry uses inclusive calendar-day bars and simple
- * finish-to-start dependency arrows. Date math uses UTC parts so local
- * timezone/DST changes never shift a day.
+ * children. Timeline geometry uses inclusive calendar-day bars, original
+ * typed dependency arrows, baseline bars, and critical-path markers. Date math
+ * uses UTC parts so local timezone/DST changes never shift a day.
  */
-import type { ProjectDependency, Task } from '../../data/types';
+import type { DependencyType, ProjectDependency, Task } from '../../data/types';
 
 const DAY_MS = 86_400_000;
 const SHORT_MONTHS = [
@@ -23,10 +23,19 @@ const SHORT_MONTHS = [
   'Nov',
   'Dec',
 ];
+export const DEPENDENCY_TYPE_LABELS: Record<DependencyType, string> = {
+  FS: 'Finish-to-start',
+  SS: 'Start-to-start',
+  FF: 'Finish-to-finish',
+  SF: 'Start-to-finish',
+};
 
 function parseIsoUtc(iso: string): number {
   const [year, month, day] = iso.split('-').map(Number);
-  return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1);
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year ?? 0, (month ?? 1) - 1, day ?? 1);
+  return date.getTime();
 }
 
 function fromUtcMs(ms: number): string {
@@ -64,6 +73,16 @@ export function formatTaskDateRange(task: Task): string {
   return `${formatProjectDate(task.taskDate)} – ${formatProjectDate(task.endDate)}`;
 }
 
+export function formatBaselineRange(task: Task): string | null {
+  if (!task.baselineStartDate || !task.baselineEndDate) {
+    return null;
+  }
+  if (task.baselineStartDate === task.baselineEndDate) {
+    return formatProjectDate(task.baselineStartDate);
+  }
+  return `${formatProjectDate(task.baselineStartDate)} – ${formatProjectDate(task.baselineEndDate)}`;
+}
+
 export function formatProjectDateSpan(
   startDate: string | null,
   endDate: string | null,
@@ -75,6 +94,59 @@ export function formatProjectDateSpan(
     return formatProjectDate(startDate);
   }
   return `${formatProjectDate(startDate)} – ${formatProjectDate(endDate)}`;
+}
+
+export function formatCostCents(
+  cents: number | null,
+  currency: string,
+): string {
+  if (cents === null) {
+    return '';
+  }
+  const amount = (cents / 100).toFixed(2);
+  const label = currency.trim();
+  return label ? `${label} ${amount}` : amount;
+}
+
+export function costInputFromCents(cents: number | null): string {
+  if (cents === null) {
+    return '';
+  }
+  return (cents / 100).toFixed(2).replace(/\.?0+$/, '');
+}
+
+/** Parse a plain non-negative flat cost input (up to 2 decimal places). */
+export function parseCostInputCents(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(trimmed);
+  if (!match) {
+    throw new Error('Cost must be a non-negative number with up to 2 decimals.');
+  }
+  const whole = Number(match[1]);
+  const fraction = Number((match[2] ?? '').padEnd(2, '0'));
+  const cents = whole * 100 + fraction;
+  if (!Number.isSafeInteger(cents) || cents > 1_000_000_000_000) {
+    throw new Error('Cost is too large.');
+  }
+  return cents;
+}
+
+export function weekdaysLabel(weekdays: readonly number[]): string {
+  if (weekdays.length === 7) {
+    return 'Every day';
+  }
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  if (weekdays.length === 5 && weekdays.every((day) => day <= 5)) {
+    return 'Mon–Fri';
+  }
+  return weekdays.map((day) => names[day - 1] ?? '?').join(', ');
+}
+
+export function dependencyTypeLabel(type: DependencyType): string {
+  return DEPENDENCY_TYPE_LABELS[type];
 }
 
 export interface ProjectTaskRow {
@@ -168,6 +240,8 @@ export interface TimelineRowGeometry {
   y: number;
   barX: number;
   barWidth: number;
+  barStartX: number;
+  barEndX: number;
   centerX: number;
   startX: number;
   endX: number;
@@ -175,6 +249,18 @@ export interface TimelineRowGeometry {
   complete: boolean;
   done: number;
   total: number;
+  critical: boolean;
+  baseline: { x: number; width: number } | null;
+}
+
+export interface TimelineDependencyGeometry {
+  id: string;
+  label: string;
+  description: string;
+  path: string;
+  critical: boolean;
+  dependencyType: DependencyType;
+  lagDays: number;
 }
 
 export interface TimelineGeometry {
@@ -189,9 +275,14 @@ export interface TimelineGeometry {
   rows: TimelineRowGeometry[];
   months: { key: string; label: string; x: number; width: number }[];
   gridLines: { x: number; major: boolean }[];
-  dependencies: { id: string; label: string; path: string }[];
+  dependencies: TimelineDependencyGeometry[];
   todayX: number | null;
   todayInRange: boolean;
+}
+
+export interface TimelineOptions {
+  criticalTaskIds?: readonly string[];
+  criticalDependencyIds?: readonly string[];
 }
 
 /** Build SVG geometry for the focused project timeline. */
@@ -200,21 +291,30 @@ export function buildTimelineGeometry(
   dependencies: readonly ProjectDependency[],
   todayIso: string,
   zoom: TimelineZoom,
+  options: TimelineOptions = {},
 ): TimelineGeometry | null {
   if (tasks.length === 0) {
     return null;
   }
   const ordered = orderProjectTasks(tasks);
   const taskById = new Map(tasks.map((task) => [task.id, task]));
+  const criticalTasks = new Set(options.criticalTaskIds ?? []);
+  const criticalDeps = new Set(options.criticalDependencyIds ?? []);
   let minDate = tasks[0]!.taskDate;
   let maxDate = effectiveTaskEnd(tasks[0]!);
   for (const task of tasks) {
     if (task.taskDate < minDate) {
       minDate = task.taskDate;
     }
+    if (task.baselineStartDate && task.baselineStartDate < minDate) {
+      minDate = task.baselineStartDate;
+    }
     const end = effectiveTaskEnd(task);
     if (end > maxDate) {
       maxDate = end;
+    }
+    if (task.baselineEndDate && task.baselineEndDate > maxDate) {
+      maxDate = task.baselineEndDate;
     }
   }
   const startIso = addProjectDays(minDate, -2);
@@ -240,12 +340,25 @@ export function buildTimelineGeometry(
     const y = headerHeight + index * rowHeight;
     const centerX = barX + barWidth / 2;
     const isMilestone = Boolean(row.task.isMilestone);
+    const baseline =
+      row.task.baselineStartDate && row.task.baselineEndDate
+        ? {
+            x: daysBetweenIso(startIso, row.task.baselineStartDate) * dayWidth,
+            width: Math.max(
+              (daysBetweenIso(row.task.baselineStartDate, row.task.baselineEndDate) + 1) *
+                dayWidth,
+              dayWidth,
+            ),
+          }
+        : null;
     return {
       task: row.task,
       depth: row.depth,
       y,
       barX,
       barWidth,
+      barStartX: isMilestone ? centerX : barX,
+      barEndX: isMilestone ? centerX : barX + barWidth,
       centerX,
       startX: isMilestone ? centerX - 5 : barX,
       endX: isMilestone ? centerX + 5 : barX + barWidth,
@@ -253,11 +366,13 @@ export function buildTimelineGeometry(
       complete: progress.complete,
       done: progress.done,
       total: progress.total,
+      critical: criticalTasks.has(row.task.id),
+      baseline,
     };
   });
 
   const rowById = new Map(rows.map((row) => [row.task.id, row]));
-  const arrows: { id: string; label: string; path: string }[] = [];
+  const arrows: TimelineDependencyGeometry[] = [];
   for (const dep of dependencies) {
     if (!taskById.has(dep.predecessorTaskId) || !taskById.has(dep.successorTaskId)) {
       continue;
@@ -267,15 +382,26 @@ export function buildTimelineGeometry(
     if (!pred || !succ) {
       continue;
     }
-    const x1 = pred.endX;
+    const dependencyType = dep.dependencyType ?? 'FS';
+    const lagDays = dep.lagDays ?? 0;
+    const predFinish = dependencyType === 'FS' || dependencyType === 'FF';
+    const succFinish = dependencyType === 'FF' || dependencyType === 'SF';
+    const x1 = predFinish ? pred.barEndX : pred.barStartX;
     const y1 = pred.y + rowHeight / 2;
-    const x2 = succ.startX;
+    const x2 = succFinish ? succ.barEndX : succ.barStartX;
     const y2 = succ.y + rowHeight / 2;
     const elbow = x2 > x1 + 14 ? x1 + 12 : Math.max(x1, x2) + 12;
+    const approach = x2 >= x1 + 14 ? x2 - 4 : x2 + 4;
+    const typeLabel = DEPENDENCY_TYPE_LABELS[dependencyType];
+    const lagText = lagDays > 0 ? ` +${lagDays}d lag` : '';
     arrows.push({
       id: dep.id,
       label: `${pred.task.title} → ${succ.task.title}`,
-      path: `M ${x1.toFixed(1)} ${y1.toFixed(1)} H ${elbow.toFixed(1)} V ${y2.toFixed(1)} H ${(x2 - 4).toFixed(1)}`,
+      description: `${typeLabel}${lagText}: ${pred.task.title} → ${succ.task.title}`,
+      path: `M ${x1.toFixed(1)} ${y1.toFixed(1)} H ${elbow.toFixed(1)} V ${y2.toFixed(1)} H ${approach.toFixed(1)}`,
+      critical: criticalDeps.has(dep.id),
+      dependencyType,
+      lagDays,
     });
   }
 

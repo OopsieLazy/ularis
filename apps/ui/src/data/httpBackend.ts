@@ -33,6 +33,7 @@ import type {
   RoutineHeatmap,
   Task,
   TaskBackend,
+  UpdateProjectSettingsInput,
   UpdateProjectTaskInput,
   UpdateRoutineScheduleInput,
   UpdateTaskInput,
@@ -342,6 +343,31 @@ export function createHttpBackend(): TaskBackend {
         body: jsonBody({ title: input.title }),
       }),
 
+    updateProjectSettings: (input: UpdateProjectSettingsInput): Promise<Project> =>
+      request(`/projects/${encodeURIComponent(input.id)}/settings`, {
+        method: 'PATCH',
+        body: jsonBody({
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.workWeekdays !== undefined
+            ? { workWeekdays: input.workWeekdays }
+            : {}),
+          ...(input.nonWorkingDates !== undefined
+            ? { nonWorkingDates: input.nonWorkingDates }
+            : {}),
+          ...(input.currency !== undefined ? { currency: input.currency } : {}),
+        }),
+      }),
+
+    saveProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      request(`/projects/${encodeURIComponent(id)}/baseline`, {
+        method: 'POST',
+      }),
+
+    clearProjectBaseline: (id: string): Promise<ProjectDetail> =>
+      request(`/projects/${encodeURIComponent(id)}/baseline`, {
+        method: 'DELETE',
+      }),
+
     deleteProject: (id: string): Promise<void> =>
       request(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
@@ -357,6 +383,8 @@ export function createHttpBackend(): TaskBackend {
           ...(input.endDate ? { endDate: input.endDate } : {}),
           ...(input.isMilestone ? { isMilestone: true } : {}),
           ...(input.parentTaskId ? { parentTaskId: input.parentTaskId } : {}),
+          assignee: input.assignee ?? '',
+          costCents: input.costCents ?? null,
         }),
       }),
 
@@ -370,6 +398,8 @@ export function createHttpBackend(): TaskBackend {
             taskDate: input.taskDate,
             ...(input.endDate ? { endDate: input.endDate } : {}),
             ...(input.isMilestone ? { isMilestone: true } : {}),
+            assignee: input.assignee ?? '',
+            costCents: input.costCents ?? null,
           }),
         },
       ),
@@ -382,6 +412,8 @@ export function createHttpBackend(): TaskBackend {
         body: jsonBody({
           predecessorTaskId: input.predecessorTaskId,
           successorTaskId: input.successorTaskId,
+          dependencyType: input.dependencyType ?? 'FS',
+          lagDays: input.lagDays ?? 0,
         }),
       }),
 

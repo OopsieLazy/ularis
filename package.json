@@ -1,6 +1,6 @@
 {
   "name": "ularis",
-  "version": "0.42.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A local-first, contribution-heatmap daily task tracker.",
   "license": "MIT",

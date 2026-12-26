@@ -32,7 +32,8 @@ use super::Database;
 /// Columns selected whenever a full `Task` is loaded. Kept in one place so the
 /// row-reading code and every SELECT stay in sync.
 pub(super) const TASK_COLUMNS: &str = "id, title, notes, task_date, completed_at, created_at, \
-     updated_at, routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone";
+     updated_at, routine_id, waiting_on, project_id, parent_task_id, end_date, is_milestone, \
+     assignee, cost_cents, baseline_start_date, baseline_end_date";
 
 /// Raw text columns exactly as SQLite stores them. Converting to typed values
 /// happens in `TaskRow::into_task`, where parse failures become `CorruptData`
@@ -51,6 +52,10 @@ pub(super) struct TaskRow {
     parent_task_id: Option<String>,
     end_date: Option<String>,
     is_milestone: i64,
+    assignee: String,
+    cost_cents: Option<i64>,
+    baseline_start_date: Option<String>,
+    baseline_end_date: Option<String>,
 }
 
 impl TaskRow {
@@ -69,6 +74,10 @@ impl TaskRow {
             parent_task_id: row.get(10)?,
             end_date: row.get(11)?,
             is_milestone: row.get(12)?,
+            assignee: row.get(13)?,
+            cost_cents: row.get(14)?,
+            baseline_start_date: row.get(15)?,
+            baseline_end_date: row.get(16)?,
         })
     }
 
@@ -108,6 +117,16 @@ impl TaskRow {
                 )))
             }
         };
+        let baseline_start_date = self
+            .baseline_start_date
+            .as_deref()
+            .map(parse_stored_date)
+            .transpose()?;
+        let baseline_end_date = self
+            .baseline_end_date
+            .as_deref()
+            .map(parse_stored_date)
+            .transpose()?;
 
         Ok(Task {
             id,
@@ -121,6 +140,10 @@ impl TaskRow {
             parent_task_id,
             end_date,
             is_milestone,
+            assignee: self.assignee,
+            cost_cents: self.cost_cents,
+            baseline_start_date,
+            baseline_end_date,
             created_at,
             updated_at,
         })
@@ -234,6 +257,10 @@ impl Database {
             parent_task_id: None,
             end_date: None,
             is_milestone: false,
+            assignee: String::new(),
+            cost_cents: None,
+            baseline_start_date: None,
+            baseline_end_date: None,
             created_at: now,
             updated_at: now,
         };
@@ -378,6 +405,10 @@ impl Database {
             parent_task_id: task.parent_task_id,
             end_date: task.end_date,
             is_milestone: task.is_milestone,
+            assignee: task.assignee,
+            cost_cents: task.cost_cents,
+            baseline_start_date: task.baseline_start_date,
+            baseline_end_date: task.baseline_end_date,
             created_at: task.created_at,
             updated_at: now,
         };
@@ -466,6 +497,9 @@ impl Database {
         if let Some(parent_id) = task.parent_task_id {
             sync_parent_completion(&tx, parent_id, &now_text)?;
         }
+        if let Some(project_id) = task.project_id {
+            super::project_repo::sync_project_parent_dates(&tx, project_id, &now_text)?;
+        }
         tx.commit()?;
         Ok(())
     }
@@ -491,6 +525,9 @@ impl Database {
         )?;
         if let Some(parent_id) = task.parent_task_id {
             sync_parent_completion(&tx, parent_id, &now_text)?;
+        }
+        if let Some(project_id) = task.project_id {
+            super::project_repo::sync_project_parent_dates(&tx, project_id, &now_text)?;
         }
         tx.commit()?;
 

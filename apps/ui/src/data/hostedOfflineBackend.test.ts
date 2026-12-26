@@ -40,6 +40,10 @@ function serverTask(id: string, title: string, updatedAt = '2026-12-24T10:00:00.
     parentTaskId: null,
     endDate: null,
     isMilestone: false,
+    assignee: '',
+    costCents: null,
+    baselineStartDate: null,
+    baselineEndDate: null,
     createdAt: updatedAt,
     updatedAt,
     deletedAt: null,
@@ -48,7 +52,7 @@ function serverTask(id: string, title: string, updatedAt = '2026-12-24T10:00:00.
 
 function snapshotWith(tasks: Array<Record<string, unknown>>) {
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     tasks,
     notes: [],
     routines: [],

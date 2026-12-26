@@ -27,11 +27,21 @@ import {
 } from './backendHelpers';
 import { BackendError } from './errors';
 import {
+  buildProjectDetail,
   buildProjectSummary,
   enforceProjectSchedule,
+  normalizeNonWorkingDates,
   normalizeProjectTaskDates,
+  normalizeWorkWeekdays,
+  parseDependencyType,
+  projectCalendar,
   refreshParentCompletion,
+  refreshProjectParentDates,
   toggleProjectAware,
+  validateCostCents,
+  validateCurrency,
+  validateAssignee,
+  validateLagDays,
   validateProjectTitle,
   wouldCreateCycle,
 } from './projectHelpers';
@@ -40,6 +50,8 @@ import type {
   CreateProjectTaskInput,
   CreateRoutineInput,
   CreateTaskInput,
+  DependencyType,
+  UpdateProjectSettingsInput,
   DayNote,
   DaySummary,
   Project,
@@ -68,6 +80,10 @@ interface DemoNoteRow {
 interface DemoProjectRow {
   id: string;
   title: string;
+  workWeekdays: number[];
+  nonWorkingDates: string[];
+  currency: string;
+  baselineSavedAt: string | null;
   createdAt: string;
   updatedAt: string;
   deleted: boolean;
@@ -78,6 +94,8 @@ interface DemoDependencyRow {
   projectId: string;
   predecessorTaskId: string;
   successorTaskId: string;
+  dependencyType: DependencyType;
+  lagDays: number;
   createdAt: string;
   updatedAt: string;
   deleted: boolean;
@@ -164,6 +182,10 @@ export function createDemoBackend(): TaskBackend {
     return {
       id: row.id,
       title: row.title,
+      workWeekdays: [...row.workWeekdays],
+      nonWorkingDates: [...row.nonWorkingDates],
+      currency: row.currency,
+      baselineSavedAt: row.baselineSavedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -175,22 +197,35 @@ export function createDemoBackend(): TaskBackend {
       projectId: row.projectId,
       predecessorTaskId: row.predecessorTaskId,
       successorTaskId: row.successorTaskId,
+      dependencyType: row.dependencyType,
+      lagDays: row.lagDays,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
   }
 
-  function projectEdges(projectId: string): { predecessorTaskId: string; successorTaskId: string }[] {
+  function projectEdges(projectId: string): {
+    predecessorTaskId: string;
+    successorTaskId: string;
+    dependencyType: DependencyType;
+    lagDays: number;
+  }[] {
     return [...dependencies.values()]
       .filter((row) => !row.deleted && row.projectId === projectId)
       .map((row) => ({
         predecessorTaskId: row.predecessorTaskId,
         successorTaskId: row.successorTaskId,
+        dependencyType: row.dependencyType,
+        lagDays: row.lagDays,
       }));
   }
 
   function projectTasks(projectId: string): Task[] {
     return activeTasks().filter((task) => task.projectId === projectId);
+  }
+
+  function calendarFor(projectId: string) {
+    return projectCalendar(toProject(findActiveProject(projectId)));
   }
 
   /**
@@ -225,6 +260,10 @@ export function createDemoBackend(): TaskBackend {
         parentTaskId: null,
         endDate: null,
         isMilestone: false,
+        assignee: '',
+        costCents: null,
+        baselineStartDate: null,
+        baselineEndDate: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -325,6 +364,10 @@ export function createDemoBackend(): TaskBackend {
         parentTaskId: null,
         endDate: null,
         isMilestone: false,
+        assignee: '',
+        costCents: null,
+        baselineStartDate: null,
+        baselineEndDate: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -402,6 +445,9 @@ export function createDemoBackend(): TaskBackend {
       if ((existing.parentTaskId ?? null) !== null) {
         refreshParentCompletion(activeTasks(), existing.parentTaskId!, now);
       }
+      if (existing.projectId) {
+        refreshProjectParentDates(projectTasks(existing.projectId), now);
+      }
     },
 
     async restoreTask(id: string): Promise<Task> {
@@ -415,6 +461,9 @@ export function createDemoBackend(): TaskBackend {
       tasks.set(id, updated);
       if ((updated.parentTaskId ?? null) !== null) {
         refreshParentCompletion(activeTasks(), updated.parentTaskId!, now);
+      }
+      if (existing.projectId) {
+        refreshProjectParentDates(projectTasks(existing.projectId), now);
       }
       return cloneTask(updated);
     },
@@ -437,6 +486,10 @@ export function createDemoBackend(): TaskBackend {
       const row: DemoProjectRow = {
         id: makeId(),
         title,
+        workWeekdays: [1, 2, 3, 4, 5, 6, 7],
+        nonWorkingDates: [],
+        currency: '',
+        baselineSavedAt: null,
         createdAt: now,
         updatedAt: now,
         deleted: false,
@@ -452,6 +505,83 @@ export function createDemoBackend(): TaskBackend {
       return toProject(row);
     },
 
+    async updateProjectSettings(input: UpdateProjectSettingsInput): Promise<Project> {
+      const row = findActiveProject(input.id);
+      const title =
+        input.title === undefined ? row.title : validateProjectTitle(input.title);
+      const workWeekdays =
+        input.workWeekdays === undefined
+          ? [...row.workWeekdays]
+          : normalizeWorkWeekdays(input.workWeekdays);
+      const nonWorkingDates =
+        input.nonWorkingDates === undefined
+          ? [...row.nonWorkingDates]
+          : normalizeNonWorkingDates(input.nonWorkingDates);
+      const currency =
+        input.currency === undefined ? row.currency : validateCurrency(input.currency);
+      const now = nextTimestamp(row.updatedAt);
+      row.title = title;
+      row.workWeekdays = workWeekdays;
+      row.nonWorkingDates = nonWorkingDates;
+      row.currency = currency;
+      row.updatedAt = now;
+      enforceProjectSchedule(
+        projectTasks(row.id),
+        projectEdges(row.id),
+        now,
+        projectCalendar(toProject(row)),
+      );
+      return toProject(row);
+    },
+
+    async saveProjectBaseline(id: string): Promise<ProjectDetail> {
+      const row = findActiveProject(id);
+      const now = nextTimestamp(row.updatedAt);
+      for (const task of tasks.values()) {
+        if (task.projectId === id) {
+          changeTask({
+            ...task,
+            baselineStartDate: null,
+            baselineEndDate: null,
+          });
+        }
+      }
+      for (const task of activeTasks()) {
+        if (task.projectId === id) {
+          const effectiveEnd = task.isMilestone
+            ? task.taskDate
+            : (task.endDate ?? task.taskDate);
+          changeTask({
+            ...task,
+            baselineStartDate: task.taskDate,
+            baselineEndDate: effectiveEnd,
+            updatedAt: now,
+          });
+        }
+      }
+      row.baselineSavedAt = now;
+      row.updatedAt = now;
+      return this.getProjectDetail(id);
+    },
+
+    async clearProjectBaseline(id: string): Promise<ProjectDetail> {
+      const row = findActiveProject(id);
+      const now = nextTimestamp(row.updatedAt);
+      for (const task of tasks.values()) {
+        if (task.projectId === id) {
+          changeTask({
+            ...task,
+            baselineStartDate: null,
+            baselineEndDate: null,
+            updatedAt: now,
+          });
+        }
+      }
+      row.baselineSavedAt = null;
+      row.updatedAt = now;
+      return this.getProjectDetail(id);
+    },
+
     async deleteProject(id: string): Promise<void> {
       const row = findActiveProject(id);
       const now = nextTimestamp(row.updatedAt);
@@ -465,6 +595,10 @@ export function createDemoBackend(): TaskBackend {
             parentTaskId: null,
             endDate: null,
             isMilestone: false,
+            assignee: '',
+            costCents: null,
+            baselineStartDate: null,
+            baselineEndDate: null,
             updatedAt: now,
           });
         }
@@ -495,7 +629,7 @@ export function createDemoBackend(): TaskBackend {
             left.id.localeCompare(right.id),
         )
         .map(toDependency);
-      return { project: toProject(project), tasks: projectTaskList, dependencies: dependencyList };
+      return buildProjectDetail(toProject(project), projectTaskList, dependencyList);
     },
 
     async createProjectTask(input: CreateProjectTaskInput): Promise<Task> {
@@ -506,6 +640,8 @@ export function createDemoBackend(): TaskBackend {
         input.endDate,
         input.isMilestone,
       );
+      const assignee = validateAssignee(input.assignee ?? '');
+      const costCents = validateCostCents(input.costCents ?? null);
       const isMilestone = Boolean(input.isMilestone);
       const parentTaskId = input.parentTaskId ?? null;
       if (parentTaskId !== null) {
@@ -536,12 +672,17 @@ export function createDemoBackend(): TaskBackend {
         parentTaskId,
         endDate,
         isMilestone,
+        assignee,
+        costCents,
+        baselineStartDate: null,
+        baselineEndDate: null,
         createdAt: now,
         updatedAt: now,
       };
       tasks.set(task.id, task);
       if (parentTaskId !== null) {
         refreshParentCompletion(activeTasks(), parentTaskId, now);
+        refreshProjectParentDates(projectTasks(input.projectId), now);
       }
       return cloneTask(task);
     },
@@ -558,10 +699,8 @@ export function createDemoBackend(): TaskBackend {
           "Recurring task occurrences can't be edited as project tasks.",
         );
       }
-      if (
-        Boolean(input.isMilestone) &&
-        activeTasks().some((row) => row.parentTaskId === task.id)
-      ) {
+      const hasChildren = activeTasks().some((row) => row.parentTaskId === task.id);
+      if (Boolean(input.isMilestone) && hasChildren) {
         throw new BackendError('validation', "Milestones can't have subtasks.");
       }
       const title = validateTitle(input.title);
@@ -570,20 +709,26 @@ export function createDemoBackend(): TaskBackend {
         input.endDate,
         input.isMilestone,
       );
+      const assignee = validateAssignee(input.assignee ?? '');
+      const costCents = validateCostCents(input.costCents ?? null);
       const now = nextTimestamp(task.updatedAt);
       const updated: Task = {
         ...task,
         title,
-        taskDate: input.taskDate,
-        endDate,
+        taskDate: hasChildren ? task.taskDate : input.taskDate,
+        endDate: hasChildren ? task.endDate : endDate,
         isMilestone: Boolean(input.isMilestone),
+        assignee,
+        costCents,
         updatedAt: now,
       };
       tasks.set(task.id, updated);
-      const activeProjectTasks = activeTasks().filter(
-        (row) => row.projectId === input.projectId,
+      enforceProjectSchedule(
+        projectTasks(input.projectId),
+        projectEdges(input.projectId),
+        now,
+        calendarFor(input.projectId),
       );
-      enforceProjectSchedule(activeProjectTasks, projectEdges(input.projectId), now);
       return cloneTask(tasks.get(task.id)!);
     },
 
@@ -605,6 +750,19 @@ export function createDemoBackend(): TaskBackend {
           'Both tasks must belong to this project.',
         );
       }
+      if (
+        activeTasks().some(
+          (row) =>
+            row.parentTaskId === predecessor.id || row.parentTaskId === successor.id,
+        )
+      ) {
+        throw new BackendError(
+          'validation',
+          'Dependencies can only connect leaf tasks; edit subtasks instead.',
+        );
+      }
+      const dependencyType = parseDependencyType(input.dependencyType);
+      const lagDays = validateLagDays(input.lagDays);
       const edges = projectEdges(input.projectId);
       if (
         edges.some(
@@ -629,18 +787,27 @@ export function createDemoBackend(): TaskBackend {
         projectId: input.projectId,
         predecessorTaskId: input.predecessorTaskId,
         successorTaskId: input.successorTaskId,
+        dependencyType,
+        lagDays,
         createdAt: now,
         updatedAt: now,
         deleted: false,
       };
       dependencies.set(row.id, row);
-      enforceProjectSchedule(projectTasks(input.projectId), [
-        ...edges,
-        {
-          predecessorTaskId: row.predecessorTaskId,
-          successorTaskId: row.successorTaskId,
-        },
-      ], now);
+      enforceProjectSchedule(
+        projectTasks(input.projectId),
+        [
+          ...edges,
+          {
+            predecessorTaskId: row.predecessorTaskId,
+            successorTaskId: row.successorTaskId,
+            dependencyType: row.dependencyType,
+            lagDays: row.lagDays,
+          },
+        ],
+        now,
+        calendarFor(input.projectId),
+      );
       return toDependency(row);
     },
 

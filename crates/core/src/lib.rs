@@ -24,10 +24,10 @@ pub mod storage;
 pub mod validation;
 
 pub use domain::{
-    DayNote, DaySummary, DayTag, Project, ProjectDependency, ProjectDetail, ProjectSummary,
-    Routine, RoutineDay, RoutineHeatmap, RoutineStats, SyncDayTag, SyncNote, SyncProject,
-    SyncProjectDependency, SyncRoutine, SyncSnapshot, SyncTask, Task, YearExport, ALL_WEEKDAYS,
-    SYNC_SCHEMA_VERSION,
+    DayNote, DaySummary, DayTag, DependencyType, Project, ProjectDependency, ProjectDetail,
+    ProjectSummary, Routine, RoutineDay, RoutineHeatmap, RoutineStats, SyncDayTag, SyncNote,
+    SyncProject, SyncProjectDependency, SyncRoutine, SyncSnapshot, SyncTask, Task, YearExport,
+    ALL_WEEKDAYS, SYNC_SCHEMA_VERSION,
 };
 pub use error::CoreError;
 pub use storage::Database;

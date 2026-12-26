@@ -21,6 +21,21 @@ pub const WAITING_ON_MAX_CHARS: usize = 120;
 /// Maximum number of characters allowed in a physical day tag's label.
 pub const DAY_TAG_LABEL_MAX_CHARS: usize = 80;
 
+/// Maximum number of characters allowed in a project task's optional assignee.
+pub const ASSIGNEE_MAX_CHARS: usize = 80;
+
+/// Maximum length of the optional project currency label (e.g. `$`, `USD`).
+pub const CURRENCY_MAX_CHARS: usize = 12;
+
+/// Maximum number of explicit non-working dates stored per project.
+pub const PROJECT_NON_WORKING_DATES_MAX: usize = 500;
+
+/// Maximum flat task cost in minor units (cents), to keep sync/UI values safe.
+pub const PROJECT_COST_MAX_CENTS: i64 = 1_000_000_000_000;
+
+/// Maximum dependency lag in working days.
+pub const PROJECT_LAG_MAX_DAYS: i32 = 3650;
+
 /// Maximum number of characters allowed in one day's free-form daily note.
 ///
 /// Generous enough for a journal paragraph or a long reflection (roughly
@@ -119,6 +134,60 @@ pub fn validate_day_tag_label(raw: &str) -> Result<String, CoreError> {
     Ok(trimmed.to_owned())
 }
 
+/// Validate and trim an optional task assignee label.
+pub fn validate_assignee(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > ASSIGNEE_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Assignee must be {ASSIGNEE_MAX_CHARS} characters or fewer."
+        )));
+    }
+    if trimmed.chars().any(|character| character.is_control()) {
+        return Err(CoreError::Validation(
+            "Assignee cannot contain control characters.".to_owned(),
+        ));
+    }
+    Ok(trimmed.to_owned())
+}
+
+/// Validate and trim an optional project currency label.
+pub fn validate_currency(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > CURRENCY_MAX_CHARS {
+        return Err(CoreError::Validation(format!(
+            "Currency label must be {CURRENCY_MAX_CHARS} characters or fewer."
+        )));
+    }
+    if trimmed.chars().any(|character| character.is_control()) {
+        return Err(CoreError::Validation(
+            "Currency label cannot contain control characters.".to_owned(),
+        ));
+    }
+    Ok(trimmed.to_owned())
+}
+
+/// Validate an optional flat task cost in minor units (cents).
+pub fn validate_cost_cents(raw: Option<i64>) -> Result<Option<i64>, CoreError> {
+    if let Some(value) = raw {
+        if !(0..=PROJECT_COST_MAX_CENTS).contains(&value) {
+            return Err(CoreError::Validation(format!(
+                "Cost must be between 0 and {PROJECT_COST_MAX_CENTS} cents."
+            )));
+        }
+    }
+    Ok(raw)
+}
+
+/// Validate a dependency lag in working days.
+pub fn validate_lag_days(raw: i32) -> Result<i32, CoreError> {
+    if !(0..=PROJECT_LAG_MAX_DAYS).contains(&raw) {
+        return Err(CoreError::Validation(format!(
+            "Dependency lag must be between 0 and {PROJECT_LAG_MAX_DAYS} working days."
+        )));
+    }
+    Ok(raw)
+}
+
 /// Validate a daily note body, preserving its formatting exactly.
 ///
 /// Empty and whitespace-only bodies are *not* rejected here: they mean "clear
@@ -195,6 +264,25 @@ mod tests {
 
         let too_long = "x".repeat(NOTES_MAX_CHARS + 1);
         assert!(validate_notes(&too_long).is_err());
+    }
+
+    #[test]
+    fn project_metadata_is_trimmed_and_bounded() {
+        assert_eq!(validate_assignee("  Me  ").expect("assignee"), "Me");
+        assert_eq!(validate_currency("  USD  ").expect("currency"), "USD");
+        assert!(validate_assignee("").expect("empty assignee").is_empty());
+        assert!(validate_currency("").expect("empty currency").is_empty());
+        assert!(validate_assignee(&"a".repeat(ASSIGNEE_MAX_CHARS + 1)).is_err());
+        assert!(validate_currency(&"c".repeat(CURRENCY_MAX_CHARS + 1)).is_err());
+        assert!(validate_assignee("a\nb").is_err());
+        assert!(validate_currency("U\nSD").is_err());
+        assert_eq!(validate_cost_cents(None).expect("no cost"), None);
+        assert_eq!(validate_cost_cents(Some(0)).expect("free"), Some(0));
+        assert!(validate_cost_cents(Some(-1)).is_err());
+        assert!(validate_cost_cents(Some(PROJECT_COST_MAX_CENTS + 1)).is_err());
+        assert_eq!(validate_lag_days(0).expect("zero lag"), 0);
+        assert!(validate_lag_days(-1).is_err());
+        assert!(validate_lag_days(PROJECT_LAG_MAX_DAYS + 1).is_err());
     }
 
     #[test]

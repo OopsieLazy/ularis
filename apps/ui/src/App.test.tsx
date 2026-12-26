@@ -2193,9 +2193,16 @@ describe('<App /> tasks tab (per-task consistency)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
     await screen.findByRole('button', { name: 'Edit "Draft"' });
 
+    // Add a second top-level leaf task so Draft -> Ship can be linked.
+    fireEvent.change(screen.getByLabelText('New project task title'), {
+      target: { value: 'Ship' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await screen.findByRole('button', { name: 'Edit "Ship"' });
+
     // Timeline visualization and accessible table are both rendered.
     const timeline = await screen.findByRole('img', {
-      name: /Timeline for Launch: 2 tasks/,
+      name: /Timeline for Launch: 3 tasks/,
     });
     expect(timeline).toBeTruthy();
     expect(screen.getByRole('table', { name: /Tasks and subtasks for Launch/ })).toBeTruthy();
@@ -2204,20 +2211,20 @@ describe('<App /> tasks tab (per-task consistency)', () => {
       screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed'),
     ).toBe('true');
 
-    // Add a finish-to-start dependency Build -> Draft (pushes Draft forward).
+    // Add a finish-to-start dependency Draft -> Ship (leaf tasks only).
     const predSelect = screen.getByLabelText('Predecessor task') as HTMLSelectElement;
     const succSelect = screen.getByLabelText('Successor task') as HTMLSelectElement;
-    const buildPred = within(predSelect).getByRole('option', {
-      name: 'Build',
-    }) as HTMLOptionElement;
-    const draftSucc = within(succSelect).getByRole('option', {
+    const draftPred = within(predSelect).getByRole('option', {
       name: '↳ Draft',
     }) as HTMLOptionElement;
-    fireEvent.change(predSelect, { target: { value: buildPred.value } });
-    fireEvent.change(succSelect, { target: { value: draftSucc.value } });
+    const shipSucc = within(succSelect).getByRole('option', {
+      name: 'Ship',
+    }) as HTMLOptionElement;
+    fireEvent.change(predSelect, { target: { value: draftPred.value } });
+    fireEvent.change(succSelect, { target: { value: shipSucc.value } });
     fireEvent.click(screen.getByRole('button', { name: 'Add dependency' }));
     await screen.findByRole('button', {
-      name: 'Remove dependency Build to Draft',
+      name: 'Remove dependency Draft to Ship',
     });
 
     // Completing the subtask rolls the parent up, and Today shows Project badges.
@@ -2229,7 +2236,126 @@ describe('<App /> tasks tab (per-task consistency)', () => {
     expect(
       await panelQueries().findByRole('checkbox', { name: 'Mark "Build" as not done' }),
     ).toBeTruthy();
-    expect(panelQueries().getByText('Project')).toBeTruthy();
+    expect(panelQueries().getAllByText('Project').length).toBeGreaterThan(0);
+  });
+
+  it('edits project working calendar, metadata, baseline, and typed dependencies in Projects', async () => {
+    const base = createDemoBackend();
+    render(<App backend={wrapBackend({}, base)} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Projects' }));
+    await screen.findByText('No projects yet.');
+    fireEvent.change(screen.getByLabelText('New project name'), {
+      target: { value: 'Plan' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add project' }));
+    await screen.findByRole('heading', { level: 3, name: 'Plan' });
+    const hasTagText = (tag: string, text: string) =>
+      screen.getAllByText(
+        (_, element) =>
+          element?.tagName === tag &&
+          (element.textContent ?? '').includes(text),
+      ).length > 0;
+
+    // Working weekdays, non-working date, currency.
+    fireEvent.click(screen.getByLabelText('Working day Sat'));
+    fireEvent.click(screen.getByLabelText('Working day Sun'));
+    fireEvent.change(screen.getByLabelText('Non-working date'), {
+      target: { value: '2026-12-25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add date' }));
+    expect(
+      screen.getByRole('button', { name: 'Remove non-working date 2026-12-25' }),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Project currency'), {
+      target: { value: 'USD' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await screen.findByText('Project settings saved.');
+    expect(hasTagText('P', 'Working days: Mon\u2013Fri')).toBe(true);
+
+    // Add a task with assignee and flat cost.
+    fireEvent.change(screen.getByLabelText('New project task title'), {
+      target: { value: 'Build' },
+    });
+    fireEvent.change(screen.getByLabelText('New task start date'), {
+      target: { value: '2026-12-21' },
+    });
+    fireEvent.change(screen.getByLabelText('New task end date'), {
+      target: { value: '2026-12-22' },
+    });
+    fireEvent.change(screen.getByLabelText('New task assignee'), {
+      target: { value: 'Me' },
+    });
+    fireEvent.change(screen.getByLabelText('New task cost'), {
+      target: { value: '125.50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await screen.findByRole('button', { name: 'Edit "Build"' });
+    expect(hasTagText('SPAN', 'Assignee: Me')).toBe(true);
+    expect(hasTagText('SPAN', 'Cost: USD 125.50')).toBe(true);
+    expect(hasTagText('P', 'Total cost: USD 125.50')).toBe(true);
+
+    // Add a milestone leaf and save baseline.
+    fireEvent.change(screen.getByLabelText('New project task title'), {
+      target: { value: 'Ship' },
+    });
+    fireEvent.change(screen.getByLabelText('New task start date'), {
+      target: { value: '2026-12-21' },
+    });
+    fireEvent.click(screen.getByLabelText('New task is a milestone'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await screen.findByRole('button', { name: 'Edit "Ship"' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Save baseline for "Plan"' }),
+    );
+    await screen.findByText('Baseline saved from the current task dates.');
+    expect(
+      hasTagText('SPAN', 'Baseline: Dec 21, 2026 \u2013 Dec 22, 2026'),
+    ).toBe(true);
+
+    // Typed dependency with working-day lag.
+    const predSelect = screen.getByLabelText('Predecessor task') as HTMLSelectElement;
+    const succSelect = screen.getByLabelText('Successor task') as HTMLSelectElement;
+    const buildPred = within(predSelect).getByRole('option', {
+      name: 'Build',
+    }) as HTMLOptionElement;
+    const shipSucc = within(succSelect).getByRole('option', {
+      name: 'Ship',
+    }) as HTMLOptionElement;
+    fireEvent.change(predSelect, { target: { value: buildPred.value } });
+    fireEvent.change(succSelect, { target: { value: shipSucc.value } });
+    fireEvent.change(screen.getByLabelText('Dependency type'), {
+      target: { value: 'SS' },
+    });
+    fireEvent.change(screen.getByLabelText('Dependency lag in working days'), {
+      target: { value: '2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add dependency' }));
+    await screen.findByRole('button', {
+      name: 'Remove dependency Build to Ship',
+    });
+    expect(
+      hasTagText('SPAN', 'SS \u00b7 Start-to-start +2d lag'),
+    ).toBe(true);
+
+    // Edit assignee/cost inline and clear baseline.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit "Build"' }));
+    fireEvent.change(screen.getByLabelText('Edit task assignee'), {
+      target: { value: 'Alex' },
+    });
+    fireEvent.change(screen.getByLabelText('Edit task cost'), {
+      target: { value: '10' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Task saved: Build');
+    expect(hasTagText('SPAN', 'Assignee: Alex')).toBe(true);
+    expect(hasTagText('SPAN', 'Cost: USD 10.00')).toBe(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Clear baseline for "Plan"' }),
+    );
+    await screen.findByText('Baseline cleared.');
+    expect(hasTagText('P', 'No baseline saved yet')).toBe(true);
   });
 
   it('supports arrow-key navigation between Overview and Tasks tabs', async () => {
