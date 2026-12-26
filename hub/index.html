@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>nottco apps — calm, local-first tools</title>
+    <meta
+      name="description"
+      content="nottco apps is a small collection of calm, local-first tools. Open Ularis, a contribution-heatmap daily task tracker, right in your browser or download it for desktop."
+    />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f2f5f1" />
+    <link rel="canonical" href="{{SITE_URL}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{{SITE_URL}}" />
+    <meta property="og:title" content="nottco apps — calm, local-first tools" />
+    <meta
+      property="og:description"
+      content="Open Ularis in your browser, try the demo, or download it for desktop. No account, no telemetry, local-first by default."
+    />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="nottco apps home">
+          <span class="brand-mark" aria-hidden="true">
+            <span data-level="1"></span>
+            <span data-level="4"></span>
+            <span data-level="0"></span>
+            <span data-level="2"></span>
+            <span data-level="3"></span>
+            <span data-level="1"></span>
+            <span data-level="0"></span>
+            <span data-level="2"></span>
+            <span data-level="4"></span>
+          </span>
+          <span>nottco <strong>apps</strong></span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#apps">Apps</a>
+          <a href="#about">About</a>
+          <a href="https://github.com/OopsieLazy/ularis">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">{{SITE_HOST}}</p>
+          <h1 id="hero-title">Small tools for everyday consistency.</h1>
+          <p class="lede">
+            Ularis is a calm, local-first daily task tracker built around a
+            contribution heatmap. Finish a task, your day's square gets greener.
+            Run it in this browser, on your desktop, or on your own server — no
+            account and no telemetry.
+          </p>
+          <div class="actions">
+            <a class="button button-primary" href="./ularis/?local=1">
+              Open Ularis in this browser
+            </a>
+            <a class="button button-secondary" href="./ularis/?demo=1">
+              Try the demo · not saved
+            </a>
+          </div>
+          <p class="fine-print">
+            Browser-only mode keeps tasks in this browser profile with no server
+            or account. The demo is an in-memory scratchpad that disappears when
+            you close the tab.
+          </p>
+        </div>
+
+        <figure class="hero-shot">
+          <img
+            src="./assets/today-panel.png"
+            width="1164"
+            height="444"
+            alt="Ularis desktop app showing a green contribution heatmap beside the Today task panel"
+          />
+          <figcaption>
+            Ularis on desktop — the heatmap comes first, today's tasks sit
+            alongside it.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="section wrap" id="apps" aria-labelledby="apps-title">
+        <div class="section-head">
+          <p class="eyebrow">Apps</p>
+          <h2 id="apps-title">Available now</h2>
+          <p>One small app so far, with room for more.</p>
+        </div>
+
+        <article class="app-card" aria-labelledby="ularis-title">
+          <div class="app-card-main">
+            <header class="app-card-head">
+              <div>
+                <h3 id="ularis-title">Ularis</h3>
+                <p class="app-tagline">Small wins, one square at a time.</p>
+              </div>
+              <span class="status-pill">Available</span>
+            </header>
+
+            <p class="app-description">
+              A minimalist daily task tracker for people who want momentum
+              without noise — especially ADHD-friendly days. Check off small
+              wins, watch the year fill in with green, and keep everything
+              close by with tasks, notes, and routines that work offline.
+            </p>
+
+            <ul class="feature-list">
+              <li>
+                <strong>Local-first by default.</strong> Desktop stores data in
+                SQLite on this device; browser-only mode stores it in this
+                browser profile. No account required.
+              </li>
+              <li>
+                <strong>Works offline.</strong> Use the installable desktop app
+                or the static browser-local PWA; hosted phone/PWA mode can also
+                cache edits while offline and sync later.
+              </li>
+              <li>
+                <strong>Yours to keep.</strong> Export JSON backups, Markdown
+                day/task notes, HTML year overviews, and Tasks CSV. The source
+                is open under the MIT license.
+              </li>
+              <li>
+                <strong>Calm and accessible.</strong> Keyboard-friendly
+                controls, visible focus, reduced-motion support, and high-contrast
+                / forced-colors styling are built in.
+              </li>
+            </ul>
+
+            <div class="actions">
+              <a class="button button-primary" href="./ularis/?local=1">
+                Open Browser only app
+              </a>
+              <a class="button button-secondary" href="./ularis/?demo=1">
+                Open Demo · not saved
+              </a>
+              <a
+                class="button button-quiet"
+                href="https://github.com/OopsieLazy/ularis/releases"
+                >Downloads &amp; releases</a
+              >
+              <a
+                class="button button-quiet"
+                href="https://github.com/OopsieLazy/ularis"
+                >Source</a
+              >
+              <a
+                class="button button-quiet"
+                href="https://github.com/OopsieLazy/ularis/blob/main/docs/install.md"
+                >Install guide</a
+              >
+            </div>
+
+            <p class="browser-note">
+              <strong>Good to know:</strong> <em>Browser only</em> saves data in
+              this browser profile (IndexedDB) — download a JSON backup from
+              Settings → Backup before clearing site data. <em>Demo · not saved</em>
+              keeps everything in memory for that tab only. Windows and Linux
+              downloads live on the
+              <a href="https://github.com/OopsieLazy/ularis/releases"
+                >GitHub Releases page</a
+              >
+              with release notes and SHA-256 checksums; this hub never hosts
+              binaries itself.
+            </p>
+          </div>
+
+          <div class="app-gallery">
+            <figure class="shot shot-wide">
+              <img
+                src="./assets/tasks-consistency.png"
+                width="1140"
+                height="459"
+                loading="lazy"
+                alt="Ularis Tasks tab with recurring-task consistency heatmaps and streak statistics"
+              />
+              <figcaption>Per-task consistency grids and streaks.</figcaption>
+            </figure>
+            <figure class="shot shot-phone">
+              <img
+                src="./assets/phone-view.png"
+                width="360"
+                height="780"
+                loading="lazy"
+                alt="Ularis PWA on a phone-sized screen with the year heatmap and Today tasks"
+              />
+              <figcaption>Fits a phone as an installable PWA.</figcaption>
+            </figure>
+          </div>
+        </article>
+      </section>
+
+      <section class="section about wrap" id="about" aria-labelledby="about-title">
+        <div class="about-heading">
+          <p class="eyebrow">About this site</p>
+          <h2 id="about-title">Quiet software, hosted simply.</h2>
+        </div>
+        <div class="about-copy">
+          <p>
+            nottco apps is a small static hub for apps built with a calm,
+            local-first bent. This page is plain HTML and CSS with no analytics,
+            no cookies, no external fonts, and no client-side scripts.
+          </p>
+          <p>
+            Ularis is open source under the
+            <a href="https://github.com/OopsieLazy/ularis/blob/main/LICENSE"
+              >MIT license</a
+            >. Read the
+            <a href="https://github.com/OopsieLazy/ularis#readme">README</a>,
+            browse the
+            <a href="https://github.com/OopsieLazy/ularis/tree/main/docs"
+              >documentation</a
+            >, or follow releases in the
+            <a href="https://github.com/OopsieLazy/ularis">GitHub repository</a>.
+            Self-hosting and local desktop use stay fully supported; this site
+            is just the front door.
+          </p>
+          <p>
+            Prefer your own server? The Rust <code>ularis-server</code> serves
+            the same app with token-protected sync and scheduled JSON backups.
+            See the
+            <a href="https://github.com/OopsieLazy/ularis/blob/main/docs/hosting.md"
+              >hosting guide</a
+            >.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <p>Apps by nottco. Ularis is MIT licensed.</p>
+        <p class="footer-links">
+          <a href="https://github.com/OopsieLazy/ularis">GitHub</a>
+          <a href="https://github.com/OopsieLazy/ularis/releases">Releases</a>
+          <a href="https://github.com/OopsieLazy/ularis/blob/main/CHANGELOG.md">Changelog</a>
+          {{DONATION_BLOCK}}
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

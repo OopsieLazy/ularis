@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="nottco apps">
+  <rect width="32" height="32" rx="8" fill="#f2f5f1"/>
+  <rect x="5" y="5" width="6" height="6" rx="1.6" fill="#b7dfc0"/>
+  <rect x="13" y="5" width="6" height="6" rx="1.6" fill="#176a3b"/>
+  <rect x="21" y="5" width="6" height="6" rx="1.6" fill="#e9eee8"/>
+  <rect x="5" y="13" width="6" height="6" rx="1.6" fill="#7bc58c"/>
+  <rect x="13" y="13" width="6" height="6" rx="1.6" fill="#3c9e59"/>
+  <rect x="21" y="13" width="6" height="6" rx="1.6" fill="#b7dfc0"/>
+  <rect x="5" y="21" width="6" height="6" rx="1.6" fill="#e9eee8"/>
+  <rect x="13" y="21" width="6" height="6" rx="1.6" fill="#7bc58c"/>
+  <rect x="21" y="21" width="6" height="6" rx="1.6" fill="#176a3b"/>
+</svg>

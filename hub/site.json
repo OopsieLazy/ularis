@@ -1,0 +1,12 @@
+{
+  "siteUrl": "https://apps.nottco.com/",
+  "donationUrl": null,
+  "apps": [
+    {
+      "id": "ularis",
+      "name": "Ularis",
+      "path": "ularis/",
+      "dist": "apps/ui/dist"
+    }
+  ]
+}

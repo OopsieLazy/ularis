@@ -6,6 +6,65 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.40.0] - 2026-12-25
+
+### Added
+
+- **Static app hub at `apps.nottco.com` (ADR 0025):**
+  - Added a plain HTML/CSS landing page under `hub/` with a calm paper/green
+    design matching Ularis, responsive desktop/mobile layout, accessible
+    landmarks/skip link/visible focus/forced-colors/reduced-motion rules, and
+    no runtime scripts, analytics, cookies, external fonts, or remote assets.
+  - `hub/site.json` is the single config for canonical
+    `https://apps.nottco.com/`, optional `donationUrl` (`null` = hidden), and
+    app build outputs. The hub launches with one Ularis card (structure ready
+    for the planned second app) linking to `?local=1` Browser-only mode,
+    `?demo=1` in-memory Demo · not saved, docs, source, and GitHub Releases.
+  - `npm run build:hub` builds the Ularis UI and assembles `hub/dist/` (hub at
+    `/`, Ularis production PWA at `/ularis/`; git-ignored). `npm run
+    preview:hub` serves it on loopback; `npm run check:hub` validates canonical
+    injection, local links/assets/app outputs, image alt/dimensions, one h1/
+    landmarks, no scripts/remote assets, and donation state. `npm run check`
+    now runs hub build + check after UI/bundle checks.
+  - Added `docs/hub.md` with Cloudflare Pages setup (connect
+    `OopsieLazy/ularis` main, build command `npm run build:hub`, output
+    `hub/dist`, `NODE_VERSION=22.24.0`, custom domain
+    `apps.nottco.com`); deployment/DNS and GitHub Releases upload remain owner
+    ops. Downloads link to GitHub Releases; binaries are never stored in the
+    repo or hub.
+  - No app UI code, bundle, schema, server, runtime dependency, or existing
+    offline/sync behavior changed; app bundle hashes remain identical.
+
+### Changed
+
+- Version bumped to **0.40.0**; full `npm run check` exit 0 under Node 22.24.0:
+  **195 UI tests / 21 files** + 79 core + 4 backup-compat + 14 desktop + 23
+  server lib + 1 server main + 3 doctests; hub build + check PASS; bundle
+  unchanged (initial JS **98.76 KB Vite / 97.62 KB check**, `index-qpgwB43A.js`;
+  CSS **8.54/8.47 KB**, `index-C7BUn_6A.css`; HTML 0.49 KB).
+- Hub output: `index.html` 10,200 B, `styles.css` 11,667 B, assets 174,959 B
+  (3 screenshots + SVG favicon) = **196,826 B** hub output (0 JS); Ularis copy
+  468,679 B at `hub/dist/ularis/`. Live Chrome smoke: axe-core 0 violations
+  desktop 1280 and mobile 360 (22 passes each), no horizontal overflow at 360,
+  non-inline controls ≥24 px (primary ≥44 px), 0 external requests, no
+  scripts, no donation link with `null` config; `/ularis/?demo=1` opened Demo ·
+  not saved, `/ularis/?local=1` opened Browser only with service worker ready.
+- Rebuilt Windows artifacts under Node 22.24.0: portable
+  `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+  `de31e6c0000cb211e7ed474023cc987427c1d33d95adefdad511d37feec281dc`
+  (`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.40.0), Desktop
+  `Ularis.lnk` verified; NSIS `Ularis_0.40.0_x64-setup.exe` **6,566,294 bytes**
+  SHA-256
+  `505479dd4a6eab95bb5aecba6cf909a96a6617cdd697667957bfdad1e298c0f7`
+  (unsigned; old 0.39 removed); `release:verify` passed; `clean:debug` freed
+  **9.14 GB**; clean release left running **PID 19944** (DB 61,440 bytes;
+  backups 2026-12-24 + 2026-12-25; legacy untouched); Linux v0.40 not rebuilt
+  (WSL removed; v0.24 manifest 2/2 expected note). Static browser, Windows
+  WebView2 (focus/Undo/Always on top checkbox, axe 0 26/28/28, relaunch), and
+  real `ularis-server` 0.40.0 hosted offline/reconnect (axe 0 28/28) smokes
+  passed with zero exceptions. Review
+  `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`.
+
 ## [0.39.0] - 2026-12-25
 
 ### Changed

@@ -1,6 +1,6 @@
 {
   "name": "ularis",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "private": true,
   "description": "A local-first, contribution-heatmap daily task tracker.",
   "license": "MIT",
@@ -21,6 +21,9 @@
     "dev:desktop": "npm run tauri --workspace @ularis/desktop -- dev",
     "preview:ui": "npm run preview --workspace @ularis/ui",
     "build:ui": "npm run build --workspace @ularis/ui",
+    "build:hub": "npm run build:ui && node scripts/build-hub.mjs",
+    "preview:hub": "node scripts/serve-hub.mjs",
+    "check:hub": "node scripts/check-hub.mjs",
     "build:desktop": "npm run tauri --workspace @ularis/desktop -- build",
     "package:windows": "node scripts/package-windows-portable.mjs",
     "package:windows:installer": "npm run tauri --workspace @ularis/desktop -- build --bundles nsis",
@@ -37,7 +40,7 @@
     "test:ui": "npm run test --workspace @ularis/ui",
     "check:ui": "npm run lint && npm run typecheck && npm run test:ui && npm run build:ui && npm run check:bundle",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
-    "check": "npm run version:check && npm run check:ui && npm run check:rust",
+    "check": "npm run version:check && npm run check:ui && node scripts/build-hub.mjs && npm run check:hub && npm run check:rust",
     "server": "cargo run -p ularis-server",
     "server:release": "cargo run --release -p ularis-server"
   },
