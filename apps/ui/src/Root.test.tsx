@@ -107,6 +107,12 @@ describe('Root token gate', () => {
     expect(
       await screen.findByText('That access token was not accepted. Check it and try again.'),
     ).toBeTruthy();
+    const gateError = screen.getByRole('alert');
+    expect(gateError.id).toBe('gate-error');
+    expect(
+      screen.getByLabelText('Access token').getAttribute('aria-describedby'),
+    ).toBe('gate-token-copy gate-token-hint gate-error');
+    expect(screen.getByLabelText('Access token').getAttribute('aria-invalid')).toBe('true');
     expect(getStoredToken()).toBeNull();
     expect(screen.queryByText('app-mounted')).toBeNull();
 

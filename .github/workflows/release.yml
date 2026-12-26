@@ -1,0 +1,319 @@
+# Tag release + signed auto-update pipeline for Ularis (ADR 0029).
+#
+# Triggered by pushing a version tag such as `v1.1.0`. It verifies the tag
+# matches package.json, runs the full check suite, builds Windows + Linux
+# artifacts, creates the Tauri updater manifest (`latest.json`), and publishes
+# a GitHub Release. The updater plugin verifies every downloaded update against
+# the public key embedded in apps/desktop/src-tauri/tauri.conf.json.
+#
+# Required repository secret:
+#   TAURI_SIGNING_PRIVATE_KEY  private updater key (from `tauri signer generate`)
+# Optional secret:
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  only when the key has a password
+#
+# Optional Windows Authenticode signing (builds stay unsigned without it):
+#   WINDOWS_CERTIFICATE          base64-encoded .pfx code-signing certificate
+#   WINDOWS_CERTIFICATE_PASSWORD password for that .pfx
+#   WINDOWS_CERTIFICATE_TSP      "1" to use a TSP timestamp server (e.g. SSL.com)
+# See docs/signing.md and docs/release.md.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify version and checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            libgtk-3-dev \
+            patchelf
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Verify tag matches manifest version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$manifest" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $manifest"
+            exit 1
+          fi
+          echo "Release tag $GITHUB_REF_NAME matches version $manifest"
+
+      - name: Run full checks (includes npm run version:check)
+        run: npm run check
+
+  windows:
+    name: Windows portable + NSIS + updater signature
+    runs-on: windows-latest
+    needs: verify
+    timeout-minutes: 75
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      WINDOWS_CERTIFICATE_TSP: ${{ secrets.WINDOWS_CERTIFICATE_TSP }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Require updater signing secret
+        shell: bash
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Missing TAURI_SIGNING_PRIVATE_KEY repository secret. Add the Tauri updater private key before tagging a release."
+            exit 1
+          fi
+
+      - name: Import Windows signing certificate (optional)
+        if: env.WINDOWS_CERTIFICATE_BASE64 != ''
+        shell: pwsh
+        run: |
+          $bytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64)
+          $pfx = Join-Path $env:RUNNER_TEMP 'ularis-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, $bytes)
+          $pwd = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pwd
+          Remove-Item $pfx -Force
+          if (-not $cert.Thumbprint) {
+            throw 'Certificate import did not return a thumbprint.'
+          }
+          "WINDOWS_CERTIFICATE_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host 'Imported the Windows code-signing certificate into the runner store.'
+
+      - name: Resolve version
+        shell: bash
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Build portable folder
+        run: npm run package:windows
+
+      - name: Build NSIS installer with updater signature
+        run: npm run package:windows:installer
+
+      - name: Verify Windows artifacts and signing state
+        shell: pwsh
+        run: |
+          if ($env:WINDOWS_CERTIFICATE_BASE64) {
+            node scripts/verify-release-artifacts.mjs --require-signed
+          } else {
+            node scripts/verify-release-artifacts.mjs
+          }
+
+      - name: Collect Windows release assets
+        shell: pwsh
+        run: |
+          $version = $env:VERSION
+          $out = 'release/upload'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $zip = "release/ularis-$version-windows-x64-portable.zip"
+          Compress-Archive -Path 'release/Ularis' -DestinationPath $zip -Force
+          $installer = Get-ChildItem 'target/release/bundle/nsis' -Filter "Ularis_${version}_x64-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS installer was not produced.' }
+          $signature = Get-ChildItem 'target/release/bundle/nsis' -Filter "Ularis_${version}_x64-setup.exe.sig" | Select-Object -First 1
+          if (-not $signature) { throw 'Tauri updater signature (.exe.sig) was not produced. Check TAURI_SIGNING_PRIVATE_KEY.' }
+          Copy-Item $installer.FullName (Join-Path $out $installer.Name)
+          Copy-Item $signature.FullName (Join-Path $out $signature.Name)
+          Copy-Item $zip (Join-Path $out (Split-Path $zip -Leaf))
+          $files = Get-ChildItem $out -File | Where-Object { $_.Name -notlike 'SHA256SUMS*' }
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $lines | Set-Content (Join-Path $out 'SHA256SUMS-windows.txt') -Encoding ascii
+          Get-Content (Join-Path $out 'SHA256SUMS-windows.txt')
+
+      - name: Upload Windows release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: release/upload/
+          if-no-files-found: error
+
+  linux:
+    name: Linux .deb + AppImage + updater signature
+    runs-on: ubuntu-latest
+    needs: verify
+    timeout-minutes: 60
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux bundle dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            libgtk-3-dev \
+            patchelf \
+            file
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Require updater signing secret
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Missing TAURI_SIGNING_PRIVATE_KEY repository secret. Add the Tauri updater private key before tagging a release."
+            exit 1
+          fi
+
+      - name: Resolve version
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Build .deb and AppImage bundles
+        run: npm run package:linux
+
+      - name: Collect Linux release assets
+        run: |
+          set -euo pipefail
+          out="release/upload"
+          mkdir -p "$out"
+          deb="$(find target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)"
+          appimage="$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)"
+          if [ -z "$deb" ]; then echo "::error::.deb bundle missing"; exit 1; fi
+          if [ -z "$appimage" ]; then echo "::error::AppImage bundle missing"; exit 1; fi
+          appimage_sig="${appimage}.sig"
+          if [ ! -f "$appimage_sig" ]; then
+            echo "::error::Tauri updater signature for AppImage missing: ${appimage_sig}"
+            exit 1
+          fi
+          cp "$deb" "$out/"
+          cp "$appimage" "$out/"
+          cp "$appimage_sig" "$out/"
+          (cd "$out" && sha256sum ./*.deb ./*.AppImage ./*.AppImage.sig > SHA256SUMS-linux.txt)
+          cat "$out/SHA256SUMS-linux.txt"
+
+      - name: Upload Linux release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: release/upload/
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release + latest.json
+    runs-on: ubuntu-latest
+    needs: [windows, linux]
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Download Windows release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release/upload
+
+      - name: Download Linux release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-release
+          path: release/upload
+
+      - name: Resolve version
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Generate signed updater manifest and release notes
+        run: |
+          set -euo pipefail
+          win_sig="$(find release/upload -maxdepth 1 -name 'Ularis_*_x64-setup.exe.sig' | head -n 1)"
+          linux_sig="$(find release/upload -maxdepth 1 -name '*.AppImage.sig' | head -n 1)"
+          if [ -z "$win_sig" ]; then echo "::error::Windows updater signature missing"; exit 1; fi
+          if [ -z "$linux_sig" ]; then echo "::error::Linux updater signature missing"; exit 1; fi
+          node scripts/generate-updater-manifest.mjs \
+            --tag "$GITHUB_REF_NAME" \
+            --windows-asset "$(basename "${win_sig%.sig}")" \
+            --windows-signature "$win_sig" \
+            --linux-asset "$(basename "${linux_sig%.sig}")" \
+            --linux-signature "$linux_sig" \
+            --out release/upload/latest.json \
+            --release-notes-out release/release-notes.md
+          ls -l release/upload
+
+      - name: Create GitHub Release with artifacts and latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "Ularis ${VERSION}" \
+            --notes-file release/release-notes.md \
+            release/upload/*

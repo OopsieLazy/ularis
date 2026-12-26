@@ -615,6 +615,7 @@ function ProjectTimeline({
         tabIndex={0}
         role="region"
         aria-label={`${detail.project.title} timeline (scroll horizontally)`}
+        aria-describedby="project-timeline-hint"
       >
         <svg
           ref={svgRef}
@@ -1012,7 +1013,32 @@ export default function ProjectsBoard({
   const [depType, setDepType] = useState<DependencyType>('FS');
   const [depLag, setDepLag] = useState('0');
   const projectTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const newProjectInputRef = useRef<HTMLInputElement | null>(null);
+  const taskTitleInputRef = useRef<HTMLInputElement | null>(null);
   const deleteProjectCancelRef = useRef<HTMLButtonElement | null>(null);
+  const pendingBoardFocusRef = useRef<'project-title' | 'new-project' | 'task-title' | null>(
+    null,
+  );
+
+  // Move keyboard focus to a stable target after a row/form unmounts controls
+  // (creating/deleting a project or deleting a task). The notice region also
+  // announces the result, so screen readers hear what changed.
+  useEffect(() => {
+    const pending = pendingBoardFocusRef.current;
+    if (!pending) {
+      return;
+    }
+    if (pending === 'project-title' && detail?.project.id === selectedId) {
+      pendingBoardFocusRef.current = null;
+      projectTitleRef.current?.focus({ preventScroll: true });
+    } else if (pending === 'new-project' && detail === null) {
+      pendingBoardFocusRef.current = null;
+      newProjectInputRef.current?.focus({ preventScroll: true });
+    } else if (pending === 'task-title' && detail) {
+      pendingBoardFocusRef.current = null;
+      taskTitleInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [detail, selectedId]);
 
   const loadProjects = useCallback(
     async (preferredId?: string | null) => {
@@ -1151,12 +1177,14 @@ export default function ProjectsBoard({
       const project = await backend.createProject({ title });
       setNewProjectTitle('');
       resetProjectForms();
+      pendingBoardFocusRef.current = 'project-title';
       setSelectedId(project.id);
       await loadProjects(project.id);
       await refreshDetail(project.id);
       await Promise.resolve(onDataChanged());
       setNotice(`Project created: ${project.title}`);
     } catch (createError: unknown) {
+      pendingBoardFocusRef.current = null;
       setError(toUserMessage(createError, 'Could not create that project.'));
     } finally {
       setBusy(false);
@@ -1261,6 +1289,7 @@ export default function ProjectsBoard({
     try {
       const deletedId = detail.project.id;
       await backend.deleteProject(deletedId);
+      pendingBoardFocusRef.current = 'new-project';
       setDetail(null);
       resetProjectForms();
       setSelectedId(null);
@@ -1268,6 +1297,7 @@ export default function ProjectsBoard({
       await Promise.resolve(onDataChanged());
       setNotice('Project deleted. Its tasks are now ordinary tasks.');
     } catch (deleteError: unknown) {
+      pendingBoardFocusRef.current = null;
       setError(toUserMessage(deleteError, 'Could not delete that project.'));
     } finally {
       setBusy(false);
@@ -1424,10 +1454,12 @@ export default function ProjectsBoard({
     setError(null);
     try {
       await backend.deleteTask(task.id);
+      pendingBoardFocusRef.current = 'task-title';
       await refreshAll(detail.project.id);
       setNotice(`Task deleted: ${task.title}`);
       return true;
     } catch (deleteError: unknown) {
+      pendingBoardFocusRef.current = null;
       setError(toUserMessage(deleteError, 'Could not delete that task.'));
       return false;
     } finally {
@@ -1543,6 +1575,7 @@ export default function ProjectsBoard({
         </div>
         <form className="project-add-form" onSubmit={handleCreateProject}>
           <input
+            ref={newProjectInputRef}
             type="text"
             className="project-input"
             value={newProjectTitle}
@@ -1575,7 +1608,9 @@ export default function ProjectsBoard({
       ) : null}
 
       {projects === null ? (
-        <p className="board-loading">Loading projects…</p>
+        <p className="board-loading" role="status">
+          Loading projects…
+        </p>
       ) : projects.length === 0 ? (
         <div className="board-empty">
           <strong>No projects yet.</strong>
@@ -1619,7 +1654,9 @@ export default function ProjectsBoard({
 
           <div className="project-workspace">
             {selectedId && detail?.project.id !== selectedId ? (
-              <p className="board-loading">Loading project…</p>
+              <p className="board-loading" role="status">
+                Loading project…
+              </p>
             ) : detail ? (
               <>
                 <header className="project-header">
@@ -1787,6 +1824,7 @@ export default function ProjectsBoard({
                   aria-label={`Add task to "${detail.project.title}"`}
                 >
                   <input
+                    ref={taskTitleInputRef}
                     type="text"
                     className="project-input"
                     value={taskTitle}

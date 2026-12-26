@@ -10,6 +10,7 @@ import {
 import { createDemoBackend } from './data/demoBackend';
 import type { HostedSyncInfo } from './data/types';
 import * as desktopWindow from './data/desktopWindow';
+import * as desktopUpdater from './data/desktopUpdater';
 import { ALWAYS_ON_TOP_STORAGE_KEY } from './features/window/alwaysOnTopPreference';
 import {
   addDaysIso,
@@ -35,6 +36,7 @@ afterEach(() => {
   // Layout persistence writes to localStorage on mount; isolate every App test.
   window.localStorage.removeItem(LAYOUT_STORAGE_KEY);
   window.localStorage.removeItem(ALWAYS_ON_TOP_STORAGE_KEY);
+  window.localStorage.removeItem(desktopUpdater.UPDATE_AUTO_CHECK_KEY);
   vi.mocked(downloadTextFile).mockClear();
   vi.restoreAllMocks();
 });
@@ -1176,6 +1178,7 @@ describe('<App /> desktop shell frame', () => {
     expect(screen.queryByRole('menuitem', { name: /^Phone access/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /^Day tags/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /^Sync/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Check for updates/ })).toBeNull();
     expect(screen.queryByRole('menuitemcheckbox', { name: /^Always on top/ })).toBeNull();
     expect(document.querySelector('.desktop-resize-handle')).toBeNull();
     expect(
@@ -1223,6 +1226,7 @@ describe('<App /> desktop shell frame', () => {
     ).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /^Day tags/ })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /^Sync/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /^Check for updates/ })).toBeTruthy();
     const alwaysOnTop = screen.getByRole('menuitemcheckbox', {
       name: /^Always on top Off$/,
     });
@@ -2375,5 +2379,115 @@ describe('<App /> tasks tab (per-task consistency)', () => {
     fireEvent.keyDown(tasks, { key: 'ArrowLeft' });
     expect(overview.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(overview);
+  });
+});
+
+describe('<App /> assistive hardening', () => {
+  it('offers a skip link, main focus target, and programmatic keyboard shortcut metadata', async () => {
+    render(<App backend={wrapBackend()} />);
+    await screen.findByText('Nothing here yet.');
+    const skip = screen.getByRole('link', { name: 'Skip to main content' });
+    const main = document.getElementById('main-content');
+    expect(main?.tagName).toBe('MAIN');
+    expect(main?.getAttribute('tabindex')).toBe('-1');
+    expect(skip.compareDocumentPosition(main!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    act(() => {
+      skip.focus();
+    });
+    expect(document.activeElement).toBe(skip);
+    fireEvent.click(skip);
+    expect(document.activeElement).toBe(main);
+
+    expect(
+      headerQueries().getByRole('tab', { name: 'Overview' }).getAttribute('aria-keyshortcuts'),
+    ).toBe('1');
+    expect(
+      headerQueries().getByRole('tab', { name: 'Tasks' }).getAttribute('aria-keyshortcuts'),
+    ).toBe('2');
+    expect(
+      headerQueries().getByRole('tab', { name: 'Projects' }).getAttribute('aria-keyshortcuts'),
+    ).toBe('3');
+    expect(screen.getByLabelText('New task title').getAttribute('aria-keyshortcuts')).toBe('N');
+  });
+
+  it('explains the project timeline with its accessible table hint and keeps focus stable after project/task deletes', async () => {
+    render(<App backend={wrapBackend()} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Projects' }));
+    await waitFor(() => expect(screen.queryByText('Loading projects…')).toBeNull());
+
+    const newProject = screen.getByLabelText('New project name');
+    fireEvent.change(newProject, { target: { value: 'Alpha' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add project' }));
+    const title = await screen.findByRole('heading', { level: 3, name: 'Alpha' });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+
+    const taskInput = screen.getByLabelText('New project task title');
+    fireEvent.change(taskInput, { target: { value: 'First task' } });
+    fireEvent.submit(taskInput.closest('form') as HTMLFormElement);
+    await screen.findByText('Task added: First task');
+    expect(screen.getByText('Task added: First task').getAttribute('role')).toBe('status');
+
+    const timeline = screen.getByRole('region', {
+      name: 'Alpha timeline (scroll horizontally)',
+    });
+    expect(timeline.getAttribute('aria-describedby')).toBe('project-timeline-hint');
+    expect(screen.getByText(/table above is the accessible task list\/editor/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete "First task"' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete "First task"' }));
+    await screen.findByText('Task deleted: First task');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('New project task title')),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete project "Alpha"' }));
+    const confirmGroup = screen.getByRole('group', { name: 'Confirm delete project' });
+    fireEvent.click(within(confirmGroup).getByRole('button', { name: 'Delete project' }));
+    await screen.findByText('Project deleted. Its tasks are now ordinary tasks.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('New project name')),
+    );
+  });
+});
+
+describe('<App /> desktop updates', () => {
+  it('shows a prompt when a signed update is available on launch without installing automatically', async () => {
+    const check = vi.spyOn(desktopUpdater, 'checkDesktopUpdate').mockResolvedValue({
+      currentVersion: '1.0.0',
+      portable: false,
+      available: { version: '1.1.0', notes: 'Safety and fixes.', date: null },
+    });
+    const install = vi.spyOn(desktopUpdater, 'installDesktopUpdate').mockResolvedValue();
+    render(<App backend={wrapBackend({ mode: 'local' })} />);
+    await screen.findByText('Nothing here yet.');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Ularis updates' });
+    expect(within(dialog).getByText('1.1.0')).toBeTruthy();
+    expect(within(dialog).getByText('Safety and fixes.')).toBeTruthy();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(install).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Later' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ularis updates' })).toBeNull());
+  });
+
+  it('respects an off launch preference and opens a manual check from Settings', async () => {
+    window.localStorage.setItem(desktopUpdater.UPDATE_AUTO_CHECK_KEY, 'false');
+    const check = vi.spyOn(desktopUpdater, 'checkDesktopUpdate').mockResolvedValue({
+      currentVersion: '1.0.0',
+      portable: false,
+      available: null,
+    });
+    render(<App backend={wrapBackend({ mode: 'local' })} />);
+    await screen.findByText('Nothing here yet.');
+    await waitFor(() => expect(check).not.toHaveBeenCalled());
+
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Check for updates/ }));
+    expect(await screen.findByRole('dialog', { name: 'Ularis updates' })).toBeTruthy();
+    expect(await screen.findByText('Ularis 1.0.0 is up to date.')).toBeTruthy();
+    expect(check).toHaveBeenCalledTimes(1);
   });
 });

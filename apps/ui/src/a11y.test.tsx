@@ -132,6 +132,7 @@ describe('accessibility (axe-core, jsdom)', () => {
       'Day tags QR / NFC',
       'Sync Off',
       'Always on top Off',
+      'Check for updates GitHub',
       `Year overview HTML · print to PDF`,
       'Tasks CSV Spreadsheet',
       'Share card SVG / HTML',

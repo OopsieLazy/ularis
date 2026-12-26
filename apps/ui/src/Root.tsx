@@ -366,7 +366,8 @@ export default function Root() {
                 autoFocus
                 spellCheck={false}
                 disabled={submitting}
-                aria-describedby="gate-token-copy gate-token-hint"
+                aria-describedby={`gate-token-copy gate-token-hint${error ? ' gate-error' : ''}`}
+                aria-invalid={error ? true : undefined}
               />
               <button
                 type="submit"
@@ -440,7 +441,7 @@ export default function Root() {
         )}
 
         {error ? (
-          <p className="gate-error" role="alert">
+          <p className="gate-error" id="gate-error" role="alert">
             {error}
           </p>
         ) : null}

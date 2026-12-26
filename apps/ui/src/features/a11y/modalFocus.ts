@@ -88,6 +88,31 @@ export function useModalFocus<T extends HTMLElement>(
         ? document.activeElement
         : null;
 
+    // Keep the rest of the page out of the accessibility tree and untabbable
+    // while a modal is open. The overlay (`role=presentation`) is the boundary
+    // when present; otherwise the dialog itself is the boundary. Only siblings
+    // we actually changed are restored on close so nested/other inert state is
+    // left alone.
+    const boundary =
+      dialogElement.closest<HTMLElement>('[role="presentation"]') ?? dialogElement;
+    const boundaryRoot = boundary.parentElement;
+    const inertSiblings: HTMLElement[] = [];
+    if (boundaryRoot) {
+      for (const sibling of Array.from(boundaryRoot.children)) {
+        if (!(sibling instanceof HTMLElement)) {
+          continue;
+        }
+        if (sibling === boundary || sibling.contains(boundary)) {
+          continue;
+        }
+        if (sibling.hasAttribute('inert')) {
+          continue;
+        }
+        sibling.setAttribute('inert', '');
+        inertSiblings.push(sibling);
+      }
+    }
+
     // Move focus inside if it is not already there.
     if (!dialogElement.contains(document.activeElement)) {
       const autofocusTarget = dialogElement.querySelector<HTMLElement>(
@@ -140,6 +165,9 @@ export function useModalFocus<T extends HTMLElement>(
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      for (const sibling of inertSiblings) {
+        sibling.removeAttribute('inert');
+      }
       const fallback = returnFocusSelector
         ? document.querySelector<HTMLElement>(returnFocusSelector)
         : null;

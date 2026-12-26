@@ -37,7 +37,10 @@ npm-debug.log*
 
 # --- Local-only agent/AI tooling & GitHub workflows ------------------------
 # Kept on the owner's machine for local workflows, not published in the repo.
-.github/workflows/
+# The tag-triggered release workflow is public (owner-approved 2026-12-26 for
+# signed auto-updates via GitHub Releases); other workflows stay local-only.
+.github/workflows/*
+!.github/workflows/release.yml
 .opencode/
 .claude/
 .cursor/

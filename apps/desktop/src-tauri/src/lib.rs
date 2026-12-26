@@ -16,7 +16,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use chrono::NaiveDate;
 use serde::Serialize;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_updater::UpdaterExt;
 use tokio::sync::oneshot;
 use ularis_core::{
     CoreError, Database, DayNote, DaySummary, DayTag, DependencyType, Project, ProjectDependency,
@@ -395,6 +396,10 @@ impl CommandError {
             "storage",
             "Ularis could not access local storage. Your change was not saved.",
         )
+    }
+
+    fn update(message: impl Into<String>) -> Self {
+        Self::new("update", message)
     }
 }
 
@@ -1052,6 +1057,130 @@ fn render_day_tag_qr(tag_id: String, base_url: String) -> Result<String, Command
     tags::render_qr_svg(&tag_id, &base_url)
 }
 
+/// Update details shown in the desktop update dialog (ADR 0029).
+///
+/// Only metadata from the signed GitHub Releases manifest reaches the window;
+/// download URLs/signatures stay inside the updater plugin.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    version: String,
+    notes: Option<String>,
+    date: Option<String>,
+}
+
+/// Result of one update check. `portable` tells the UI whether this process is
+/// the drag-and-drop `Ularis.exe` copy (automatic installs use the NSIS
+/// installer and therefore need the installed desktop app).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateCheck {
+    current_version: String,
+    portable: bool,
+    available: Option<UpdateInfo>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgress {
+    downloaded: u64,
+    total: Option<u64>,
+}
+
+/// True when the running executable is the standalone portable copy created by
+/// `scripts/package-windows-portable.mjs` (it renames `ularis-desktop(.exe)` to
+/// `Ularis(.exe)`), rather than the NSIS-installed app.
+fn is_portable_build() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|path| {
+            path.file_stem()
+                .and_then(|stem| stem.to_str())
+                .map(str::to_owned)
+        })
+        .is_some_and(|stem| stem.eq_ignore_ascii_case("Ularis"))
+}
+
+/// Check GitHub Releases (through the configured signed `latest.json`) for a
+/// newer desktop version. Network/updater errors are logged and returned as a
+/// calm message without exposing URLs or implementation details.
+#[tauri::command]
+async fn check_for_updates(app: AppHandle) -> Result<UpdateCheck, CommandError> {
+    let current_version = app.package_info().version.to_string();
+    let updater = app.updater().map_err(|error| {
+        eprintln!("[ularis] updater setup failed: {error}");
+        CommandError::update("Could not set up automatic updates.")
+    })?;
+    let update = updater.check().await.map_err(|error| {
+        eprintln!("[ularis] update check failed: {error}");
+        CommandError::update(
+            "Could not check for updates. Check your internet connection and try again.",
+        )
+    })?;
+    Ok(UpdateCheck {
+        current_version,
+        portable: is_portable_build(),
+        available: update.map(|update| UpdateInfo {
+            version: update.version,
+            notes: update.body,
+            date: update.date.map(|date| date.to_string()),
+        }),
+    })
+}
+
+/// Download, verify the Tauri updater signature, and install the available
+/// update. On Windows the installer exits Ularis after launching; on Linux the
+/// user reopens the app after the command completes.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), CommandError> {
+    if is_portable_build() {
+        return Err(CommandError::update(
+            "Automatic updates apply to the installed Ularis app. Download the latest portable build from GitHub Releases.",
+        ));
+    }
+    let updater = app.updater().map_err(|error| {
+        eprintln!("[ularis] updater setup failed: {error}");
+        CommandError::update("Could not set up automatic updates.")
+    })?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| {
+            eprintln!("[ularis] update check before install failed: {error}");
+            CommandError::update(
+                "Could not check for updates. Check your internet connection and try again.",
+            )
+        })?
+        .ok_or_else(|| CommandError::update("Ularis is already up to date."))?;
+    let mut downloaded: u64 = 0;
+    let progress_app = app.clone();
+    let finish_app = app;
+    update
+        .download_and_install(
+            |chunk_length, content_length| {
+                downloaded = downloaded.saturating_add(chunk_length as u64);
+                let _ = progress_app.emit(
+                    "updater-progress",
+                    UpdateProgress {
+                        downloaded,
+                        total: content_length,
+                    },
+                );
+            },
+            || {
+                let _ = finish_app.emit("updater-installing", ());
+            },
+        )
+        .await
+        .map_err(|error| {
+            eprintln!("[ularis] update download/install failed: {error}");
+            CommandError::update(
+                "Could not download or install the update. Your current Ularis data is unchanged.",
+            )
+        })?;
+    Ok(())
+}
+
 /// Build and run the desktop application.
 ///
 /// Tauri calls this from `main.rs`. `#[cfg_attr(mobile, tauri::mobile_entry_point)]`
@@ -1060,6 +1189,7 @@ fn render_day_tag_qr(tag_id: String, base_url: String) -> Result<String, Command
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // Store data in the OS-specific per-app data folder, e.g.
             //   Windows: %APPDATA%\com.ularis.desktop\
@@ -1151,7 +1281,9 @@ pub fn run() {
             rename_day_tag,
             assign_day_tag,
             delete_day_tag,
-            render_day_tag_qr
+            render_day_tag_qr,
+            check_for_updates,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ularis");

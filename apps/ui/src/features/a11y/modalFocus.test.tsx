@@ -159,4 +159,22 @@ describe('useModalFocus', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('marks background siblings inert while a dialog is open and restores them on close', async () => {
+    const { container } = render(<TriggerHarness />);
+    const trigger = screen.getByRole('button', { name: 'Open dialog' });
+    const fallback = screen.getByRole('button', { name: 'Fallback target' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Test dialog' })).toBeTruthy();
+    expect(trigger.hasAttribute('inert')).toBe(true);
+    expect(fallback.hasAttribute('inert')).toBe(true);
+    expect(container.firstElementChild?.hasAttribute('inert')).toBe(false);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(trigger.hasAttribute('inert')).toBe(false);
+    expect(fallback.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
 });

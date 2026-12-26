@@ -731,6 +731,7 @@ export function DayPanel({
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder="Add a task for today…"
                 aria-label="New task title"
+                aria-keyshortcuts="N"
                 maxLength={200}
                 autoFocus={autoFocusQuickAdd}
                 autoComplete="off"

@@ -118,6 +118,7 @@ input {
    -------------------------------------------------------------------------- */
 
 .app {
+  position: relative;
   width: 100%;
   max-width: 1240px;
   /* Fill the desktop window so the heatmap card and Today panel share one
@@ -3448,6 +3449,60 @@ html.desktop-shell .app.app--desktop .brand:active {
   }
 }
 
+/* Stronger separators and darker text when the OS asks for more contrast. */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #3f5045;
+    --faint: #43564a;
+    --line: #7f9184;
+    --line-soft: #b8c7ba;
+    --accent: #0f5c30;
+    --accent-strong: #0b4423;
+    --danger: #6b1f18;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    border-color: var(--line);
+  }
+
+  .skip-link:focus {
+    outline-width: 3px;
+  }
+}
+
+/* Skip link: visually off the top of the app until focused, then a clear
+   keyboard route past the header/tabs to the active main panel. */
+.skip-link {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 6px 12px;
+  border: 2px solid var(--accent-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+  transform: translateY(0);
+}
+
 /* High-contrast / forced-colors mode: keep the green heat scale meaningful
    without relying on subtle colour differences. Use the user's system palette
    (CanvasText mixed over Canvas) to show increasing intensity, keep focus
@@ -4803,4 +4858,39 @@ html.desktop-shell .app.app--desktop .brand:active {
     color: CanvasText;
     background: Canvas;
   }
+}
+
+
+/* Desktop update dialog (lazy chunk; ADR 0029). */
+.update-dialog {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.update-dialog .phone-host-header {
+  margin-bottom: 0;
+}
+
+.update-notes {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.update-progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--accent);
+}
+
+.update-auto-check {
+  margin-top: 2px;
 }

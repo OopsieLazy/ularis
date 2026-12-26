@@ -85,6 +85,11 @@ import {
   type DesktopSyncOutcome,
 } from './data/desktopSync';
 import {
+  checkDesktopUpdate,
+  loadDesktopAutoCheck,
+  type DesktopUpdateCheck,
+} from './data/desktopUpdater';
+import {
   DesktopResizeHandles,
   DesktopWindowControls,
 } from './features/window/DesktopFrame';
@@ -104,6 +109,7 @@ const ProjectsBoard = lazy(() => import('./features/projects/ProjectsBoard'));
 const ShareCardDialog = lazy(() => import('./features/share/ShareCardDialog'));
 const BackupDialog = lazy(() => import('./features/backup/BackupDialog'));
 const ShortcutsDialog = lazy(() => import('./features/help/ShortcutsDialog'));
+const UpdateDialog = lazy(() => import('./features/updates/UpdateDialog'));
 
 /**
  * Brand mark: a tiny 3×3 contribution grid using the same green palette as
@@ -358,6 +364,36 @@ export default function App({ backend }: AppProps) {
   const [syncFormError, setSyncFormError] = useState('');
   const [syncServerUrl, setSyncServerUrl] = useState('');
   const [syncToken, setSyncToken] = useState('');
+  // Desktop-only in-app updates (GitHub Releases; ADR 0029). The startup
+  // check is best-effort, respects the user's launch preference, and only
+  // opens a prompt when a newer signed release is available.
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const [initialUpdateCheck, setInitialUpdateCheck] = useState<DesktopUpdateCheck | null>(
+    null,
+  );
+  // Desktop launch check: only request the small signed GitHub release
+  // manifest, never auto-download, and stay quiet when offline. Manual
+  // "Check for updates" in Settings reports errors instead.
+  useEffect(() => {
+    if (!isDesktopShell || !loadDesktopAutoCheck()) {
+      return;
+    }
+    let cancelled = false;
+    checkDesktopUpdate()
+      .then((result) => {
+        if (!cancelled && result?.available) {
+          setInitialUpdateCheck(result);
+          setUpdateDialogOpen(true);
+        }
+      })
+      .catch(() => {
+        // Offline or GitHub unavailable: startup remains quiet; manual check
+        // shows a friendly error and retry.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDesktopShell]);
   const [syncDeviceName, setSyncDeviceName] = useState('');
   const syncInFlight = useRef(false);
   const phoneHostDialogRef = useRef<HTMLElement | null>(null);
@@ -1472,6 +1508,16 @@ export default function App({ backend }: AppProps) {
 
   const content = (
     <>
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       <header
         className="app-header"
         data-tauri-drag-region={isDesktopShell ? 'deep' : undefined}
@@ -1488,6 +1534,7 @@ export default function App({ backend }: AppProps) {
               role="tab"
               id="tab-overview"
               className="view-tab"
+              aria-keyshortcuts="1"
               aria-selected={activeTab === 'overview'}
               aria-controls={activeTab === 'overview' ? 'overview-panel' : undefined}
               tabIndex={activeTab === 'overview' ? 0 : -1}
@@ -1501,6 +1548,7 @@ export default function App({ backend }: AppProps) {
               role="tab"
               id="tab-tasks"
               className="view-tab"
+              aria-keyshortcuts="2"
               aria-selected={activeTab === 'tasks'}
               aria-controls={activeTab === 'tasks' ? 'tasks-panel' : undefined}
               tabIndex={activeTab === 'tasks' ? 0 : -1}
@@ -1514,6 +1562,7 @@ export default function App({ backend }: AppProps) {
               role="tab"
               id="tab-projects"
               className="view-tab"
+              aria-keyshortcuts="3"
               aria-selected={activeTab === 'projects'}
               aria-controls={activeTab === 'projects' ? 'projects-panel' : undefined}
               tabIndex={activeTab === 'projects' ? 0 : -1}
@@ -1675,6 +1724,16 @@ export default function App({ backend }: AppProps) {
                         void handleToggleAlwaysOnTop();
                       }}
                     />
+                    <SettingsMenuItem
+                      label="Check for updates"
+                      meta="GitHub"
+                      title="Check GitHub Releases for a newer signed desktop update"
+                      onSelect={() => {
+                        setSettingsOpen(false);
+                        setInitialUpdateCheck(null);
+                        setUpdateDialogOpen(true);
+                      }}
+                    />
                     <div className="settings-menu-separator" role="separator" />
                   </>
                 ) : null}
@@ -1741,7 +1800,7 @@ export default function App({ backend }: AppProps) {
         </div>
       </header>
 
-      <main className="app-main">
+      <main id="main-content" className="app-main" tabIndex={-1}>
         {error ? (
           <div className="error-banner" role="alert">
             <span>{error}</span>
@@ -1863,9 +1922,7 @@ export default function App({ backend }: AppProps) {
           ) : null}
             </div>
           ) : activeTab === 'tasks' ? (
-            <Suspense
-              fallback={<p className="board-loading">Loading recurring tasks…</p>}
-            >
+            <Suspense fallback={<p className="board-loading" role="status">Loading recurring tasks…</p>}>
               <ConsistencyBoard
                 todayIso={todayIso}
                 heatmaps={routineData.items}
@@ -1876,7 +1933,7 @@ export default function App({ backend }: AppProps) {
               />
             </Suspense>
           ) : (
-            <Suspense fallback={<p className="board-loading">Loading projects…</p>}>
+            <Suspense fallback={<p className="board-loading" role="status">Loading projects…</p>}>
               <ProjectsBoard
                 backend={backend}
                 todayIso={todayIso}
@@ -2030,6 +2087,18 @@ export default function App({ backend }: AppProps) {
       {shortcutsOpen ? (
         <Suspense fallback={null}>
           <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      ) : null}
+
+      {isDesktopShell && updateDialogOpen ? (
+        <Suspense fallback={null}>
+          <UpdateDialog
+            initialCheck={initialUpdateCheck}
+            onClose={() => {
+              setUpdateDialogOpen(false);
+              setInitialUpdateCheck(null);
+            }}
+          />
         </Suspense>
       ) : null}
 

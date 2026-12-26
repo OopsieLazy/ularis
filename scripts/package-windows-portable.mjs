@@ -30,6 +30,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { windowsSigningArgs } from './windows-signing.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const isWindows = process.platform === 'win32';
@@ -59,7 +60,16 @@ console.log(`[package] Building Ularis ${appVersion} release app (no installers)
 const npm = isWindows ? 'npm.cmd' : 'npm';
 const build = spawnSync(
   npm,
-  ['run', 'tauri', '--workspace', '@ularis/desktop', '--', 'build', '--no-bundle'],
+  [
+    'run',
+    'tauri',
+    '--workspace',
+    '@ularis/desktop',
+    '--',
+    'build',
+    '--no-bundle',
+    ...windowsSigningArgs(),
+  ],
   { cwd: root, stdio: 'inherit', shell: isWindows },
 );
 if (build.error) {
@@ -106,9 +116,20 @@ const readme = [
   'Settings menu',
   '-------------',
   '- Secondary actions live in the header "Settings" dropdown: Phone access,',
-  '  Day tags, Sync, Always on top, Year overview, Tasks CSV, Share card, Backup,',
-  '  and Shortcuts (browser/PWA shows Year overview, Tasks CSV, and Share card;',
-  '  Backup is shown in desktop and hosted-server apps and hidden in demo).',
+  '  Day tags, Sync, Always on top, Check for updates, Year overview, Tasks CSV,',
+  '  Share card, Backup, and Shortcuts (browser/PWA shows Year overview, Tasks',
+  '  CSV, and Share card; Backup is shown in desktop and hosted-server apps and',
+  '  hidden in demo).',
+  '',
+  'Updates (desktop)',
+  '-----------------',
+  '- Settings -> "Check for updates" checks GitHub Releases for a newer signed',
+  '  version and asks before downloading/installing; it never installs on its',
+  '  own. On launch Ularis checks once by default; uncheck "Check GitHub',
+  '  Releases when Ularis starts" in the updates dialog to turn that off.',
+  '- Automatic installation applies to the NSIS-installed desktop app. This',
+  '  portable copy is updated manually: download the latest release from',
+  '  https://github.com/OopsieLazy/ularis/releases.',
   '',
   'Always on top (desktop)',
   '-----------------------',

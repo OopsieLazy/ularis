@@ -6,6 +6,66 @@ the single source of truth is the root `package.json`, verified against the
 other manifests by `npm run version:check`. Dates are local development dates
 (UTC offsets may differ on release).
 
+## [1.1.0] - 2026-12-26
+
+### Added
+
+- **Desktop in-app updates from GitHub Releases (ADR 0029):**
+  - `tauri-plugin-updater` 2.14.1 is wired through Rust-only Tauri commands
+    (`check_for_updates`, `install_update`); the UI never receives update URLs,
+    signatures, or direct plugin permissions. The public updater key is pinned
+    in `tauri.conf.json` and endpoints read
+    `https://github.com/OopsieLazy/ularis/releases/latest/download/latest.json`.
+  - Desktop Settings adds **Check for updates** (lazy `UpdateDialog` chunk)
+    with checking/up-to-date/available/error/progress/installed states,
+    release notes, and explicit **Install update** confirmation (never installs
+    automatically). Progress/install events update an accessible live status and
+    native progress bar.
+  - Optional launch check (default On, preference
+    `ularis.updates.autoCheck`) opens the prompt only when a newer signed
+    release is found; offline/launch failures stay quiet. The dialog explains
+    that portable copies (`Ularis.exe`) update manually from GitHub Releases
+    while automatic installation applies to the installed NSIS desktop app.
+  - Builds emit Tauri updater artifacts/signatures when
+    `TAURI_SIGNING_PRIVATE_KEY` is present. `npm run release:manifest` /
+    `scripts/generate-updater-manifest.mjs` creates `latest.json` and extracts
+    matching CHANGELOG release notes from the signed artifacts, validating the
+    tag/version and signature files.
+- **Release workflow published (owner-approved GitHub Actions on tags):**
+  `.github/workflows/release.yml` verifies version/checks, builds Windows
+  portable + NSIS + signed updater artifact and Linux `.deb`/AppImage + signed
+  updater artifact, runs `verify-release-artifacts`, and publishes a GitHub
+  Release with `latest.json` via `gh`. Repository secrets carry the updater
+  private key and optional Windows Authenticode certificate.
+- **Optional Windows Authenticode signing scaffold:** `scripts/windows-signing.mjs`,
+  `scripts/package-windows-installer.mjs`, `verify-release-artifacts`
+  Authenticode reporting (`--require-signed` to enforce), and `docs/signing.md`
+  with current certificate costs/options. Builds remain unsigned until the
+  owner supplies a certificate or custom sign command; no secrets are stored in
+  the repo.
+- **Accessibility hardening:** skip link to the focused main landmark,
+  `aria-keyshortcuts` metadata for tab/quick-add shortcuts, background `inert`
+  isolation while any modal is open, stronger `prefers-contrast: more` tokens,
+  stable focus after project/task create/delete, timeline `aria-describedby`
+  hint, loading status announcements, and token-gate `aria-invalid`/error
+  description.
+
+### Changed
+
+- Version bumped to **1.1.0**; schema/storage/sync remain **v8** (no migration
+  or backup format change). Initial UI bundle stays within budget with the
+  update dialog lazy-loaded.
+- Release documentation now covers GitHub Actions release publishing, required
+  secrets, signed updater manifest generation, and Windows signing steps.
+
+### Notes
+
+- Code signing certificate/Azure Artifact Signing credentials and GitHub
+  repository secrets were not purchased/added by the agent; the release
+  workflow and local scripts are ready for them. Existing v1.0.0 builds are
+  unsigned and have no updater, so the first auto-updatable release must still
+  be installed manually once.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

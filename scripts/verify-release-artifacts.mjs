@@ -21,12 +21,43 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const allowMissingInstaller = args.includes('--allow-missing-installer');
 const requireLinux = args.includes('--require-linux');
+const requireSigned = args.includes('--require-signed') || process.env.ULARIS_REQUIRE_SIGNED === '1';
 const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const errors = [];
 const notes = [];
 
 function sha256(filePath) {
   return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+}
+
+/** Report Authenticode signature state for Windows artifacts (requires one with --require-signed). */
+function verifyWindowsSignature(label, filePath) {
+  try {
+    const script = `$sig=Get-AuthenticodeSignature -LiteralPath '${filePath.replace(/'/g, "''")}'; [pscustomobject]@{Status=[string]$sig.Status;Message=[string]$sig.StatusMessage} | ConvertTo-Json -Compress`;
+    const output = execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
+      encoding: 'utf8',
+    }).trim();
+    const info = JSON.parse(output);
+    if (info.Status === 'Valid') {
+      console.log(`[release] signing: ${label} Authenticode Valid`);
+    } else {
+      const details =
+        info.Status === 'NotSigned' ? ' (unsigned)' : info.Message ? ` (${info.Message})` : '';
+      const message = `${label}: Authenticode ${info.Status}${details}`;
+      if (requireSigned) {
+        errors.push(message);
+      } else {
+        notes.push(message);
+      }
+    }
+  } catch (error) {
+    const message = `${label}: could not verify Authenticode signature (${error.message})`;
+    if (requireSigned) {
+      errors.push(message);
+    } else {
+      notes.push(message);
+    }
+  }
 }
 
 function verifyChecksumManifest(directory, manifestPath, label) {
@@ -106,6 +137,7 @@ if (process.platform === 'win32' && existsSync(exePath)) {
   } catch (error) {
     errors.push(`portable: could not read exe version metadata (${error.message})`);
   }
+  verifyWindowsSignature('portable Ularis.exe', exePath);
 
   const shortcutPath = path.join(process.env.USERPROFILE ?? '', 'Desktop', 'Ularis.lnk');
   if (existsSync(shortcutPath)) {
@@ -132,6 +164,20 @@ const installerName = `Ularis_${version}_x64-setup.exe`;
 const installerPath = path.join(nsisDir, installerName);
 if (existsSync(installerPath)) {
   console.log(`[release] NSIS: ${installerName} (${readFileSync(installerPath).length} bytes, SHA-256 ${sha256(installerPath)})`);
+  verifyWindowsSignature('NSIS installer', installerPath);
+  const nsisSignature = `${installerPath}.sig`;
+  if (existsSync(nsisSignature)) {
+    const signature = readFileSync(nsisSignature, 'utf8').trim();
+    if (signature.length === 0) {
+      errors.push(`NSIS: updater signature file is empty: ${path.basename(nsisSignature)}`);
+    } else {
+      console.log(`[release] updater: NSIS signature present (${path.basename(nsisSignature)}, ${signature.length} chars)`);
+    }
+  } else {
+    notes.push(
+      `NSIS: updater signature ${path.basename(nsisSignature)} not found; build with TAURI_SIGNING_PRIVATE_KEY to sign auto-update artifacts.`,
+    );
+  }
   if (existsSync(nsisDir)) {
     const staleInstallers = readdirSync(nsisDir).filter(
       (name) => name.startsWith('Ularis_') && name.endsWith('_x64-setup.exe') && name !== installerName,
