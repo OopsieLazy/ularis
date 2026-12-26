@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.39.0`). Every
+The app version lives in **root `package.json`** (currently `0.40.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,33 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.40.0 Static app hub (2026-12-25, ADR 0025):** added `hub/` plain
+HTML/CSS landing page + `site.json` config + assets, and dependency-free
+`scripts/build-hub.mjs`/`check-hub.mjs`/`serve-hub.mjs`; `npm run build:hub`
+assembles `hub/dist/` (hub at `/`, Ularis from `apps/ui/dist` at `/ularis/`,
+git-ignored). Owner choices: canonical `https://apps.nottco.com/`, Ularis
+only initially (second app later), donations hidden (`donationUrl: null`),
+complete deployable output with Cloudflare Pages instructions in
+`docs/hub.md`. Hub output 196,826 B (0 JS) + Ularis copy 468,679 B; live
+Chrome smoke axe 0 desktop 1280/mobile 360 (22 passes each), no horizontal
+overflow at 360, non-inline targets ≥24/44 px, 0 scripts/0 external requests,
+demo/local links open **Demo · not saved** / **Browser only** (service worker
+ready). `npm run check` (Node 22.24.0) exit 0: **195 UI/21 files** + 79 core +
+4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests + hub
+build/check PASS; app bundle unchanged (`index-qpgwB43A.js` 98.76/97.62 KB,
+`index-C7BUn_6A.css` 8.54/8.47 KB). Static/WebView2/hosted 0.40.0 smokes
+passed axe 0/zero exceptions. Rebuilt Windows artifacts as **0.40.0**: portable
+`release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+`de31e6c0000cb211e7ed474023cc987427c1d33d95adefdad511d37feec281dc`
+(22/22, FileVersion/ProductVersion 0.40.0), Desktop `Ularis.lnk` verified;
+NSIS `Ularis_0.40.0_x64-setup.exe` **6,566,294 bytes** SHA-256
+`505479dd4a6eab95bb5aecba6cf909a96a6617cdd697667957bfdad1e298c0f7`
+(unsigned; old 0.39 removed); `release:verify` passed; `clean:debug` freed
+**9.14 GB**; Linux v0.40 not rebuilt (WSL removed; v0.24 manifest 2/2 expected
+note); clean release PID **19944** (DB 61,440 bytes; backups 2026-12-24 +
+2026-12-25). Cloudflare Pages deployment/DNS and GitHub Release upload remain
+owner ops. Review `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`.
 
 **v0.39.0 Node 22 LTS toolchain verification (2026-12-25):** approved
 maintenance-audit follow-up (Node 20 EOL Apr 2026). Added `.nvmrc` and

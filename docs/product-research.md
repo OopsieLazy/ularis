@@ -1,16 +1,22 @@
 # Product, delegation, market, and static-hosting research
 
-- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-25 after v0.39.0)
+- **Date:** 2026-12-21 (research notes; no product code changed then; implementation status updated 2026-12-25 after v0.40.0)
 - **Question:** research task delegation and simple Ularis improvements, assess
   whether Ularis is a full web app and whether there is a market/SaaS/donation
   model, and plan for hosting all apps from a simple static GitHub Pages /
   Cloudflare website.
-- **Bottom line (updated v0.39.0):** Ularis is a complete **desktop app**, a
+- **Bottom line (updated v0.40.0):** Ularis is a complete **desktop app**, a
   complete **self-hosted web/PWA** when paired with its Rust server, and since
   v0.31.0 a **real static-host browser-local PWA** using IndexedDB (ADR 0019:
   lazy backend, schema-v5 JSON snapshot with lossless v4 upgrade, validated
   backup/restore, explicit "Use this browser only"/`?local=1` selection, offline
-  shell; no server or account needed). **v0.39.0** verified and pinned the
+  shell; no server or account needed). **v0.40.0** implemented the static app
+  hub locally (ADR 0025): plain HTML/CSS at `hub/`, `npm run build:hub` outputs
+  `hub/dist/` with hub at `/` and Ularis at `/ularis/` (canonical
+  `https://apps.nottco.com/`; one Ularis card now, second app later; donations
+  hidden behind config; 0 scripts/deps/remote requests; Chrome axe 0 desktop/
+  mobile; demo/local links verified). Cloudflare Pages deployment/DNS and GitHub
+  Release upload remain owner ops. **v0.39.0** verified and pinned the
   Node 22 LTS toolchain (Node 22.24.0 / npm 10.9.9; `engines.node >=22.12.0`;
   `.nvmrc`/`.node-version`; full check + Windows/hosted smokes and artifacts
   under Node 22; identical UI bundle; no app behavior change). **v0.38.0** completed the accessibility
@@ -132,9 +138,10 @@ Practical notes:
    canonical schema-v5 snapshot in IndexedDB (v4 stores upgrade); Settings -> Backup JSON
    export/import validates before replacing data; service-worker shell gives
    offline reloads; `?local=1`/"Use this browser only" selects it and
-   `?local=0` clears the remembered preference. Still future: optional
-   "connect to self-hosted server" browser sync, off-device/encrypted backups,
-   and hub deployment.
+   `?local=0` clears the remembered preference. **v0.40.0** added the static
+   hub source/build/checks locally (ADR 0025, `docs/hub.md`); Cloudflare
+   deployment/DNS remains owner ops. Still future: optional "connect to
+   self-hosted server" browser sync and off-device/encrypted backups.
 4. **Optional hosted sync/SaaS (only after validation):** Cloudflare Workers +
    D1 (or Durable Objects for per-user SQLite/sync) + real accounts (email/OAuth
    /passkeys) + Stripe; this is a separate product/infra step, not needed for a

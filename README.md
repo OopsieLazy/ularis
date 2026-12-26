@@ -84,7 +84,15 @@ people with ADHD.
 > staged rename/compatibility plan.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
 > **License:** [MIT](LICENSE) (owner will not pursue trademark registration and
-> may host project pages under nottco/Cloudflare). **v0.39.0** is a toolchain
+> may host project pages under nottco/Cloudflare). **v0.40.0** adds the
+> **static app hub** (ADR 0025) for `https://apps.nottco.com/`: plain HTML/CSS
+> at `hub/`, `npm run build:hub` outputs `hub/dist/` with the hub at `/` and
+> Ularis at `/ularis/` (Browser only + Demo links, docs, GitHub Releases,
+> source), config-driven canonical URL/optional donation slot, no runtime
+> scripts/trackers/dependencies, plus Cloudflare Pages deploy notes. The hub
+> launches with one Ularis card (room for a second app later) and donations
+> hidden; Cloudflare deployment/DNS and GitHub Release upload remain owner ops.
+> **v0.39.0** is a toolchain
 > release: Node 22 LTS verified and pinned (Node 22.24.0 / npm 10.9.9;
 > `engines.node >=22.12.0`; `.nvmrc` + `.node-version`), full check and
 > Windows/hosted smokes passed under Node 22, identical UI bundle hashes; no app
@@ -469,6 +477,13 @@ in [`docs/assets/`](docs/assets/)._
   cells remain 10–24 px** as a documented WCAG 2.2 2.5.8 exception with
   keyboard/day-detail/Day-field alternatives. Human owner Narrator/keyboard
   and external disabled-user/native assistive-tech sessions remain open.
+- **Static app hub (v0.40.0, ADR 0025):** `npm run build:hub` assembles a
+  deployable `hub/dist/` with the landing page at `/` and the real Ularis
+  static PWA at `/ularis/`; `npm run preview:hub` serves it locally and
+  `npm run check:hub` (part of `npm run check`) verifies links/assets/config,
+  no scripts or remote assets, image alt text, single h1/landmarks, and the
+  hidden donation slot. Canonical URL is `https://apps.nottco.com/`; see
+  [`docs/hub.md`](docs/hub.md).
 - **No telemetry, no accounts, no third-party analytics.**
 
 ## Architecture in one minute
@@ -612,10 +627,15 @@ npm run host:pwa
 # Trim debug/build caches when they pile up (keeps release/ and NSIS bundle)
 npm run clean:debug -- --dry-run   # preview; then run: npm run clean:debug
 
+# Static app hub (apps.nottco.com): hub at / + Ularis at /ularis/
+npm run build:hub                  # build UI + assemble hub/dist/
+npm run preview:hub                # preview hub/dist at http://127.0.0.1:4184/
+npm run check:hub                  # verify built hub links/assets/config
+
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.39.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.40.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -626,7 +646,7 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`).
 
-Current version: **0.39.0**. Release process, artifact checksums, and the
+Current version: **0.40.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -637,6 +657,7 @@ Run every check before committing:
 npm run check
 # = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (195 tests across 21 files; includes 5 axe-core scans + modal/focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
+#   + hub build + check:hub (hub/dist: hub at / + Ularis at /ularis/)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
 #   (79 core + 4 core backup-compat + 14 desktop + 23 server unit tests, 3 doctests)
 ```
@@ -679,12 +700,14 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync (`sync.rs` reqwest client)/physical tag + local QR (`tags.rs` qrcode) commands, window config, CSP, icons |
 | `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0005 + task/note/routine/day_tag repos + M4 sync snapshot schema v5 (v4 upgrade)/merge engine |
 | `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
-| `scripts/`, `deploy/` | Portable Windows packaging (`npm run package:windows`), version check/bump (`version:check`/`version:bump`), bundle-budget check (`check:bundle`), dependency audit (`audit:deps`), release artifact verifier (`release:verify`), debug cleanup (`clean:debug`), standalone PWA host (`host:pwa`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
+| `hub/` | v0.40.0 static app hub source (plain HTML/CSS + screenshots + `site.json`); built `hub/dist/` is git-ignored |
+| `scripts/`, `deploy/` | Portable Windows packaging (`npm run package:windows`), version check/bump (`version:check`/`version:bump`), bundle-budget check (`check:bundle`), dependency audit (`audit:deps`), release artifact verifier (`release:verify`), debug cleanup (`clean:debug`), standalone PWA host (`host:pwa`), hub build/check/preview (`build-hub.mjs`, `check-hub.mjs`, `serve-hub.mjs`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, ADRs, handoff, reviews |
 
 ## Documentation
 
 - [`docs/install.md`](docs/install.md) — end-user install guide: Windows portable/NSIS, Linux `.deb`/AppImage, phone/server, data/backup notes
+- [`docs/hub.md`](docs/hub.md) — static app hub for `apps.nottco.com`: build/preview/check commands, config, Cloudflare Pages steps, limits
 - [`docs/product-research.md`](docs/product-research.md) — task delegation research, simple improvement ideas, full-web-app/static-hosting options (GitHub Pages vs Cloudflare), market/SaaS/donations notes
 - [`docs/maintenance-audit.md`](docs/maintenance-audit.md) - human maintenance burden, failure risks (schema/backup compatibility, toolchain, CI absence, backups, tests, bundle, platforms, docs), recurring maintenance calendar, and streamlining recommendations
 - [`docs/backup-compatibility.md`](docs/backup-compatibility.md) - backup/sync schemaVersion policy, checked-in v4/v5 fixtures, v4→v5 conversion, migration/deprecation rules, and sync-peer guidance
@@ -717,6 +740,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0022-desktop-always-on-top-toggle.md`](docs/decisions/0022-desktop-always-on-top-toggle.md) - v0.34.0 desktop Always on top pin toggle, two core window permissions, localStorage preference, scope limits (no tray/reminders/global hotkey yet)
 - [`docs/decisions/0023-hosted-offline-cache.md`](docs/decisions/0023-hosted-offline-cache.md) - v0.37.0 hosted offline IndexedDB cache + snapshot sync via existing `POST /api/v1/sync`, offline reload, status badge, backup restore limits
 - [`docs/decisions/0024-heatmap-target-size-exception.md`](docs/decisions/0024-heatmap-target-size-exception.md) - v0.38.0 owner heatmap target-size decision: documented WCAG 2.2 2.5.8 exception + keyboard/day-detail/Day alternatives, no strict conformance claim
+- [`docs/decisions/0025-static-app-hub.md`](docs/decisions/0025-static-app-hub.md) - v0.40.0 static app hub on `apps.nottco.com`: plain HTML/CSS hub + `hub/dist` assembly with Ularis at `/ularis/`, config-driven canonical/donation/apps, no scripts/deps, Cloudflare Pages owner ops
 
 - [`docs/disability-accessibility-pass.md`](docs/disability-accessibility-pass.md) - assisted/automated Disability accessibility pass evidence, fixes, and remaining human/native screen-reader work
 - [`docs/ux.md`](docs/ux.md) — layout, heatmap rules, Tasks tab, token gate, palette + CVD check, accessibility
@@ -757,6 +781,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`](docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md) - senior review of v0.37.0 hosted offline cache + offline PWA writes, sync races, real server offline/reconnect smoke, artifacts, and limits
 - [`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`](docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md) - senior review of v0.38.0 accessibility quick pass (targets, focus return, contrast, gate status, checkbox semantics, smokes, artifacts, and deferred human live session limits)
 - [`docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`](docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md) - senior review of v0.39.0 Node 22 LTS verification/pinning, clean npm ci, full check, identical bundle, smokes, and artifacts
+- [`docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`](docs/reviews/2026-12-25-static-app-hub-v0.40-review.md) - senior review of v0.40.0 static app hub, build/check/smoke evidence, artifacts, and owner deployment limits
 
 
 - [`docs/reviews/2026-12-20-security-audit.md`](docs/reviews/2026-12-20-security-audit.md) — security audit of server/desktop/sync/Phone host/tags plus applied hardening fixes and residual risks

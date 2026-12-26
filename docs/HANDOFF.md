@@ -33,6 +33,60 @@ cleanup after confirming it held only Ularis build/test data; latest local
 Linux artifacts in `release/linux/` are v0.24.0. v0.25.0-v0.28.0 rebuilt
 Windows artifacts only; rebuild on Linux/WSL when Linux packaging is needed.
 
+**v0.40.0 Static app hub (2026-12-25):**
+Owner asked "whats next" and chose **Static app hub**, then answered four
+defining questions: canonical site **https://apps.nottco.com/**; Ularis at
+**/ularis/**; Ularis as the only launch card (second app planned, structure
+ready); **donations hidden** for now behind a config slot; and **complete
+deployable output** (hub page + Ularis build + deploy notes + local smoke
+checks, no runtime dependencies). Added:
+- `hub/index.html`, `hub/styles.css`, `hub/assets/` (3 existing screenshots +
+  SVG favicon), and `hub/site.json` (single config: siteUrl, donationUrl null,
+  apps build array). Plain HTML/CSS, no scripts, no inline handlers, no
+  external fonts/requests, no cookies/analytics.
+- `scripts/build-hub.mjs` validates config, injects canonical/OG/eyebrow and
+  optional donation link, clears `hub/dist`, copies hub assets and each
+  configured app build into `hub/dist/<path>/`. `scripts/check-hub.mjs`
+  validates built hub links/assets/app outputs, canonical injection, image
+  alt/dimensions, one h1/landmarks, no scripts/remote assets/inline handlers,
+  and donation state. `scripts/serve-hub.mjs` previews loopback-only.
+- npm scripts `build:hub`, `preview:hub`, `check:hub`; `npm run check` now
+  runs hub build + hub check after UI/bundle checks. `hub/dist/` explicit in
+  `.gitignore`.
+- `docs/hub.md` with Cloudflare Pages steps (connect repo main, build
+  `npm run build:hub`, output `hub/dist`, `NODE_VERSION=22.24.0`, custom
+  domain `apps.nottco.com`) and ADR 0025/review.
+Hub build output: `index.html` 10,200 B + `styles.css` 11,667 B + assets
+174,959 B = **196,826 B** (0 JS), plus Ularis production UI copy 468,679 B at
+`hub/dist/ularis/`. `check:hub` PASS (8 local refs, Ularis app, 4 assets,
+donation hidden). Live Chrome smoke: desktop 1280/mobile 360 axe 0 (22 passes
+each), no 360 overflow, non-inline controls ≥24 px (primary ≥44 px), 3 images
+loaded with alt, 0 scripts/0 external requests, canonical/title/lang/main/nav/
+skip link, no support link; `/ularis/?demo=1` opened Demo · not saved;
+`/ularis/?local=1` opened Browser only with service worker ready; zero
+exceptions. Full `npm run check` under Node 22.24.0 exit 0 at **0.40.0**:
+**195 UI/21 files** + 79 core + 4 backup-compat + 14 desktop + 23 server lib +
+1 server main + 3 doctests + hub build/check PASS; app bundle unchanged
+(`index-qpgwB43A.js` 98.76/97.62 KB, `index-C7BUn_6A.css` 8.54/8.47 KB).
+Static browser, release WebView2 (focus/Undo/Always on top checkbox, axe 0
+26/28/28, relaunch) and real `ularis-server` 0.40.0 hosted offline/reconnect
+(axe 0 28/28) smokes passed. Rebuilt Windows artifacts under Node 22.24.0:
+portable `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256
+`de31e6c0000cb211e7ed474023cc987427c1d33d95adefdad511d37feec281dc`
+(22/22 checksums, FileVersion/ProductVersion 0.40.0), Desktop `Ularis.lnk`
+verified; NSIS `Ularis_0.40.0_x64-setup.exe` **6,566,294 bytes** SHA-256
+`505479dd4a6eab95bb5aecba6cf909a96a6617cdd697667957bfdad1e298c0f7`
+(unsigned; old 0.39 removed); `release:verify` passed; `clean:debug` freed
+**9.14 GB**; clean release PID **19944** (DB 61,440 bytes; backups 2026-12-24
++ 2026-12-25; legacy untouched); Linux v0.40 not rebuilt (WSL removed; v0.24
+manifest 2/2 expected note). No app UI code/schema/server/runtime dependency
+changed. **Remaining owner ops:** deploy `hub/dist` to Cloudflare Pages +
+attach `apps.nottco.com`; upload binaries to GitHub Releases; add planned
+second app card; enable `donationUrl` when chosen. Review
+`docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`;
+README/CHANGELOG/ARCHITECTURE/development/install/release/maintenance-audit/
+product-research/roadmap/HANDOFF updated.
+
 **v0.39.0 Node 22 LTS toolchain verification (2026-12-25):**
 Owner said "continue as needed" after v0.38.0. Completed the approved
 maintenance-audit follow-up / backlog item **Node 22 LTS** (Node 20 reached
@@ -903,38 +957,46 @@ and commercial-friendly; GitHub Releases for binaries; browser IndexedDB backend
 v0.31.0 (ADR 0019): browser-local IndexedDB backend + JSON backup/import
 implemented; static hub deployment remains future.
 
-**Last updated:** 2026-12-25 (**v0.39.0 Node 22 LTS toolchain verified and
-pinned** - Node 22.24.0 / npm 10.9.9 verified; `engines.node >=22.12.0` in
-package/lock; `.nvmrc`/`.node-version` 22.24.0; clean `npm ci` 248 packages/
-0 vulnerabilities; full check 195 UI/21 + 79 core + 4 core `backup_compat` +
-14 desktop + 23 server lib + 1 server main + 3 doctests; identical bundle
-98.76/97.62 KB JS, CSS 8.54/8.47 KB; static/WebView2/hosted 0.39.0 smokes axe
-0/zero exceptions; Windows portable 17,047,552 bytes / NSIS 6,568,483 bytes
-rebuilt under Node 22, `release:verify` 22/22, `clean:debug` 6.72 GB freed,
-clean release PID 31176; Linux v0.24.0; review
-`docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`; no app
-behavior/schema/dependency change). On top of **v0.38.0 accessibility quick
-pass + owner heatmap decision** (ADR 0024; 195 UI/21, 98.76 KB Vite / 97.62 KB
-check, CSS 8.54/8.47 KB; live Chrome audit 0 target failures/0 axe + static/
-WebView2/hosted smokes; PID 33852; owner live Narrator/keyboard session
-deferred to daytime), **v0.37.0 hosted offline cache + offline PWA writes**
-(ADR 0023; 188 UI/20 at that step, PID 34480), **v0.36.0 Undo/empty polish**
-(180 UI/19, PID 36624), **v0.35.0 code-growth simplification pass** (178 UI/19,
-PID 4492), **v0.34.0 desktop Always on top pin toggle** (ADR 0022; 176 UI/19,
-PID 23456), **v0.33.0 "waiting on / delegated to" metadata + schema v5** (ADR
-0021; 171 UI/18, v4→v5 compatibility, PID 13784), **v0.32.0 assisted/automated
-Disability accessibility pass** (ADR 0020), **v0.31.0 Browser-local IndexedDB
-static PWA** (ADR 0019), **v0.30.0 Performance/a11y evidence + Settings menu
-label fix** (ADR 0018), **v0.29.0 Server scheduled JSON backups + corrupt-DB
-recovery guidance** (ADR 0017), **v0.28.0 Routine schedule editing** (ADR 0016),
-**v0.27.0 Tasks CSV export**, **v0.26.0 maintenance hardening**, **v0.25.0
-rolling desktop backups + clean:debug**, **v0.24.0 keyboard shortcuts +
-maintenance audit/CONTRIBUTING**, **v0.23.0 portable JSON backup/restore**,
-**v0.22.0 task notes + lazy export builders**, **v0.21.0 Share card**, and
-**v0.20.0 MIT license + NSIS install/upgrade/uninstall verified + historical
-green CI** (workflows local-only/git-ignored).
+**Last updated:** 2026-12-25 (**v0.40.0 static app hub** - ADR 0025: plain
+HTML/CSS hub at `hub/` + `site.json` + assets, `build:hub` -> `hub/dist/` with
+hub at `/` and Ularis at `/ularis/`, canonical `apps.nottco.com`, donation
+hidden (`null`), one Ularis card (second app later), 0 JS/0 scripts/0 remote
+requests, hub output 196,826 B + Ularis copy 468,679 B, `check:hub` wired into
+`npm run check`, live Chrome axe 0 desktop 1280/mobile 360 (22 passes),
+demo/local links verified; no app UI/schema/server/dependency change; full
+check 195 UI/21 + 79 core + 4 core `backup_compat` + 14 desktop + 23 server
+lib + 1 server main + 3 doctests; bundle unchanged 98.76/97.62 KB JS, CSS
+8.54/8.47 KB; static/WebView2/hosted 0.40.0 smokes axe 0/zero exceptions;
+Windows portable 17,047,552 bytes / NSIS 6,566,294 bytes rebuilt under Node
+22, `release:verify` 22/22, `clean:debug` 9.14 GB freed, clean release PID
+19944; Linux v0.24.0; review
+`docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`; Cloudflare
+deployment/DNS + GitHub Release upload remain owner ops). On top of **v0.39.0
+Node 22 LTS toolchain verified and pinned** (Node 22.24.0 / npm 10.9.9;
+`engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0; clean `npm ci` +
+full check + smokes/artifacts under Node 22; PID 31176), **v0.38.0
+accessibility quick pass + owner heatmap decision** (ADR 0024; 195 UI/21,
+98.76 KB Vite / 97.62 KB check, CSS 8.54/8.47 KB; live Chrome audit 0 target
+failures/0 axe + static/WebView2/hosted smokes; PID 33852; owner live
+Narrator/keyboard session deferred to daytime), **v0.37.0 hosted offline cache
++ offline PWA writes** (ADR 0023; 188 UI/20 at that step, PID 34480),
+**v0.36.0 Undo/empty polish** (180 UI/19, PID 36624), **v0.35.0 code-growth
+simplification pass** (178 UI/19, PID 4492), **v0.34.0 desktop Always on top
+pin toggle** (ADR 0022; 176 UI/19, PID 23456), **v0.33.0 "waiting on /
+delegated to" metadata + schema v5** (ADR 0021; 171 UI/18, v4→v5 compatibility,
+PID 13784), **v0.32.0 assisted/automated Disability accessibility pass** (ADR
+0020), **v0.31.0 Browser-local IndexedDB static PWA** (ADR 0019), **v0.30.0
+Performance/a11y evidence + Settings menu label fix** (ADR 0018), **v0.29.0
+Server scheduled JSON backups + corrupt-DB recovery guidance** (ADR 0017),
+**v0.28.0 Routine schedule editing** (ADR 0016), **v0.27.0 Tasks CSV export**,
+**v0.26.0 maintenance hardening**, **v0.25.0 rolling desktop backups +
+clean:debug**, **v0.24.0 keyboard shortcuts + maintenance audit/CONTRIBUTING**,
+**v0.23.0 portable JSON backup/restore**, **v0.22.0 task notes + lazy export
+builders**, **v0.21.0 Share card**, and **v0.20.0 MIT license + NSIS
+install/upgrade/uninstall verified + historical green CI** (workflows
+local-only/git-ignored).
 Remote `https://github.com/OopsieLazy/ularis.git`, `main` pushed through the
-v0.38.0 docs commit `761fb65` before this chunk; v0.39.0 commits recorded below.
+v0.39.0 docs commit `b059e80` before this chunk; v0.40.0 commits recorded below.
 
 **Earlier v0.20.0 release evidence:** root MIT `LICENSE` with
 license/repository/homepage metadata in package/Cargo/Tauri manifests and
@@ -960,7 +1022,7 @@ On top of v0.19.0 Ularis rename/folder refactor (`6e30050`/`9a679bb`/`6b6e292`/
 release engineering, and M4.5 hardware deferral pending owner funds.)
 **Branch:** `main`
 **Current milestone:** **M5 Packaging & installers - In progress**
-(Windows portable/NSIS v0.39.0 verified; local Linux `.deb`/AppImage remain
+(Windows portable/NSIS v0.40.0 verified; local Linux `.deb`/AppImage remain
 v0.24.0 because WSL Ubuntu was removed during disk cleanup; remaining: real
 Linux compositor/frameless/resize, clean Linux VM + optional clean Windows
 VM/wizard visual, install-guide owner sign-off, release tag/publish decision)
@@ -979,50 +1041,55 @@ v0.36.0, hosted offline cache + offline PWA writes v0.37.0 (ADR 0023),
 accessibility quick pass + owner heatmap decision v0.38.0 (ADR 0024);
 Node 22 LTS toolchain verified/pinned v0.39.0 (Node 22.24.0 / npm 10.9.9;
 engines >=22.12.0; .nvmrc/.node-version; clean npm ci + full check + Windows/
-hosted smokes/artifacts under Node 22); startup/bundle/server RSS/toggle budgets pass;
+hosted smokes/artifacts under Node 22); static app hub source/build/check
+v0.40.0 (ADR 0025: plain HTML/CSS at hub/, build:hub -> hub/dist with hub at /
++ Ularis at /ularis/, canonical apps.nottco.com, hidden donation slot, 0
+scripts/0 remote requests, live Chrome axe 0 desktop/mobile; Cloudflare
+deployment/DNS + GitHub Release upload owner ops); startup/bundle/server RSS/toggle budgets pass;
 owner revised desktop
 idle-memory budget to ≤350 MB working set / ≤250 MB private commit (ADR 0018),
 measured 334.3/187.4 MB passes (original 120 MB pre-measurement budget not
 met); live axe 0 violations after fix + v0.31 browser-local Chrome axe 0 + v0.32
-Chrome/WebView2 axe 0 + v0.33-v0.38 release WebView2 axe 0; hosted server offline/reconnect Chrome smoke axe 0; live Chrome accessibility quick pass 0 targets/axe; v0.39.0 Node 22 clean npm ci/full check/smokes; security audit
+Chrome/WebView2 axe 0 + v0.33-v0.38 release WebView2 axe 0; hosted server offline/reconnect Chrome smoke axe 0; live Chrome accessibility quick pass 0 targets/axe; v0.39.0 Node 22 clean npm ci/full check/smokes; v0.40 static hub live Chrome axe 0 desktop/mobile + 0.40 app/hosted smokes; security audit
 done; remaining: **human Disability accessibility pass** (owner live
 Narrator/keyboard session deferred to daytime + external disabled
 participants/native screen readers/switch/voice/phones; heatmap 10–24 px
 decision resolved as documented exception + alternatives, ADR 0024), manual
 screen-reader/contrast evidence, real Linux
 desktop memory/compositor/clean-VM checks, browser-to-server sync/off-device
-backup/static-sync follow-ups, QR pairing moved last by owner, native mobile
-vs PWA decision, final known-issues list and `v1.0.0` tag). **M4.5 Physical
+backup/static-sync follow-ups, static hub Cloudflare deployment/DNS +
+GitHub Release upload (owner ops), QR pairing moved last by owner, native
+mobile vs PWA decision, final known-issues list and `v1.0.0` tag). **M4.5 Physical
 day tags & scan station - In progress/blocked**
 (phase 1 + one-off task transfer done 2026-12-20; recommended NFC/QR station
 helper, optional in-app NFC write, and physical hardware tests deferred until
 owner funds). All earlier milestones M0-M4, M3.5-M3.9, and M4.5 phase 1/
 transfer are **Done**; details and evidence are in the tables/log below.
-**Running app / artifact state:** **v0.39.0 Ularis** release portable was last
-verified during the final clean launch after v0.39.0 packaging and is **running
-as PID 31176** (**left running** for owner playtest at last check 2026-12-25),
+**Running app / artifact state:** **v0.40.0 Ularis** release portable was last
+verified during the final clean launch after v0.40.0 packaging and is **running
+as PID 19944** (**left running** for owner playtest at last check 2026-12-25),
 window title `Ularis`, responding, using the clean schema-v5 DB
 `%APPDATA%\com.ularis.desktop\ularis.db` (61,440 bytes; no sync
 settings/phone token/tag base; Always on top preference Off/default in the
 restored WebView2 profile) and the restored WebView2 profile. Portable folder
 contains `Ularis.exe` **17,047,552 bytes** (FileVersion/ProductVersion
-**0.39.0**, ProductName/CompanyName `Ularis`, SHA-256
-`3881cc1c6f2e94e827d4efa6a59ecf5b9a7310aab165b9b424aca4c28ab7d29a`), `web/`
-PWA assets, `README.txt` (Version 0.39.0; Settings/Recurring tasks/waiting-on/
+**0.40.0**, ProductName/CompanyName `Ularis`, SHA-256
+`de31e6c0000cb211e7ed474023cc987427c1d33d95adefdad511d37feec281dc`), `web/`
+PWA assets, `README.txt` (Version 0.40.0; Settings/Recurring tasks/waiting-on/
 Always on top, phone/Sync/day tags, Move tasks, Integrity, deferred hardware,
 legacy-upgrade notes), `SHA256SUMS.txt` (**22 files, all 22 verified**; excludes
 itself), and `Create Desktop Shortcut.cmd`; only `release/Ularis` remains.
 Desktop shortcut is `%USERPROFILE%\Desktop\Ularis.lnk` ->
-`C:\...\Ularis\release\Ularis\Ularis.exe` (verified after v0.39.0 package via
+`C:\...\Ularis\release\Ularis\Ularis.exe` (verified after v0.40.0 package via
 `npm run release:verify`); old `Tabular.lnk` removed/absent; uninstaller test
 removed Start Menu shortcut and `%LOCALAPPDATA%\Ularis` install dir (absent
 now). NSIS installer built at
-`target/release/bundle/nsis/Ularis_0.39.0_x64-setup.exe` (**6,568,483 bytes** /
+`target/release/bundle/nsis/Ularis_0.40.0_x64-setup.exe` (**6,566,294 bytes** /
 6.26 MiB, SHA-256
-`d6b43ec963708682d0c027ad3d6ebb5d1b00636c9851363996c6331831ac736d`,
+`505479dd4a6eab95bb5aecba6cf909a96a6617cdd697667957bfdad1e298c0f7`,
 unsigned; current-user install mode, embedded WebView2 bootstrapper, license
-page; silent install/upgrade/uninstall verified at v0.20.0; v0.39.0 rebuilt
-locally but not re-installed; old `Ularis_0.38.0_x64-setup.exe` removed).
+page; silent install/upgrade/uninstall verified at v0.20.0; v0.40.0 rebuilt
+locally but not re-installed; old `Ularis_0.39.0_x64-setup.exe` removed).
 Embedded UI hashes: `index-C7BUn_6A.css` / `index-qpgwB43A.js` + lazy
 `hostedOfflineBackend-CPl9CSyr.js`, `backendHelpers-CVOTVXdo.js`,
 `demoBackend-Ce5OR-J8.js`, `browserLocalBackend-BfrEEOsA.js`,
@@ -1058,12 +1125,12 @@ sync settings/token live in `%APPDATA%\com.ularis.desktop\sync-settings.json`
 is `phone-host-token.txt` in the new folder (legacy copy includes it); day
 tags live in DB `day_tags` (migration 0004) and sync. `release/` is git-ignored
 (local `release/linux/` holds the v0.24.0 `.deb`, AppImage, and
-`SHA256SUMS.txt`; v0.39.0 Linux artifacts were not rebuilt because the WSL
+`SHA256SUMS.txt`; v0.40.0 Linux artifacts were not rebuilt because the WSL
 Ubuntu distro was removed during disk cleanup). `npm run release:verify`
-passed after the v0.39 rebuild (portable 22/22 hashes, README version, exe
-metadata, shortcut, NSIS, Linux v0.24 manifest 2/2 with expected no-v0.39
+passed after the v0.40 rebuild (portable 22/22 hashes, README version, exe
+metadata, shortcut, NSIS, Linux v0.24 manifest 2/2 with expected no-v0.40
 note). Target debug/release build caches were trimmed with
-`npm run clean:debug` (**6.72 GB** freed after final builds; `release/` and NSIS
+`npm run clean:debug` (**9.14 GB** freed after final builds; `release/` and NSIS
 preserved; `release:verify` re-passed). Source repository/public origin:
 `https://github.com/OopsieLazy/ularis` (`main` pushed; MIT licensed).
 **Blocking questions / owner decisions resolved:** Rename to **Ularis** (safe
@@ -1098,14 +1165,21 @@ routine-confirm targets, completed-title contrast, inline/routine/modal/
 delete/Undo focus return, gate status/autofocus/describedby, Always on top
 menuitemcheckbox, Share preview role=img, quick-add live announcement; 195
 UI/21 tests, live Chrome audit 0 target failures/0 axe, static/WebView2/hosted
-smokes. Daily reminders, tray icon,
+smokes. **v0.40.0 static app hub done (2026-12-25, ADR 0025):** plain HTML/CSS
+hub at `hub/`, `build:hub` -> `hub/dist/` (hub at `/` + Ularis at `/ularis/`,
+canonical `apps.nottco.com`, donation hidden, 0 JS/0 remote requests),
+`check:hub` wired into `npm run check`; live Chrome axe 0 desktop/mobile,
+demo/local links verified; Cloudflare Pages deployment/DNS + GitHub Release
+upload remain owner ops. Daily reminders, tray icon,
 and global quick-add hotkey were **not** implemented: they need new Tauri
 plugins/features and owner platform/UX decisions (notification/tray close
 behavior/hotkey choice).
 **Human** owner live Narrator/keyboard session (deferred to daytime) +
 disabled-user/native screen-reader/switch/voice/phone pass and manual native
 screen-reader/contrast evidence remain; heatmap 10–24 px decision resolved as
-documented exception + alternatives (ADR 0024). Other remaining optional/next
+documented exception + alternatives (ADR 0024). Static hub Cloudflare
+deployment/DNS + GitHub Release upload, second app card, and donation URL are
+owner ops. Other remaining optional/next
 items: (1) **M4.5 hardware** - purchase funds/timing for the approved NFC/QR
 tag + scanner station (deferred); (2) **M5/M6** - real Linux desktop
 compositor/frameless check, clean Linux VM package-manager install, optional
@@ -1118,8 +1192,9 @@ simple-improvements backlog (static app hub, reminders/tray/global quick-add
 hotkey, QR pairing, offline phone writes, CSV import/daily notes, Node 22 LTS,
 clean-VM/real-Linux checks, signing/auto-update decisions, share-card
 refinements, off-machine/encrypted backups + restore drills; OpenCode agent
-integration plan future). Owner playtest sign-off requested on v0.38 accessibility quick pass
-(targets/focus/contrast/Always on top checkbox), v0.37 hosted offline cache/
+integration plan future). Owner playtest sign-off requested on v0.40 static hub (preview locally;
+deploy when ready), v0.38 accessibility quick pass (targets/focus/contrast/
+Always on top checkbox), v0.37 hosted offline cache/
 offline writes, v0.36 delete/Undo restore feedback + empty hints,
 v0.35 lazy demo, v0.34 Always on top pin (Settings Off/On,
 relaunch restore), v0.33 waiting-on flow, v0.32
@@ -1201,6 +1276,8 @@ untracked).
 | `2babd15` | `feat(sync): add physical day tag mappings, sync schema v4, and authenticated day-tag routes` (M4.5 phase 1 + security hardening): migration 0004 `day_tags`, core DayTag repo/validation/sync `SyncDayTag` LWW/tombstones + schemaVersion 4, server day-tag CRUD/resolve routes + tests, CSP `object-src 'none'` + COOP/CORP header hardening + assertions |
 | `1eb438f` | `feat(desktop): add physical day tag QR/NFC station, scanned-day completion, lazy Tags dialog, and sync/security hardening` (M4.5 + audit): desktop tag/QR commands (`tags.rs` local qrcode), sync redirect rejection test, private-file creation perms, Tauri CSP hardening, UI `?tag=` deep links, past-day completion checkboxes/heatmap refresh, lazy desktop Tags dialog/QR sheet, tag tests, Cargo qrcode/reqwest deps, portable README tag/hardware section |
 | v0.34.0 Always on top commit | `feat(desktop): add Always on top pin toggle (v0.34.0)`: desktop-only Settings `Always on top Off/On` menu item (matching accessible name, stays open on toggle), `setDesktopAlwaysOnTop` wrapper in `data/desktopWindow.ts` (`setAlwaysOnTop` + `isAlwaysOnTop`), `features/window/alwaysOnTopPreference.ts` + tests (localStorage `ularis.alwaysOnTop`, default Off, blocked-storage safe), App mount restore/refusal fallback/toggle handler, two added core window permissions `allow-set-always-on-top`/`allow-is-always-on-top`, App/shell/a11y tests, version 0.34.0 manifests/Cargo/Tauri/locks/CHANGELOG + portable README Always on top note | **v0.34.0 Always on top slice done; 176 UI/19 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (98.50 KB JS / 8.40 KB CSS gzip; Vite 99.68/8.48 KB); release WebView2 smoke Off/On/relaunch OS pin + axe 0 (26 passes Off/On)/zero exceptions; portable 17,043,456 bytes SHA `6c443d83...6d3ea` (19/19), NSIS 6,567,697 bytes SHA `e43686e5...e9c6e`; `clean:debug` 6.51 GB; clean app PID 23456; Linux v0.24.0; tray/reminders/global hotkey remain future** |
+| v0.40.0 static app hub commit | `feat(hub): add static app hub for apps.nottco.com (v0.40.0)`: new `hub/` source (plain HTML/CSS + site.json canonical/donation/apps + screenshots/favicon), `scripts/build-hub.mjs`/`check-hub.mjs`/`serve-hub.mjs`, `build:hub`/`preview:hub`/`check:hub` + check wiring, hub/dist git-ignore; version 0.40.0 manifests/Cargo/Tauri/locks/CHANGELOG | **v0.40.0 static hub done; hub output 196,826 B (0 JS) + Ularis copy 468,679 B; check:hub PASS; live Chrome axe 0 desktop/mobile (22 passes each), no 360 overflow, 0 external requests/scripts, demo/local links verified; full check 195 UI/21 + Rust counts + hub build/check; static/WebView2/hosted 0.40 smokes axe 0/zero exceptions; portable 17,047,552 bytes SHA de31e6c0…81dc (22/22), NSIS 6,566,294 bytes SHA 505479dd…c0f7; clean:debug 9.14 GB; clean release PID 19944; Cloudflare deployment/DNS + GitHub Release upload owner ops** |
+| v0.40.0 static app hub docs commit | `docs: record v0.40.0 static app hub evidence and handoff`: new ADR 0025 + review `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md` + docs/hub.md; updated README/CHANGELOG/ARCHITECTURE/development/install/release/maintenance-audit/product-research/roadmap/HANDOFF | **v0.40.0 evidence/review/deploy notes/current-state docs recorded; deployment/GitHub Releases/second-app/donation remain owner ops** |
 | v0.39.0 Node 22 toolchain commit | `build(toolchain): verify and pin Node 22 LTS (v0.39.0)`: package.json + root package-lock engines.node >=22.12.0; new .nvmrc/.node-version 22.24.0; version 0.39.0 manifests/Cargo/Tauri/locks/CHANGELOG; docs/CHANGELOG | **v0.39.0 Node 22 LTS verified; clean npm ci 248 packages/0 vulnerabilities; full check exit 0 (195 UI/21 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests); identical bundle 98.76/97.62 KB JS, CSS 8.54/8.47 KB; static/WebView2/hosted 0.39.0 smokes axe 0/zero exceptions; portable 17,047,552 bytes SHA 3881cc1c…7d29a (22/22), NSIS 6,568,483 bytes SHA d6b43ec9…736d; clean:debug 6.72 GB; clean release PID 31176; no app change** |
 | v0.39.0 Node 22 toolchain docs commit | `docs: record v0.39.0 Node 22 LTS toolchain evidence and handoff`: new review `docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`; updated README/CONTRIBUTING/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/performance evidence/product-research/roadmap/HANDOFF | **v0.39.0 evidence/review/current-state docs recorded; Node 20 EOL risk closed; remaining v1 items unchanged** |
 | v0.38.0 accessibility quick pass commit | `feat(ui): fix accessibility targets, focus return, and semantics (v0.38.0)`: 24 px weekday/Undo/routine-confirm targets, completed-title muted contrast, DayPanel edit/delete/Undo/restore focus + quick-add polite announcement, ConsistencyBoard rename/schedule/archive focus returns, modalFocus data-autofocus trigger capture + dialog prop swaps, Root gate status/autofocus/describedby, App Always on top menuitemcheckbox/aria-checked + menu arrow selector, Share preview role=img, CSS; tests focusReturn.test.tsx 5 + modalFocus +1 + Root +1 + App/a11y updated; version 0.38.0 manifests/Cargo/Tauri/locks/CHANGELOG | **v0.38.0 accessibility quick pass done; 195 UI/21 + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; `check:bundle` PASS (97.62 KB JS / 8.47 KB CSS gzip; Vite 98.76/8.54 KB); live Chrome audit 0 target failures/0 axe; static/WebView2/hosted smokes axe 0/zero exceptions; portable 17,047,552 bytes SHA `044e118e…6637` (22/22), NSIS 6,571,227 bytes SHA `a5e6c772…f64f`; `clean:debug` 6.72 GB; clean app PID 33852; owner live Narrator session deferred to daytime** |
@@ -2141,41 +2218,44 @@ touching server/PWA, `docs/release.md` for packaging/versioning/releases,
 
 ## 5. Next step — M4.5 hardware on hold (owner funds) + remaining M5/M6
 
-**Current state:** **v0.39.0 Node 22 LTS toolchain verified/pinned
-(2026-12-25) is complete** on `main` (Node 22.24.0 / npm 10.9.9; `engines.node
->=22.12.0` + root lock metadata; `.nvmrc`/`.node-version` 22.24.0; clean
-`npm ci` 248 packages/0 vulnerabilities; full check 195 UI/21 + same Rust
-counts; identical bundle 98.76 KB Vite / 97.62 KB check, CSS 8.54/8.47 KB;
-static/WebView2/hosted 0.39.0 smokes axe 0; Windows artifacts rebuilt under
-Node 22; no app behavior/schema/server/dependency change), on top of v0.38.0
-accessibility quick pass + owner heatmap decision (ADR 0024; 195 UI/21, live
-Chrome audit 0 target failures/0 axe, static/WebView2/hosted smokes), v0.37.0
-hosted offline cache/offline writes (188 UI/20, 98.18 KB Vite / 97.04 KB
-check), v0.36.0 Undo restore feedback + clearer empty hints, v0.35.0
-code-growth simplification pass, v0.34.0 desktop "Always on top" pin toggle and
-v0.33.0 "waiting on / delegated to" metadata + schema v5, v0.32.0
-assisted/automated Disability accessibility pass, v0.31.0 browser-local static
-PWA, v0.30.0 performance/a11y evidence + Settings menu label fix (ADR 0018),
-v0.29.0 server scheduled JSON backups + corrupt-DB recovery guidance (ADR
-0017), v0.28.0 routine schedule editing (ADR 0016), v0.27.0 Tasks CSV export,
-v0.26.0 maintenance hardening, v0.25.0 rolling desktop backups + clean:debug,
-v0.24.0 shortcuts + maintenance audit, v0.23.0 JSON backup/restore, v0.22.0
-notes + lazy builders, v0.21.0 Share card, v0.20.0 MIT/NSIS + historical green
-CI, v0.19.0 Ularis rename, M4 Sync, M4.5 phase
-1/transfer; schema **v5**, package **0.39.0**. v0.34.0 adds desktop Settings
+**Current state:** **v0.40.0 static app hub (2026-12-25) is complete** on
+`main` (ADR 0025: plain HTML/CSS hub at `hub/` + `site.json` + assets,
+`build:hub` -> `hub/dist/` with hub at `/` + Ularis at `/ularis/`, canonical
+`https://apps.nottco.com/`, donation hidden, 0 JS/0 remote requests, hub
+output 196,826 B + Ularis copy 468,679 B, `check:hub` wired into `npm run
+check`; live Chrome axe 0 desktop 1280/mobile 360, demo/local links verified;
+no app UI/schema/server/dependency change), on top of v0.39.0 Node 22 LTS
+toolchain verified/pinned (Node 22.24.0 / npm 10.9.9; `engines.node
+>=22.12.0`; `.nvmrc`/`.node-version` 22.24.0; clean `npm ci` + full check +
+smokes/artifacts under Node 22), v0.38.0 accessibility quick pass + owner
+heatmap decision (ADR 0024; 195 UI/21, live Chrome audit 0 target failures/0
+axe, static/WebView2/hosted smokes), v0.37.0 hosted offline cache/offline
+writes (188 UI/20, 98.18 KB Vite / 97.04 KB check), v0.36.0 Undo restore
+feedback + clearer empty hints, v0.35.0 code-growth simplification pass,
+v0.34.0 desktop "Always on top" pin toggle and v0.33.0 "waiting on /
+delegated to" metadata + schema v5, v0.32.0 assisted/automated Disability
+accessibility pass, v0.31.0 browser-local static PWA, v0.30.0 performance/a11y
+evidence + Settings menu label fix (ADR 0018), v0.29.0 server scheduled JSON
+backups + corrupt-DB recovery guidance (ADR 0017), v0.28.0 routine schedule
+editing (ADR 0016), v0.27.0 Tasks CSV export, v0.26.0 maintenance hardening,
+v0.25.0 rolling desktop backups + clean:debug, v0.24.0 shortcuts + maintenance
+audit, v0.23.0 JSON backup/restore, v0.22.0 notes + lazy builders, v0.21.0
+Share card, v0.20.0 MIT/NSIS + historical green CI, v0.19.0 Ularis rename, M4
+Sync, M4.5 phase
+1/transfer; schema **v5**, package **0.40.0**. v0.34.0 adds desktop Settings
 **Always on top Off/On** (menu stays open so focus/state stay visible; hidden
 in browser/PWA), `setDesktopAlwaysOnTop` wrapper (`setAlwaysOnTop`/
 `isAlwaysOnTop`), two added core window permissions
 (`allow-set-always-on-top`/`allow-is-always-on-top`), and `ularis.alwaysOnTop`
 WebView2 localStorage restored on launch/cleared on API refusal; 176 UI/19
 at v0.34.0 (178 UI/19 at v0.35.0, 180 UI/19 at v0.36.0, 188 UI/20 at v0.37.0,
-195 UI/21 at v0.38.0 and v0.39.0) + 79 core + 4 backup-compat + 14 desktop + 23
-server lib + 1 server main + 3 doctests; initial JS 98.76 KB Vite / 97.62 KB
-check (was 98.18/97.04 at v0.37.0), CSS 8.54/8.47 KB; v0.34.0 WebView2 smoke
-Off/On/relaunch OS pin + axe 0, v0.35.0/36.0/37.0/38.0/39.0 static+WebView2/
-hosted smokes (lazy demo/browser-local, empty hints, delete/Undo focus +
-restored notice, schemaVersion 5 backup, Always on top menuitemcheckbox,
-axe 0) all zero exceptions. v0.33.0 adds
+195 UI/21 at v0.38.0, v0.39.0, and v0.40.0) + 79 core + 4 backup-compat + 14
+desktop + 23 server lib + 1 server main + 3 doctests; initial JS 98.76 KB Vite
+/ 97.62 KB check (was 98.18/97.04 at v0.37.0), CSS 8.54/8.47 KB; v0.34.0
+WebView2 smoke Off/On/relaunch OS pin + axe 0, v0.35.0/36.0/37.0/38.0/39.0/
+40.0 static+WebView2/hosted smokes (lazy demo/browser-local, empty hints,
+delete/Undo focus + restored notice, schemaVersion 5 backup, Always on top
+menuitemcheckbox, axe 0) plus v0.40 hub live Chrome smoke all zero exceptions. v0.33.0 adds
 optional trimmed 120-char `waitingOn` (migration 0005
 `tasks.waiting_on`, CHECK ≤120), inline **Waiting on** input, open-row chip,
 **Waiting on others (N)** filter, Markdown/HTML/CSV exports, and schema v5 with
@@ -2250,7 +2330,8 @@ UI split/lean. Evidence and budget status are in
 `docs/disability-accessibility-pass.md` (v0.32), ADR 0021/review (v0.33),
 ADR 0022/review (v0.34), simplification review (v0.35), Undo/empty review
 (v0.36), hosted offline cache ADR 0023/review (v0.37), accessibility quick
-pass ADR 0024/review (v0.38) and reviews; maintenance
+pass ADR 0024/review (v0.38), Node 22 LTS toolchain review (v0.39), static app
+hub ADR 0025/review (v0.40) and reviews; maintenance
 audit risks/calendar/
 streamlining in `docs/maintenance-audit.md`; public contributor guide
 `CONTRIBUTING.md`. Automatic desktop backups live in `<app data>/backups/`;
@@ -2300,7 +2381,12 @@ migration verification complete; review in
    sign-off, and release tag/publish decision; then mark M5 Done. GitHub
    workflows are local-only/git-ignored (no automatic Actions runs).
 3. **M6 hardening/v1:** measured performance/a11y evidence + Settings menu
-   label-in-name fix **done v0.30.0**; **Node 22 LTS toolchain verified/pinned
+   label-in-name fix **done v0.30.0**; **static app hub source/build/check done
+   v0.40.0** (ADR 0025: plain HTML/CSS `hub/` + `site.json`, `build:hub` ->
+   `hub/dist/` hub at `/` + Ularis at `/ularis/`, `check:hub` in
+   `npm run check`, live Chrome axe 0 desktop/mobile; Cloudflare Pages
+   deployment/DNS + GitHub Release upload stay owner ops; review
+   `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`); **Node 22 LTS toolchain verified/pinned
    done v0.39.0** (Node 22.24.0 / npm 10.9.9, `engines.node >=22.12.0`,
    `.nvmrc`/`.node-version`, clean `npm ci` + full check + Windows/hosted
    smokes/artifacts under Node 22; review
@@ -2370,7 +2456,8 @@ migration verification complete; review in
    automated Disability accessibility pass done v0.32.0 (ADR 0020); waiting-on/
    delegated-to field + chip/filter + schema v5 done v0.33.0 (ADR 0021);
    desktop Always on top pin done v0.34.0 (ADR 0022); next approved ideas are
-   static app hub deployment, maintenance-audit follow-ups (Node 22 LTS done
+   static app hub Cloudflare deployment/DNS + GitHub Release upload (hub
+   source/build done v0.40.0), maintenance-audit follow-ups (Node 22 LTS done
    v0.39.0; remaining clean-VM/real-Linux checks, signing decisions,
    off-machine/encrypted backups + restore drills), daily reminders/tray/global
    quick-add hotkey (new Tauri
@@ -2788,3 +2875,5 @@ recorded above).
 | 2026-12-25 | **v0.38.0 Accessibility quick pass + owner heatmap decision:** Owner said "Awesome lets rock the disability pass, ask defining questions as we go." Defining answers: live owner-guided pass (keyboard + Narrator first, safe test tasks; center ADHD/cognitive, screen reader, keyboard/motor, low-vision/contrast), fix concrete barriers now, built-in Windows tools, documented exception + alternatives for heatmap 10–24 px 2.5.8 (ADR 0024). Late-night check: Win+Ctrl+Enter did not launch Narrator (volume 60% unmuted, voices installed); manual Narrator.exe + SAPI test confirmed audio and owner heard it, then deferred live session to daytime ("Do quick pass yourself then we can circle back and test in the day"). Quick assisted/native pass fixed weekday/Undo/routine-confirm 24 px targets, completed-title hover/focus contrast (4.26→5.38:1), inline task/routine and delete/Undo/restore/modal focus returns (`data-autofocus`), gate role=status/autofocus/describedby, Always on top menuitemcheckbox + aria-checked, Share preview role=img, quick-add sr-only polite "Task added: <title>". Full `npm run check` exit 0 at 0.38.0: **195 UI/21 files** (focusReturn 5 + modalFocus +1 + Root +1) + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; bundle 98.76 KB Vite / 97.62 KB check (2.38 KB headroom), CSS 8.54/8.47 KB. Live Chrome audit: 0 non-heatmap target failures across all views/dialogs/routine states/mobile/gate, 0 axe violations, 392 interactive AX/0 empty names, no 320/390 overflow, forced colors/reduced motion; contrast checks pass. Static demo/browser-local, release WebView2 (delete→Undo→title focus, Always on top menuitemcheckbox aria-checked false, axe 0 26/28/28, relaunch) and real `ularis-server` 0.38.0 hosted offline/reconnect (axe 0 28/28) smokes passed. Artifacts: portable `Ularis.exe` **17,047,552 bytes** SHA-256 `044e118e79c2da281fb5dfea2c0e46c5cbe46736c092a7b7f60637e10ed96637` (22/22, 0.38.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.38.0_x64-setup.exe` **6,571,227 bytes** SHA-256 `a5e6c7720590ba9ddfbf02054fb1441f402d6275f903014d938fe1242663f64f` (unsigned; old 0.37 removed); `release:verify` passed; `clean:debug` freed 6.72 GB; clean release PID 33852 (DB 61,440 bytes; backups 12-24 + 12-25; legacy untouched); Linux v0.38 not rebuilt (WSL removed; v0.24 manifest 2/2). ADR 0024 + review `docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`; README/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/product-research/roadmap/disability evidence/HANDOFF updated. | Owner (2026-12-24/25 defining answers + defer live session to daytime); quick pass + tests/smokes/Windows artifacts verified by agent; **owner live Narrator/keyboard session deferred to daytime**, external disabled-user/native screen-reader/switch/voice/phone sessions remain open; no strict heatmap 2.5.8 conformance claim |
 
 | 2026-12-25 | **v0.39.0 Node 22 LTS toolchain verification:** Owner said "continue as needed" after v0.38.0. Completed approved maintenance-audit follow-up Node 22 LTS after Node 20 EOL (Apr 2026): moved `engines.node` + root `package-lock.json` metadata from >=20.19.0 to **>=22.12.0**; added `.nvmrc` and `.node-version` pinned to **22.24.0**; used nvm-windows to install/switch to **Node v22.24.0 / npm 10.9.9** (Node 20.20.2 + 24.12.0 remain installed). Clean `npm ci` exit 0 (248 packages, 251 audited, 0 vulnerabilities, no engine warnings); full `npm run check` exit 0 at 0.39.0: **195 UI/21 files** + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests; bundle identical `index-qpgwB43A.js` 98.76 KB Vite / 97.62 KB check (2.38 KB headroom), `index-C7BUn_6A.css` 8.54/8.47 KB. Static demo/browser-local, WebView2 (delete/Undo focus return, Always on top menuitemcheckbox aria-checked false, axe 0 26/28/28, relaunch) and real `ularis-server` 0.39.0 hosted offline/reconnect (axe 0 28/28) smokes passed zero exceptions. Rebuilt Windows artifacts under Node 22: portable `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256 `3881cc1c6f2e94e827d4efa6a59ecf5b9a7310aab165b9b424aca4c28ab7d29a` (22/22, FileVersion/ProductVersion 0.39.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.39.0_x64-setup.exe` **6,568,483 bytes** SHA-256 `d6b43ec963708682d0c027ad3d6ebb5d1b00636c9851363996c6331831ac736d` (unsigned; old 0.38 removed); `release:verify` passed; `clean:debug` freed 6.72 GB; clean release PID 31176 (DB 61,440 bytes; backups 2026-12-24 + 2026-12-25; legacy untouched); Linux v0.39 not rebuilt (WSL removed; v0.24 manifest 2/2). Review `docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`; README/CONTRIBUTING/CHANGELOG/ARCHITECTURE/UX/development/install/release/maintenance-audit/performance evidence/product-research/roadmap/HANDOFF updated. No app behavior/schema/server/dependency/UX change. | Owner (2026-12-25 "continue as needed"); Node 22 LTS verification/pinning + clean npm ci/full check/smokes/Windows artifacts verified by agent; Node 20 EOL risk closed; remaining owner live Narrator/keyboard session + external Disability sessions, tray/reminders/hotkey, static browser-local sync, off-machine/encrypted backups, real Linux/clean-VM, signing/hosted sync, native mobile, final v1 items unchanged |
+
+| 2026-12-25 | **v0.40.0 Static app hub:** Owner asked "whats next" and chose **Static app hub**; defining answers: canonical `https://apps.nottco.com/`, Ularis only initially (second app planned; structure ready), donations hidden for now, complete deployable output. Added plain HTML/CSS `hub/` (no JS/scripts/remote assets/external fonts/cookies/trackers) + `hub/site.json` (canonical, optional donationUrl null, apps build array) + screenshots/favicon + `scripts/build-hub.mjs`/`check-hub.mjs`/`serve-hub.mjs` + npm `build:hub`/`preview:hub`/`check:hub` (hub build/check wired into `npm run check`, `hub/dist` git-ignored) + `docs/hub.md` Cloudflare Pages steps. Hub output `index.html` 10,200 B + `styles.css` 11,667 B + assets 174,959 B = 196,826 B (0 JS) + Ularis copy 468,679 B at `hub/dist/ularis/`; `check:hub` PASS (8 refs, app built, 4 assets, donation hidden). Live Chrome smoke: desktop 1280/mobile 360 axe 0 (22 passes each), no 360 overflow, non-inline controls ≥24/44 px, 3 images loaded with alt, 0 scripts/0 external requests, canonical/title/lang/main/nav/skip, no support link; `/ularis/?demo=1` opened Demo · not saved; `/ularis/?local=1` opened Browser only + service worker ready; zero exceptions. Full `npm run check` under Node 22.24.0 exit 0 at 0.40.0: **195 UI/21 files** + 79 core + 4 backup-compat + 14 desktop + 23 server lib + 1 server main + 3 doctests + hub build/check PASS; app bundle unchanged (`index-qpgwB43A.js` 98.76/97.62 KB, `index-C7BUn_6A.css` 8.54/8.47 KB). Static browser, release WebView2 (focus/Undo/Always on top checkbox, axe 0 26/28/28, relaunch) and real `ularis-server` 0.40.0 hosted offline/reconnect (axe 0 28/28) smokes passed. Rebuilt Windows artifacts under Node 22: portable `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256 `de31e6c0000cb211e7ed474023cc987427c1d33d95adefdad511d37feec281dc` (22/22, FileVersion/ProductVersion 0.40.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.40.0_x64-setup.exe` **6,566,294 bytes** SHA-256 `505479dd4a6eab95bb5aecba6cf909a96a6617cdd697667957bfdad1e298c0f7` (unsigned; old 0.39 removed); `release:verify` passed; `clean:debug` freed 9.14 GB; clean release PID 19944 (DB 61,440 bytes; backups 2026-12-24 + 2026-12-25; legacy untouched); Linux v0.40 not rebuilt (WSL removed; v0.24 manifest 2/2). ADR 0025 + review `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`; README/CHANGELOG/ARCHITECTURE/development/install/release/maintenance-audit/product-research/roadmap/HANDOFF updated. No app UI/schema/server/runtime-dependency change. | Owner (2026-12-25 "whats next" -> Static app hub + defining answers); hub source/build/check/smokes/Windows artifacts verified by agent; Cloudflare Pages deployment/DNS, GitHub Release binary upload, second app card, and donation URL remain owner ops |

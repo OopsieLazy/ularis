@@ -1,10 +1,10 @@
 # Maintenance audit — human-intervention burden and failure risks
 
-- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.39.0)
+- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v0.40.0)
 - **Scope:** What a maintainer must do to keep Ularis healthy, what is likely to
   break or drift, and how to streamline recurring human work. No runtime behavior
   is changed by this audit.
-- **Overall finding (updated v0.39.0):** product/code hygiene is strong for a
+- **Overall finding (updated v0.40.0):** product/code hygiene is strong for a
   solo open-source project (single-source version check incl. `Cargo.lock`,
   **195 UI tests + 121 Rust test functions + 3 doctests**, offline first,
   documented release/install/hosting, MIT, manual JSON backup + automatic
@@ -19,7 +19,10 @@
   accessibility quick pass + owner heatmap 2.5.8 decision (ADR 0024, v0.38.0),
   Node 22 LTS toolchain verified/pinned (Node 22.24.0 / npm 10.9.9;
   `engines.node >=22.12.0`; `.nvmrc`/`.node-version`; clean `npm ci` + full
-  check + Windows/hosted smokes/artifacts under Node 22, v0.39.0),
+  check + Windows/hosted smokes/artifacts under Node 22, v0.39.0), static app
+  hub source/build/check (plain HTML/CSS + `hub/dist` with Ularis at
+  `/ularis/`; canonical `apps.nottco.com`; axe 0 desktop/mobile; v0.40.0;
+  Cloudflare deployment owner ops),
   measured performance/a11y evidence, browser-local IndexedDB static PWA mode with
   validated JSON backup/restore and offline shell, assisted/automated Disability
   accessibility pass fixes — modal focus/Escape/trap/restore, forced-colors
@@ -79,6 +82,29 @@
   `docs/assets/forced-colors-v0.32.png`. Remaining: human disabled-user/native
   screen-reader session, heatmap 10–24 px target-size owner decision, other
   backlog/Linux checks. Evidence `docs/disability-accessibility-pass.md`.
+
+- **Update 2026-12-25 (v0.40.0):** owner chose static app hub next after
+  "continue as needed", then answered defining questions: canonical
+  `https://apps.nottco.com/`, Ularis only now (second app planned; structure
+  ready), donations hidden behind config, complete deployable output. Added
+  `hub/` plain HTML/CSS + `site.json` + screenshots/favicon, dependency-free
+  `scripts/build-hub.mjs`/`check-hub.mjs`/`serve-hub.mjs`, and
+  `build:hub`/`preview:hub`/`check:hub`; `npm run check` now builds and checks
+  the hub. Hub output: 196,826 B (HTML 10,200 + CSS 11,667 + assets 174,959,
+  **0 JS**) + Ularis copy 468,679 B at `/ularis/`. Live Chrome smoke: axe 0
+  desktop 1280/mobile 360 (22 passes each), no 360 overflow, non-inline
+  controls ≥24/44 px, 0 scripts/0 external requests, images loaded/alts,
+  canonical injected, donation hidden, `/ularis/?demo=1` and `?local=1`
+  open with expected badges + service worker ready; zero exceptions. Full
+  `npm run check` (Node 22.24.0) exit 0 at 0.40.0: 195 UI/21 + same Rust counts
+  + hub build/check; bundle unchanged (98.76/97.62 KB JS, CSS 8.54/8.47 KB).
+  Static/WebView2/hosted 0.40.0 smokes passed. Rebuilt Windows artifacts:
+  portable `Ularis.exe` 17,047,552 bytes SHA-256 `de31e6c0…81dc` (22/22);
+  NSIS `Ularis_0.40.0_x64-setup.exe` 6,566,294 bytes SHA-256
+  `505479dd…c0f7` (unsigned; old 0.39 removed); `release:verify` pass;
+  `clean:debug` freed 9.14 GB; clean release PID 19944. Cloudflare
+  deployment/DNS and GitHub Release upload remain owner ops; review
+  `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`.
 
 - **Update 2026-12-25 (v0.39.0):** approved maintenance-audit follow-up
   (Node 22 LTS) completed after "continue as needed": moved
@@ -275,7 +301,7 @@
 | Build/debug disk growth | Repeated Tauri builds accumulate duplicate hashed `target/*/build` outputs (including ~1 GB `.lib` copies), debug artifacts, PDBs; reached **~42.4 GB** on 2026-12-22; WSL Ubuntu build image used another 21.7 GB | `npm run clean:debug` (`scripts/clean-debug.mjs`) removes `target/debug`, `target/release/build`, incremental cache, PDBs, old `tabular-*` files; preserves `release/`, release executables, and NSIS installer; supports `--dry-run`; run when `target/` grows or after heavy builds/releases. WSL distro was removed after confirming only Ularis build/test data |
 | Security posture | CSP/COOP/CORP/security headers, constant-time token check, Origin guard, rate limit, local DB validation; security audit/review docs | Residual risks from security audit (global rate limit, shared token, plain HTTP option, no external scan auto); dependency vulnerabilities rely on manual audits; backup files contain plaintext notes/tasks |
 | Repo hygiene | `release/`, `target/`, `node_modules/`, DBs, `.env`, local agent/workflow files ignored; MIT license; GitHub repo public | History still contains earlier personal paths/private IPs (sanitized in HEAD only); local ignored `.opencode`/AGENTS/deepseek not in public repo so future contributors can't read original agent rules; future contributors may add secrets by mistake without pre-commit scans |
-| Codebase size / duplication | 34,876 code lines (excluding docs) across 114 files incl. tests; largest: `styles.css` 3,521, server `lib.rs` 2,432, `App.tsx` 2,158, `App.test.tsx` 2,115, `browserLocalBackend.ts` 1,240, `routine_repo.rs` 1,181, desktop `lib.rs` 1,143; v0.35.0 deduplicated offline helpers; v0.37.0 added lazy `hostedOfflineBackend.ts`; v0.38.0 added focus-return tests + focus/target/contrast fixes | Keep new UI lazy; re-run largest-file/unused-export/dead-CSS scan when modules approach 2,000+ lines; split `App.tsx`/server routes only in a dedicated tested refactor |
+| Codebase size / duplication | 36,347 code lines (excluding docs) across 121 files incl. tests; largest: `styles.css` 3,521, server `lib.rs` 2,432, `App.tsx` 2,158, `App.test.tsx` 2,115, `browserLocalBackend.ts` 1,240, `routine_repo.rs` 1,181, desktop `lib.rs` 1,143; v0.35.0 deduplicated offline helpers; v0.37.0 added lazy `hostedOfflineBackend.ts`; v0.38.0 added focus-return tests + focus/target/contrast fixes; v0.40.0 added separate static hub HTML/CSS + build/check/serve scripts | Keep new UI lazy; re-run largest-file/unused-export/dead-CSS scan when modules approach 2,000+ lines; split `App.tsx`/server routes only in a dedicated tested refactor |
 
 ## 2. Problems that may arise (and what to do)
 
@@ -289,6 +315,7 @@
 | **Dependency/security advisory blind spots** (Medium) | Vulnerable transitive npm/Rust crate or Tauri/WebKit update ships unnoticed; `cargo audit` not run automatically; no Dependabot alerts in repo. | `npm run audit:deps` runs npm production audit + RustSec `cargo audit` when installed; locked dependencies; CSP/headers. | Run `npm run audit:deps` monthly/quarterly with `npm outdated`/`cargo update` in a branch + full check; review advisories manually (current: 0 npm vulns, 1 allowed RustSec warning chrono unmaintained RUSTSEC-2026-0543). |
 | **Test/workflow flakiness** (Medium) | UI tests depend on real `new Date()`/local timezone/midnight; async panel refresh races; timestamp-truncation races in core sync tests; current UI suite ~30-60s on a busy machine. | 195 UI/21 files + unit/integration tests; previous flakes fixed (`waitFor`, 3 ms sleep past ms truncation, task-title lookup instead of same-ms UUID order); axe scans; deterministic in-memory demo backend. | Inject a clock/date helper into tests or run with fixed TZ; audit `new Date()` in tests for year boundary/midnight; keep explicit waits around async refreshes; track flake frequency; add timeout/CI-safe sleep helper for timestamp tests. |
 | **Bundle budget exceeded** (Medium) | Next UI change could push initial JS over 100 KB or CSS over 20 KB. | v0.38.0 initial JS 97.62 KB check (2.38 KB headroom); lazy dialogs/builders/browser-local/hosted-offline; `npm run check:bundle` enforced in `check:ui`/`check`. | Keep new UI lazy; `check:bundle` fails over 100 KB initial JS / 20 KB CSS; re-run size/unused-code audit before large features. |
+| **Static hub drift/deploy** (Low-Medium) | Canonical URL, links, assets, or image alts drift; Cloudflare Pages/DNS and GitHub Release upload are not live yet; donation/app catalog incomplete. | `hub/site.json` single config + `build-hub.mjs`/dependency-free `check-hub.mjs` wired into `npm run check`; plain HTML/CSS, no scripts/remote assets; `docs/hub.md` deploy steps; live Chrome axe 0 desktop/mobile + demo/local smoke. | Deploy `hub/dist` to Cloudflare Pages, attach `apps.nottco.com`, upload GitHub Release binaries, add the planned second app card, enable donation URL when chosen, refresh screenshots before launch. |
 | **Linux/desktop packaging reality gap** (Medium) | Linux `.deb`/AppImage was smoke-tested only under WSL Xvfb/openbox (latest local artifacts v0.24.0); real compositor frameless/transparency/resize, tray/desktop integration, clean VM install, or future WebKitGTK updates may fail; WSL `linuxdeploy` PATH gotcha; AppImage FUSE/exec permission. | v0.24 artifacts/notes retained; docs/install/review document limits; clean PATH note; `release:verify` flags missing current-version Linux artifacts as a note (`--require-linux` to fail). | Reinstall Linux/WSL or use Linux CI to build current artifacts, test a real Linux VM/desktop once (compositor + `apt install ./*.deb`), record result; watch Tauri/WebKitGTK release notes; decide signing/auto-update later. |
 | **Windows installer trust/support** (Medium) | Unsigned NSIS triggers SmartScreen; users question warnings; no auto-update means manual upgrades; clean-VM/interactive wizard visual not tested; installer rebuilt each release but only v0.20 was installed/uninstalled. | NSIS currentUser, embedded WebView2 bootstrapper, license page, publisher `Ularis`, silent flow verified v0.20; portable exe provides fallback. | Decide on code signing (cost) or clearly label unsigned in release notes; re-run silent install/upgrade/uninstall on clean VM before v1; document upgrade steps in install/release docs. |
 | **Server ops/data risk** (Medium) | Self-hosted server disk/database lost, token leaked, exposed over plain HTTP, or token rotation breaks sync/phone. | Token auth (min 16 chars), rate limit, Origin guard, CSP/headers, sync/backup routes 4 MiB limit, opt-in scheduled schema-v5 JSON backups with pruning/private writes (v0.29.0), corrupt-DB recovery guide, hosting docs/systemd/nginx/Caddy templates. | Copy server backups off-host + periodic restore drill; token rotation + per-device token/per-IP limiter follow-ups; HSTS/reverse proxy checklist; optional backup status endpoint/encryption; use raw SQLite copy for snapshots over the 4 MiB API restore cap. |
@@ -427,6 +454,13 @@
   10.9.9, engines >=22.12.0, `.nvmrc`/`.node-version`, clean `npm ci`, full check
   + static/WebView2/hosted smokes + Windows artifacts under Node 22; review
   `docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`).
+- [x] Static app hub source + deployable build (v0.40.0, ADR 0025: hub/
+  plain HTML/CSS + site.json canonical apps.nottco.com/donation slot/apps,
+  build:hub -> hub/dist with hub at / + Ularis at /ularis/, check:hub wired
+  into check, preview:hub, 196,826 B 0-JS hub output, live Chrome axe 0
+  desktop/mobile + demo/local smoke + static/WebView2/hosted 0.40 smokes;
+  review `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`; Cloudflare
+  deployment/DNS + GitHub Release upload remain owner ops).
 - [ ] Clean Windows VM + real Linux desktop/package-manager smoke tests.
 - [x] Measure performance budgets + live axe audit + fix label-in-name
   (v0.30.0: evidence in `docs/performance-a11y-evidence.md`; startup, bundle,

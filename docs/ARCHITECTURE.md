@@ -1,6 +1,10 @@
 # Architecture
 
-> **Status:** Current through **v0.39.0 Node 22 LTS toolchain verification
+> **Status:** Current through **v0.40.0 static app hub (ADR 0025:
+> `hub/` plain HTML/CSS, `npm run build:hub` -> `hub/dist/` hub at `/` +
+> Ularis at `/ularis/`, canonical `apps.nottco.com`, donations hidden,
+> Cloudflare deployment owner ops; live Chrome axe 0 desktop/mobile; no app
+> change; 2026-12-25)** and **v0.39.0 Node 22 LTS toolchain verification
 > (Node 22.24.0 / npm 10.9.9 verified; `engines.node >=22.12.0`;
 > `.nvmrc`/`.node-version` 22.24.0; full check + Windows/hosted smokes passed;
 > identical bundle hashes; no app behavior change; 2026-12-25)** and
@@ -209,7 +213,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, Node 22 LTS (`engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.39 build, unchanged from v0.38.0) | Initial **98.76 KB gzipped JS** (`index-qpgwB43A.js`; 97.62 KB by `check:bundle` zlib level-9 metric; 2.38 KB check headroom) + lazy `hostedOfflineBackend` 1.67 KB (`hostedOfflineBackend-CPl9CSyr.js`), shared `backendHelpers` 1.10 KB (`backendHelpers-CVOTVXdo.js`), `demoBackend` 1.93 KB (`demoBackend-Ce5OR-J8.js`, demo only), `browserLocalBackend` 4.58 KB (`browserLocalBackend-BfrEEOsA.js`), `builders` 4.74 KB (`builders-CcXu4KjH.js`), `ShareCardDialog` 3.95 KB (`ShareCardDialog-nLb8H8no.js`), `TagsDialog` 3.28 KB (`TagsDialog-BhumyoZk.js`), `BackupDialog` 1.86 KB (`BackupDialog-DpvQWcO_.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CpaGSgWV.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-CcVoZoEp.js`); 8.54 KB gzipped CSS (`index-C7BUn_6A.css`; 8.47 KB check metric; 11.53 KB headroom), ~0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
+| Size (v0.40 build, unchanged from v0.38.0) | Initial **98.76 KB gzipped JS** (`index-qpgwB43A.js`; 97.62 KB by `check:bundle` zlib level-9 metric; 2.38 KB check headroom) + lazy `hostedOfflineBackend` 1.67 KB (`hostedOfflineBackend-CPl9CSyr.js`), shared `backendHelpers` 1.10 KB (`backendHelpers-CVOTVXdo.js`), `demoBackend` 1.93 KB (`demoBackend-Ce5OR-J8.js`, demo only), `browserLocalBackend` 4.58 KB (`browserLocalBackend-BfrEEOsA.js`), `builders` 4.74 KB (`builders-CcXu4KjH.js`), `ShareCardDialog` 3.95 KB (`ShareCardDialog-nLb8H8no.js`), `TagsDialog` 3.28 KB (`TagsDialog-BhumyoZk.js`), `BackupDialog` 1.86 KB (`BackupDialog-DpvQWcO_.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CpaGSgWV.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-CcVoZoEp.js`); 8.54 KB gzipped CSS (`index-C7BUn_6A.css`; 8.47 KB check metric; 11.53 KB headroom), ~0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -724,6 +728,26 @@ decision record.
   desktop logging + retry through full snapshots.
 - PWA install/service worker require HTTPS or localhost (`docs/hosting.md`).
 
+### 3.6 Static app hub (`hub/`, v0.40.0, ADR 0025)
+
+- **Canonical site:** `https://apps.nottco.com/`; Ularis at `/ularis/`.
+- **Source:** `hub/index.html` (template with `{{SITE_URL}}`, `{{SITE_HOST}}`,
+  `{{DONATION_BLOCK}}`), `hub/styles.css` (plain CSS), `hub/assets/`
+  (favicon + screenshots), and `hub/site.json` (single config for canonical
+  URL, optional donation URL, and app build outputs).
+- **Build:** `scripts/build-hub.mjs` validates config, injects canonical/OG/
+  donation markup, rejects unresolved tokens, clears `hub/dist/`, copies hub
+  assets, and copies each configured app build into `hub/dist/<path>/`
+  (currently `apps/ui/dist` -> `hub/dist/ularis/`). `hub/dist` is ignored by
+  git. `npm run check` runs `node scripts/build-hub.mjs` + `npm run check:hub`.
+- **Checks/runtime:** `scripts/check-hub.mjs` verifies canonical injection,
+  local links/assets, app outputs, image alt/dimensions, one h1/landmarks,
+  no scripts/inline handlers/remote assets, and the donation slot state.
+  `scripts/serve-hub.mjs` is a loopback preview server (`npm run preview:hub`).
+  The hub page ships **zero JavaScript**, no cookies/analytics/external fonts,
+  and links to `./ularis/?local=1` / `./ularis/?demo=1`, docs, source, and
+  GitHub Releases. Cloudflare Pages steps live in `docs/hub.md`.
+
 ## 4. Data model (migrations 0001 + 0002 + 0003 + 0005 — schema v5)
 
 ```
@@ -864,7 +888,8 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask, 0004 day_tags (forward-only)
 │   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine/day_tag/sync), error
 │   └── server/                  Axum API (/api/v1 tasks/notes/days/routines/day-tags/sync/backup/export + auth) + static/PWA host
-├── scripts/                     Portable Windows packaging (+ SHA256SUMS), version check, standalone PWA host
+├── hub/                         Static app hub source (HTML/CSS/site.json/assets); build output hub/dist git-ignored
+├── scripts/                     Portable Windows packaging (+ SHA256SUMS), hub build/check/preview, version check, standalone PWA host
 ├── deploy/                      Caddy/nginx unique-URL HTTPS templates + HSTS examples
 ├── docs/                        Architecture, roadmap, ADRs, UX, hosting, development, release, name research, handoff, reviews
 ├── Cargo.toml                   Rust workspace + shared dependency versions
@@ -1204,6 +1229,7 @@ reverse proxy/VPN and ops. The UI selects transport at runtime: Tauri
 | Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `ularis-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
 | Server auth model | Shared `ULARIS_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
 | Server backups | Opt-in built-in scheduler (v0.29.0, ADR 0017): `ULARIS_BACKUP_DIR` writes schema-v5 JSON snapshots at startup + every interval with retention, private atomic writes, canonical-only pruning, logged retries; corrupt-DB recovery documented in `docs/hosting.md` ?7 | **Implemented**; off-machine/encrypted copies, backup status UI, restore-drill automation future |
+| Static app hub | v0.40.0 (ADR 0025): plain HTML/CSS hub source + config-driven `hub/dist` assembly (hub at `/`, Ularis static PWA at `/ularis/`, canonical `apps.nottco.com`, hidden donation slot, no scripts/deps/remote assets); `build:hub`/`preview:hub`/`check:hub` wired into `npm run check`; Chrome axe 0 desktop/mobile + demo/local link smoke | **Implemented locally**; Cloudflare Pages deployment/DNS + GitHub Release upload remain owner ops; second app not listed yet |
 | Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; hosted mode lazy-loads `hostedOfflineBackend` (separate `ularis-hosted-cache` IndexedDB, local-first writes, debounced `/api/v1/sync` merge, offline reopen, status badge, ADR 0023 v0.37.0) with direct-HTTP fallback; Tauri IPC and badged dev/demo paths preserved; static browser-local mode lazy-loads `browserLocalBackend` (IndexedDB `ularis-browser` schema-v5 snapshot upgrading v4, `?local=1`/remembered choice, **Browser only** badge, validated JSON backup/restore, offline shell) | **Implemented** (ADR 0005, ADR 0019 v0.31.0, ADR 0023 v0.37.0; schema v5 v0.33.0); static browser-local arbitrary-server sync and automatic off-device/encrypted backup still future; QR pairing moved last by owner |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
 | Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |

@@ -40,7 +40,7 @@ npm ci               # clean install from package-lock (UI + Tauri CLI + workspa
 ```
 
 `npm ci` creates `node_modules/` from the committed `package-lock.json` (248
-packages, 0 vulnerabilities at v0.39.0). `cargo` downloads Rust crates on the first check/build.
+packages, 0 vulnerabilities at v0.40.0). `cargo` downloads Rust crates on the first check/build.
 
 ## 3. Everyday commands
 
@@ -49,6 +49,9 @@ packages, 0 vulnerabilities at v0.39.0). `cargo` downloads Rust crates on the fi
 | `npm run dev:ui` | Vite dev server at <http://localhost:1420> — plain browser uses the in-memory demo backend (**"Demo · not saved"**); append `?local=1` to test the real IndexedDB browser-local backend |
 | `npm run dev:desktop` | Runs Tauri dev: starts Vite, builds/launches the native window |
 | `npm run build:ui` | Type-checks (`tsc -b`) and builds `apps/ui/dist` |
+| `npm run build:hub` | Builds the UI and assembles `hub/dist/` (hub at `/`, Ularis at `/ularis/`; requires Node 22 LTS) |
+| `npm run preview:hub` | Serve built `hub/dist/` at `http://127.0.0.1:4184/` (loopback only) |
+| `npm run check:hub` | Structural checks on built `hub/dist` (links/assets/canonical/no scripts/remote assets/donation state) |
 | `npm run preview:ui` | Serves the built UI with Vite preview (static/browser-local mode with no server: open `/?local=1` or click **Use this browser only**) |
 | `npm run build:desktop` | Full Tauri build including installers |
 | `npm run package:windows` | Release portable folder `release/Ularis/` (+ `SHA256SUMS.txt`, Desktop shortcut) |
@@ -65,7 +68,7 @@ packages, 0 vulnerabilities at v0.39.0). `cargo` downloads Rust crates on the fi
 | `npm run lint` / `typecheck` / `test:ui` | Individual UI checks |
 | `npm run check:ui` | Lint, typecheck, tests, production build, then `check:bundle` gzip budget check |
 | `npm run check:rust` | `cargo fmt --check` → clippy `-D warnings` → tests |
-| `npm run check` | Version check + both suites (the full gate) |
+| `npm run check` | Version check + UI checks + hub build/check + Rust checks (the full gate) |
 
 ### Fast desktop build without installers (verified in M0–M2)
 
@@ -206,25 +209,28 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 ## 5. Verification expectations
 
 Before claiming a code task is done, run `npm run check` (version check + UI
-lint/typecheck/tests/build/bundle-budget + Rust fmt/clippy/tests) and update
-`docs/HANDOFF.md`. Latest full run (v0.39.0 Node 22 LTS toolchain verification;
-on top of v0.38.0 accessibility quick pass, v0.37.0 hosted offline cache,
-v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy demo, v0.34.0 desktop
-Always on top pin, v0.33.0 waiting-on metadata + schema v5, v0.32.0 Disability
-accessibility pass, v0.31.0 browser-local static PWA, v0.30.0 performance/a11y
-evidence, v0.29.0 server scheduled backups, v0.28.0 routine schedule editing,
-v0.27.0 Tasks CSV, v0.26.0 maintenance hardening, v0.25.0 rolling backups,
-v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task notes/lazy exports,
-v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version `0.39.0` single-source
-metadata incl. MIT/LICENSE and Cargo.lock checks; 2026-12-25): clean `npm ci`
-under **Node 22.24.0 / npm 10.9.9** (248 packages, 0 vulnerabilities) and
-`npm run check` exit 0 on Windows - **195 UI tests** across 21 files, **79 core
-unit + 4 core backup-compat integration + 14 desktop + 23 server lib + 1 server
-main** tests, **3 doctests**; `check:bundle` passes (entry JS **97.62 KB** /
-CSS **8.47 KB** gzip by its zlib level-9 metric; Vite prints **98.76 KB** /
-8.54 KB; 2.38 KB JS headroom); identical asset hashes to v0.38.0.
+lint/typecheck/tests/build/bundle-budget + hub build/check + Rust fmt/clippy/
+tests) and update `docs/HANDOFF.md`. Latest full run (v0.40.0 static app hub;
+on top of v0.39.0 Node 22 toolchain, v0.38.0 accessibility quick pass, v0.37.0
+hosted offline cache, v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy
+demo, v0.34.0 desktop Always on top pin, v0.33.0 waiting-on metadata + schema
+v5, v0.32.0 Disability accessibility pass, v0.31.0 browser-local static PWA,
+v0.30.0 performance/a11y evidence, v0.29.0 server scheduled backups, v0.28.0
+routine schedule editing, v0.27.0 Tasks CSV, v0.26.0 maintenance hardening,
+v0.25.0 rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0
+task notes/lazy exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version
+`0.40.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
+2026-12-25): **Node 22.24.0 / npm 10.9.9**, `npm run check` exit 0 on Windows -
+**195 UI tests** across 21 files, **79 core unit + 4 core backup-compat
+integration + 14 desktop + 23 server lib + 1 server main** tests, **3
+doctests**; `check:bundle` passes (entry JS **97.62 KB** / CSS **8.47 KB** gzip
+by its zlib level-9 metric; Vite prints **98.76 KB** / 8.54 KB; 2.38 KB JS
+headroom; identical asset hashes to v0.38.0); hub build + `check:hub` PASS
+(`hub/dist` 196,826 B hub output, 0 JS; apps `ularis@/ularis/`).
 
 Additional evidence:
+
+- **v0.40.0 Static app hub (ADR 0025):** added `hub/` plain HTML/CSS + `site.json` + assets, `scripts/build-hub.mjs`/`check-hub.mjs`/`serve-hub.mjs`, `build:hub`/`preview:hub`/`check:hub`, and `docs/hub.md` Cloudflare Pages deployment steps. Owner choices: canonical `https://apps.nottco.com/`, Ularis at `/ularis/`, one card now (second app later), donations hidden (`donationUrl: null`), complete deployable output. `npm run build:hub` output: hub `index.html` 10,200 B + `styles.css` 11,667 B + assets 174,959 B = 196,826 B (0 JS) + Ularis copy 468,679 B; `check:hub` PASS. Live Chrome smoke: axe 0 desktop 1280 and mobile 360 (22 passes each), no horizontal overflow at 360, non-inline controls ≥24 px (primary ≥44 px), 0 scripts/0 external requests, 3 images loaded with alt, donation hidden, canonical injected; `/ularis/?demo=1` Demo · not saved, `/ularis/?local=1` Browser only + service worker ready. Full `npm run check` exit 0 at 0.40.0 with 195 UI/21 + same Rust counts; bundle unchanged (`index-qpgwB43A.js` 98.76/97.62 KB, `index-C7BUn_6A.css` 8.54/8.47 KB); static/WebView2/hosted 0.40.0 smokes passed axe 0/zero exceptions. Rebuilt Windows artifacts under Node 22.24.0: portable `release/Ularis/Ularis.exe` **17,047,552 bytes** SHA-256 `de31e6c0000cb211e7ed474023cc987427c1d33d95adefdad511d37feec281dc` (22/22, FileVersion/ProductVersion 0.40.0), Desktop `Ularis.lnk` verified; NSIS `Ularis_0.40.0_x64-setup.exe` **6,566,294 bytes** SHA-256 `505479dd4a6eab95bb5aecba6cf909a96a6617cdd697667957bfdad1e298c0f7` (unsigned; old 0.39 removed); `release:verify` passed; `clean:debug` freed **9.14 GB**; clean release PID **19944** left running (DB 61,440 bytes; backups 2026-12-24 + 2026-12-25; legacy untouched); Linux v0.40 not rebuilt (WSL removed; v0.24 manifest 2/2). Cloudflare deployment/DNS and GitHub Release upload remain owner ops. Review `docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`.
 
 - **v0.39.0 Node 22 LTS toolchain verification:** installed/switched to Node
   v22.24.0 LTS via nvm-windows, added `.nvmrc`/`.node-version` (22.24.0), moved
@@ -823,7 +829,7 @@ assistive-tech sessions remain open. ADR 0024 + review
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.39.0, unchanged from v0.38.0; Node 22.24.0 verified): initial **98.76 KB gzip JS** (raw
+- UI production bundle sizes (v0.40.0, unchanged from v0.38.0; Node 22.24.0 verified): initial **98.76 KB gzip JS** (raw
   329.18 KB, `index-qpgwB43A.js`; `check:bundle` level-9 metric **97.62 KB**,
   2.38 KB headroom) + lazy **hostedOfflineBackend 1.67 KB** gzip
   (`hostedOfflineBackend-CPl9CSyr.js`), shared **backendHelpers 1.10 KB**
