@@ -4,6 +4,19 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
+**Sync remote-pull fix (2026-12-26):** reported Windows/Linux desktop did not
+receive Tailscale-phone additions automatically. Root cause: `auto_sync` passed
+`only_if_pending=true` and `run_sync` skipped the HTTP request whenever the local
+snapshot fingerprint matched the last sync; phone writes change only server state.
+Fixed by removing the skip gate (`run_sync` always POSTs/merges; `sync_now` and
+`auto_sync` share it) and adding a regression test creating a server-only task and
+asserting auto sync pulls it. Verified `cargo fmt --all -- --check` exit 0 and
+`cargo test -p ularis-desktop --lib sync` 4 passed. Note: this working tree also
+contains unrelated pre-existing uncommitted owner work; this change touched only
+the sync paths and added
+`docs/reviews/2026-12-26-sync-remote-pull-fix.md` plus the ADR 0014 amendment.
+Not verified on a physical iPhone/Tailscale network this session.
+
 **Repo hygiene (2026-12-21):** untracked and git-ignored local-only tooling/
 workflow files (`.github/workflows/`, `.opencode/`, `AGENTS.md`, `deepseek.md`,
 `docs/skills.md`) so the public repo contains product source and docs only;

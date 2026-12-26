@@ -20,6 +20,12 @@
   `crates/core/src/domain/sync.rs`, `crates/core/src/storage/sync_repo.rs`,
   `crates/server/src/lib.rs`, `apps/desktop/src-tauri/src/sync.rs`,
   `apps/ui/src/data/desktopSync.ts`
+- **Amendment (2026-12-26):** desktop auto-sync no longer skips the network call
+  when the local fingerprint is unchanged. A phone addition changes only server
+  state, so the `only_if_pending` shortcut caused remote-only additions never to be
+  pulled automatically. `run_sync` now always performs the full-snapshot POST+merge
+  for manual and automatic triggers; regression test added. See
+  `docs/reviews/2026-12-26-sync-remote-pull-fix.md`.
 
 ## Context
 

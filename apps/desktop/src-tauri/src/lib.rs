@@ -980,14 +980,15 @@ fn save_sync_settings(
 /// Manual full-snapshot sync with the configured server.
 #[tauri::command]
 async fn sync_now(state: State<'_, AppState>) -> Result<SyncOutcome, CommandError> {
-    sync::run_sync(state.inner(), false).await
+    sync::run_sync(state.inner()).await
 }
 
-/// Automatic sync attempt: returns immediately when local data already matches
-/// the last synced snapshot fingerprint.
+/// Automatic sync attempt. Always contacts the server so additions made on a
+/// phone (which only change server state) are pulled even when local data has
+/// not changed since the last sync.
 #[tauri::command]
 async fn auto_sync(state: State<'_, AppState>) -> Result<SyncOutcome, CommandError> {
-    sync::run_sync(state.inner(), true).await
+    sync::run_sync(state.inner()).await
 }
 
 /// List active physical day tags (ADR 0015).

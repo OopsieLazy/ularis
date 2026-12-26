@@ -268,12 +268,15 @@ pub fn save_sync_settings(
     Ok(stored_info(&stored, true))
 }
 
-/// Run one full-snapshot sync. With `only_if_pending`, matching the last
-/// synced fingerprint returns immediately (used by the automatic retry loop).
-pub async fn run_sync(
-    state: &AppState,
-    only_if_pending: bool,
-) -> Result<SyncOutcome, CommandError> {
+/// Run one full-snapshot sync against the configured server.
+///
+/// Every call performs the network round-trip, including the automatic 30 s /
+/// focus / online triggers. There is deliberately no "skip when local data is
+/// unchanged" shortcut: additions made on another device (for example a phone
+/// over Tailscale writing to the server) do not change this device's local
+/// fingerprint, so skipping would never pull them. The snapshot is small and
+/// the server merge is idempotent, so always syncing is the correct trade.
+pub async fn run_sync(state: &AppState) -> Result<SyncOutcome, CommandError> {
     let Some(stored) = load_settings(&state.data_dir)? else {
         return Err(CommandError::validation(
             "Add a sync server in Sync settings first.",
@@ -285,26 +288,11 @@ pub async fn run_sync(
         ));
     }
     let endpoint = sync_endpoint(&stored.server_url)?;
-    let current = {
+    let local_snapshot = {
         let db = state.lock()?;
-        let snapshot = db.export_sync_snapshot()?;
-        let fingerprint = snapshot_fingerprint(&snapshot)?;
-        let pending = stored.last_synced_fingerprint.as_deref() != Some(fingerprint.as_str());
-        (snapshot, pending)
+        db.export_sync_snapshot()?
     };
-    let (local_snapshot, pending) = current;
     let (tasks, notes, routines) = snapshot_counts(&local_snapshot);
-    if only_if_pending && !pending {
-        return Ok(SyncOutcome {
-            status: "synced",
-            message: String::new(),
-            last_synced_at: stored.last_synced_at.clone(),
-            pending: false,
-            tasks,
-            notes,
-            routines,
-        });
-    }
 
     let offline = |message: &str| SyncOutcome {
         status: "offline",
@@ -533,7 +521,7 @@ mod tests {
             )
             .expect("desktop task");
         }
-        let outcome = run_sync(&state, false).await.expect("first sync");
+        let outcome = run_sync(&state).await.expect("first sync");
         assert_eq!(outcome.status, "synced");
         assert!(!outcome.pending);
         assert_eq!(outcome.tasks, 1);
@@ -541,15 +529,35 @@ mod tests {
         assert!(!info.pending);
         assert!(info.last_synced_at.is_some());
 
-        // Automatic sync skips when nothing changed (empty message marker).
-        let skipped = run_sync(&state, true).await.expect("auto skip");
-        assert_eq!(skipped.status, "synced");
-        assert!(skipped.message.is_empty());
+        // Regression: an addition made on another device (phone PWA over
+        // Tailscale writing straight to the server) changes only server state.
+        // Local data is unchanged, yet automatic sync must still pull it.
+        let date = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).expect("date");
+        {
+            let mut server_writer = Database::open(server_dir.join("server.db")).expect("phone db");
+            server_writer
+                .create_task("Phone-added task", "", date)
+                .expect("phone task");
+        }
+        let before_auto = get_sync_info(&state).expect("info before auto");
+        assert!(!before_auto.pending);
+        let auto = run_sync(&state).await.expect("auto sync pulls phone task");
+        assert_eq!(auto.status, "synced");
+        assert_eq!(auto.tasks, 2, "remote-only addition must be pulled");
+        assert!(!auto.pending);
+        {
+            let db = state.lock().expect("lock");
+            let tasks = db.list_tasks(date).expect("local tasks");
+            assert!(
+                tasks.iter().any(|task| task.title == "Phone-added task"),
+                "phone addition missing from local desktop DB"
+            );
+        }
 
         // Wrong token reports an error outcome and keeps local pending.
         save_sync_settings(&state, &base, "wrong-token-0123456789", "Test PC")
             .expect("save bad token");
-        let rejected = run_sync(&state, false).await.expect("bad token outcome");
+        let rejected = run_sync(&state).await.expect("bad token outcome");
         assert_eq!(rejected.status, "error");
         assert!(rejected.message.contains("token"));
         assert!(rejected.pending);
@@ -557,15 +565,15 @@ mod tests {
         // Save correct settings again and sync to prove the roundtrip is
         // idempotent after a failed auth attempt.
         save_sync_settings(&state, &base, token, "Test PC").expect("save good token");
-        let converged = run_sync(&state, false).await.expect("second sync");
+        let converged = run_sync(&state).await.expect("second sync");
         assert_eq!(converged.status, "synced");
-        assert_eq!(converged.tasks, 1);
+        assert_eq!(converged.tasks, 2);
         assert!(!converged.pending);
 
         // A wrong URL yields an offline outcome instead of crashing.
         save_sync_settings(&state, "http://127.0.0.1:1/", token, "Test PC")
             .expect("save unreachable");
-        let offline = run_sync(&state, false).await.expect("offline outcome");
+        let offline = run_sync(&state).await.expect("offline outcome");
         assert_eq!(offline.status, "offline");
         assert!(offline.pending);
 
@@ -602,7 +610,7 @@ mod tests {
             "Test PC",
         )
         .expect("save settings");
-        let outcome = run_sync(&state, false).await.expect("redirect outcome");
+        let outcome = run_sync(&state).await.expect("redirect outcome");
         assert_eq!(outcome.status, "error");
         assert!(outcome.message.contains("HTTP 302"));
         assert!(outcome.pending);
