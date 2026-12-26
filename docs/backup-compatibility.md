@@ -5,21 +5,24 @@
   automatic rolling desktop backups (`<app data>/backups/ularis-auto-*.json`),
   scheduled server JSON backups (`ULARIS_BACKUP_DIR` -> `ularis-server-*.json`,
   v0.29.0), `/api/v1/backup`, and `/api/v1/sync`.
-- **Current snapshot schema:** `SYNC_SCHEMA_VERSION = 6`
-  (`crates/core/src/domain/sync.rs`), matching SQLite schema v6
-  (`routines.end_date`, added v0.41.0/ADR 0026). Schema v5 and v4 snapshots
-  are still accepted and upgraded to v6 on restore/merge/import (v5 adds
-  default routine `endDate = null`; v4 also defaults task `waitingOn = ""`).
+- **Current snapshot schema:** `SYNC_SCHEMA_VERSION = 7`
+  (`crates/core/src/domain/sync.rs`), matching SQLite schema v7
+  (`projects`, `projectDependencies`, and task project/parent/end_date/
+  milestone fields added v0.42.0/ADR 0027). Schema v6, v5, and v4 snapshots
+  are still accepted and upgraded to v7 on restore/merge/import (v6 adds
+  empty projects/dependencies and null/false task project fields; v5 also
+  defaults routine `endDate = null`; v4 also defaults task `waitingOn = ""`).
 
 ## Why this exists
 
 All backup/sync transports share one `SyncSnapshot` JSON format: full rows for
 tasks (including notes, `waitingOn` metadata, and routine links), daily notes,
 routines (weekdays and optional end date), and day tags, plus soft-delete
-tombstones. The current format is v6. Restore/merge/import accept v6, v5
-(default routine `endDate = null`), and v4 (also default `waitingOn = ""`);
-any other `schemaVersion` is rejected before rows change so old or future data
-is never silently misread.
+tombstones, projects, and project dependencies. The current format is v7.
+Restore/merge/import accept v7, v6 (empty project lists + null/false task
+project fields), v5 (also routine `endDate = null`), and v4 (also
+`waitingOn = ""`); any other `schemaVersion` is rejected before rows change
+so old or future data is never silently misread.
 
 ## Rules
 
@@ -28,8 +31,8 @@ is never silently misread.
    restoring/syncing an old snapshot must fail clearly with an "update Ularis"
    message, leaving the current database untouched.
 2. **Keep checked-in fixtures.** `crates/core/tests/fixtures/backup-v4.json`
-   (pre-`waitingOn`), `backup-v5.json` (pre-`endDate`), and
-   `backup-v6.json` (current) are loaded by
+   (pre-`waitingOn`), `backup-v5.json` (pre-`endDate`), `backup-v6.json`
+   (pre-projects), and `backup-v7.json` (current) are loaded by
    `crates/core/tests/backup_compat.rs`. Do not regenerate old
    fixtures in place to hide a breaking change. Add a new `backup-vN.json`
    fixture for each new wire schema.
@@ -61,10 +64,11 @@ is never silently misread.
 6. **SQLite database migrations are separate.** Forward-only DB migrations live
    in `crates/core/migrations/`; if a migration changes exported fields, the JSON
    snapshot schema and fixture rules above still apply. Migration 0005 adds
-   `tasks.waiting_on` with an empty default, and migration 0006 adds
-   `routines.end_date` nullable, matching the v4/v5/v6 JSON upgrades.
-   Browser-local IndexedDB stores load/upgrade saved v4/v5 snapshots the same
-   way and write canonical v6 snapshots; older/future store versions are
+   `tasks.waiting_on` with an empty default; migration 0006 adds
+   `routines.end_date` nullable; migration 0007 adds `projects`,
+   `project_dependencies`, and nullable/defaulted task project fields.
+   Browser-local IndexedDB stores load/upgrade saved v4/v5/v6 snapshots the same
+   way and write canonical v7 snapshots; older/future store versions are
    rejected.
 7. **Privacy unchanged.** Backup/snapshot JSON contains plaintext task/note data
    (tombstones included), no sync settings, and no tokens. Keep backups private;
@@ -112,6 +116,37 @@ is never silently misread.
   active/tombstone + endDate/waitingOn coverage, merge acceptance of v4/v5,
   and atomic rejection; `browserLocalBackend.test.ts` covers v4 store/v5
   fixture/v6 fixture import and exports canonical v6.
+
+## v6 → v7 conversion (implemented v0.42.0, ADR 0027)
+
+- **Accepted input:** `schemaVersion: 7` directly; `schemaVersion: 6`, `5`,
+  and `4` on manual backup restore, automatic desktop/server backup restore,
+  `/api/v1/backup`, `/api/v1/sync` merges, and browser-local IndexedDB
+  startup/import.
+- **Conversion:** set `schemaVersion = 7`; every task gets
+  `projectId = null`, `parentTaskId = null`, `endDate = null`,
+  `isMilestone = false`. For v6 this is the only change; v5 also defaults
+  routine `endDate = null`; v4 also defaults task `waitingOn = ""`.
+  Projects/projectDependencies are empty for all older versions (fake fields in
+  old payloads are ignored). All other rows/fields are preserved exactly.
+- **Outputs:** every export/backup/sync response and browser-local persisted
+  snapshot is v7 with `projects` and `projectDependencies` arrays and task
+  project fields present.
+- **Merge rule:** duplicate active dependency edges for the same
+  `(project_id, predecessor_task_id, successor_task_id)` created with
+  different IDs on concurrent devices collapse to the greatest row (like
+  routine occurrences), so the unique active-edge index stays valid.
+- **Rejected atomically:** `schemaVersion` 3 or earlier and 8 or later return a
+  validation error and leave existing data untouched.
+- **Sync peers:** v0.42 clients/servers accept v6/v5/v4 merge input, but a
+  v0.41 peer receiving a v7 response rejects it with a schema-version
+  validation error; update both sides together. Backups/restores remain
+  lossless and automatic.
+- **Tests:** `backup_compat.rs` covers v4→v7, v5→v7, v6→v7, v7 exact restore,
+  active/tombstone + project/dependency/milestone/waitingOn coverage, merge
+  acceptance of v4/v5/v6, atomic rejection, and project sync/edge collapse;
+  `browserLocalBackend.test.ts` covers v4/v5/v6 fixture imports and v7
+  project fixture import, exporting canonical v7.
 
 ## Quick checklist for maintainers
 

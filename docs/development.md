@@ -40,7 +40,7 @@ npm ci               # clean install from package-lock (UI + Tauri CLI + workspa
 ```
 
 `npm ci` creates `node_modules/` from the committed `package-lock.json` (248
-packages, 0 vulnerabilities at v0.41.0). `cargo` downloads Rust crates on the first check/build.
+packages, 0 vulnerabilities at v0.42.0). `cargo` downloads Rust crates on the first check/build.
 
 ## 3. Everyday commands
 
@@ -104,9 +104,10 @@ the VM disk image too.
 Before changing fields covered by `SyncSnapshot` (tasks/notes/routines/day tags),
 follow [`docs/backup-compatibility.md`](backup-compatibility.md). The checked-in
 fixtures `crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`, and
-`backup-v6.json` are exercised by `crates/core/tests/backup_compat.rs`; a
-schema bump must add explicit conversion or rejection tests (v5→v6 defaults
-routine `endDate` to null; v4→v6 also defaults `waitingOn` to empty) and
+`backup-v6.json`, and `backup-v7.json` are exercised by `crates/core/tests/backup_compat.rs`; a
+schema bump must add explicit conversion or rejection tests (v6→v7 defaults empty
+projects/dependencies + null/false task project fields; v5→v7 also routine
+`endDate` null; v4→v7 also `waitingOn` empty) and
 preserve old-backup guidance rather than silently changing old fixtures.
 
 ### Server smoke test (M3 API + PWA)
@@ -211,25 +212,28 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + hub build/check + Rust fmt/clippy/
-tests) and update `docs/HANDOFF.md`. Latest run (v0.41.0 finite recurring
-tasks; on top of v0.40.0 static app hub, v0.39.0 Node 22 toolchain, v0.38.0
-accessibility quick pass, v0.37.0 hosted offline cache, v0.36.0 Undo/empty
-polish, v0.35.0 simplification/lazy demo, v0.34.0 desktop Always on top pin,
-v0.33.0 waiting-on metadata + schema v5, v0.32.0 Disability accessibility pass,
-v0.31.0 browser-local static PWA, v0.30.0 performance/a11y evidence, v0.29.0
-server scheduled backups, v0.28.0 routine schedule editing, v0.27.0 Tasks CSV,
-v0.26.0 maintenance hardening, v0.25.0 rolling backups, v0.24.0 shortcuts,
-v0.23.0 JSON backup/restore, v0.22.0 task notes/lazy exports, v0.21.0 share
-card, v0.20.0 MIT/NSIS/Linux; version `0.41.0` single-source metadata incl.
-MIT/LICENSE and Cargo.lock checks; 2026-12-25): **Node 22.24.0 / npm 10.9.9**,
-components of `npm run check` passed on Windows — **200 UI tests** across 21
-files, **82 core unit + 5 core backup-compat integration + 14 desktop + 24
-server lib + 1 server main** tests, **3 doctests**; `check:bundle` passes
-(entry JS **98.40 KB** / CSS **8.54 KB** gzip by its zlib level-9 metric; Vite
-prints **99.56 KB** / 8.63 KB; 1.60 KB check / 0.44 KB Vite JS headroom); hub
-build + `check:hub` PASS.
+tests) and update `docs/HANDOFF.md`. Latest run (v0.42.0 Projects + focused
+timeline; on top of v0.41.0 finite recurring tasks, v0.40.0 static app hub,
+v0.39.0 Node 22 toolchain, v0.38.0 accessibility quick pass, v0.37.0 hosted
+offline cache, v0.36.0 Undo/empty polish, v0.35.0 simplification/lazy demo,
+v0.34.0 desktop Always on top pin, v0.33.0 waiting-on metadata + schema v5,
+v0.32.0 Disability accessibility pass, v0.31.0 browser-local static PWA, v0.30.0
+performance/a11y evidence, v0.29.0 server scheduled backups, v0.28.0 routine
+schedule editing, v0.27.0 Tasks CSV, v0.26.0 maintenance hardening, v0.25.0
+rolling backups, v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task
+notes/lazy exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version
+`0.42.0` single-source metadata incl. MIT/LICENSE and Cargo.lock checks;
+2026-12-25): **Node 22.24.0 / npm 10.9.9**, full `npm run check` exit 0 on
+Windows — **209 UI tests** across 22 files, **87 core unit + 7 core
+backup-compat integration + 14 desktop + 25 server lib + 1 server main**
+tests, **3 doctests**; `check:bundle` passes (entry JS **95.72 KB** / CSS
+**10.43 KB** gzip by its zlib level-9 metric; Vite prints **96.83 KB** /
+10.54 KB; 4.28 KB check / 3.17 KB Vite JS headroom); hub build +
+`check:hub` PASS.
 
 Additional evidence:
+
+- **v0.42.0 Projects + focused timeline (ADR 0027):** owner-directed projects/subtasks/milestones/finish-to-start dependencies + original accessible SVG timeline; migration 0007 `projects`/`project_dependencies` + task `project_id`/`parent_task_id`/`end_date`/`is_milestone`; lazy Projects tab and lazy Tasks consistency board (`ProjectsBoard` 7.00 KB, `ConsistencyBoard` 3.63 KB, shared `projectHelpers` 2.36 KB gzip); task table editor + timeline bars/milestones/dependency arrows/Today line/Week-Month zoom; parent roll-up, duplicate/cycle rejection, forward push; sync/backup **v7** with lossless v6/v5/v4 upgrades + `backup-v7.json`. Tests **209 UI/22** + **87 core + 7 backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests**; full `npm run check` exit 0 at 0.42.0; bundle **96.83 KB Vite / 95.72 KB check** (`index-CpJQwUcH.js`, 4.28 KB headroom), CSS **10.54/10.43 KB** (`index-pvD9uEzm.css`, 9.57 KB headroom), HTML 0.49 KB; browser smoke (demo project flow axe 0 30, compact 844 three tabs fit, 360 mobile axe 0 31, local v7/offline, gate), release WebView2 smoke (Tauri project commands + lazy chunk, project axe 0 29, Today Project badge, relaunch persisted) and hosted `ularis-server` 0.42.0 smoke (offline/reconnect axe 0 28/28, schema 7) all zero exceptions; artifacts portable 17,586,688 B SHA-256 `5a066af2…aff8` (25/25), NSIS 6,697,868 B SHA-256 `38a52e1f…1392`, `release:verify` pass, `clean:debug` 7.47 GB, PID 27276; Linux v0.42 not rebuilt (v0.24 manifest 2/2). Research `docs/projects.md`; review `docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`.
 
 - **v0.41.0 Finite recurring tasks (ADR 0026):** optional inclusive `routines.end_date` (migration 0006, localStorage/demo/browser-local/server/Tauri parity), Repeat select presets (Ongoing/1 week/2 weeks/1 month/Custom), ended-card badge/meta/read-only history, stats cutoff + current-streak 0 after end, reschedule rejection; sync schema **v6** with lossless v4/v5 upgrades + `backup-v6.json`; tests **200 UI/21** (new quick-add week preset, ended card, demo finite routine, browser-local v6 fixture/finite routine, HTTP endDate), **82 core + 5 backup-compat + 14 desktop + 24 server lib + 1 server main + 3 doctests**; components of `npm run check` passed at 0.41.0; bundle **99.56 KB Vite / 98.40 KB check** (`index-YPbSzEpU.js`, 1.60 KB headroom), CSS **8.63/8.54 KB** (`index-p6qVX1_P.css`), HTML 0.50 KB; browser smoke (demo/local/gate, v6 backup, offline, axe 0 28/28), release WebView2 smoke (Undo/focus, Tauri backup schema 6, menu, axe 0 26/28/28, relaunch), hosted `ularis-server` 0.41.0 smoke (offline/reconnect, axe 0 28/28, schema 6) all zero exceptions; artifacts portable 17,017,856 B SHA-256 `9fcfaf13…2071` (22/22), NSIS 6,573,492 B SHA-256 `f82c7886…3e78`, `release:verify` pass, `clean:debug` 9.73 GB, PID 18172; Linux v0.41 not rebuilt (v0.24 manifest 2/2). Review `docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md`.
 
@@ -832,22 +836,7 @@ assistive-tech sessions remain open. ADR 0024 + review
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v0.41.0, built under Node 22.24.0): initial **99.56 KB gzip JS** (raw 331.60 KB, `index-YPbSzEpU.js`; `check:bundle` level-9 metric **98.40 KB**, 1.60 KB headroom), CSS **8.63 KB** (`index-p6qVX1_P.css`; 8.54 KB check), HTML 0.50 KB; lazy `hostedOfflineBackend` 1.68 KB, `backendHelpers` 1.38 KB, `demoBackend` 1.97 KB, `browserLocalBackend` 4.71 KB, `builders` 4.74 KB, `ShareCardDialog` 3.95 KB, `TagsDialog` 3.28 KB, `BackupDialog` 1.86 KB, `MoveTaskDialog` 1.09 KB, `ShortcutsDialog` 0.87 KB.
-  329.18 KB, `index-qpgwB43A.js`; `check:bundle` level-9 metric **97.62 KB**,
-  2.38 KB headroom) + lazy **hostedOfflineBackend 1.67 KB** gzip
-  (`hostedOfflineBackend-CPl9CSyr.js`), shared **backendHelpers 1.10 KB**
-  (`backendHelpers-CVOTVXdo.js`), **demoBackend 1.93 KB**
-  (`demoBackend-Ce5OR-J8.js`, demo only), **browserLocalBackend 4.58 KB**
-  (`browserLocalBackend-BfrEEOsA.js`), **builders 4.74 KB**
-  (`builders-CcXu4KjH.js`), **ShareCardDialog 3.95 KB**
-  (`ShareCardDialog-nLb8H8no.js`), **TagsDialog 3.28 KB**
-  (`TagsDialog-BhumyoZk.js`), **BackupDialog 1.86 KB**
-  (`BackupDialog-DpvQWcO_.js`), **MoveTaskDialog 1.09 KB**
-  (`MoveTaskDialog-CpaGSgWV.js`), **ShortcutsDialog 0.87 KB**
-  (`ShortcutsDialog-CcVoZoEp.js`) / **8.54 KB gzip CSS**
-  (`index-C7BUn_6A.css`; check 8.47 KB) / **0.49 KB gzip HTML**; budgets:
-  100 KB initial JS / 20 KB CSS met; ~1.24 KB Vite-report headroom (2.38 KB
-  check metric).
+- UI production bundle sizes (v0.42.0, built under Node 22.24.0): initial **96.83 KB gzip JS** (raw 321.36 KB, `index-CpJQwUcH.js`; `check:bundle` level-9 metric **95.72 KB**, 4.28 KB headroom), CSS **10.54 KB** (`index-pvD9uEzm.css`; 10.43 KB check, 9.57 KB headroom), HTML 0.49 KB; lazy `ProjectsBoard` 7.00 KB, `ConsistencyBoard` 3.63 KB, `projectHelpers` 2.36 KB, `schedule` 1.08 KB, `hostedOfflineBackend` 1.78 KB, `demoBackend` 2.93 KB, `browserLocalBackend` 6.21 KB, `builders` 4.76 KB, `ShareCardDialog` 3.94 KB, `TagsDialog` 3.27 KB, `BackupDialog` 1.86 KB, `MoveTaskDialog` 1.09 KB, `ShortcutsDialog` 0.88 KB; budgets 100 KB initial JS / 20 KB CSS met (4.28 KB JS / 9.57 KB CSS check headroom).
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link

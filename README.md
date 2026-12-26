@@ -85,6 +85,13 @@ people with ADHD.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
 > **License:** [MIT](LICENSE) (owner will not pursue trademark registration and
 > may host project pages under nottco/Cloudflare).
+> **v0.42.0** adds **Projects** (ADR 0027, research in `docs/projects.md`):
+> lazy Projects tab with project cards, one-level subtasks/milestones,
+> finish-to-start dependencies with forward date pushing and cycle rejection,
+> an accessible task table, and an original focused SVG timeline (Week/Month
+> zoom, Today line, bars/milestones/arrows). Project tasks stay normal tasks in
+> Today/day detail/heatmap; schema/sync v7 upgrades v6/v5/v4 backups losslessly;
+> Projects and Tasks boards are lazy chunks, dropping initial JS to 95.72 KB.
 > **v0.41.0** adds **finite recurring tasks** (ADR 0026): routines take an
 > optional inclusive end date with quick presets (Ongoing, 1 week, 2 weeks,
 > 1 month, Custom end date); ended cards show an ENDED badge and keep their
@@ -248,7 +255,7 @@ in [`docs/assets/`](docs/assets/)._
     reset the filter; completing hides the chip/count while keeping the saved
     text). The metadata is included in task/day Markdown, printable Year
     overview HTML, Tasks CSV (`waiting_on` trailing column), JSON backups and
-    sync (schema v6; v5/v4 backups/stores upgrade with waiting-on and routine end-date defaults).
+    sync (schema v7; v6/v5/v4 backups/stores upgrade with project/task defaults and routine end-date/waiting-on defaults).
   - **Desktop Always on top (v0.34.0, ADR 0022):** the desktop Settings menu
     includes **Always on top** (`Off`/`On`) to pin the widget above ordinary
     windows; the menu stays open so state/focus stay visible, and browser/PWA
@@ -270,7 +277,7 @@ in [`docs/assets/`](docs/assets/)._
     server, and demo. Builder is lazy-loaded with the other export builders.
   - **Automatic rolling local backups (v0.25.0, desktop):** each launch writes
     or refreshes `<app data>/backups/ularis-auto-YYYY-MM-DD.json` (complete
-    schema-v6 JSON snapshot, private permissions on Unix; v5/v4 backups upgrade) and keeps the newest
+    schema-v7 JSON snapshot, private permissions on Unix; v6/v5/v4 backups upgrade) and keeps the newest
     **7 daily** copies. Only automatic backup files are pruned; manual/
     unrelated files are untouched. **Settings -> Backup** shows the folder,
     latest date, and count, and you can restore an automatic copy by selecting
@@ -280,7 +287,7 @@ in [`docs/assets/`](docs/assets/)._
   - **Scheduled server JSON backups + recovery guidance (v0.29.0):** set
     `ULARIS_BACKUP_DIR` (plus optional `ULARIS_BACKUP_INTERVAL_HOURS`, default
     24, range 1-168; `ULARIS_BACKUP_KEEP`, default 7, range 1-365) on
-    `ularis-server` to write schema-v6 snapshots at startup and every interval
+    `ularis-server` to write schema-v7 snapshots at startup and every interval
     (`ularis-server-<UTC>.json`), with private atomic writes, canonical-only
     pruning, safe logged retries, and restore via hosted `Settings -> Backup`
     or `PUT /api/v1/backup`. `docs/hosting.md` documents server/desktop
@@ -300,9 +307,9 @@ in [`docs/assets/`](docs/assets/)._
   - **Browser-local static PWA mode (v0.31.0, ADR 0019):** a production
     browser with no Ularis server can choose **Use this browser only** (or
     open `?local=1`) to run on a lazy-loaded IndexedDB backend
-    (`browserLocalBackend`, 4.58 KB gzip lazy chunk plus a shared 1.10 KB
-    `backendHelpers` chunk) storing a canonical
-    schema-v6 JSON snapshot (saved v5/v4 stores upgrade on load/write). The header shows a **Browser only** badge; tasks,
+    (`browserLocalBackend`, 6.21 KB gzip lazy chunk plus the shared 2.36 KB lazy
+    `projectHelpers` chunk) storing a canonical
+    schema-v7 JSON snapshot (saved v6/v5/v4 stores upgrade on load/write). The header shows a **Browser only** badge; tasks,
     notes, routines/schedules, summaries, year exports, and `Settings -> Backup`
     JSON export/import work offline with no server, and the existing service
     worker serves the cached app shell on offline reload. `?local=0` clears
@@ -394,11 +401,12 @@ in [`docs/assets/`](docs/assets/)._
     JSON API backed by the same `ularis-core` rules for tasks, adaptive yearly
     summaries, daily notes (clear/revive), and routines/consistency;
   - **M4 Sync (ADR 0014, Done):** core exposes full-row sync snapshots
-    (`schemaVersion`/`SyncTask`/`SyncNote`/`SyncRoutine`/`SyncDayTag`/`SyncSnapshot` incl.
+    (`schemaVersion`/`SyncTask`/`SyncNote`/`SyncRoutine`/`SyncDayTag`/`SyncProject`/`SyncProjectDependency`/`SyncSnapshot` incl.
     tombstones) and a deterministic symmetric last-write-wins merge engine
     (validated incoming rows, atomic table replacement, cross-device
-    routine-occurrence collision handling, `SYNC_SCHEMA_VERSION = 6` with
-    lossless v4-to-v5 upgrade, other-version rejection). `POST /api/v1/sync` (Bearer-protected, 4 MiB route limit)
+    routine-occurrence collision handling, duplicate active dependency edge
+    collapse, `SYNC_SCHEMA_VERSION = 7` with lossless v6/v5/v4 upgrades,
+    other-version rejection). `POST /api/v1/sync` (Bearer-protected, 4 MiB route limit)
     transactionally merges a snapshot with the server DB and returns the
     canonical merged snapshot. The header **Settings** menu contains the
     desktop-only **Sync** item plus Year overview and Share card in both desktop
@@ -452,7 +460,7 @@ in [`docs/assets/`](docs/assets/)._
   move, today/past lists and heatmap summaries refresh automatically.
 - **Local-first storage:** bundled SQLite, numbered forward-only migrations
   (0001 tasks/notes, 0002 routines/`tasks.routine_id`, 0003 weekday mask, 0004
-  physical day tags, 0006 routine `end_date`; schema v6), UUIDv7 IDs, UTC timestamps, soft-delete
+  physical day tags, 0006 routine `end_date`, 0007 projects + dependencies + task project/parent/range/milestone fields; schema v7), UUIDv7 IDs, UTC timestamps, soft-delete
   tombstones for tasks/notes/routines/day tags, and M4 full-snapshot sync with
   the self-hosted server (ADR 0014).
 - **Browser-local, demo & hosted modes:** production browser/PWA probes
@@ -467,7 +475,7 @@ in [`docs/assets/`](docs/assets/)._
   browser/PWA, after the first successful sync tasks, notes, routines, and
   schedules are cached in a separate IndexedDB database
   (`ularis-hosted-cache`). Writes save locally first and merge through the
-  existing authenticated `POST /api/v1/sync` (schema-v6 LWW snapshot) with a
+  existing authenticated `POST /api/v1/sync` (schema-v7 LWW snapshot) with a
   status badge while offline/pending; an unreachable reload reopens the saved
   copy and syncs when the connection returns. Backup restore still requires the
   server; static `?local=1` Browser-only data remains separate in
@@ -482,6 +490,14 @@ in [`docs/assets/`](docs/assets/)._
   cells remain 10–24 px** as a documented WCAG 2.2 2.5.8 exception with
   keyboard/day-detail/Day-field alternatives. Human owner Narrator/keyboard
   and external disabled-user/native assistive-tech sessions remain open.
+- **Projects + focused timeline (v0.42.0, ADR 0027):** the lazy **Projects**
+  tab groups larger goals into tasks, one-level subtasks, and milestones with
+  optional inclusive end dates. Add finish-to-start dependencies (cycles and
+  duplicates rejected; later dates move forward minimally), edit tasks
+  keyboard-first in an accessible table, and view an original SVG timeline
+  with bars/progress, milestone diamonds, dependency arrows, Today line, and
+  Week/Month zoom. Project tasks remain ordinary tasks in Today/day details
+  (with a **Project** badge) and the heatmap. See [`docs/projects.md`](docs/projects.md).
 - **Finite recurring tasks (v0.41.0, ADR 0026):** the Tasks-tab quick-add
   has a compact **Repeat** picker (Ongoing, 1 week = 7 inclusive days, 2 weeks,
   1 month, Custom end date) alongside the weekday picker. Ended routines show
@@ -505,7 +521,7 @@ apps/ui (React + TS + Vite)
    +- Vite dev / ?demo --> Root lazy demoBackend (in-memory, not saved)   |
    +- prod browser/PWA --> Root gate --> httpBackend (fetch /api/v1) -------+
    +- static/no server --> Root gate --> browserLocalBackend (IndexedDB,    |
-                           "Browser only", schema-v6 snapshot in this tab)  |
+                           "Browser only", schema-v7 snapshot in this tab)  |
                                                                            v
                                              crates/server (Axum): auth, headers,
                                              static + PWA hosting --> crates/core
@@ -645,7 +661,7 @@ npm run check:hub                  # verify built hub links/assets/config
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 0.41.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 0.42.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
 ```
 
@@ -654,9 +670,9 @@ Disk note: repeated Tauri/Rust builds can leave many GB under `target/`;
 and stale `tabular-*` files while preserving release deliverables.
 Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
-v4/v5/v6 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`, `backup-v6.json`).
+v4/v5/v6/v7 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`, `backup-v6.json`, `backup-v7.json`).
 
-Current version: **0.41.0**. Release process, artifact checksums, and the
+Current version: **0.42.0**. Release process, artifact checksums, and the
 pre-release screening checklist live in [`docs/release.md`](docs/release.md);
 user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -665,23 +681,25 @@ Run every check before committing:
 ```bash
 # Run on Node 22 LTS (pinned in .nvmrc/.node-version; verified 22.24.0 / npm 10.9.9)
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (200 tests across 21 files; includes 5 axe-core scans + modal/focus tests)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (209 tests across 22 files; includes axe-core scans + modal/focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + hub build + check:hub (hub/dist: hub at / + Ularis at /ularis/)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (82 core + 5 core backup-compat + 14 desktop + 24 server unit tests, 3 doctests)
+#   (87 core + 7 core backup-compat + 14 desktop + 25 server unit tests, 3 doctests)
 ```
 
-Current production UI build: **99.56 KB gzip initial JS** (`index-YPbSzEpU.js`;
-**98.40 KB** by `check:bundle` zlib level-9) + lazy **1.68 KB gzip**
-`hostedOfflineBackend-DaxpbiO7.js`, **1.38 KB** shared
-`backendHelpers-jtdqp6NH.js`, **1.97 KB** `demoBackend-j9EqllLh.js` (demo only),
-**4.71 KB** `browserLocalBackend-DDRb3kCm.js`, **4.74 KB** `builders-Cxv9Ozs4.js`,
-**3.95 KB** `ShareCardDialog-BDCaimNY.js`, **3.28 KB** `TagsDialog-DkdINMsy.js`,
-**1.86 KB** `BackupDialog-72eqtnXe.js`, **1.09 KB** `MoveTaskDialog-CIiJLAZF.js`,
-and **0.87 KB** `ShortcutsDialog-CRSmmC-B.js`, **8.63 KB gzip CSS**
-(`index-p6qVX1_P.css`; 8.54 KB check), **0.50 KB gzip HTML** (budgets: 100 KB JS /
-20 KB CSS; 0.44 KB initial JS Vite headroom / 1.60 KB `check:bundle` headroom).
+Current production UI build: **96.83 KB gzip initial JS** (`index-CpJQwUcH.js`;
+**95.72 KB** by `check:bundle` zlib level-9; 4.28 KB check / 3.17 KB Vite
+headroom) + lazy **7.00 KB gzip** `ProjectsBoard-Cy5OV_XP.js`, **3.63 KB**
+`ConsistencyBoard-DVhEESZH.js`, **2.36 KB** shared `projectHelpers-CdzGuG9d.js`,
+**1.08 KB** `schedule-CSpEC9yw.js`, **1.78 KB** `hostedOfflineBackend-B_jVp3QU.js`,
+**2.93 KB** `demoBackend-NJKJYaGw.js` (demo only), **6.21 KB**
+`browserLocalBackend-CfFbfuRA.js`, **4.76 KB** `builders-Bu6cUj7d.js`,
+**3.94 KB** `ShareCardDialog-Dlh5NtlD.js`, **3.27 KB** `TagsDialog-BpBNf_LN.js`,
+**1.86 KB** `BackupDialog-BGUpmqZ4.js`, **1.09 KB** `MoveTaskDialog-CPT8DL1p.js`,
+and **0.88 KB** `ShortcutsDialog-BOA5xypa.js`, **10.54 KB gzip CSS**
+(`index-pvD9uEzm.css`; 10.43 KB check), **0.49 KB gzip HTML** (budgets: 100 KB JS /
+20 KB CSS; 9.57 KB CSS check headroom).
 The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -706,10 +724,10 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 
 | Path | What lives there |
 | --- | --- |
-| `apps/ui/` | Shared React UI: adaptive keyboard heatmap, `TaskBackend` adapters (Tauri/HTTP/demo), token gate, Day panel, Tasks consistency board, note editor, rollover, PWA assets, tests |
+| `apps/ui/` | Shared React UI: adaptive keyboard heatmap, `TaskBackend` adapters (Tauri/HTTP/demo/browser-local/hosted-offline), token gate, Day panel, lazy Tasks consistency board, lazy Projects/timeline board, note editor, rollover, PWA assets, tests |
 | `apps/desktop/` | Tauri 2 shell (`src-tauri/`): state, task/note/routine/Phone host/sync (`sync.rs` reqwest client)/physical tag + local QR (`tags.rs` qrcode) commands, window config, CSP, icons |
-| `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0006 + task/note/routine/day_tag repos + M4 sync snapshot schema v6 (v5/v4 upgrade)/merge engine |
-| `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
+| `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0007 + task/note/routine/day_tag/project repos + M4 sync snapshot schema v7 (v6/v5/v4 upgrade)/merge engine |
+| `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/projects/project tasks+dependencies/export/day-tags/sync), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
 | `hub/` | v0.40.0 static app hub source (plain HTML/CSS + screenshots + `site.json`); built `hub/dist/` is git-ignored |
 | `scripts/`, `deploy/` | Portable Windows packaging (`npm run package:windows`), version check/bump (`version:check`/`version:bump`), bundle-budget check (`check:bundle`), dependency audit (`audit:deps`), release artifact verifier (`release:verify`), debug cleanup (`clean:debug`), standalone PWA host (`host:pwa`), hub build/check/preview (`build-hub.mjs`, `check-hub.mjs`, `serve-hub.mjs`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
 | `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, ADRs, handoff, reviews |
@@ -718,9 +736,10 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 
 - [`docs/install.md`](docs/install.md) — end-user install guide: Windows portable/NSIS, Linux `.deb`/AppImage, phone/server, data/backup notes
 - [`docs/hub.md`](docs/hub.md) — static app hub for `apps.nottco.com`: build/preview/check commands, config, Cloudflare Pages steps, limits
+- [`docs/projects.md`](docs/projects.md) — v0.42.0 Projects + focused timeline research (Gantt features, IP-safe boundaries), data rules, UI/accessibility, and limits
 - [`docs/product-research.md`](docs/product-research.md) — task delegation research, simple improvement ideas, full-web-app/static-hosting options (GitHub Pages vs Cloudflare), market/SaaS/donations notes
 - [`docs/maintenance-audit.md`](docs/maintenance-audit.md) - human maintenance burden, failure risks (schema/backup compatibility, toolchain, CI absence, backups, tests, bundle, platforms, docs), recurring maintenance calendar, and streamlining recommendations
-- [`docs/backup-compatibility.md`](docs/backup-compatibility.md) - backup/sync schemaVersion policy, checked-in v4/v5 fixtures, v4→v5 conversion, migration/deprecation rules, and sync-peer guidance
+- [`docs/backup-compatibility.md`](docs/backup-compatibility.md) - backup/sync schemaVersion policy, checked-in v4–v7 fixtures, v4→v5→v6→v7 conversions, migration/deprecation rules, and sync-peer guidance
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) - public contributor guide: local checks, commit/docs rules, release basics, issue/security reporting
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
 - [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + Linux `.deb`/AppImage built/launch-smoke verified + versioning done; real-desktop/clean-VM checks remaining); M6 hardening/v1 remaining
@@ -750,6 +769,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0022-desktop-always-on-top-toggle.md`](docs/decisions/0022-desktop-always-on-top-toggle.md) - v0.34.0 desktop Always on top pin toggle, two core window permissions, localStorage preference, scope limits (no tray/reminders/global hotkey yet)
 - [`docs/decisions/0023-hosted-offline-cache.md`](docs/decisions/0023-hosted-offline-cache.md) - v0.37.0 hosted offline IndexedDB cache + snapshot sync via existing `POST /api/v1/sync`, offline reload, status badge, backup restore limits
 - [`docs/decisions/0024-heatmap-target-size-exception.md`](docs/decisions/0024-heatmap-target-size-exception.md) - v0.38.0 owner heatmap target-size decision: documented WCAG 2.2 2.5.8 exception + keyboard/day-detail/Day alternatives, no strict conformance claim
+- [`docs/decisions/0027-projects-and-focused-timeline.md`](docs/decisions/0027-projects-and-focused-timeline.md) - v0.42.0 Projects + focused accessible timeline: one-level subtasks, milestones, finish-to-start dependencies with forward shift/cycle rejection, lazy tab/table-first editor, original SVG timeline, schema/sync v7 with v6/v5/v4 upgrades
 - [`docs/decisions/0026-finite-recurring-routines.md`](docs/decisions/0026-finite-recurring-routines.md) - v0.41.0 finite recurring routines: optional inclusive end date + quick presets (1 week/2 weeks/1 month/custom), ended cards keep history, schema/sync v6 with v5/v4 upgrades
 - [`docs/decisions/0025-static-app-hub.md`](docs/decisions/0025-static-app-hub.md) - v0.40.0 static app hub on `apps.nottco.com`: plain HTML/CSS hub + `hub/dist` assembly with Ularis at `/ularis/`, config-driven canonical/donation/apps, no scripts/deps, Cloudflare Pages owner ops
 
@@ -792,6 +812,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`](docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md) - senior review of v0.37.0 hosted offline cache + offline PWA writes, sync races, real server offline/reconnect smoke, artifacts, and limits
 - [`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`](docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md) - senior review of v0.38.0 accessibility quick pass (targets, focus return, contrast, gate status, checkbox semantics, smokes, artifacts, and deferred human live session limits)
 - [`docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`](docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md) - senior review of v0.39.0 Node 22 LTS verification/pinning, clean npm ci, full check, identical bundle, smokes, and artifacts
+- [`docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`](docs/reviews/2026-12-25-projects-timeline-v0.42-review.md) - senior review of v0.42.0 Projects/focused timeline, schema v7 compatibility, tests, smokes, artifacts, and limits
 - [`docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md`](docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md) - senior review of v0.41.0 finite recurring routines, schema v6 compatibility, tests, smokes, and artifacts
 - [`docs/reviews/2026-12-25-static-app-hub-v0.40-review.md`](docs/reviews/2026-12-25-static-app-hub-v0.40-review.md) - senior review of v0.40.0 static app hub, build/check/smoke evidence, artifacts, and owner deployment limits
 

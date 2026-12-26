@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.41.0`). Every
+The app version lives in **root `package.json`** (currently `0.42.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -118,6 +118,36 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v0.42.0 Projects + focused accessible timeline (2026-12-25, ADR 0027):**
+added migration 0007 (`projects`, `project_dependencies`, task `project_id`/
+`parent_task_id`/`end_date`/`is_milestone`), core project rules (one-level
+subtasks/milestones, parent completion roll-up, finish-to-start dependencies
+with cycle rejection + minimal forward date push, project/parent delete
+detach), Tauri/HTTP/browser-local/demo/hosted parity, sync/backup **v7** with
+lossless v6/v5/v4 upgrades + `backup-v7.json`, lazy **Projects** tab +
+task table + original SVG timeline (Week/Month zoom, Today line, bars/
+milestones/arrows), and lazy Tasks consistency board. Research
+`docs/projects.md`. Full `npm run check` exit 0 at 0.42.0: **209 UI/22
+files** + 87 core + 7 backup-compat + 14 desktop + 25 server lib + 1 server
+main + 3 doctests + hub build/check; bundle **96.83 KB Vite / 95.72 KB check**
+JS (`index-CpJQwUcH.js`, 4.28 KB headroom), CSS **10.54/10.43 KB**
+(`index-pvD9uEzm.css`), HTML 0.49 KB. Browser smoke (demo Project flow axe 0
+30, compact 844 three tabs fit, 360 mobile axe 0 31, local v7/offline, gate),
+release WebView2 (Tauri project commands + lazy chunk, project axe 0 29,
+Project badge in Today, relaunch persistence) and hosted `ularis-server`
+0.42.0 offline/reconnect (axe 0 28/28, schema 7) passed with zero exceptions.
+Rebuilt Windows artifacts as **0.42.0**: portable `release/Ularis/Ularis.exe`
+**17,586,688 bytes** SHA-256
+`5a066af271191672193cc496fa7100299f162b720cd0d7f18aec751ed4cabfe8` (25/25,
+FileVersion/ProductVersion 0.42.0), Desktop `Ularis.lnk` verified; NSIS
+`Ularis_0.42.0_x64-setup.exe` **6,697,868 bytes** SHA-256
+`38a52e1fd5d5ec9dd1a5ff003b4eea0a8ca9424c701b6d43c5707c99fd2c1392`
+(unsigned; old 0.41 removed); `release:verify` passed; `clean:debug` freed
+**7.47 GB**; Linux v0.42 not rebuilt (WSL removed; v0.24 manifest 2/2
+expected). Clean release PID **27276** (DB 106,496 bytes; backups 2026-12-24
+89 B + 2026-12-25 617 B + 2026-12-26 768 B). Review
+`docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`.
 
 **v0.41.0 Finite recurring tasks (2026-12-25, ADR 0026):** routines gained an
 optional inclusive end date (`routines.end_date`, migration 0006) with

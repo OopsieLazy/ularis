@@ -470,6 +470,58 @@ The panel has one DOM container and two views:
 - **Empty/loading:** "Loading recurring tasks…", or dashed empty card "No
   recurring tasks yet." with guidance to add one above and pick its days.
 
+### Projects tab — focused timeline + accessible task table (v0.42.0, ADR 0027)
+
+- **Header:** three ARIA tabs **Overview / Tasks / Projects** (`role=tablist`,
+  roving tabindex, ArrowLeft/Right wrap, Home/End; global shortcuts `1`/`2`/
+  `3`; shortcut sheet updated). Projects and Tasks boards are lazy chunks;
+  compact 844 px header fits all three tabs without overflow.
+- **Toolbar/list:** "Projects" heading and copy ("Split larger goals into tasks
+  and subtasks…") + **Add project** input/button. Project cards show title,
+  percent + completed/top-level task count, date span, and a progress bar;
+  selected card uses `aria-current="true"` and accent ring. Empty/loading
+  states explain the feature.
+- **Workspace header:** project title (focusable heading), task/dependency
+  meta, inline **Rename** (input + Save/Cancel, Escape cancels) and twostep
+  **Delete** confirmation: "Delete this project? Its tasks stay as ordinary
+  tasks." Delete detaches tasks/dependencies; Cancel/Escape returns focus.
+- **Add task form:** title input, Start date, optional End date (hidden when
+  milestone), **Milestone** checkbox, **Parent** select (top-level non-milestone
+  tasks; disabled when milestone or none), **Add task** button. Validation
+  errors surface in an alert banner.
+- **Task table (accessible primary editor/list):** columns Task / Dates /
+  Progress / Actions; parent rows show roll-up `done/total (percent)`, leaf
+  rows show Done/Open; subtasks indented and tagged **Subtask**; milestones
+  tagged **Milestone**. Each row has a checkbox (parent toggles all direct
+  children; subtask toggle rolls parent completion up), dates via
+  `time`/`datetime`, and **Edit**/**Delete** buttons with task-specific
+  accessible names. Inline edit row: title, start/end dates, milestone
+  checkbox, Save/Cancel, Escape cancels, local validation messages; two-step
+  delete confirm with focus on Cancel and Escape cancel; date editing is
+  keyboard-first (no drag-only controls).
+- **Dependencies:** explanation "Finish-to-start: the second task starts after
+  the first ends. Later dates move forward automatically; cycles are
+  rejected." Two selects (Predecessor/Successor) + **Add dependency** (disabled
+  until two different tasks are chosen); active dependency list shows
+  `Predecessor → Successor` with **Remove** buttons. Adding a link or editing
+  dates may push later task dates forward (duration preserved); error banner
+  surfaces duplicate/cycle/self validation messages.
+- **Timeline:** Week/Month zoom buttons (`aria-pressed`, Week 24 px/day min
+  two-week range, Month 9 px/day min 45-day range) above a horizontally
+  scrollable region with an original inline SVG (`role="img"` with a complete
+  summary label). Bars show inclusive start→end spans with progress fill;
+  milestones are diamonds; dependencies are elbow arrows with arrowheads;
+  a dashed Today line appears when today is in range (otherwise a note says
+  today is outside the project's range); per-row `<title>` tooltips describe
+  title/dates/progress. Week/Month grid lines, month labels, and row
+  separators keep the chart readable; forced-colors overrides map bars/
+  milestones/today to system colors. The table above is the accessible
+  alternative to the chart.
+- **Daily views:** project task rows in Today/day detail display a **Project**
+  badge, hide the Move arrow (dates are edited in Projects), and keep
+  completion/title/notes/waiting-on behavior. Project changes refresh Today,
+  past-day details, and heatmap summaries.
+
 ### Hosted token gate / browser-local choice (`Root` in production browser/PWA builds)
 
 - Shown before `<App />` mounts when the server reports `authRequired` from
