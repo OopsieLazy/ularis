@@ -174,8 +174,12 @@ release `.sig` assets; downloaded NSIS hash matched). No Authenticode
 certificate was supplied (published Windows builds remain unsigned). Local
 `release/linux/` remains v0.24.0; CI built the published Linux 1.1.0 packages.
 Live portable update check against the published manifest reports "Ularis 1.1.0
-is up to date." Real installed old?new update transition/clean-VM remain owner
-checks. See `docs/signing.md`, `docs/known-issues.md`,
+is up to date." The published CI NSIS installer was downloaded (SHA matched
+`393fa37f...b4a7`), silently installed/launched on the current Windows profile
+(installed app `check_for_updates`: `portable:false, available:null`, dialog
+"Ularis 1.1.0 is up to date."), then silently uninstalled with the app-data DB
+preserved and Desktop shortcut restored to portable. Real installed old?new
+update transition and clean-VM/real Linux checks remain owner ops. See `docs/signing.md`, `docs/known-issues.md`,
 `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`.
 
 **v1.0.0 Project scheduling upgrades + final tag (2026-12-26, ADR 0028):**

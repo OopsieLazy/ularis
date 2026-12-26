@@ -197,9 +197,13 @@ https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 is public with:
 All published v1.1.0 Windows builds remain **unsigned** because no Authenticode
 certificate/cloud signer has been supplied; no `WINDOWS_CERTIFICATE` secret
 exists. A local portable copy regular check against the live manifest now
-shows "Ularis 1.1.0 is up to date." A real installed
-older-version?newer-version install test, certificate signing, and clean-VM
-checks remain open. `.deb` installs do not use the AppImage updater path; only
+shows "Ularis 1.1.0 is up to date." The published CI NSIS installer (7,125,126 B)
+was also downloaded (hash matched), silently installed on the current Windows
+profile, launched as the installed app (`check_for_updates` returned
+`portable:false, available:null`; dialog showed "Ularis 1.1.0 is up to date."),
+then silently uninstalled with app-data DB preserved and the Desktop shortcut
+restored to portable. A real installed older-version?newer-version update
+install, certificate signing, and clean-VM checks remain open. `.deb` installs do not use the AppImage updater path; only
 the NSIS-installed Windows app and AppImage support automatic install.
 
 ## Update/rollback notes
