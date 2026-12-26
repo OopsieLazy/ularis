@@ -85,6 +85,20 @@ people with ADHD.
 > **Source:** [github.com/OopsieLazy/ularis](https://github.com/OopsieLazy/ularis);
 > **License:** [MIT](LICENSE) (owner will not pursue trademark registration and
 > may host project pages under nottco/Cloudflare).
+> **v1.1.0** adds **desktop in-app updates + release automation + accessibility
+> hardening** (ADR 0029): Settings -> **Check for updates** checks a signed
+> GitHub Releases `latest.json` (Rust-only Tauri updater plugin, no direct
+> plugin permissions in the webview), asks before downloading/installing, shows
+> progress in an accessible status/progress bar, and offers an optional launch
+> check (default On, preference in the dialog). Portable copies are told to
+> update manually; the NSIS-installed app updates in place. A public tag-release
+> workflow builds Windows + Linux artifacts and publishes the GitHub Release +
+> signed manifest; Windows Authenticode signing activates when certificate
+> secrets are supplied (see [`docs/signing.md`](docs/signing.md) for costs and
+> the lone-exe trade-off). Accessibility hardening adds a skip link, shortcut
+> metadata, modal background `inert`, `prefers-contrast: more` tokens, stable
+> focus after project/task actions, and clearer loading/error descriptions.
+> Initial JS **96.52 KB check / 97.60 KB Vite gzip**, CSS **11.35/11.48 KB**.
 > **v1.0.0** is the first stable release and closes the v0.42 project
 > limits (ADR 0028, research in `docs/projects.md`): per-project working
 > calendars (working weekdays default every day + non-working dates), FS/SS/FF/
@@ -503,6 +517,20 @@ in [`docs/assets/`](docs/assets/)._
   cells remain 10–24 px** as a documented WCAG 2.2 2.5.8 exception with
   keyboard/day-detail/Day-field alternatives. Human owner Narrator/keyboard
   and external disabled-user/native assistive-tech sessions remain open.
+- **Desktop updates + accessibility hardening (v1.1.0, ADR 0029):**
+  desktop Settings gains **Check for updates** (lazy update dialog) backed by
+  `tauri-plugin-updater` and a pinned updater public key; the manifest URL is
+  `releases/latest/download/latest.json` on GitHub (it does not watch git
+  commits). Updates are verified, confirmed by the user, and never install
+  automatically; the portable exe stays manual. A public tag workflow
+  (`.github/workflows/release.yml`) builds/signs/publishes releases once
+  GitHub secrets are added; optional Windows Authenticode signing is wired
+  through certificate secrets and `release:verify --require-signed` (current
+  builds remain unsigned until the owner supplies a certificate). Accessibility
+  adds a skip link, `aria-keyshortcuts`, modal background `inert`,
+  `prefers-contrast: more` tokens, focus restoration after project/task
+  changes, timeline hint linkage, loading status announcements, and token-gate
+  error descriptions. See [`docs/signing.md`](docs/signing.md).
 - **Projects + focused timeline (v0.42.0-v1.0.0, ADR 0027 + 0028):** the
   lazy **Projects** tab groups larger goals into tasks, one-level subtasks, and
   milestones with optional inclusive end dates. Per-project Schedule & budget
@@ -560,7 +588,9 @@ apps/ui (React + TS + Vite)
   `merge_sync_snapshot`, `merge_snapshots`).
 - **Desktop (`apps/desktop`, Tauri 2):** `Mutex<Database>` managed state, thin
   commands returning sanitised errors, Rust `reqwest` sync client behind
-  `get_sync_info`/`save_sync_settings`/`sync_now`/`auto_sync`, frameless
+  `get_sync_info`/`save_sync_settings`/`sync_now`/`auto_sync`, Rust updater
+  commands `check_for_updates`/`install_update` (tauri-plugin-updater;
+  signed GitHub Releases manifest), frameless
   transparent rounded widget window (1164 × 444 ↔ 844 × 328 logical;
   header-integrated window controls + drag region, resize handles; content
   geometry preserved), capability restricted to `core:default` plus seven narrow
@@ -682,8 +712,10 @@ npm run check:hub                  # verify built hub links/assets/config
 # Maintenance helpers
 npm run check:bundle               # fail if initial JS >100 KB or CSS >20 KB gzip
 npm run audit:deps                 # npm production audit + RustSec cargo audit if installed
-npm run version:bump -- 1.0.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
+npm run version:bump -- 1.1.0     # bump manifests/Cargo/Tauri/locks + CHANGELOG heading
 npm run release:verify             # verify portable hashes/exe version/shortcut/NSIS (+Linux if present)
+npm run release:verify -- --require-signed  # also require Authenticode Valid (certificate builds)
+npm run release:manifest           # write latest.json + release notes from signed updater artifacts
 ```
 
 Disk note: repeated Tauri/Rust builds can leave many GB under `target/`;
@@ -693,35 +725,37 @@ Backup/sync schema changes must follow
 [`docs/backup-compatibility.md`](docs/backup-compatibility.md) and the checked-in
 v4/v5/v6/v7 fixtures (`crates/core/tests/fixtures/backup-v4.json`, `backup-v5.json`, `backup-v6.json`, `backup-v7.json`).
 
-Current version: **1.0.0**. Release process, artifact checksums, and the
-pre-release screening checklist live in [`docs/release.md`](docs/release.md);
-user-facing history is in [`CHANGELOG.md`](CHANGELOG.md).
+Current version: **1.1.0**. Release process, GitHub Actions tag publishing,
+signing/secret setup, artifact checksums, and the pre-release screening checklist
+live in [`docs/release.md`](docs/release.md) and
+[`docs/signing.md`](docs/signing.md); user-facing history is in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 Run every check before committing:
 
 ```bash
 # Run on Node 22 LTS (pinned in .nvmrc/.node-version; verified 22.24.0 / npm 10.9.9)
 npm run check
-# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (215 tests across 22 files; includes axe-core scans + modal/focus tests)
+# = version check (incl. Cargo.lock) + UI lint + typecheck + Vitest (224 tests across 23 files; includes axe-core scans + modal/focus tests)
 #   + production build + check:bundle (100 KB JS / 20 KB CSS gzip budgets)
 #   + hub build + check:hub (hub/dist: hub at / + Ularis at /ularis/)
 #   + cargo fmt --check + cargo clippy -D warnings + cargo test --workspace
-#   (94 core + 8 core backup-compat + 14 desktop + 25 server unit tests, 3 doctests)
+#   (94 core + 8 core backup-compat + 14 desktop + 25 server lib + 1 server main tests, 3 doctests)
 ```
 
-Current production UI build: **97.05 KB gzip initial JS** (`index-C9kDLKge.js`;
-**95.95 KB** by `check:bundle` zlib level-9; 4.04 KB check / 2.95 KB Vite
-headroom) + lazy **10.56 KB gzip** `ProjectsBoard-CrZT5CMO.js`, **4.18 KB**
-shared `projectHelpers-BRbpwNX4.js`, **7.14 KB**
-`browserLocalBackend-D7Jsywf5.js`, **3.44 KB** `demoBackend-CatqF0B6.js`
-(demo only), **1.82 KB** `hostedOfflineBackend-CwbDEKSh.js`, **3.63 KB**
-`ConsistencyBoard-JUrLEFfe.js`, **1.08 KB** `schedule-CcPIIXyz.js`,
-**4.76 KB** `builders-D2JJolfr.js`, **3.94 KB** `ShareCardDialog-BbI3AwTu.js`,
-**3.27 KB** `TagsDialog-CBKzm3Ok.js`, **1.86 KB** `BackupDialog-DIdENfcH.js`,
-**1.09 KB** `MoveTaskDialog-CUGzBg6T.js`, and **0.88 KB**
-`ShortcutsDialog-LkXgnFnB.js`, **11.17 KB gzip CSS** (`index-DjITTnNN.css`;
-11.04 KB check), **0.49 KB gzip HTML** (budgets: 100 KB JS / 20 KB CSS; 8.96 KB
-CSS check headroom).
+Current production UI build: **97.60 KB gzip initial JS** (`index-Ca1dkXN0.js`;
+**96.52 KB** by `check:bundle` zlib level-9; 3.48 KB check / 2.40 KB Vite
+headroom) + lazy **10.72 KB gzip** `ProjectsBoard-CVFOaMqV.js`, **4.20 KB**
+shared `projectHelpers-CEXWrPj2.js`, **7.17 KB**
+`browserLocalBackend-BdAommjX.js`, **3.48 KB** `demoBackend-DbRMeuA-.js`
+(demo only), **1.82 KB** `hostedOfflineBackend-BCuIWbVb.js`, **3.63 KB**
+`ConsistencyBoard-rHp8Invq.js`, **1.08 KB** `schedule-DN0VmKzD.js`,
+**4.76 KB** `builders-D0LJU21m.js`, **3.94 KB** `ShareCardDialog-cVgfugAQ.js`,
+**3.28 KB** `TagsDialog-BorwuGM1.js`, **1.86 KB** `BackupDialog-R-9eLExZ.js`,
+**1.09 KB** `MoveTaskDialog-D1s2ErK1.js`, **1.89 KB**
+`UpdateDialog-C58--u-1.js`, and **0.88 KB** `ShortcutsDialog-CrpxPFcv.js`,
+**11.48 KB gzip CSS** (`index-Dcs6Onju.css`; 11.35 KB check), **0.49 KB gzip
+HTML** (budgets: 100 KB JS / 20 KB CSS; 8.65 KB CSS check headroom).
 The header brand is just the
 tiled logo mark + single-line "Ularis" title, vertically centered. Desktop data lives in
 `%APPDATA%\com.ularis.desktop\ularis.db` on Windows or
@@ -751,8 +785,9 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 | `crates/core/` | Domain models, adaptive heat scoring, validation, SQLite storage + migrations 0001–0008 + task/note/routine/day_tag/project repos + M4 sync snapshot schema v8 (v7/v6/v5/v4 upgrade)/merge engine |
 | `crates/server/` | Axum `/api/v1` API (tasks/days/notes/routines/projects/project settings/tasks/dependencies/baseline/export/day-tags/sync/backup), token auth/rate limit/Origin guard, security headers (CSP/COOP/CORP), static UI/PWA hosting, integration tests |
 | `hub/` | v0.40.0 static app hub source (plain HTML/CSS + screenshots + `site.json`); built `hub/dist/` is git-ignored |
-| `scripts/`, `deploy/` | Portable Windows packaging (`npm run package:windows`), version check/bump (`version:check`/`version:bump`), bundle-budget check (`check:bundle`), dependency audit (`audit:deps`), release artifact verifier (`release:verify`), debug cleanup (`clean:debug`), standalone PWA host (`host:pwa`), hub build/check/preview (`build-hub.mjs`, `check-hub.mjs`, `serve-hub.mjs`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
-| `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release guide, name research, ADRs, handoff, reviews |
+| `scripts/`, `deploy/` | Portable Windows packaging (`npm run package:windows`), NSIS/updater manifest builder (`package:windows:installer`, `release:manifest`), optional `windows-signing.mjs`, version check/bump (`version:check`/`version:bump`), bundle-budget check (`check:bundle`), dependency audit (`audit:deps`), release artifact verifier (`release:verify`), debug cleanup (`clean:debug`), standalone PWA host (`host:pwa`), hub build/check/preview (`build-hub.mjs`, `check-hub.mjs`, `serve-hub.mjs`), and Caddy/nginx HTTPS unique-URL templates for multi-app Linux hosts |
+| `.github/workflows/release.yml` | Public tag-triggered release pipeline (owner-approved v1.1.0): checks, Windows/Linux signed updater artifacts, GitHub Release + `latest.json`; other workflows stay local-only |
+| `docs/` | Architecture, roadmap, UX, hosting guide, development guide, release/signing guides, name research, ADRs, handoff, reviews |
 
 ## Documentation
 
@@ -766,7 +801,8 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) - public contributor guide: local checks, commit/docs rules, release basics, issue/security reporting
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, data flow, data model, API/auth/PWA flow
 - [`docs/roadmap.md`](docs/roadmap.md) - M0-M3 + M2.5/M3.5/M3.6/M3.7/M3.8/M3.9/M4 Sync done; M4.5 physical day tags In progress (phase 1 + task transfer done; hardware deferred pending owner funds); M5 in progress (Windows portable/NSIS + Linux `.deb`/AppImage built/launch-smoke verified + versioning done; real-desktop/clean-VM checks remaining); M6 hardening/v1 remaining
-- [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums
+- [`docs/release.md`](docs/release.md) - release checklist, versioning, Windows portable/NSIS and Linux bundle commands, checksums, GitHub Actions tag release
+- [`docs/signing.md`](docs/signing.md) - auto-update manifest/key setup, GitHub secrets, release signing options/costs, and the lone-exe trade-off
 - [`CHANGELOG.md`](CHANGELOG.md) - milestone history and v0.19.0 Ularis rename release notes
 - [`docs/name-research.md`](docs/name-research.md) - public availability checks: "Tabular"/"Tabularis" already in use, owner-selected **Ularis** (from Tabularis) check, and additional Ularis-derived candidates (Tularion, Ularisio, Ularion, Ularity)
 - [`docs/rename-plan.md`](docs/rename-plan.md) - recorded staged rename plan from Tabular to Ularis (safe legacy migrations, package/crate/UI/data/CI/docs inventory, directory refactor, verification, rollback)
@@ -792,7 +828,8 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/decisions/0022-desktop-always-on-top-toggle.md`](docs/decisions/0022-desktop-always-on-top-toggle.md) - v0.34.0 desktop Always on top pin toggle, two core window permissions, localStorage preference, scope limits (no tray/reminders/global hotkey yet)
 - [`docs/decisions/0023-hosted-offline-cache.md`](docs/decisions/0023-hosted-offline-cache.md) - v0.37.0 hosted offline IndexedDB cache + snapshot sync via existing `POST /api/v1/sync`, offline reload, status badge, backup restore limits
 - [`docs/decisions/0024-heatmap-target-size-exception.md`](docs/decisions/0024-heatmap-target-size-exception.md) - v0.38.0 owner heatmap target-size decision: documented WCAG 2.2 2.5.8 exception + keyboard/day-detail/Day alternatives, no strict conformance claim
-- [`docs/decisions/0028-project-scheduling-and-v1.md`](docs/decisions/0028-project-scheduling-and-v1.md) - v1.0.0 project working calendars, typed dependencies/lag, parent auto-span, baselines, critical path, lightweight assignee/cost, drag editing, schema/sync v8 with v7/v6/v5/v4 upgrades, and accepted v1.0.0 known issues
+- [`docs/decisions/0028-project-scheduling-and-v1.md`](docs/decisions/0028-project-scheduling-and-v1.md) - v1.0.0 project working calendars, typed dependencies/lag, parent auto-span, baselines, critical path, lightweight assignee/cost, drag
+- [`docs/decisions/0029-desktop-auto-update-and-release-signing.md`](docs/decisions/0029-desktop-auto-update-and-release-signing.md) - v1.1.0 desktop GitHub Releases updater + prompt UX, tag release workflow, optional Authenticode signing scaffold, and accessibility hardening editing, schema/sync v8 with v7/v6/v5/v4 upgrades, and accepted v1.0.0 known issues
 - [`docs/decisions/0027-projects-and-focused-timeline.md`](docs/decisions/0027-projects-and-focused-timeline.md) - v0.42.0 Projects + focused accessible timeline: one-level subtasks, milestones, finish-to-start dependencies with forward shift/cycle rejection, lazy tab/table-first editor, original SVG timeline, schema/sync v7 with v6/v5/v4 upgrades
 - [`docs/decisions/0026-finite-recurring-routines.md`](docs/decisions/0026-finite-recurring-routines.md) - v0.41.0 finite recurring routines: optional inclusive end date + quick presets (1 week/2 weeks/1 month/custom), ended cards keep history, schema/sync v6 with v5/v4 upgrades
 - [`docs/decisions/0025-static-app-hub.md`](docs/decisions/0025-static-app-hub.md) - v0.40.0 static app hub on `apps.nottco.com`: plain HTML/CSS hub + `hub/dist` assembly with Ularis at `/ularis/`, config-driven canonical/donation/apps, no scripts/deps, Cloudflare Pages owner ops
@@ -836,6 +873,7 @@ The UI reads/migrates legacy `tabular.authToken`, `tabular.layout`, and
 - [`docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md`](docs/reviews/2026-12-24-hosted-offline-cache-v0.37-review.md) - senior review of v0.37.0 hosted offline cache + offline PWA writes, sync races, real server offline/reconnect smoke, artifacts, and limits
 - [`docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md`](docs/reviews/2026-12-25-accessibility-quick-pass-v0.38-review.md) - senior review of v0.38.0 accessibility quick pass (targets, focus return, contrast, gate status, checkbox semantics, smokes, artifacts, and deferred human live session limits)
 - [`docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md`](docs/reviews/2026-12-25-node-22-lts-toolchain-v0.39-review.md) - senior review of v0.39.0 Node 22 LTS verification/pinning, clean npm ci, full check, identical bundle, smokes, and artifacts
+- [`docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`](docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md) - senior review of v1.1.0 desktop updater, release workflow/signing scaffold, accessibility hardening, tests, and smokes
 - [`docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md`](docs/reviews/2026-12-26-v1.0.0-project-scheduling-review.md) - senior review of v1.0.0 project scheduling upgrades, schema v8 compatibility, tests, drag smokes, artifacts, and accepted known issues
 - [`docs/reviews/2026-12-25-projects-timeline-v0.42-review.md`](docs/reviews/2026-12-25-projects-timeline-v0.42-review.md) - senior review of v0.42.0 Projects/focused timeline, schema v7 compatibility, tests, smokes, artifacts, and limits
 - [`docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md`](docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md) - senior review of v0.41.0 finite recurring routines, schema v6 compatibility, tests, smokes, and artifacts

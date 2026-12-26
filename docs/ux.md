@@ -982,6 +982,44 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
   out of scope); note autosave debounce means a hard process kill within 500 ms
   of the last keystroke before blur/flush can lose those keystrokes.
 
+### Accessibility hardening + desktop updates (v1.1.0, ADR 0029)
+
+- **Skip link + landmark:** first focusable element is `Skip to main content`
+  (`href="#main-content"`), visually hidden until focused (full opacity/outline,
+  ≥24 px target) and moves focus to `<main id="main-content" tabIndex={-1}>`.
+- **Shortcut metadata:** Overview/Tasks/Projects tabs carry
+  `aria-keyshortcuts="1"/"2"/"3"`; the Today quick-add input carries
+  `aria-keyshortcuts="N"` matching the existing global shortcut sheet.
+- **Modal isolation:** `useModalFocus` marks sibling content `inert` while any
+  dialog is open (header/main/app siblings, or test harness siblings) and
+  restores it before returning focus to the trigger. Escape/Tab trapping and
+  removed-trigger fallback remain unchanged.
+- **Contrast preference:** `@media (prefers-contrast: more)` darkens muted/faint
+  text, strengthens `--line`/`--line-soft`/accent/danger tokens, uses stronger
+  border colors on form controls, and thickens the focused skip-link outline.
+  Forced-colors and reduced-motion rules remain intact.
+- **Project/task focus + descriptions:** creating a project focuses its title
+  heading; deleting a project focuses **New project name**; deleting a task
+  focuses the add-task title input; notices remain `role="status"` / `role="alert"`.
+  Timeline scroll region is described by the visible table-alternative hint
+  (`aria-describedby="project-timeline-hint"`), and loading empty/loading text
+  uses `role="status"`.
+- **Token gate error:** invalid token sets `aria-invalid="true"` and includes
+  `gate-error` in `aria-describedby` alongside the copy/hint.
+- **Update dialog (`UpdateDialog`, lazy):** desktop-only modal "Ularis updates"
+  with checking/up-to-date/available/error/progress/installed states, lazy
+  loading, `role=status` progress and `role=alert` errors, a native
+  `<progress>` labelled "Update download progress", explicit **Install update**
+  / **Later** buttons, portable-copy warning, and an **Check GitHub Releases
+  when Ularis starts** checkbox (default On, `ularis.updates.autoCheck`).
+  Background siblings are `inert` while open; Escape is ignored while
+  installing; focus returns to Settings after close. Automated dialog axe 0
+  (21 passes), default desktop axe 0 (28 passes).
+- **Remaining limits:** human/native screen-reader sessions remain deferred;
+  heatmap 2.5.8 exception unchanged; updater automatic install is limited to the
+  NSIS-installed desktop app (portable/.deb manual); Authenticode signing awaits
+  owner certificate/secrets.
+
 ## 7. Copy tone
 
 - Encouraging, brief, never guilt-inducing.

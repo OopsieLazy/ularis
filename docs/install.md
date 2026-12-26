@@ -5,7 +5,7 @@ web/PWA for phone use, and as a static browser-local PWA (IndexedDB) with no
 Ularis server. Everything is local-first: the desktop app stores its SQLite
 database in your user profile and never needs an account or network.
 
-## Windows (v1.0.0)
+## Windows (v1.1.0)
 
 ### Portable folder (no installer)
 
@@ -14,7 +14,10 @@ database in your user profile and never needs an account or network.
 2. Keep `Ularis.exe` and the `web/` folder together; `web/` holds the PWA assets
    used by the built-in Phone access feature.
 3. Run `Ularis.exe`. The included `Create Desktop Shortcut.cmd` recreates a
-   Desktop `Ularis.lnk` shortcut after moving the folder.
+   Desktop `Ularis.lnk` shortcut after moving the folder. Portable copies
+   update manually: download the newest release from
+   https://github.com/OopsieLazy/ularis/releases (Settings -> Check for updates
+   points portable users there instead of installing in place).
 4. Verify files with `SHA256SUMS.txt` and `certutil -hashfile Ularis.exe SHA256`
    (or PowerShell `Get-FileHash .\Ularis.exe -Algorithm SHA256`, or Git Bash
    `sha256sum -c SHA256SUMS.txt`).
@@ -28,28 +31,34 @@ portable folder to uninstall the app.
 ### NSIS installer
 
 - Build with `npm run package:windows:installer`; the installer is written to
-  `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned, so
-  Windows SmartScreen may warn).
-- v1.0.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
+  `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` plus the updater
+  signature `.exe.sig` (unsigned until a certificate is supplied, so Windows
+  SmartScreen may warn; see [`signing.md`](signing.md)).
+- v1.1.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
   with no language selector, embeds the WebView2 bootstrapper for offline
   runtime setup, publisher `Ularis`, GitHub homepage, MIT license page.
 - Verified silently on a Windows 11 profile at v0.20.0: install 0.19.0 ->
   launch/create a task -> upgrade to 0.20.0 -> data preserved -> uninstall
   removes app files/shortcuts/registry while preserving app-data database and
-  legacy `com.tabular.desktop` folder. The v1.0.0 installer was rebuilt and is
-  unsigned; a separate clean Windows VM and visual interactive-wizard/
-  license-page check are still recommended before v1.
+  legacy `com.tabular.desktop` folder. The v1.1.0 installer was rebuilt
+  locally and is unsigned; a separate clean Windows VM and visual interactive-
+  wizard/license-page check are still recommended.
+- **Updates (v1.1.0):** the installed NSIS app can use Settings -> Check for
+  updates (signed GitHub Releases manifest; asks before download/install; an
+  optional launch check defaults On and can be turned off in the dialog). The
+  first updater-capable build must be installed manually once; portable copies
+  and `.deb` installs update manually.
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
   install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
   you delete it yourself.
 
-## Linux (v0.24.0 artifacts; v0.25.0-v1.0.0 were Windows-only rebuilds; accepted v1.0.0 known issue)
+## Linux (v0.24.0 local artifacts; v0.25.0-v1.1.0 were Windows-only local rebuilds; v1.1.0 CI workflow builds Linux on tags; accepted v1.0.0 known issue)
 
 Local `release/linux/` artifacts remain at **v0.24.0** because the temporary
 WSL Ubuntu build environment was removed during the 2026-12-22 disk cleanup.
 Rebuild on Linux/WSL to produce current `.deb`/AppImage packages (v0.25.0,
 v0.26.0, v0.27.0, v0.28.0, v0.29.0, v0.30.0, v0.31.0, v0.32.0, v0.33.0,
-v0.34.0, v0.35.0, v0.36.0, v0.37.0, v0.38.0, v0.39.0, v0.40.0, v0.41.0, v0.42.0, and v1.0.0 were Windows-only rebuilds; see docs/known-issues.md).
+v0.34.0, v0.35.0, v0.36.0, v0.37.0, v0.38.0, v0.39.0, v0.40.0, v0.41.0, v0.42.0, v1.0.0, and local v1.1.0 were Windows-only rebuilds; the v1.1.0 tag-release workflow builds Linux artifacts and an updater signature on ubuntu-latest; see docs/known-issues.md).
 
 Build on a Linux host (or WSL) with Tauri's WebKitGTK build dependencies; see
 [`development.md`](development.md#1-toolchain). Then run:

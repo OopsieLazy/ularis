@@ -1,6 +1,16 @@
 # Architecture
 
-> **Status:** Current through **v1.0.0 project scheduling + final tag (ADR
+> **Status:** Current through **v1.1.0 desktop updater + release workflow + accessibility hardening (ADR
+> 0029: tauri-plugin-updater Rust commands check_for_updates/install_update,
+> signed GitHub Releases latest.json + prompt dialog + optional launch check,
+> public .github/workflows/release.yml with GitHub Release + latest.json,
+> optional Windows Authenticode signing hook + release:manifest, skip link/
+> shortcut metadata/modal background inert/prefers-contrast tokens/focus and
+> error descriptions; 224 UI/23, 94 core + 8 backup-compat + 14 desktop + 25
+> server lib + 1 server main tests; initial JS 97.60 KB Vite / 96.52 KB check,
+> CSS 11.48/11.35 KB; WebView2 updater+hardening smoke axe 0/zero exceptions;
+> schema remains v8; owner-accepted known issues in docs/known-issues.md;
+> 2026-12-26)**; earlier status: **v1.0.0 project scheduling + final tag (ADR
 > 0028: migration 0008 working calendar/currency/baseline + task assignee/
 > cost/baseline + dependency type/lag; FS/SS/FF/SF + 0-3650 working-day lag;
 > parent date auto-span + progress roll-up; critical path; baselines; pointer
@@ -235,7 +245,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, Node 22 LTS (`engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v1.0.0 build) | Initial **97.05 KB gzipped JS** (`index-C9kDLKge.js`; 95.95 KB by `check:bundle` zlib level-9 metric; 4.04 KB check headroom / 2.95 KB Vite) + lazy `ProjectsBoard` 10.56 KB (`ProjectsBoard-CrZT5CMO.js`), shared `projectHelpers` 4.18 KB (`projectHelpers-BRbpwNX4.js`), `browserLocalBackend` 7.14 KB (`browserLocalBackend-D7Jsywf5.js`), `demoBackend` 3.44 KB (`demoBackend-CatqF0B6.js`), `hostedOfflineBackend` 1.82 KB (`hostedOfflineBackend-CwbDEKSh.js`), `ConsistencyBoard` 3.63 KB (`ConsistencyBoard-JUrLEFfe.js`), `schedule` 1.08 KB (`schedule-CcPIIXyz.js`), `builders` 4.76 KB (`builders-D2JJolfr.js`), `ShareCardDialog` 3.94 KB (`ShareCardDialog-BbI3AwTu.js`), `TagsDialog` 3.27 KB (`TagsDialog-CBKzm3Ok.js`), `BackupDialog` 1.86 KB (`BackupDialog-DIdENfcH.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CUGzBg6T.js`), `ShortcutsDialog` 0.88 KB (`ShortcutsDialog-LkXgnFnB.js`); CSS **11.17 KB** raw gzip (`index-DjITTnNN.css`; 11.04 KB check), HTML 0.49 KB. |
+| Size (v1.1.0 build) | Initial **97.60 KB gzipped JS** (`index-Ca1dkXN0.js`; 96.52 KB by `check:bundle` zlib level-9 metric; 3.48 KB check headroom / 2.40 KB Vite) + lazy `ProjectsBoard` 10.72 KB (`ProjectsBoard-CVFOaMqV.js`), shared `projectHelpers` 4.20 KB (`projectHelpers-CEXWrPj2.js`), `browserLocalBackend` 7.17 KB (`browserLocalBackend-BdAommjX.js`), `demoBackend` 3.48 KB (`demoBackend-DbRMeuA-.js`), `hostedOfflineBackend` 1.82 KB (`hostedOfflineBackend-BCuIWbVb.js`), `ConsistencyBoard` 3.63 KB (`ConsistencyBoard-rHp8Invq.js`), `schedule` 1.08 KB (`schedule-DN0VmKzD.js`), `builders` 4.76 KB (`builders-D0LJU21m.js`), `ShareCardDialog` 3.94 KB (`ShareCardDialog-cVgfugAQ.js`), `TagsDialog` 3.28 KB (`TagsDialog-BorwuGM1.js`), `BackupDialog` 1.86 KB (`BackupDialog-R-9eLExZ.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-D1s2ErK1.js`), `UpdateDialog` 1.89 KB (`UpdateDialog-C58--u-1.js`), `ShortcutsDialog` 0.88 KB (`ShortcutsDialog-CrpxPFcv.js`); CSS **11.48 KB** raw gzip (`index-Dcs6Onju.css`; 11.35 KB check), HTML 0.49 KB. |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -577,7 +587,8 @@ Commands exposed to the UI (all thin wrappers over `ularis_core::Database`):
 | `create_routine({ title, startDate, weekdays? })` | `create_routine_with_weekdays` / `create_routine` | Creates recurring routine on optional ISO weekdays (omit = daily) + materializes start day if scheduled |
 | `get_year_export({ year })` | `get_year_export` | Read-only active tasks + daily notes for the year, chronological (M3.8; no new permission) |
 | `get_phone_host_status()` / `start_phone_host()` / `stop_phone_host()` | embedded `ularis-server` router | Phone host status/start (free port 4173–4182, token auth, Tailscale/LAN/localhost URLs) / graceful stop (M3.9 ADR 0013; no new JS capability permission) |
-| `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `ularis_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout/no redirects, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
+| `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `ularis_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status; auto/manual both always POST+merge so remote-only phone additions are pulled (ADR 0014 amendment) (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout/no redirects, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
+| `check_for_updates()` / `install_update()` | `tauri-plugin-updater` Rust API + signed GitHub Releases `latest.json` | Desktop-only v1.1.0 (ADR 0029): returns only version/notes/date + portable flag; install verifies Tauri update signature and never runs without user confirmation; no direct plugin permission in capabilities |
 | `list_day_tags()` / `get_day_tag({ id })` / `create_day_tag({ label, assignedDate })` / `rename_day_tag` / `assign_day_tag` / `delete_day_tag` / `render_day_tag_qr({ tagId, baseUrl })` | `ularis_core` day tag repo + `tags.rs` local `qrcode` SVG | Desktop physical day tag provisioning/resolve (`?tag=` deep link uses backend `resolveDayTag`; local QR SVG from validated URL; no task/token/date in tag payload); desktop-only management, resolution works via local backend/HTTP route after auth (M4.5 ADR 0015) |
 | `rename_routine({ id, title })` | `rename_routine` | Updates routine + active occurrences |
 | `update_routine_schedule({ id, weekdays, today })` | `set_routine_weekdays` | Replaces routine weekdays (validates, rejects archived, syncs open occurrences/today; no schema change; v0.28.0) |
@@ -815,6 +826,47 @@ decision record.
 - **Daily behavior:** project task rows appear on `task_date` in Today/day
   detail with a **Project** badge, hide the Move arrow, remain editable for
   title/notes/waiting-on, and count toward the same heatmap summaries.
+
+### 3.8 Desktop updates, release automation, and accessibility hardening (v1.1.0, ADR 0029)
+
+- **Updater architecture:** `apps/desktop/src-tauri` registers
+  `tauri-plugin-updater 2.14.1` in `lib.rs` and exposes two Rust-only Tauri
+  commands: `check_for_updates` (returns `{ currentVersion, portable, available:
+  { version, notes, date } | null }`) and `install_update` (re-checks, downloads,
+  verifies the pinned updater signature and installs after UI confirmation).
+  The public key and endpoint
+  `https://github.com/OopsieLazy/ularis/releases/latest/download/latest.json`
+  live in `tauri.conf.json` (`bundle.createUpdaterArtifacts: true` +
+  `plugins.updater`). No URLs/signatures reach the webview and no
+  `updater:default` capability is granted. The updater never watches git
+  commits; a `v*` tag workflow publishes the signed manifest per release.
+- **UI updater:** `data/desktopUpdater.ts` wraps invoke/events;
+  `features/updates/UpdateDialog.tsx` is a lazy chunk (1.89 KB gzip) with
+  checking/up-to-date/available/error/progress/installed states, `role=status`
+  and `role=alert`, native labelled progress, **Install update**/**Later**
+  confirmation, portable-copy warning (disabled auto-install for `Ularis.exe`),
+  and `Check GitHub Releases when Ularis starts` stored in
+  `ularis.updates.autoCheck` (default on). Desktop Settings shows **Check for
+  updates**; the startup effect is quiet offline and only opens the prompt when
+  a newer release exists (never auto-downloads).
+- **Release automation + signing:** public `.github/workflows/release.yml`
+  verifies tag/version + full checks, builds Windows portable/NSIS and Linux
+  `.deb`/AppImage + updater signatures, optionally imports a Windows PFX
+  certificate secret, verifies artifacts (`--require-signed` when certificate
+  present), generates `latest.json` + CHANGELOG release notes
+  (`scripts/generate-updater-manifest.mjs`), and publishes the GitHub Release.
+  `scripts/windows-signing.mjs` passes `certificateThumbprint` or
+  `signCommand` config to Tauri; builds stay unsigned without a certificate.
+  `verify-release-artifacts.mjs` reports Authenticode status and checks the NSIS
+  updater signature.
+- **Accessibility hardening:** `App` has a focusable skip link to `<main
+  id="main-content" tabIndex={-1}>`; tabs/quick-add expose `aria-keyshortcuts`;
+  `useModalFocus` sets sibling `inert` while modals are open; CSS adds
+  `prefers-contrast: more` tokens; ProjectsBoard manages post-create/delete
+  focus + timeline hint `aria-describedby`; loading messages use
+  `role="status"`; token-gate errors set `aria-invalid` + describedby. See
+  `docs/ux.md`, `docs/disability-accessibility-pass.md`, and
+  `docs/signing.md`.
 
 ## 4. Data model (migrations 0001–0008 — schema v8)
 

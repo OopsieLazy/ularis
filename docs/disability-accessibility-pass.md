@@ -208,3 +208,54 @@ this section claims those were performed.
 - Firefox/Safari/macOS and iOS/Android screen readers remain untested;
   forced-colors capture still focuses browser-local Overview rather than a
   seeded routine grid (CSS rules cover routine states).
+
+
+## v1.1.0 accessibility hardening + update dialog (assistive/automated, 2026-12-26)
+
+This increment continues the assisted/automated portion only; it does **not**
+replace the still-deferred human live Narrator/keyboard session or external
+disabled-user/native assistive-tech sessions.
+
+### Implemented
+
+- **Skip link:** first focusable control is "Skip to main content"; hidden until
+  focused (verified visible with opacity 1/transform identity in WebView2) and
+  moves focus to the focusable `<main id="main-content">` landmark.
+- **Shortcut metadata:** tabs expose `aria-keyshortcuts="1/2/3"`; quick-add
+  input exposes `aria-keyshortcuts="N"`.
+- **Modal background isolation:** shared `useModalFocus` marks sibling content
+  `inert` while a dialog is open and removes it before restoring focus.
+  Verified in WebView2: Settings -> Check for updates dialog made header/main
+  `inert`, kept focus inside the dialog, and restored both plus focus to the
+  Settings button after close. Unit tests cover background inert toggle/restore.
+- **High contrast preference:** `prefers-contrast: more` darkens muted/faint
+  tokens and strengthens borders; live WebView2 emulation changed `--muted`
+  from `#586a5e` to `#3f5045`. Forced-colors/reduced-motion blocks remain.
+- **Focus return + descriptions:** project create focuses the project title,
+  project delete focuses New project name, task delete focuses New project task
+  title; timeline scroll region is described by the accessible-table hint;
+  loading text is `role="status"`; token-gate invalid token sets
+  `aria-invalid` and links the alert via `aria-describedby`.
+- **Update dialog:** lazy desktop-only modal with checking/available/error/
+  installed/progress states, role=status live progress, native progress bar
+  labelled "Update download progress", role=alert errors, explicit Install/Later,
+  and auto-check preference checkbox; axe 0 (21 passes) in release WebView2.
+
+### Verification
+
+- Full `npm run check` exit 0 at v1.1.0: **224 UI tests / 23 files** (new
+  UpdateDialog + App/assistive/hardening/modal/gate tests), 94 core + 8
+  backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests; hub
+  build/check PASS.
+- Release WebView2 smoke (`smoke-v110-desktop.mjs` on final portable
+  `Ularis.exe` 19,445,760 bytes): skip link focus/visibility/main move,
+  aria-keyshortcuts 1/2/3/N, prefers-contrast token change, Settings -> Check
+  for updates dialog (calm error with no GitHub Release yet/404 expected) with
+  header+main inert, focus inside, auto-check default On and preference
+  persistence false/true, close restoring inert/focus to settings-toggle,
+  dialog axe 0 (21 passes), default view axe 0 (28 passes), schema v8 backup;
+  zero exceptions/errors.
+- **Still open:** owner live Narrator/keyboard session (daytime), external
+  disabled-user/native NVDA/JAWS/Narrator/VoiceOver/TalkBack/switch/voice/phone
+  sessions, manual native contrast evidence, real Firefox/Safari/mobile screen
+  readers, and owner certificate/GitHub Release ops (see `docs/known-issues.md`).

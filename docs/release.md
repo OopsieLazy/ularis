@@ -2,7 +2,9 @@
 
 This is the working release procedure for Ularis (M5). It covers the current
 versioning scheme, local Windows and Linux builds, checksums, and the owner
-sign-off steps still required before a public release. End-user steps live in
+sign-off steps still required before a public release. Desktop auto-update,
+GitHub Actions publishing, and code-signing setup live in
+[`docs/signing.md`](signing.md). End-user steps live in
 [`docs/install.md`](install.md).
 
 > **Naming note:** The app is now named **Ularis** (v0.19.0, 2026-12-21; derived
@@ -17,7 +19,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `1.0.0`). Every
+The app version lives in **root `package.json`** (currently `1.1.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -33,9 +35,9 @@ Run:
 npm run version:check
 ```
 
-`npm run check` runs this check first. The local-only release workflow
-(`.github/workflows/release.yml`, git-ignored) also refuses a `vX.Y.Z` tag whose
-version does not match root `package.json`.
+`npm run check` runs this check first. The public tag-release workflow
+(`.github/workflows/release.yml`, owner-approved in v1.1.0) also refuses a
+`vX.Y.Z` tag whose version does not match root `package.json`.
 
 To bump a release:
 
@@ -56,18 +58,31 @@ run packaging or publish anything.
 ```bash
 npm run check                      # version + UI + bundle budget + Rust checks
 npm run package:windows            # portable folder: release/Ularis/
-npm run package:windows:installer  # NSIS installer: target/release/bundle/nsis/
+npm run package:windows:installer  # NSIS installer + update signature: target/release/bundle/nsis/
 npm run release:verify             # hashes, README/exe version, shortcut, NSIS (+Linux if present)
+npm run release:verify -- --require-signed  # fail unless Authenticode is Valid
+npm run release:manifest           # latest.json + CHANGELOG release notes from signed artifacts
 ```
+
+Set `TAURI_SIGNING_PRIVATE_KEY` (path or key content; see
+[`docs/signing.md`](signing.md)) when building the installer/updater
+artifacts: v1.1.0 sets `createUpdaterArtifacts: true`, so the NSIS build
+produces `Ularis_<version>_x64-setup.exe.sig` and the GitHub workflow requires
+that signature. Optional Windows Authenticode variables
+(`WINDOWS_CERTIFICATE_THUMBPRINT` / `WINDOWS_SIGN_COMMAND`) are passed through
+`scripts/windows-signing.mjs`; without them builds stay unsigned.
 
 - **Portable folder** (`scripts/package-windows-portable.mjs`): builds the Tauri
   release executable without installers, copies `Ularis.exe`, writes
   `README.txt` + `Create Desktop Shortcut.cmd`, copies the built PWA assets into
   `web/` (used by the embedded Phone host), writes `SHA256SUMS.txt` for the exe
   and `web/` files, and creates/updates the Desktop `Ularis.lnk` shortcut on
-  Windows. `release/` is git-ignored.
+  Windows. `release/` is git-ignored. Portable copies are detected by the
+  updater and use manual GitHub Releases updates, not automatic installation.
 - **NSIS installer (`Ularis_<version>_x64-setup.exe`):** Tauri writes the
-  unsigned current-user installer under `target/release/bundle/nsis/`. v0.20.0
+  current-user installer under `target/release/bundle/nsis/` (unsigned until a
+  certificate is supplied; v1.1.0 also writes `.exe.sig` for auto-update).
+  v0.20.0
   configures `installMode: currentUser` (`%LOCALAPPDATA%\Ularis`), English
   language, `installerIcon: icons/icon.ico`, `embedBootstrapper` silent
   WebView2 handling (installer embeds Microsoft's small bootstrapper rather
@@ -88,8 +103,9 @@ npm run release:verify             # hashes, README/exe version, shortcut, NSIS 
   folder. Then restored clean empty DB/WebView2 profile, rebuilt portable
   v0.20.0, and relaunched cleanly. Limitations: not a separate clean OS VM/new
   Windows user profile; interactive wizard pages (license page visual/etc.) not
-  clicked in silent mode; installer unsigned (SmartScreen possible); MSI/WiX,
-  auto-update, GitHub Release publishing, and code signing are not implemented.
+  clicked in silent mode; installer unsigned (SmartScreen possible); MSI/WiX and
+  certificate/cloud signing are owner decisions; v1.1.0 implements auto-update
+  and GitHub Release publishing via tags (see below).
 - After packaging, safely trim build/debug caches with `npm run clean:debug`
   (or `-- --dry-run` first): removes `target/debug`, `target/release/build`,
   incremental cache, `*.pdb`, old `tabular-*` files while preserving `release/`,
@@ -118,6 +134,37 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v1.1.0 Desktop updater + release workflow + accessibility hardening (2026-12-26, ADR 0029):**
+added `tauri-plugin-updater` 2.14.1 behind Rust `check_for_updates` /
+`install_update` commands, pinned updater public key + GitHub Releases
+`latest.json` endpoint, lazy `UpdateDialog` (prompt/progress/portable notice,
+optional launch check default On with `ularis.updates.autoCheck`), public
+`.github/workflows/release.yml` (tag verify/full check, Windows + Linux signed
+updater artifacts, GitHub Release + `latest.json`), optional Windows
+Authenticode config/workflow hook (`scripts/windows-signing.mjs`), and
+`release:manifest`. Accessibility hardening: skip link, `aria-keyshortcuts`,
+modal background `inert`, `prefers-contrast: more` tokens, project/task focus
+returns, timeline hint description, loading status, token-gate error
+description. Full `npm run check` exit 0 at 1.1.0: **224 UI/23 files** + 94
+core + 8 backup-compat + 14 desktop + 25 server lib + 1 server main + 3
+doctests + hub build/check; bundle **97.60 KB Vite / 96.52 KB check** JS
+(`index-Ca1dkXN0.js`, 3.48 KB check headroom), CSS **11.48/11.35 KB**
+(`index-Dcs6Onju.css`), HTML 0.49 KB; lazy `UpdateDialog-C58--u-1.js` 1.89 KB.
+Release WebView2 smoke v1.1.0 (skip link/shortcuts/prefers-contrast/update dialog with
+inert/focus/auto-check/axe 0 + default axe 0) passed zero exceptions. Rebuilt
+Windows artifacts (unsigned): portable `release/Ularis/Ularis.exe`
+**19,445,760 bytes** SHA-256
+`9b20fa9fbfe37bd40eb719c3010ad5cdcf2d5467547533a3b7dbcec95732a770`
+(26/26 `SHA256SUMS.txt`, FileVersion/ProductVersion 1.1.0), Desktop
+`Ularis.lnk` verified; NSIS `Ularis_1.1.0_x64-setup.exe` **7,137,942
+bytes** SHA-256
+`c04496c12ada17479f3153222714e7aade07f61d5738b27415a21c7de4e4b8ad`
+with updater signature `Ularis_1.1.0_x64-setup.exe.sig` (436 chars);
+`release:verify` passed (Authenticode NotSigned notes expected). No v1.1.0
+tag/GitHub Release pushed; GitHub secrets/certificate not added; Linux v1.1.0
+not rebuilt locally (workflow builds it on tag). See `docs/signing.md`,
+`docs/known-issues.md`, `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`.
 
 **v1.0.0 Project scheduling upgrades + final tag (2026-12-26, ADR 0028):**
 added migration 0008 (project working calendar/currency/baseline, task
@@ -861,10 +908,28 @@ completed **success** (UI checks, Rust checks, Dependency audits).
       checks for Windows and Linux, and attach checksums/release notes to the
       GitHub Release once the remote/release process is approved.
 
+## GitHub Actions tag release + auto-update (v1.1.0)
+
+`.github/workflows/release.yml` is public and runs on pushed `v*` tags:
+`verify` runs the full check, `windows` builds portable + NSIS + updater
+signature (and imports optional PFX certificate secrets), `linux` builds
+`.deb` + AppImage + updater signature, and `publish` generates
+`latest.json` + release notes from `CHANGELOG.md` and creates the GitHub
+Release with all assets. Required repository secret:
+`TAURI_SIGNING_PRIVATE_KEY` (updater private key; optional
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`); optional Authenticode secrets:
+`WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`,
+`WINDOWS_CERTIFICATE_TSP`. The desktop app fetches
+`https://github.com/OopsieLazy/ularis/releases/latest/download/latest.json`
+and verifies it with the pinned public key; it never watches git commits and
+never installs without the user clicking **Install update**. Full setup/cost
+notes: [`docs/signing.md`](signing.md).
+
 ## Out of scope / open items
 
-- Code signing, store publishing, auto-update, and GitHub Release publishing
-  are not implemented.
+- Windows Authenticode certificate purchase/cloud signing and GitHub secrets /
+  tag publishing are owner ops (scaffold/workflow implemented; current v1.1.0
+  builds are unsigned). Store publishing remains out of scope.
 - Owner Linux server DNS/TLS deploy and real remote sync/hardware tests remain
   separate ops tasks.
 - M4.5 physical hardware (recommended NTAG213/215 NFC tags + printed QR labels,

@@ -1,12 +1,12 @@
 # Maintenance audit — human-intervention burden and failure risks
 
-- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v1.0.0)
+- **Date:** 2026-12-22 (initial audit at v0.24.0; last verified at v1.1.0)
 - **Scope:** What a maintainer must do to keep Ularis healthy, what is likely to
   break or drift, and how to streamline recurring human work. No runtime behavior
   is changed by this audit.
-- **Overall finding (updated v1.0.0):** product/code hygiene is strong for a
+- **Overall finding (updated v1.1.0):** product/code hygiene is strong for a
   solo open-source project (single-source version check incl. `Cargo.lock`,
-  **215 UI tests + 142 Rust test functions + 3 doctests**, offline first,
+  **224 UI tests + 142 Rust test functions + 3 doctests**, offline first,
   documented release/install/hosting, MIT, manual JSON backup + automatic
   rolling desktop backups, scheduled server JSON backups + corrupt-DB recovery
   guidance, v4/v5/v6/v7/v8 backup fixtures + policy with lossless v4→v5→v6→v7→v8 upgrades,
@@ -34,20 +34,26 @@
   optional assignee/flat cost/currency, pointer drag move/resize + accessible
   table; migration 0008/schema/sync v8 with lossless v7/v6/v5/v4 upgrades +
   `backup-v8.json`; owner-accepted known issues in `docs/known-issues.md`;
-  tag `v1.0.0`),
-  measured performance/a11y evidence, browser-local IndexedDB static PWA mode with
+  tag `v1.0.0`), v1.1.0 desktop in-app updater from signed GitHub Releases
+  (Rust-only updater commands + lazy update prompt/progress, optional launch
+  check, portable stays manual), public tag release workflow
+  (`.github/workflows/release.yml` building Windows/Linux artifacts + signed
+  `latest.json` and publishing GitHub Releases; optional Windows Authenticode
+  secret path), accessibility hardening (skip link, shortcut metadata, modal
+  background `inert`, `prefers-contrast: more`, focus/status/error
+  descriptions), measured performance/a11y evidence, browser-local IndexedDB static PWA mode with
   validated JSON backup/restore and offline shell, assisted/automated Disability
   accessibility pass fixes — modal focus/Escape/trap/restore, forced-colors
   heat/routine states, 24 px non-heatmap targets). Measured budgets pass for
   startup, bundle, server RSS and toggle latency; **desktop idle memory
   (334.3 MB working set / 187.4 MB private commit) passes the owner-revised
   ≤350 MB / ≤250 MB budget (ADR 0018); the original pre-measurement 120 MB
-  budget was not met**; initial JS **97.05 KB Vite / 95.95 KB check**
-  (4.04 KB check headroom / 2.95 KB Vite; CSS 11.17/11.04 KB). Other biggest
-  remaining risks are **local-only CI/audit workflows**, **unverified real
-  Linux-desktop/clean-VM packaging**,
-  the `chrono` unmaintained advisory warning, owner decisions on
-  signing/auto-update/hosted sync, the remaining human **Disability
+  budget was not met**; initial JS **97.60 KB Vite / 96.52 KB check**
+  (3.48 KB check headroom / 2.40 KB Vite; CSS 11.48/11.35 KB). Other biggest
+  remaining risks are **release secrets/tag/certificate owner ops** (the public
+  release workflow exists; CI/audit workflows remain local-only), **unverified
+  real Linux-desktop/clean-VM packaging**, the `chrono` unmaintained advisory
+  warning, hosted-sync/off-device backup decisions, the remaining human **Disability
   accessibility pass** (owner live Narrator/keyboard session deferred to
   daytime + external disabled participants, native screen readers, switch/
   voice, phones; heatmap 10–24 px decision resolved as documented exception +
@@ -94,6 +100,35 @@
   `docs/assets/forced-colors-v0.32.png`. Remaining: human disabled-user/native
   screen-reader session, heatmap 10–24 px target-size owner decision, other
   backlog/Linux checks. Evidence `docs/disability-accessibility-pass.md`.
+
+- **Update 2026-12-26 (v1.1.0):** owner asked to continue assistive measures
+  and begin signed installers with auto-update (ADR 0029). Added
+  `tauri-plugin-updater` 2.14.1 behind Rust `check_for_updates`/`install_update`,
+  pinned updater public key + GitHub Releases `latest.json` endpoint, lazy
+  `UpdateDialog` prompt/progress/portable notice/optional launch check,
+  public `.github/workflows/release.yml` (tag verify/full checks, Windows
+  portable/NSIS + updater signature, Linux deb/AppImage + updater signature,
+  GitHub Release + `latest.json` + CHANGELOG notes), optional Windows
+  Authenticode signing via certificate secrets / `windows-signing.mjs`,
+  `release:manifest`/Authenticode verification, and accessibility hardening
+  (skip link, `aria-keyshortcuts`, modal background `inert`,
+  `prefers-contrast: more`, focus/status/error descriptions). Quality gates:
+  `npm run check` exit 0 at 1.1.0 with **224 UI/23 files** + 94 core + 8
+  backup-compat + 14 desktop + 25 server lib + 1 server main + 3 doctests + hub
+  build/check; bundle **97.60 KB Vite / 96.52 KB check** JS
+  (`index-Ca1dkXN0.js`, 3.48 KB check headroom), CSS **11.48/11.35 KB**
+  (`index-Dcs6Onju.css`), HTML 0.49 KB; lazy `UpdateDialog-C58--u-1.js` 1.89 KB.
+  Release WebView2 smoke (skip link/aria-keyshortcuts/prefers-contrast, Settings
+  -> Check for updates dialog with calm manifest error since no Release exists,
+  header/main inert + focus + auto-check persistence + close restore, axe 0 21;
+  default axe 0 28; schema v8; zero exceptions). Windows artifacts rebuilt
+  (unsigned): portable `Ularis.exe` **19,445,760 bytes** SHA-256
+  `9b20fa9f...a770` (26/26), NSIS `Ularis_1.1.0_x64-setup.exe` **7,137,942
+  bytes** SHA-256 `c04496c1...b8ad` + updater signature
+  `Ularis_1.1.0_x64-setup.exe.sig`; `release:verify` pass; GitHub secrets,
+  certificate, v1.1.0 tag/Release and local Linux rebuild remain owner ops/CI.
+  Docs `docs/signing.md`, ADR 0029, review
+  `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`.
 
 - **Update 2026-12-26 (v1.0.0):** owner-directed fix of v0.42 project limits
   (ADR 0028; research `docs/projects.md`): working calendars (Mon-Sun
@@ -601,3 +636,13 @@
   readers/switch/voice/phones; heatmap decision resolved as documented
   exception + alternatives, ADR 0024) + remaining clean-VM/real-Linux checks.
 - [x] v1.0.0 tagged with owner-accepted known issues (`docs/known-issues.md`): release signing/auto-update, hosted-sync model/off-device backups, Linux artifacts and human live AT sessions accepted/deferred.
+- [x] v1.1.0 desktop updater + release workflow + accessibility hardening
+  (ADR 0029): Rust updater commands/pinned key/GitHub Releases latest.json,
+  prompt dialog + optional launch check + portable manual notice, public tag
+  release workflow + `release:manifest`, optional Windows Authenticode
+  scaffold/verification, skip link/shortcut metadata/modal inert/prefers-contrast
+  tokens/focus/status/error descriptions; 224 UI/23 + same Rust counts; smoke
+  axe 0/zero exceptions; unsigned Windows artifacts portable SHA
+  `9b20fa9f...a770` / NSIS `c04496c1...b8ad` + updater signature; review
+  `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`; owner ops:
+  certificate/GitHub secrets + v1.1.0 tag/Release, local Linux rebuild.

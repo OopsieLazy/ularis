@@ -40,7 +40,7 @@ npm ci               # clean install from package-lock (UI + Tauri CLI + workspa
 ```
 
 `npm ci` creates `node_modules/` from the committed `package-lock.json` (248
-packages, 0 vulnerabilities at v1.0.0). `cargo` downloads Rust crates on the first check/build.
+packages, 0 vulnerabilities at v1.1.0). `cargo` downloads Rust crates on the first check/build.
 
 ## 3. Everyday commands
 
@@ -213,8 +213,9 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
 
 Before claiming a code task is done, run `npm run check` (version check + UI
 lint/typecheck/tests/build/bundle-budget + hub build/check + Rust fmt/clippy/
-tests) and update `docs/HANDOFF.md`. Latest run (v1.0.0 project scheduling
-upgrades + final tag; on top of v0.42.0 Projects + focused timeline, v0.41.0
+tests) and update `docs/HANDOFF.md`. Latest run (v1.1.0 desktop updater +
+release workflow + accessibility hardening; on top of v1.0.0 project scheduling
+upgrades + final tag, v0.42.0 Projects + focused timeline, v0.41.0
 finite recurring tasks, v0.40.0 static app hub, v0.39.0 Node 22 toolchain,
 v0.38.0 accessibility quick pass, v0.37.0 hosted offline cache, v0.36.0
 Undo/empty polish, v0.35.0 simplification/lazy demo, v0.34.0 desktop Always on
@@ -223,16 +224,36 @@ accessibility pass, v0.31.0 browser-local static PWA, v0.30.0 performance/a11y
 evidence, v0.29.0 server scheduled backups, v0.28.0 routine schedule editing,
 v0.27.0 Tasks CSV, v0.26.0 maintenance hardening, v0.25.0 rolling backups,
 v0.24.0 shortcuts, v0.23.0 JSON backup/restore, v0.22.0 task notes/lazy
-exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version `1.0.0`
+exports, v0.21.0 share card, v0.20.0 MIT/NSIS/Linux; version `1.1.0`
 single-source metadata incl. MIT/LICENSE and Cargo.lock checks; 2026-12-26):
 **Node 22.24.0 / npm 10.9.9**, full `npm run check` exit 0 on Windows -
-**215 UI tests** across 22 files, **94 core unit + 8 core backup-compat
+**224 UI tests** across 23 files, **94 core unit + 8 core backup-compat
 integration + 14 desktop + 25 server lib + 1 server main** tests, **3
-doctests**; `check:bundle` passes (entry JS **95.95 KB** / CSS **11.04 KB**
-gzip by its zlib level-9 metric; Vite prints **97.05 KB** / 11.17 KB; 4.04 KB
-check / 2.95 KB Vite JS headroom); hub build + `check:hub` PASS.
+doctests**; `check:bundle` passes (entry JS **96.52 KB** / CSS **11.35 KB**
+gzip by its zlib level-9 metric; Vite prints **97.60 KB** / 11.48 KB; 3.48 KB
+check / 2.40 KB Vite JS headroom); hub build + `check:hub` PASS.
 
 Additional evidence:
+
+- **v1.1.0 Desktop updater + release automation + accessibility hardening (ADR
+  0029):** `tauri-plugin-updater` 2.14.1 behind Rust `check_for_updates`/
+  `install_update`, signed GitHub Releases `latest.json`, lazy `UpdateDialog`
+  prompt/progress/portable notice/optional launch check, public
+  `.github/workflows/release.yml` + `scripts/generate-updater-manifest.mjs`,
+  optional `windows-signing.mjs`/PFX workflow + Authenticode verification;
+  skip link, `aria-keyshortcuts`, modal background `inert`,
+  `prefers-contrast: more` tokens, project/task focus returns, timeline hint,
+  loading status, token-gate error description. Tests **224 UI/23** + same Rust
+  counts; bundle **97.60 KB Vite / 96.52 KB check** JS (`index-Ca1dkXN0.js`,
+  3.48 KB check headroom), CSS **11.48/11.35 KB** (`index-Dcs6Onju.css`),
+  HTML 0.49 KB; `UpdateDialog-C58--u-1.js` 1.89 KB gzip; release WebView2 smoke
+  (skip link/shortcuts/prefers-contrast/update dialog inert+focus+auto-check
+  axe 0 21 + default axe 0 28, zero exceptions); Windows artifacts portable
+  19,445,760 B SHA-256 `9b20fa9f...a770` / NSIS 7,137,942 B SHA-256
+  `c04496c1...b8ad` with `Ularis_1.1.0_x64-setup.exe.sig`; unsigned;
+  `release:verify` passed; schema remains v8. Review
+  `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`; signing
+  setup `docs/signing.md`.
 
 - **v1.0.0 Project scheduling upgrades + final tag (ADR 0028):** owner-directed
   fix of v0.42 project limits: per-project working weekdays (default every day)
@@ -862,7 +883,7 @@ assistive-tech sessions remain open. ADR 0024 + review
   captured from the seeded final Tauri window then composited over a neutral
   backdrop with a rounded 22 px clip (no notch cutouts) because GDI PrintWindow
   renders transparent margins black; seeded DB removed afterwards.
-- UI production bundle sizes (v1.0.0, built under Node 22.24.0): initial **97.05 KB gzip JS** (raw 322.48 KB, `index-C9kDLKge.js`; `check:bundle` level-9 metric **95.95 KB**, 4.04 KB headroom), CSS **11.17 KB** (`index-DjITTnNN.css`; 11.04 KB check, 8.96 KB headroom), HTML 0.49 KB; lazy `ProjectsBoard` 10.56 KB, `projectHelpers` 4.18 KB, `browserLocalBackend` 7.14 KB, `demoBackend` 3.44 KB, `hostedOfflineBackend` 1.82 KB, `ConsistencyBoard` 3.63 KB, `schedule` 1.08 KB, `builders` 4.76 KB, `ShareCardDialog` 3.94 KB, `TagsDialog` 3.27 KB, `BackupDialog` 1.86 KB, `MoveTaskDialog` 1.09 KB, `ShortcutsDialog` 0.88 KB.
+- UI production bundle sizes (v1.1.0, built under Node 22.24.0): initial **97.60 KB gzip JS** (raw 324.24 KB, `index-Ca1dkXN0.js`; `check:bundle` level-9 metric **96.52 KB**, 3.48 KB headroom), CSS **11.48 KB** (`index-Dcs6Onju.css`; 11.35 KB check, 8.96 KB headroom), HTML 0.49 KB; lazy `ProjectsBoard` 10.56 KB, `projectHelpers` 4.18 KB, `browserLocalBackend` 7.14 KB, `demoBackend` 3.44 KB, `hostedOfflineBackend` 1.82 KB, `ConsistencyBoard` 3.63 KB, `schedule` 1.08 KB, `builders` 4.76 KB, `ShareCardDialog` 3.94 KB, `TagsDialog` 3.27 KB, `BackupDialog` 1.86 KB, `MoveTaskDialog` 1.09 KB, `ShortcutsDialog` 0.88 KB.
 - **M4.5 physical day tags phase 1 + security audit (ADR 0015, 2026-12-20):**
   schema migration 0004 `day_tags` + sync schemaVersion 4; server day-tag
   routes; desktop tag/QR commands + local Rust qrcode SVG; `?tag=` deep-link

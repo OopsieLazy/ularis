@@ -1,10 +1,19 @@
-# Known issues and accepted limits — v1.0.0
+# Known issues and accepted limits — v1.0.0 (updated v1.1.0)
 
 - **Date:** 2026-12-26
 - **Owner decision:** On 2026-12-26 the owner chose to **tag v1.0.0 with
   owner-accepted known issues** after fixing the v0.42 project limits. These
   are explicitly accepted for the v1.0.0 tag; they are not hidden claims of
   completion.
+- **v1.1.0 update (2026-12-26):** desktop auto-update from signed GitHub
+  Releases is implemented (prompt before install; optional launch check), and
+  the GitHub Actions release workflow plus conditional Windows Authenticode
+  signing hook are ready. v1.1.0 builds remain **unsigned** until the owner
+  supplies a certificate/cloud-signing secrets; GitHub secrets, tag `v1.1.0`,
+  and GitHub Release publishing are owner ops. Accessibility hardening shipped
+  (skip link, shortcut metadata, modal background `inert`, `prefers-contrast`
+  tokens, focus/status fixes); human live assistive-tech sessions remain
+  deferred as noted below.
 
 ## Accepted for v1.0.0 (owner ops / deferred)
 
@@ -19,9 +28,13 @@
    Narrator/keyboard session and external disabled-user/native NVDA/JAWS/
    VoiceOver/TalkBack/switch/voice sessions remain follow-ups. No strict
    heatmap 2.5.8 conformance is claimed.
-3. **Installers are unsigned and auto-update is not included.** Portable and
-   NSIS Windows builds are provided; SmartScreen may warn. Clean-VM/interactive
-   wizard visual check, code signing, MSI, and auto-update remain owner
+3. **Installers are unsigned (v1.0.0 and current v1.1.0 local builds) and
+   auto-update requires release setup.** v1.1.0 adds the signed-manifest
+   updater, lazy update dialog, release workflow, and optional Authenticode
+   hooks (`docs/signing.md`), but a code-signing certificate/Azure Artifact
+   Signing account and GitHub repository secrets have not been purchased/added
+   yet. SmartScreen may warn until then. Clean-VM/interactive wizard visual
+   check, MSI, and auto-update without GitHub secrets/Release remain owner
    decisions/ops.
 4. **Static hub deployment and GitHub Release upload are owner ops.**
    `hub/dist` builds/checks locally with canonical `apps.nottco.com`, hidden
@@ -62,3 +75,20 @@
   sync).
 - Task `Tasks` consistency board/heatmap and Daily views remain local-first
   desktop/server/PWA behavior; no accounts, telemetry, integrations, or plugins.
+
+## v1.1.0 updater/signing notes (not v1.0.0 tag blockers)
+
+- Auto-update downloads only from the signed GitHub Releases manifest and
+  installs only after the user confirms **Install update**. Automatic
+  installation applies to the NSIS-installed desktop app; the portable
+  `Ularis.exe` copy is manual-update only, and Linux `.deb` installs do not use
+  the AppImage updater path.
+- v1.0.0 had no updater, so the first updater-capable release (v1.1.0+) must be
+  installed manually once. Future updates require the Tauri updater private key
+  (kept outside the repo; add it as GitHub secret
+  `TAURI_SIGNING_PRIVATE_KEY` and back it up). Losing the key prevents existing
+  installs from accepting updates signed by a new key.
+- GitHub Actions tag releases were added as the public workflow exception;
+  GitHub secrets and the first `v1.1.0` tag/publish are still owner ops. Windows
+  Authenticode signing is conditional on certificate secrets and is not active
+  in the current unsigned local builds.
