@@ -1,8 +1,10 @@
 # ADR 0029 — Desktop in-app updates, GitHub tag releases, code-signing scaffold, and accessibility hardening
 
-- **Status:** Accepted and implemented for v1.1.0 (2026-12-26); Windows
-  Authenticode certificate is not yet purchased/supplied, so current builds are
-  unsigned. Accessibility hardening is implemented and verified.
+- **Status:** Accepted and implemented for v1.1.0 (2026-12-26); tagged and
+  published on GitHub Releases. Windows Authenticode certificate is **backburnered
+  by owner** (no monthly subscription; unsigned/SmartScreen warning accepted;
+  integrity via Tauri updater signature + HTTPS + published SHA-256 manifests).
+  Accessibility hardening implemented and verified.
 - **Deciders:** Owner (2026-12-26 prompt: “continue assistive measures, and
   begin signed installers (with auto update), whether it is watching for changes
   on git repo or etc”; answers: **Accessibility hardening now**, **GitHub
@@ -18,6 +20,18 @@
   `scripts/generate-updater-manifest.mjs`,
   `.github/workflows/release.yml`,
   `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`.
+- **Owner amendment (2026-12-26):** Windows Authenticode certificate/cloud
+  signing is **backburnered** by the owner to avoid a recurring monthly
+  subscription. Published v1.1.0 Windows builds remain unsigned (SmartScreen
+  warning accepted known issue). Update integrity relies on the Tauri updater
+  signature (Ed25519/minisign public key pinned in `tauri.conf.json`) over HTTPS
+  GitHub Releases, plus published `SHA256SUMS-windows/linux.txt` manifests for
+  manual download verification. SHA-256 checks are not a substitute for
+  publisher identity/SmartScreen trust and are not trusted alone for auto-update.
+  Free SignPath Foundation (application) or a paid certificate can be added via
+  secrets later without code changes. Real installed upgrade 1.0.9 -> published
+  1.1.0 via the live manifest passed (temporary local signed test build, not
+  published); updater key backup steps are in `docs/signing.md`.
 
 ## Context
 

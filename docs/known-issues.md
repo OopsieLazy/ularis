@@ -12,9 +12,13 @@
   `52024140503` published the GitHub Release
   (https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0) with Windows
   portable/NSIS + updater signature, Linux `.deb`/AppImage + updater signature,
-  checksums and `latest.json`. All v1.1.0 Windows builds remain **unsigned**
-  because no Authenticode certificate/cloud-signing account was purchased or
-  supplied. Accessibility hardening shipped (skip link, shortcut metadata, modal
+  checksums and `latest.json`. All v1.1.0 Windows builds remain **unsigned** because the owner
+  backburnered the Authenticode certificate on 2026-12-26 (no recurring monthly
+  subscription); update integrity uses the Tauri updater signature + HTTPS
+  GitHub Releases + published SHA-256 manifests (SHA-256 is not a SmartScreen
+  trust substitute). A real installed upgrade 1.0.9 -> published 1.1.0 via the
+  live manifest passed on the current Windows profile. Accessibility hardening
+  shipped (skip link, shortcut metadata, modal
   background `inert`, `prefers-contrast` tokens, focus/status fixes); human live
   assistive-tech sessions remain deferred as noted below.
 
@@ -31,15 +35,17 @@
    Narrator/keyboard session and external disabled-user/native NVDA/JAWS/
    VoiceOver/TalkBack/switch/voice sessions remain follow-ups. No strict
    heatmap 2.5.8 conformance is claimed.
-3. **Installers are unsigned (v1.0.0 and published v1.1.0 builds).** v1.1.0
-   adds the signed-manifest updater, lazy update dialog, release workflow, and
-   optional Authenticode hooks (`docs/signing.md`); the updater secret and
-   v1.1.0 GitHub Release are configured, but no code-signing
-   certificate/Azure Artifact Signing account has been purchased/supplied.
-   SmartScreen may warn until then. Clean-VM/interactive wizard visual check,
-   MSI, certificate purchase/cloud-signer wiring, a real installed
-   older-version?newer-version update run, and local Linux clean-VM checks
-   remain owner ops.
+3. **Installers are unsigned (v1.0.0 and published v1.1.0 builds).** The
+   owner put a Windows Authenticode certificate on the backburner on 2026-12-26
+   to avoid a recurring monthly subscription; SmartScreen may warn and this is
+   accepted. v1.1.0 update integrity uses the Tauri updater signature (pinned
+   public key) plus HTTPS GitHub Releases and published `SHA256SUMS-windows/
+   linux.txt` manifests; SHA-256 checks verify downloads but do not replace
+   publisher trust. The updater secret and v1.1.0 GitHub Release are configured;
+   a real installed 1.0.9->1.1.0 update via the live manifest passed. Remaining:
+   clean-VM/interactive wizard visual check, MSI, optional free SignPath
+   Foundation/paid certificate if revisited, and real Linux desktop clean-VM
+   checks.
 4. **Static hub deployment and later release ops remain owner ops.**
    `hub/dist` builds/checks locally with canonical `apps.nottco.com`, hidden
    donation slot, one Ularis card; Cloudflare Pages/DNS, second card, and
@@ -97,6 +103,7 @@
 - GitHub Actions tag releases were added as the public workflow exception;
   `TAURI_SIGNING_PRIVATE_KEY` is configured, dry-run run `52022612375` and
   tag run `52024140503` passed, and `v1.1.0` is published. Windows Authenticode
-  signing remains conditional on certificate secrets and is not active in the
-  published unsigned builds; a real installed update transition and clean-VM
+  signing is backburnered (no monthly cost) and not active in published unsigned
+  builds; update integrity uses the Tauri signature + SHA-256 manifests. Real
+  installed upgrade 1.0.9 -> 1.1.0 via the live manifest passed; clean-VM
   Linux/Windows checks remain open.

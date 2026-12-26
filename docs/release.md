@@ -178,8 +178,16 @@ is up to date." The published CI NSIS installer was downloaded (SHA matched
 `393fa37f...b4a7`), silently installed/launched on the current Windows profile
 (installed app `check_for_updates`: `portable:false, available:null`, dialog
 "Ularis 1.1.0 is up to date."), then silently uninstalled with the app-data DB
-preserved and Desktop shortcut restored to portable. Real installed old?new
-update transition and clean-VM/real Linux checks remain owner ops. See `docs/signing.md`, `docs/known-issues.md`,
+preserved and Desktop shortcut restored to portable. **Real upgrade test:** a
+temporary locally built signed 1.0.9 NSIS test installer (not published; version
+restored afterward) checked the live manifest, prompted 1.1.0, and **Install
+update** downloaded/verified the published installer and upgraded the installed
+exe 1.0.9 -> 1.1.0 (restarted, 106,496-byte schema-v8 DB preserved); test
+install was then uninstalled and portable restored. Owner backburnered the
+Authenticode certificate on 2026-12-26 (no monthly subscription): published
+builds remain unsigned; use published `SHA256SUMS-*.txt` + Tauri updater
+signature for integrity (SHA-256 does not remove SmartScreen warnings).
+Clean-VM/real Linux checks remain owner ops. See `docs/signing.md`, `docs/known-issues.md`,
 `docs/reviews/2026-12-26-v1.1.0-assistive-and-updater-review.md`.
 
 **v1.0.0 Project scheduling upgrades + final tag (2026-12-26, ADR 0028):**
@@ -944,11 +952,12 @@ notes: [`docs/signing.md`](signing.md).
 
 ## Out of scope / open items
 
-- Windows Authenticode certificate purchase/cloud signing remain owner ops
-  (scaffold/workflow implemented; published v1.1.0 builds are unsigned). The
-  updater secret, v1.1.0 tag and GitHub Release are configured/published; later
-  releases use the same tag workflow. Real installed update transition,
-  clean-VM checks and store publishing remain out of scope.
+- Windows Authenticode certificate/cloud signing is backburnered by owner
+  decision (no monthly subscription; published builds remain unsigned, SmartScreen
+  warnings accepted). Update integrity uses the Tauri updater signature + HTTPS
+  GitHub Releases + published SHA-256 manifests. The updater secret, v1.1.0 tag,
+  GitHub Release and real 1.0.9->1.1.0 upgrade test are done; clean-VM/real Linux
+  checks and store publishing remain out of scope.
 - Owner Linux server DNS/TLS deploy and real remote sync/hardware tests remain
   separate ops tasks.
 - M4.5 physical hardware (recommended NTAG213/215 NFC tags + printed QR labels,

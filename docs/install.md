@@ -49,7 +49,11 @@ portable folder to uninstall the app.
   asks before download/install; an optional launch check defaults On and can be
   turned off in the dialog). The first updater-capable build must be installed
   manually once; portable copies and `.deb` installs update manually. v1.1.0
-  Windows builds are unsigned (SmartScreen may warn).
+  Windows builds are unsigned because the owner backburnered the certificate
+  subscription (SmartScreen may warn). Verify manual downloads against the
+  published `SHA256SUMS-windows.txt` / `SHA256SUMS-linux.txt` (and the signed
+  `latest.json` signatures); SHA-256 checks are not a SmartScreen trust
+  substitute. See [`signing.md`](signing.md).
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
   install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
   you delete it yourself.

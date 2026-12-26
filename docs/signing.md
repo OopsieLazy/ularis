@@ -62,6 +62,41 @@ machine for this chunk. Back it up somewhere private. If it is lost, already
 installed updater clients can no longer accept updates signed by a replacement
 key and a manual reinstall would be needed.
 
+### How to back up the updater key (owner steps)
+
+The updater private key is the file `%USERPROFILE%\.tauri\ularis-updater.key`
+(no password currently; public key `ularis-updater.key.pub` is also on disk and
+committed inside `tauri.conf.json`). The GitHub secret
+`TAURI_SIGNING_PRIVATE_KEY` is an encrypted copy that GitHub Actions can read,
+**not** something you can download back ? keep your own offline copy so you can
+restore a lost PC or replace the secret later.
+
+1. Copy both files to an encrypted/offline location you control, for example a
+   BitLocker-encrypted USB drive or a secure note/password-manager attachment.
+   Do not put the private key in git, GitHub issues, chat, plain cloud storage,
+   or an unencrypted archive.
+2. Example with 7-Zip (choose a strong passphrase at the prompt; store the
+   passphrase separately from the archive):
+   ```powershell
+   & 'C:\Program Files\7-Zip\7z.exe' a -p -mhe=on `
+     'E:\Backups\ularis-updater-key-backup.7z' `
+     "$env:USERPROFILE\.tauri\ularis-updater.key" `
+     "$env:USERPROFILE\.tauri\ularis-updater.key.pub"
+   ```
+   If 7-Zip is not installed, copy the files directly to the encrypted drive or
+   use your password manager; do not use plain `Compress-Archive` alone
+   (it does not encrypt).
+3. Verify the backup by testing/extracting it and comparing
+   `(Get-FileHash <file> -Algorithm SHA256).Hash` with the original files; do
+   not paste the output/key into chat.
+4. To restore later: copy the key back to
+   `%USERPROFILE%\.tauri\ularis-updater.key`, then update the GitHub secret
+   (Settings -> Secrets and variables -> Actions ->
+   `TAURI_SIGNING_PRIVATE_KEY`, or `gh secret set` if the GitHub CLI is
+   installed). Losing the key while the GitHub secret still exists does not stop
+   CI releases, but losing both requires a new keypair, a new public key in
+   `tauri.conf.json`, and a manual reinstall for existing updater clients.
+
 Before tagging a release, the owner adds the private key to GitHub:
 
 1. Repository **Settings -> Secrets and variables -> Actions** -> add
@@ -87,7 +122,43 @@ npm run package:windows:installer
 signatures; `npm run release:verify` reports whether the updater signature is
 present.
 
-## Windows Authenticode signing (SmartScreen / publisher trust)
+## Windows Authenticode signing (backburnered by owner 2026-12-26)
+
+**Owner decision:** do not pay a recurring monthly subscription for a Windows
+Authenticode certificate/cloud signing for now. Published v1.1.0 Windows builds
+are unsigned and SmartScreen warnings remain an accepted known issue. Update
+integrity is already enforced by the **Tauri updater signature** (minisign/Ed25519
+public key pinned in `tauri.conf.json`; private key signs the release artifact
+in CI) plus HTTPS to GitHub Releases; the published
+`SHA256SUMS-windows.txt` / `SHA256SUMS-linux.txt` files and `latest.json`
+provide manual SHA-256 verification.
+
+**SHA-256 check vs certificate ? what it does and does not solve:**
+
+- SHA-256 checksums detect corrupted/truncated downloads and let a user compare a
+  downloaded installer with the published manifest. They are **not** a
+  replacement for the updater signature if an attacker can replace both the
+  installer and the checksum manifest; auto-update therefore trusts the Tauri
+  signature, not a manifest hash alone.
+- SHA-256 does **not** remove SmartScreen ?Unknown publisher? warnings; only a
+  trusted Authenticode certificate (plus reputation over time) or code shipped
+  through a trusted store does that. The lone portable exe / unsigned installer
+  path remains available with warnings.
+- Manual verification (PowerShell):
+  ```powershell
+  Invoke-WebRequest -Uri 'https://github.com/OopsieLazy/ularis/releases/download/v1.1.0/SHA256SUMS-windows.txt' -OutFile SHA256SUMS-windows.txt
+  Get-FileHash .\Ularis_1.1.0_x64-setup.exe -Algorithm SHA256
+  Get-Content .\SHA256SUMS-windows.txt
+  ```
+  Linux: download `SHA256SUMS-linux.txt` beside the `.deb`/`.AppImage` and run
+  `sha256sum -c SHA256SUMS-linux.txt` (files are listed with `./`).
+- To revisit later: add `WINDOWS_CERTIFICATE` + password secrets (PFX path
+  below) or apply for free SignPath Foundation open-source signing; no code
+  changes are needed, the workflow conditionally signs and enforces
+  `--require-signed`.
+- Note: a custom/cloud signer command can also be set through
+  `WINDOWS_SIGN_COMMAND`, but the GitHub workflow currently only wires the PFX
+  secret path.
 
 ### Can we get around it with a lone exe?
 
@@ -196,14 +267,24 @@ https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 is public with:
 
 All published v1.1.0 Windows builds remain **unsigned** because no Authenticode
 certificate/cloud signer has been supplied; no `WINDOWS_CERTIFICATE` secret
-exists. A local portable copy regular check against the live manifest now
-shows "Ularis 1.1.0 is up to date." The published CI NSIS installer (7,125,126 B)
-was also downloaded (hash matched), silently installed on the current Windows
-profile, launched as the installed app (`check_for_updates` returned
+exists. A local portable copy regular check against the live manifest shows
+"Ularis 1.1.0 is up to date." The published CI NSIS installer (7,125,126 B) was
+downloaded (hash matched), silently installed on the current Windows profile,
+launched as the installed app (`check_for_updates` returned
 `portable:false, available:null`; dialog showed "Ularis 1.1.0 is up to date."),
 then silently uninstalled with app-data DB preserved and the Desktop shortcut
-restored to portable. A real installed older-version?newer-version update
-install, certificate signing, and clean-VM checks remain open. `.deb` installs do not use the AppImage updater path; only
+restored to portable.
+
+**Real upgrade test (2026-12-26):** a temporary locally built signed v1.0.9
+NSIS installer (version bump restored afterward; never published) was installed
+on the current Windows profile. Its updater checked the live GitHub Release
+manifest, prompted "Version 1.1.0 is available", and after clicking **Install
+update** Tauri verified the signature, downloaded the published v1.1.0 installer,
+and upgraded the installed exe from 1.0.9 to 1.1.0 (restarted automatically).
+Reopening the installed app returned `{currentVersion:"1.1.0", portable:false,
+available:null}` and kept the 106,496-byte schema-v8 DB; the temporary install
+was then uninstalled and the portable release restored. Certificate signing and
+clean-VM checks remain deferred/open. `.deb` installs do not use the AppImage updater path; only
 the NSIS-installed Windows app and AppImage support automatic install.
 
 ## Update/rollback notes

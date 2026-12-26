@@ -69,12 +69,26 @@ other manifests by `npm run version:check`. Dates are local development dates
   https://github.com/OopsieLazy/ularis/releases/tag/v1.1.0 were published with
   Windows portable/NSIS + updater signature and Linux `.deb`/AppImage +
   updater signature plus `latest.json` and `CHANGELOG.md` notes.
-- No Windows Authenticode certificate/cloud-signing account was purchased or
-  configured, so all published v1.1.0 Windows builds remain **unsigned**
-  (SmartScreen may warn). Existing v1.0.0 builds are unsigned and have no
-  updater, so the first auto-updatable release must still be installed manually
-  once; later tagged releases can update the NSIS-installed app (portable copies
-  and `.deb` installs remain manual).
+- **Certificate decision (2026-12-26):** the owner backburnered the Windows
+  Authenticode certificate because they do not want a recurring subscription;
+  all published v1.1.0 Windows builds remain **unsigned** (SmartScreen may
+  warn). Update integrity uses the Tauri updater signature (pinned public key)
+  plus GitHub HTTPS and the published `SHA256SUMS-windows/linux.txt`
+  manifests; SHA-256 checks are for manual download verification and do not
+  replace SmartScreen publisher trust. A future certificate or free SignPath
+  Foundation approval can be added via secrets without code changes.
+- **Real upgrade test (2026-12-26):** built a temporary signed v1.0.9 test
+  installer from the updater code (version bump restored afterward; not
+  published), installed it, let its update dialog prompt v1.1.0 from the live
+  GitHub Release `latest.json`, clicked **Install update**; Tauri verified the
+  signed manifest, downloaded the published CI installer and upgraded the
+  installed app from 1.0.9 -> 1.1.0 (restarted), preserving the 106,496-byte
+  schema-v8 DB. The temporary install was uninstalled and the portable release
+  restored.
+- Existing v1.0.0 builds are unsigned and have no updater, so the first
+  auto-updatable release must still be installed manually once; later tagged
+  releases update the NSIS-installed app (portable copies and `.deb` installs
+  remain manual).
 
 ## [1.0.0] - 2026-12-26
 
