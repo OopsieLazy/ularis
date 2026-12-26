@@ -300,6 +300,7 @@ export function createHttpBackend(): TaskBackend {
           title: input.title,
           startDate: input.startDate,
           ...(input.weekdays ? { weekdays: input.weekdays } : {}),
+          ...(input.endDate ? { endDate: input.endDate } : {}),
         }),
       }),
 

@@ -3,10 +3,11 @@
  *
  * This module is lazy-loaded only when the app runs in browser-local mode, so
  * the IndexedDB + snapshot code never counts against the initial JS budget.
- * It stores one canonical schema-v5 snapshot (the same shape as the desktop
+ * It stores one canonical schema-v6 snapshot (the same shape as the desktop
  * and server JSON backup) in IndexedDB and validates imports before replacing
- * any saved data. Schema-v4 backups are upgraded on import by defaulting
- * `waitingOn` to an empty string, matching the core compatibility policy.
+ * any saved data. Schema-v4/v5 backups are upgraded on import by defaulting
+ * `waitingOn` (v4 only) and routine `endDate` to empty/null, matching the core
+ * compatibility policy.
  *
  * The behaviour mirrors the Rust core / demo backend: trimmed task titles,
  * soft deletes and tombstones, daily-note clear/revive, routine occurrence
@@ -24,6 +25,7 @@ import {
   toRoutine,
   validateDayNoteBody,
   validateNotes,
+  validateRoutineEndDate,
   validateTitle,
   validateWaitingOn,
 } from './backendHelpers';
@@ -45,8 +47,9 @@ import type {
   YearExport,
 } from './types';
 
-const SYNC_SCHEMA_VERSION = 5;
-const PREVIOUS_BACKUP_SCHEMA_VERSION = 4;
+const SYNC_SCHEMA_VERSION = 6;
+const PREVIOUS_BACKUP_SCHEMA_VERSION = 5;
+const OLDEST_BACKUP_SCHEMA_VERSION = 4;
 const NOTE_CLEAR_MESSAGE =
   'An active daily note cannot be empty; clear it with an empty body.';
 
@@ -79,6 +82,7 @@ interface SnapshotRoutine {
   title: string;
   startDate: string;
   archivedOn: string | null;
+  endDate: string | null;
   weekdays: number[];
 }
 
@@ -92,7 +96,7 @@ interface SnapshotDayTag {
 }
 
 interface Snapshot {
-  schemaVersion: 5;
+  schemaVersion: 6;
   tasks: SnapshotTask[];
   notes: SnapshotNote[];
   routines: SnapshotRoutine[];
@@ -355,13 +359,14 @@ function parseSnapshot(raw: unknown): Snapshot {
   const incomingVersion = raw.schemaVersion;
   if (
     incomingVersion !== SYNC_SCHEMA_VERSION &&
-    incomingVersion !== PREVIOUS_BACKUP_SCHEMA_VERSION
+    incomingVersion !== PREVIOUS_BACKUP_SCHEMA_VERSION &&
+    incomingVersion !== OLDEST_BACKUP_SCHEMA_VERSION
   ) {
     if (incomingVersion === undefined) {
       throw invalidBackup('schemaVersion is missing.');
     }
     throw validationError(
-      `Unsupported backup schema version ${String(incomingVersion)} (this app supports ${SYNC_SCHEMA_VERSION} and can upgrade ${PREVIOUS_BACKUP_SCHEMA_VERSION}). Update Ularis before restoring this backup.`,
+      `Unsupported backup schema version ${String(incomingVersion)} (this app supports ${SYNC_SCHEMA_VERSION} and can upgrade ${OLDEST_BACKUP_SCHEMA_VERSION} or ${PREVIOUS_BACKUP_SCHEMA_VERSION}). Update Ularis before restoring this backup.`,
     );
   }
 
@@ -404,7 +409,7 @@ function parseSnapshot(raw: unknown): Snapshot {
       title: validateTitle(requireStringField(entry, 'title', detail)),
       notes: validateNotes(requireStringField(entry, 'notes', detail)),
       waitingOn:
-        incomingVersion === PREVIOUS_BACKUP_SCHEMA_VERSION
+        incomingVersion === OLDEST_BACKUP_SCHEMA_VERSION
           ? ''
           : validateWaitingOn(requireStringField(entry, 'waitingOn', detail)),
     };
@@ -448,15 +453,25 @@ function parseSnapshot(raw: unknown): Snapshot {
       throw invalidBackup(`duplicate routine id ${id}.`);
     }
     routineIds.add(id);
+    const title = validateTitle(requireStringField(entry, 'title', detail));
+    const startDate = requireDateField(entry, 'startDate', detail);
+    const archivedOn = nullableDateField(entry, 'archivedOn', detail);
+    const weekdays = requireWeekdaysField(entry, detail);
+    const endDate =
+      incomingVersion === SYNC_SCHEMA_VERSION
+        ? nullableDateField(entry, 'endDate', detail)
+        : null;
+    validateRoutineEndDate(startDate, weekdays, endDate);
     return {
       updatedAt: requireTimestampField(entry, 'updatedAt', detail),
       createdAt: requireTimestampField(entry, 'createdAt', detail),
       deletedAt: nullableTimestampField(entry, 'deletedAt', detail),
       id,
-      title: validateTitle(requireStringField(entry, 'title', detail)),
-      startDate: requireDateField(entry, 'startDate', detail),
-      archivedOn: nullableDateField(entry, 'archivedOn', detail),
-      weekdays: requireWeekdaysField(entry, detail),
+      title,
+      startDate,
+      archivedOn,
+      endDate,
+      weekdays,
     };
   });
 
@@ -948,6 +963,11 @@ export async function createBrowserLocalBackendWithPersistence(
         if (!isIsoDate(input.startDate)) {
           throw validationError('Routine start date must be a YYYY-MM-DD date.');
         }
+        const endDate = validateRoutineEndDate(
+          input.startDate,
+          weekdays,
+          input.endDate,
+        );
         const now = new Date().toISOString();
         const row: SnapshotRoutine = {
           updatedAt: now,
@@ -957,6 +977,7 @@ export async function createBrowserLocalBackendWithPersistence(
           title,
           startDate: input.startDate,
           archivedOn: null,
+          endDate,
           weekdays,
         };
         const draft = cloneSnapshot(state);
@@ -1025,6 +1046,9 @@ export async function createBrowserLocalBackendWithPersistence(
         const row = findActiveRoutine(draft, input.id);
         if (row.archivedOn !== null) {
           throw validationError('Archived recurring tasks cannot be rescheduled.');
+        }
+        if (row.endDate !== null && input.today > row.endDate) {
+          throw validationError('Ended recurring tasks cannot be rescheduled.');
         }
         const weekdays = normalizeWeekdays(input.weekdays);
         if (!isIsoDate(input.today)) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixtureText from '../../../../crates/core/tests/fixtures/backup-v4.json?raw';
 import fixtureV5Text from '../../../../crates/core/tests/fixtures/backup-v5.json?raw';
+import fixtureV6Text from '../../../../crates/core/tests/fixtures/backup-v6.json?raw';
 import {
   createBrowserLocalBackendWithPersistence,
   type BrowserLocalPersistence,
@@ -76,7 +77,7 @@ describe('browser-local IndexedDB backend', () => {
     ]);
   });
 
-  it('upgrades the shared v4 backup fixture and exports canonical v5 tombstones', async () => {
+  it('upgrades the shared v4 backup fixture and exports canonical v6 tombstones', async () => {
     const persistence = memoryPersistence();
     const backend = await createBrowserLocalBackendWithPersistence(persistence);
     await backend.importBackup(fixtureSnapshot());
@@ -88,7 +89,7 @@ describe('browser-local IndexedDB backend', () => {
       routines: Array<{ id: string; weekdays: number[] }>;
       dayTags: Array<{ id: string; label: string }>;
     };
-    expect(exported.schemaVersion).toBe(5);
+    expect(exported.schemaVersion).toBe(6);
     expect(exported.tasks).toHaveLength(3);
     expect(exported.tasks.every((row) => row.waitingOn === '')).toBe(true);
     expect(exported.tasks.map((row) => row.id)).toEqual([
@@ -131,7 +132,7 @@ describe('browser-local IndexedDB backend', () => {
       schemaVersion: number;
       tasks: Array<{ id: string; deletedAt: string | null; waitingOn: string }>;
     };
-    expect(exported.schemaVersion).toBe(5);
+    expect(exported.schemaVersion).toBe(6);
     const active = exported.tasks.find(
       (row) => row.id === '0193a5b0-0000-7000-8000-000000000201',
     );
@@ -187,7 +188,76 @@ describe('browser-local IndexedDB backend', () => {
     });
     expect(updated.waitingOn).toBe('Alex');
     const exported = (await backend.exportBackup()) as { schemaVersion: number };
-    expect(exported.schemaVersion).toBe(5);
+    expect(exported.schemaVersion).toBe(6);
+  });
+
+  it('imports the v6 fixture with finite routine end dates and exports v6', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    await backend.importBackup(fixtureSnapshot(fixtureV6Text));
+    const exported = (await backend.exportBackup()) as {
+      schemaVersion: number;
+      routines: Array<{ id: string; endDate: string | null }>;
+    };
+    expect(exported.schemaVersion).toBe(6);
+    const active = exported.routines.find(
+      (row) => row.id === '0193a5b0-0000-7000-8000-000000000101',
+    );
+    expect(active?.endDate).toBe('2026-12-21');
+    const deleted = exported.routines.find(
+      (row) => row.id === '0193a5b0-0000-7000-8000-000000000102',
+    );
+    expect(deleted?.endDate).toBeNull();
+
+    const board = await backend.listRoutineHeatmaps({
+      year: 2026,
+      today: '2026-12-22',
+    });
+    const activeCard = board.find(
+      (card) => card.routine.id === '0193a5b0-0000-7000-8000-000000000101',
+    );
+    expect(activeCard?.routine.endDate).toBe('2026-12-21');
+    // Dec 16 Wed, Dec 18 Fri, Dec 21 Mon = 3 scheduled days.
+    expect(activeCard?.stats.scheduledDays).toBe(3);
+    expect(activeCard?.stats.currentStreak).toBe(0);
+    expect(await backend.listTasks('2026-12-22')).toEqual([]);
+  });
+
+  it('creates finite routines, stops after the end date, and validates the window', async () => {
+    const backend = await createBrowserLocalBackendWithPersistence(
+      memoryPersistence(),
+    );
+    const routine = await backend.createRoutine({
+      title: 'Record a video',
+      startDate: '2026-12-14',
+      endDate: '2026-12-20',
+    });
+    expect(routine.endDate).toBe('2026-12-20');
+    expect(await backend.listTasks('2026-12-14')).toHaveLength(1);
+    expect(await backend.listTasks('2026-12-20')).toHaveLength(1);
+    expect(await backend.listTasks('2026-12-21')).toEqual([]);
+    const board = await backend.listRoutineHeatmaps({
+      year: 2026,
+      today: '2026-12-21',
+    });
+    expect(board[0]?.stats.scheduledDays).toBe(7);
+    expect(board[0]?.stats.currentStreak).toBe(0);
+    await expect(
+      backend.createRoutine({
+        title: 'Bad',
+        startDate: '2026-12-14',
+        endDate: '2026-12-13',
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      backend.createRoutine({
+        title: 'Bad weekdays',
+        startDate: '2026-12-14',
+        endDate: '2026-12-15',
+        weekdays: [3],
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
   });
 
   it('rejects invalid backups without changing current data', async () => {

@@ -44,7 +44,7 @@ function serverTask(id: string, title: string, updatedAt = '2026-12-24T10:00:00.
 
 function snapshotWith(tasks: Array<Record<string, unknown>>) {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     tasks,
     notes: [],
     routines: [],

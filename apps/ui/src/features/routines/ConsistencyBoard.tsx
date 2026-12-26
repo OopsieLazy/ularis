@@ -18,16 +18,25 @@ import type { RoutineHeatmap } from '../../data/types';
 import { RoutineHeatmap as RoutineHeatmapView } from './RoutineHeatmap';
 import {
   ALL_WEEKDAYS,
+  REPEAT_OPTIONS,
   WEEKDAY_OPTIONS,
+  endDateForRepeatPreset,
+  formatShortDate,
   formatWeekdaySchedule,
+  hasScheduledOccurrence,
   toggleWeekday,
+  type RepeatPreset,
 } from './schedule';
 
 interface ConsistencyBoardProps {
   todayIso: string;
   /** `null` while loading for the active year. */
   heatmaps: RoutineHeatmap[] | null;
-  onAddRoutine: (title: string, weekdays: readonly number[]) => Promise<boolean>;
+  onAddRoutine: (
+    title: string,
+    weekdays: readonly number[],
+    endDate?: string,
+  ) => Promise<boolean>;
   onRenameRoutine: (id: string, title: string) => Promise<boolean>;
   onArchiveRoutine: (id: string) => Promise<boolean>;
   onUpdateSchedule: (
@@ -167,6 +176,9 @@ function RoutineCard({
 }: RoutineCardProps) {
   const { routine, stats } = heatmap;
   const isArchived = routine.archivedOn !== null;
+  const isEnded =
+    !isArchived && routine.endDate !== null && routine.endDate < todayIso;
+  const isInactive = isArchived || isEnded;
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(routine.title);
   const [editingSchedule, setEditingSchedule] = useState(false);
@@ -210,10 +222,14 @@ function RoutineCard({
 
   const titleId = `routine-title-${routine.id}`;
   const scheduleLabel = formatWeekdaySchedule(routine.weekdays);
+  const endLabel =
+    routine.endDate === null
+      ? ''
+      : ` · ${isEnded ? 'ended' : 'ends'} ${formatShortDate(routine.endDate)}`;
   const meta =
     stats.scheduledDays === 0
-      ? `${scheduleLabel} · no scheduled days yet`
-      : `${scheduleLabel} · ${stats.consistencyPercent}% all-time (${stats.completedDays}/${stats.scheduledDays} days)`;
+      ? `${scheduleLabel}${endLabel} · no scheduled days yet`
+      : `${scheduleLabel}${endLabel} · ${stats.consistencyPercent}% all-time (${stats.completedDays}/${stats.scheduledDays} days)`;
 
   const last30Percent =
     stats.last30ScheduledDays > 0
@@ -316,7 +332,7 @@ function RoutineCard({
 
   return (
     <article
-      className={`routine-card${isArchived ? ' is-archived' : ''}`}
+      className={`routine-card${isInactive ? ' is-archived' : ''}`}
       aria-labelledby={titleId}
     >
       <header className="routine-card-header">
@@ -347,13 +363,17 @@ function RoutineCard({
           ) : (
             <h3 id={titleId} className="routine-title" ref={titleRef} tabIndex={-1}>
               {routine.title}
-              {isArchived ? <span className="routine-archived-badge">Archived</span> : null}
+              {isArchived ? (
+                <span className="routine-archived-badge">Archived</span>
+              ) : isEnded ? (
+                <span className="routine-archived-badge">Ended</span>
+              ) : null}
             </h3>
           )}
           <p className="routine-meta">{meta}</p>
         </div>
 
-        {!isArchived && !editing && !editingSchedule ? (
+        {!isInactive && !editing && !editingSchedule ? (
           <div className="routine-actions">
             <button
               ref={renameButtonRef}
@@ -389,7 +409,7 @@ function RoutineCard({
         ) : null}
       </header>
 
-      {editingSchedule && !isArchived ? (
+      {editingSchedule && !isInactive ? (
         <form
           className="routine-schedule-form"
           onSubmit={handleSaveSchedule}
@@ -427,7 +447,7 @@ function RoutineCard({
         </form>
       ) : null}
 
-      {confirmArchive && !isArchived ? (
+      {confirmArchive && !isInactive ? (
         <div
           className="routine-confirm"
           role="group"
@@ -483,7 +503,7 @@ function RoutineCard({
         <div>
           <dt>Current streak</dt>
           <dd>
-            {isArchived
+            {isInactive
               ? '—'
               : `${stats.currentStreak} ${stats.currentStreak === 1 ? 'day' : 'days'}`}
           </dd>
@@ -512,19 +532,46 @@ export function ConsistencyBoard({
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([
     ...ALL_WEEKDAYS,
   ]);
+  const [repeatPreset, setRepeatPreset] = useState<RepeatPreset>('ongoing');
+  const [customEndDate, setCustomEndDate] = useState('');
+
+  const computedEndDate =
+    repeatPreset === 'custom'
+      ? customEndDate
+      : endDateForRepeatPreset(repeatPreset, todayIso);
+  const customDateInvalid =
+    repeatPreset === 'custom' &&
+    (customEndDate === '' || customEndDate < todayIso);
+  const windowHasOccurrence =
+    !customDateInvalid &&
+    (computedEndDate === null ||
+      (computedEndDate !== null &&
+        hasScheduledOccurrence(selectedWeekdays, todayIso, computedEndDate)));
+  const canAdd =
+    Boolean(draft.trim()) &&
+    !adding &&
+    selectedWeekdays.length > 0 &&
+    !customDateInvalid &&
+    windowHasOccurrence;
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = draft.trim();
-    if (!title || adding || selectedWeekdays.length === 0) {
+    if (!canAdd) {
       return;
     }
     setAdding(true);
-    const added = await onAddRoutine(title, selectedWeekdays);
+    const added = await onAddRoutine(
+      title,
+      selectedWeekdays,
+      computedEndDate ?? undefined,
+    );
     setAdding(false);
     if (added) {
       setDraft('');
       setSelectedWeekdays([...ALL_WEEKDAYS]);
+      setRepeatPreset('ongoing');
+      setCustomEndDate('');
     }
   }
 
@@ -554,10 +601,39 @@ export function ConsistencyBoard({
             }
             ariaLabel="Days scheduled"
           />
+          <label className="routine-repeat">
+            <span className="routine-repeat-label">Repeat</span>
+            <select
+              className="routine-repeat-select"
+              aria-label="Repeat duration"
+              title="How long this recurring task should run"
+              value={repeatPreset}
+              onChange={(event) =>
+                setRepeatPreset(event.target.value as RepeatPreset)
+              }
+            >
+              {REPEAT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {repeatPreset === 'custom' ? (
+            <input
+              type="date"
+              className="routine-end-input"
+              aria-label="End date"
+              title="Last scheduled day (inclusive)"
+              min={todayIso}
+              value={customEndDate}
+              onChange={(event) => setCustomEndDate(event.target.value)}
+            />
+          ) : null}
           <button
             type="submit"
             className="routine-add-button"
-            disabled={!draft.trim() || adding || selectedWeekdays.length === 0}
+            disabled={!canAdd}
             aria-label="Add recurring task"
             title="Add recurring task"
           >
@@ -572,8 +648,9 @@ export function ConsistencyBoard({
         <div className="board-empty">
           <strong>No recurring tasks yet.</strong>
           <span>
-            Add one above, pick its days, and it will appear in Today only on
-            those days. Check it off to turn each scheduled day&apos;s square
+            Add one above, pick its days, and choose how long it repeats
+            (ongoing or a short plan like 1 week). It appears in Today only on
+            its scheduled days — check it off to turn each day&apos;s square
             green and watch your streaks grow.
           </span>
         </div>

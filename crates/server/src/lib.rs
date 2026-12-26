@@ -570,6 +570,8 @@ struct CreateRoutineBody {
     start_date: String,
     #[serde(default)]
     weekdays: Option<Vec<u8>>,
+    #[serde(default)]
+    end_date: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -756,9 +758,12 @@ async fn create_routine(
     ApiJson(body): ApiJson<CreateRoutineBody>,
 ) -> Result<(StatusCode, Json<Routine>), ApiError> {
     let start_date = parse_date(&body.start_date)?;
-    let routine = with_db(&state, move |db| match body.weekdays {
-        Some(weekdays) => db.create_routine_with_weekdays(&body.title, start_date, &weekdays),
-        None => db.create_routine(&body.title, start_date),
+    let end_date = body.end_date.as_deref().map(parse_date).transpose()?;
+    let weekdays = body
+        .weekdays
+        .unwrap_or_else(|| ularis_core::ALL_WEEKDAYS.to_vec());
+    let routine = with_db(&state, move |db| {
+        db.create_routine_with_schedule(&body.title, start_date, &weekdays, end_date)
     })
     .await?;
     Ok((StatusCode::CREATED, Json(routine)))
@@ -1686,6 +1691,109 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn finite_routines_honor_end_date_over_http() {
+        let router = test_app();
+
+        let (status, _, routine) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({
+                "title": "Record a video",
+                "startDate": "2026-12-14",
+                "endDate": "2026-12-20"
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(routine["endDate"], "2026-12-20");
+        let id = routine["id"].as_str().expect("routine id").to_owned();
+
+        // Every day in the inclusive week exists; the day after does not.
+        for date in [
+            "2026-12-14",
+            "2026-12-15",
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19",
+            "2026-12-20",
+        ] {
+            let (_, _, tasks) = send(
+                &router,
+                Method::GET,
+                &format!("/api/v1/tasks?date={date}"),
+                None,
+                None,
+            )
+            .await;
+            assert_eq!(tasks.as_array().expect("tasks").len(), 1, "{date}");
+        }
+        let (_, _, after) = send(
+            &router,
+            Method::GET,
+            "/api/v1/tasks?date=2026-12-21",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(after, json!([]));
+
+        let (_, _, board) = send(
+            &router,
+            Method::GET,
+            "/api/v1/routines?year=2026&today=2026-12-21",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(board[0]["routine"]["id"], id);
+        assert_eq!(board[0]["routine"]["endDate"], "2026-12-20");
+        assert_eq!(board[0]["stats"]["scheduledDays"], 7);
+        assert_eq!(board[0]["stats"]["currentStreak"], 0);
+        let dec20 = board[0]["days"]
+            .as_array()
+            .expect("days")
+            .iter()
+            .find(|day| day["date"] == "2026-12-20")
+            .expect("Dec 20");
+        assert_eq!(dec20["scheduled"], true);
+
+        // End before start and a finite window with no selected weekday fail.
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({
+                "title": "Bad",
+                "startDate": "2026-12-14",
+                "endDate": "2026-12-13"
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+
+        let (status, _, error) = send(
+            &router,
+            Method::POST,
+            "/api/v1/routines",
+            Some(json!({
+                "title": "Bad weekdays",
+                "startDate": "2026-12-14",
+                "endDate": "2026-12-15",
+                "weekdays": [3]
+            })),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["code"], "validation");
+    }
+
+    #[tokio::test]
     async fn rescheduling_routine_weekdays_updates_today_and_rejects_archived_over_http() {
         let router = test_app();
         // TODAY is Friday 2026-12-18.
@@ -2084,7 +2192,7 @@ mod tests {
         assert_eq!(
             merged,
             json!({
-                "schemaVersion": 5,
+                "schemaVersion": 6,
                 "tasks": [],
                 "notes": [],
                 "routines": [],
@@ -2260,7 +2368,7 @@ mod tests {
             &router,
             Method::PUT,
             "/api/v1/backup",
-            Some(json!({ "schemaVersion": 5, "tasks": [], "notes": [], "routines": [] })),
+            Some(json!({ "schemaVersion": 6, "tasks": [], "notes": [], "routines": [] })),
             None,
         )
         .await;
@@ -2302,7 +2410,7 @@ mod tests {
         let (status, _, backup) =
             send(&router, Method::GET, "/api/v1/backup", None, Some(token)).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(backup["schemaVersion"], 5);
+        assert_eq!(backup["schemaVersion"], 6);
         assert_eq!(backup["tasks"][0]["title"], "Backup task");
         assert_eq!(backup["notes"][0]["body"], "Backup daily note");
         assert_eq!(backup["dayTags"][0]["label"], "Backup tag");

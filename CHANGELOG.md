@@ -6,6 +6,59 @@ versions (`0.x.0`); the single source of truth is the root `package.json`,
 verified against the other manifests by `npm run version:check`. Dates are
 local development dates (UTC offsets may differ on release).
 
+## [0.41.0] - 2026-12-25
+
+### Added
+
+- **Finite recurring tasks (ADR 0026):**
+  - Routines gain an optional inclusive **end date** (`routines.end_date`,
+    migration 0006, schema v6; JSON `endDate`). `1 week` = 7 inclusive calendar
+    days from today, `2 weeks`, `1 month`, or a custom end date; existing
+    ongoing routines stay unchanged (`endDate = null`).
+  - Tasks-tab quick-add adds a compact **Repeat** picker (`Ongoing`, `1 week`,
+    `2 weeks`, `1 month`, `Custom end date…`) plus a date input for Custom;
+    Add is disabled for missing/past dates or a finite window with no selected
+    weekday. Empty-card guidance mentions short plans.
+  - Ended routines show a muted **ENDED** badge, `· ended <date>` meta, hide
+    rename/schedule/archive actions, and show `—` for current streak; history,
+    consistency percentage, best streak, and completed occurrences stay
+    intact. Days after the end date are unscheduled in the routine grid and
+    main-heatmap schedule markers.
+  - Core `create_routine_with_schedule` validates end >= start and at least
+    one selected weekday in the window; materialization/stats respect the
+    inclusive end date; rescheduling an ended routine is rejected. Tauri
+    `create_routine`, HTTP `POST /api/v1/routines`, and all UI backends accept
+    optional `endDate`.
+  - Sync/backup schema bumps to **v6** with lossless **v4/v5** upgrades
+    (finite fields default to null); added `backup-v6.json` fixture and
+    active/tombstone coverage. Browser-local stores load v4/v5 and write v6.
+
+### Changed
+
+- Version bumped to **0.41.0**. UI tests **200 / 21 files** (new finite routine
+  quick-add/ended-card, demo, browser-local v6/finite tests, HTTP endDate
+  request), core **82** unit tests (+3 finite routine/migration), **5**
+  backup-compat tests (+1 v6 fixture), 14 desktop, 24 server lib (+1 finite
+  HTTP test), 1 server main, 3 doctests; `cargo fmt --check`, clippy
+  `-D warnings`, and all tests pass. Initial JS **99.56 KB Vite / 98.40 KB
+  check** (`index-YPbSzEpU.js`; 1.60 KB check headroom), CSS **8.63/8.54 KB**
+  (`index-p6qVX1_P.css`), HTML 0.50 KB.
+- Live smokes: browser demo/browser-local/gate (v6 backup, offline reload, axe
+  0 28/28), release WebView2 (Undo/focus, backup schemaVersion 6, axe 0
+  26/28/28, relaunch), real `ularis-server` 0.41.0 hosted offline/reconnect
+  (axe 0 28/28, schema 6) — all zero exceptions/errors.
+- Rebuilt Windows artifacts under Node 22.24.0: portable
+  `release/Ularis/Ularis.exe` **17,017,856 bytes** SHA-256
+  `9fcfaf1344d130e79c4d43260c0fb3f6d4f2b6242c4829acdf548aa135082071`
+  (`SHA256SUMS.txt` 22/22 verified, FileVersion/ProductVersion 0.41.0);
+  NSIS `Ularis_0.41.0_x64-setup.exe` **6,573,492 bytes** SHA-256
+  `f82c7886f987cc1e70c5879667fd17922c6b97c2d7f56cff5cf112f99d993e78`
+  (unsigned; old 0.40 removed); `release:verify` passed; `clean:debug` freed
+  **9.73 GB**; clean release left running PID **18172** (61,440-byte schema-v6
+  DB; backups 2026-12-24 89 B + 2026-12-25 617 B). Linux v0.41 not rebuilt (WSL
+  removed; v0.24 manifest 2/2 expected). Review
+  `docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md`.
+
 ## [0.40.0] - 2026-12-25
 
 ### Added

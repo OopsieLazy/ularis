@@ -239,6 +239,47 @@ describe('demo backend (browser-only preview transport)', () => {
     ).rejects.toMatchObject({ code: 'validation' });
   });
 
+  it('creates finite routines that end after the inclusive end date', async () => {
+    const backend = createDemoBackend();
+    const start = '2026-12-14';
+    const end = '2026-12-20';
+    const routine = await backend.createRoutine({
+      title: 'Record a video',
+      startDate: start,
+      endDate: end,
+    });
+    expect(routine.endDate).toBe(end);
+    expect(routine.archivedOn).toBeNull();
+    expect(await backend.listTasks(start)).toHaveLength(1);
+    expect(await backend.listTasks(end)).toHaveLength(1);
+    expect(await backend.listTasks('2026-12-21')).toEqual([]);
+    const board = await backend.listRoutineHeatmaps({
+      year: 2026,
+      today: '2026-12-21',
+    });
+    expect(board[0]?.stats.scheduledDays).toBe(7);
+    expect(board[0]?.stats.currentStreak).toBe(0);
+    expect(board[0]?.days.find((day) => day.date === end)?.scheduled).toBe(true);
+    expect(
+      board[0]?.days.find((day) => day.date === '2026-12-21')?.scheduled,
+    ).toBe(false);
+    await expect(
+      backend.createRoutine({
+        title: 'Bad',
+        startDate: start,
+        endDate: '2026-12-13',
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(
+      backend.createRoutine({
+        title: 'Bad weekdays',
+        startDate: start,
+        endDate: '2026-12-15',
+        weekdays: [3],
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+  });
+
   it('reschedules a routine and syncs today occurrences', async () => {
     const backend = createDemoBackend();
     // 2026-12-14 is a Monday; start Monday-only and complete it.

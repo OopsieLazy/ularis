@@ -25,7 +25,11 @@ interface RoutineState {
 export interface RoutineData {
   /** `null` until the active key has loaded. */
   items: RoutineHeatmap[] | null;
-  addRoutine: (title: string, weekdays: readonly number[]) => Promise<boolean>;
+  addRoutine: (
+    title: string,
+    weekdays: readonly number[],
+    endDate?: string,
+  ) => Promise<boolean>;
   renameRoutine: (id: string, title: string) => Promise<boolean>;
   archiveRoutine: (id: string) => Promise<boolean>;
   updateSchedule: (
@@ -99,7 +103,11 @@ export function useRoutineData(
   }, [backend, reportError, todayIso, year]);
 
   const addRoutine = useCallback(
-    async (title: string, weekdays: readonly number[]): Promise<boolean> => {
+    async (
+      title: string,
+      weekdays: readonly number[],
+      endDate?: string,
+    ): Promise<boolean> => {
       const trimmed = title.trim();
       if (!trimmed) {
         reportError('Task title cannot be empty.');
@@ -114,6 +122,7 @@ export function useRoutineData(
           title: trimmed,
           startDate: todayIso,
           weekdays: [...weekdays],
+          ...(endDate ? { endDate } : {}),
         });
         await reload();
         return true;

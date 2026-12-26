@@ -850,8 +850,12 @@ export default function App({ backend }: AppProps) {
 
   // Routine changes can add/rename/remove occurrences in Today's task list.
   const handleAddRoutine = useCallback(
-    async (title: string, weekdays: readonly number[]): Promise<boolean> => {
-      const ok = await addRoutine(title, weekdays);
+    async (
+      title: string,
+      weekdays: readonly number[],
+      endDate?: string,
+    ): Promise<boolean> => {
+      const ok = await addRoutine(title, weekdays, endDate);
       if (ok) {
         await refreshTasks();
       }

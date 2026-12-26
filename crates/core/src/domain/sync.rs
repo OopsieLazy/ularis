@@ -37,7 +37,8 @@ pub struct SyncNote {
     pub body: String,
 }
 
-/// One recurring-routine row including weekday schedule and tombstone.
+/// One recurring-routine row including weekday schedule, optional inclusive
+/// end date for finite plans, and tombstone.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncRoutine {
@@ -48,6 +49,8 @@ pub struct SyncRoutine {
     pub title: String,
     pub start_date: NaiveDate,
     pub archived_on: Option<NaiveDate>,
+    #[serde(default)]
+    pub end_date: Option<NaiveDate>,
     pub weekdays: Vec<u8>,
 }
 
@@ -63,10 +66,11 @@ pub struct SyncDayTag {
     pub assigned_date: Option<NaiveDate>,
 }
 
-/// Wire schema version for `SyncSnapshot` (matches SQLite schema v5:
-/// `routines.weekdays_mask`, `tasks.waiting_on`, `day_tags`). The restore/merge
-/// paths explicitly accept and upgrade v4 snapshots per the backup policy.
-pub const SYNC_SCHEMA_VERSION: u32 = 5;
+/// Wire schema version for `SyncSnapshot` (matches SQLite schema v6:
+/// `routines.end_date`, `tasks.waiting_on`, `day_tags`). The restore/merge
+/// paths explicitly accept and upgrade v4 and v5 snapshots per the backup
+/// policy.
+pub const SYNC_SCHEMA_VERSION: u32 = 6;
 
 fn default_sync_schema_version() -> u32 {
     SYNC_SCHEMA_VERSION

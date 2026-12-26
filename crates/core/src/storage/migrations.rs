@@ -48,6 +48,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "task_waiting_on",
         sql: include_str!("../../migrations/0005_task_waiting_on.sql"),
     },
+    Migration {
+        version: 6,
+        name: "routine_end_date",
+        sql: include_str!("../../migrations/0006_routine_end_date.sql"),
+    },
 ];
 
 /// Highest schema version understood by this build.
@@ -108,7 +113,7 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
         assert_eq!(version, latest_version());
-        assert_eq!(version, 5, "update this assertion when adding a migration");
+        assert_eq!(version, 6, "update this assertion when adding a migration");
 
         let mut stmt = conn
             .prepare(
@@ -202,11 +207,11 @@ mod tests {
         )
         .expect("insert v4 task");
 
-        migrate(&mut conn).expect("apply v5 migration");
+        migrate(&mut conn).expect("apply v5+ migrations");
         let version: u32 = conn
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .expect("read schema version");
-        assert_eq!(version, 5);
+        assert_eq!(version, latest_version());
         let (title, waiting_on): (String, String) = conn
             .query_row(
                 "SELECT title, waiting_on FROM tasks WHERE id = ?1",
@@ -216,6 +221,44 @@ mod tests {
             .expect("read upgraded row");
         assert_eq!(title, "Before waiting on");
         assert_eq!(waiting_on, "");
+    }
+
+    #[test]
+    fn upgrading_a_v5_database_adds_null_routine_end_dates_without_losing_rows() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory database");
+        for migration in MIGRATIONS.iter().filter(|m| m.version <= 5) {
+            conn.execute_batch(migration.sql)
+                .expect("apply old migration");
+            conn.pragma_update(None, "user_version", migration.version)
+                .expect("record old schema version");
+        }
+        conn.execute(
+            "INSERT INTO routines (id, title, start_date, archived_on, created_at, updated_at)
+             VALUES (?1, ?2, ?3, NULL, ?4, ?5)",
+            rusqlite::params![
+                "0193a5b0-0000-7000-8000-000000000020",
+                "Ongoing routine",
+                "2026-12-01",
+                "2026-12-01T08:00:00Z",
+                "2026-12-01T08:00:00Z",
+            ],
+        )
+        .expect("insert v5 routine");
+
+        migrate(&mut conn).expect("apply v6 migration");
+        let version: u32 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("read schema version");
+        assert_eq!(version, latest_version());
+        let (title, end_date): (String, Option<String>) = conn
+            .query_row(
+                "SELECT title, end_date FROM routines WHERE id = ?1",
+                rusqlite::params!["0193a5b0-0000-7000-8000-000000000020"],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("read upgraded routine");
+        assert_eq!(title, "Ongoing routine");
+        assert_eq!(end_date, None);
     }
 
     #[test]

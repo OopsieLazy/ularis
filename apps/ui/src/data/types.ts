@@ -68,6 +68,8 @@ export interface Routine {
   startDate: string;
   /** First local day no longer scheduled (exclusive); `null` while active. */
   archivedOn: string | null;
+  /** Optional inclusive last scheduled local day; `null` means ongoing. */
+  endDate: string | null;
   /** Selected ISO weekdays (1 = Monday … 7 = Sunday); all 7 = daily. */
   weekdays: number[];
   createdAt: string;
@@ -123,6 +125,8 @@ export interface CreateRoutineInput {
   startDate: string;
   /** ISO weekdays 1 = Monday … 7 = Sunday; omitted means daily. */
   weekdays?: number[];
+  /** Optional inclusive last scheduled day (YYYY-MM-DD); omitted means ongoing. */
+  endDate?: string;
 }
 
 /** Arguments for renaming a routine (updates its occurrences' titles too). */

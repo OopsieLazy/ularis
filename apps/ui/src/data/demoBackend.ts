@@ -21,6 +21,7 @@ import {
   toRoutine,
   validateDayNoteBody,
   validateNotes,
+  validateRoutineEndDate,
   validateTitle,
   validateWaitingOn,
 } from './backendHelpers';
@@ -54,6 +55,8 @@ interface DemoRoutineRow {
   title: string;
   startDate: string;
   archivedOn: string | null;
+  /** Optional inclusive last scheduled day (YYYY-MM-DD); null = ongoing. */
+  endDate: string | null;
   /** ISO weekdays 1 = Monday … 7 = Sunday. */
   weekdays: number[];
   createdAt: string;
@@ -362,12 +365,18 @@ export function createDemoBackend(): TaskBackend {
     async createRoutine(input: CreateRoutineInput): Promise<Routine> {
       const title = validateTitle(input.title);
       const weekdays = normalizeWeekdays(input.weekdays);
+      const endDate = validateRoutineEndDate(
+        input.startDate,
+        weekdays,
+        input.endDate,
+      );
       const now = new Date().toISOString();
       const row: DemoRoutineRow = {
         id: makeId(),
         title,
         startDate: input.startDate,
         archivedOn: null,
+        endDate,
         weekdays,
         createdAt: now,
         updatedAt: now,
@@ -428,6 +437,12 @@ export function createDemoBackend(): TaskBackend {
         throw new BackendError(
           'validation',
           'Archived recurring tasks cannot be rescheduled.',
+        );
+      }
+      if (row.endDate !== null && input.today > row.endDate) {
+        throw new BackendError(
+          'validation',
+          'Ended recurring tasks cannot be rescheduled.',
         );
       }
       const weekdays = normalizeWeekdays(input.weekdays);

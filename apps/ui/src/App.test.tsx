@@ -21,6 +21,8 @@ import {
 import { LAYOUT_STORAGE_KEY } from './features/layout/layoutPreference';
 import {
   WEEKDAY_OPTIONS,
+  endDateForRepeatPreset,
+  formatShortDate,
   formatWeekdaySchedule,
 } from './features/routines/schedule';
 import { downloadTextFile } from './features/export/download';
@@ -168,7 +170,7 @@ describe('<App /> shell', () => {
     const backend = wrapBackend({
       mode: 'browser',
       exportBackup: vi.fn(async () => ({
-        schemaVersion: 5,
+        schemaVersion: 6,
         tasks: [],
         notes: [],
         routines: [],
@@ -389,7 +391,7 @@ describe('<App /> exports (M3.8)', () => {
   it('exports and restores a JSON backup from Settings with confirmation and refresh', async () => {
     const todayIso = toLocalIsoDate(new Date());
     const backup = {
-      schemaVersion: 5,
+      schemaVersion: 6,
       tasks: [],
       notes: [],
       routines: [],
@@ -2091,6 +2093,60 @@ describe('<App /> tasks tab (per-task consistency)', () => {
     expect(
       await panelQueries().findByRole('checkbox', { name: 'Mark "Gym" as done' }),
     ).toBeTruthy();
+  });
+
+  it('adds a finite weekly recurring task with the 1 week preset', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const expectedEnd = endDateForRepeatPreset('week1', todayIso);
+    expect(expectedEnd).not.toBeNull();
+    render(<App backend={wrapBackend()} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+    await screen.findByRole('heading', { level: 2, name: 'Recurring tasks' });
+
+    fireEvent.change(screen.getByLabelText('New recurring task title'), {
+      target: { value: 'Record a video' },
+    });
+    fireEvent.change(screen.getByLabelText('Repeat duration'), {
+      target: { value: 'week1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add recurring task' }));
+
+    const heading = await screen.findByRole('heading', {
+      level: 3,
+      name: 'Record a video',
+    });
+    const card = heading.closest('article') as HTMLElement;
+    expect(card.textContent).toContain(
+      `Daily · ends ${formatShortDate(expectedEnd!)} · 0% all-time (0/1 days)`,
+    );
+    expect((screen.getByLabelText('Repeat duration') as HTMLSelectElement).value).toBe(
+      'ongoing',
+    );
+  });
+
+  it('shows an ended finite routine as read-only history', async () => {
+    const todayIso = toLocalIsoDate(new Date());
+    const startDate = addDaysIso(todayIso, -8) ?? todayIso;
+    const endDate = addDaysIso(todayIso, -2) ?? todayIso;
+    const base = createDemoBackend();
+    await base.createRoutine({
+      title: 'Week plan',
+      startDate,
+      endDate,
+    });
+    const backend = wrapBackend({}, base);
+    render(<App backend={backend} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('tab', { name: 'Tasks' }));
+
+    const heading = await screen.findByRole('heading', { level: 3, name: /Week plan/ });
+    const card = heading.closest('article') as HTMLElement;
+    expect(card.textContent).toContain('Ended');
+    expect(card.textContent).toContain(`Daily · ended ${formatShortDate(endDate)}`);
+    expect(within(card).queryByRole('button', { name: /Rename/ })).toBeNull();
+    expect(within(card).queryByRole('button', { name: /Edit schedule/ })).toBeNull();
+    expect(within(card).queryByRole('button', { name: /Archive/ })).toBeNull();
   });
 
   it('supports arrow-key navigation between Overview and Tasks tabs', async () => {

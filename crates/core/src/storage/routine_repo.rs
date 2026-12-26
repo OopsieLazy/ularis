@@ -26,8 +26,8 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
 use crate::domain::{
-    mask_contains_date, weekdays_from_mask, weekdays_to_mask, Routine, RoutineDay, RoutineHeatmap,
-    RoutineStats, ALL_WEEKDAYS,
+    mask_contains_date, validate_routine_schedule, weekdays_from_mask, weekdays_to_mask, Routine,
+    RoutineDay, RoutineHeatmap, RoutineStats, ALL_WEEKDAYS,
 };
 use crate::error::CoreError;
 use crate::validation::validate_title;
@@ -37,8 +37,8 @@ use super::codec::{
 };
 use super::Database;
 
-const ROUTINE_COLUMNS: &str =
-    "id, title, start_date, archived_on, weekdays_mask, created_at, updated_at";
+const ROUTINE_COLUMNS: &str = "id, title, start_date, archived_on, weekdays_mask, created_at, \
+     updated_at, end_date";
 
 struct RoutineRow {
     id: String,
@@ -48,6 +48,7 @@ struct RoutineRow {
     weekdays_mask: i64,
     created_at: String,
     updated_at: String,
+    end_date: Option<String>,
 }
 
 impl RoutineRow {
@@ -60,6 +61,7 @@ impl RoutineRow {
             weekdays_mask: row.get(4)?,
             created_at: row.get(5)?,
             updated_at: row.get(6)?,
+            end_date: row.get(7)?,
         })
     }
 
@@ -69,6 +71,11 @@ impl RoutineRow {
         let start_date = parse_stored_date(&self.start_date)?;
         let archived_on = self
             .archived_on
+            .as_deref()
+            .map(parse_stored_date)
+            .transpose()?;
+        let end_date = self
+            .end_date
             .as_deref()
             .map(parse_stored_date)
             .transpose()?;
@@ -86,6 +93,7 @@ impl RoutineRow {
             title: self.title,
             start_date,
             archived_on,
+            end_date,
             weekdays,
             created_at,
             updated_at,
@@ -120,6 +128,7 @@ fn materialize_on(conn: &Connection, date: NaiveDate) -> Result<usize, CoreError
          FROM routines
          WHERE deleted_at IS NULL
            AND start_date <= ?1
+           AND (end_date IS NULL OR ?1 <= end_date)
            AND (archived_on IS NULL OR ?1 < archived_on)
          ORDER BY created_at ASC, id ASC",
     )?;
@@ -223,8 +232,20 @@ impl Database {
         start_date: NaiveDate,
         weekdays: &[u8],
     ) -> Result<Routine, CoreError> {
+        self.create_routine_with_schedule(title, start_date, weekdays, None)
+    }
+
+    /// Create a recurring task with selected ISO weekdays and an optional
+    /// inclusive end date. Existing ongoing routines use `end_date = None`.
+    pub fn create_routine_with_schedule(
+        &mut self,
+        title: &str,
+        start_date: NaiveDate,
+        weekdays: &[u8],
+        end_date: Option<NaiveDate>,
+    ) -> Result<Routine, CoreError> {
         let title = validate_title(title)?;
-        let mask = weekdays_to_mask(weekdays)?;
+        let mask = validate_routine_schedule(start_date, weekdays, end_date)?;
         let now = now_utc();
         let now_text = format_timestamp(now);
         let routine = Routine {
@@ -232,6 +253,7 @@ impl Database {
             title,
             start_date,
             archived_on: None,
+            end_date,
             weekdays: weekdays_from_mask(mask)?,
             created_at: now,
             updated_at: now,
@@ -241,14 +263,15 @@ impl Database {
         tx.execute(
             "INSERT INTO routines
                 (id, title, start_date, archived_on, weekdays_mask, created_at, updated_at,
-                 deleted_at)
-             VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?5, NULL)",
+                 deleted_at, end_date)
+             VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?5, NULL, ?6)",
             params![
                 routine.id.to_string(),
                 routine.title,
                 format_date(start_date),
                 i64::from(mask),
                 now_text,
+                end_date.map(format_date),
             ],
         )?;
         materialize_on(&tx, start_date)?;
@@ -309,6 +332,11 @@ impl Database {
                 "Archived recurring tasks cannot be rescheduled.".to_owned(),
             ));
         }
+        if routine.end_date.is_some_and(|end| today > end) {
+            return Err(CoreError::Validation(
+                "Ended recurring tasks cannot be rescheduled.".to_owned(),
+            ));
+        }
 
         tx.execute(
             "UPDATE routines
@@ -332,7 +360,8 @@ impl Database {
             for row in rows {
                 let (task_id, task_date) = row?;
                 let date = parse_stored_date(&task_date)?;
-                if !mask_contains_date(mask, date) {
+                let beyond_end = routine.end_date.is_some_and(|end| date > end);
+                if beyond_end || !mask_contains_date(mask, date) {
                     stale_ids.push(task_id);
                 }
             }
@@ -473,10 +502,15 @@ impl Database {
         let start = routine.start_date;
         let archive = routine.archived_on;
         let mask = weekdays_to_mask(&routine.weekdays)?;
-        // Last scheduled day: yesterday if archived, otherwise today.
+        // Last scheduled day: yesterday if archived, otherwise today, clipped
+        // to an optional inclusive end date for finite routines.
         let cutoff = match archive {
             Some(archived_on) => today.min(archived_on.pred_opt().unwrap_or(archived_on)),
             None => today,
+        };
+        let cutoff = match routine.end_date {
+            Some(end_date) => cutoff.min(end_date),
+            None => cutoff,
         };
         let scheduled_days = scheduled_days_between(mask, start, cutoff);
 
@@ -502,7 +536,9 @@ impl Database {
         // today is completed it extends by one. Unscheduled days are skipped, so
         // a Mon/Wed/Fri routine's streak counts scheduled occurrences.
         let mut current_streak = 0u32;
-        if archive.is_none() && scheduled_days > 0 {
+        let routine_active =
+            archive.is_none() && routine.end_date.is_none_or(|end_date| today <= end_date);
+        if routine_active && scheduled_days > 0 {
             if let Some(last_scheduled) = last_scheduled_day_on_or_before(mask, cutoff) {
                 let mut cursor =
                     if last_scheduled == cutoff && !completed_set.contains(&last_scheduled) {
@@ -1174,6 +1210,121 @@ mod tests {
         ));
         assert!(matches!(
             database.create_routine_with_weekdays("Bad", date, &[8]),
+            Err(CoreError::Validation(_))
+        ));
+    }
+
+    #[test]
+    fn finite_routine_materializes_only_through_end_date_and_keeps_stats() {
+        let mut database = in_memory_database();
+        let start = day(2026, 12, 18);
+        let end = day(2026, 12, 24);
+        let routine = database
+            .create_routine_with_schedule("Record a video", start, &ALL_WEEKDAYS, Some(end))
+            .expect("finite routine");
+        assert_eq!(routine.end_date, Some(end));
+
+        // Complete each of the seven inclusive days.
+        let mut last = start;
+        for offset in 0..7u64 {
+            let date = start
+                .checked_add_days(Days::new(offset))
+                .expect("date in range");
+            let occurrence = database
+                .list_day_tasks(date)
+                .expect("day tasks")
+                .into_iter()
+                .find(|task| task.routine_id == Some(routine.id))
+                .expect("occurrence");
+            database.toggle_task(occurrence.id).expect("complete");
+            last = date;
+        }
+        assert_eq!(last, end);
+
+        // The day after the end date creates nothing new.
+        let after = day(2026, 12, 25);
+        assert_eq!(database.materialize_routine_tasks(after).expect("noop"), 0);
+        assert!(database.list_tasks(after).expect("after").is_empty());
+
+        let heatmap = database
+            .get_routine_heatmap(routine.id, 2026, after)
+            .expect("heatmap");
+        assert_eq!(heatmap.stats.scheduled_days, 7);
+        assert_eq!(heatmap.stats.completed_days, 7);
+        assert_eq!(heatmap.stats.consistency_percent, 100);
+        assert_eq!(
+            heatmap.stats.current_streak, 0,
+            "ended routines have no current streak"
+        );
+        assert_eq!(heatmap.stats.best_streak, 7);
+        let dec24 = heatmap
+            .days
+            .iter()
+            .find(|day| day.date == end)
+            .expect("Dec 24");
+        assert!(dec24.scheduled && dec24.completed);
+        let dec25 = heatmap
+            .days
+            .iter()
+            .find(|day| day.date == after)
+            .expect("Dec 25");
+        assert!(!dec25.scheduled && !dec25.completed);
+
+        // On the end date itself the routine is still active and keeps its run.
+        let on_end = database
+            .get_routine_heatmap(routine.id, 2026, end)
+            .expect("heatmap on end");
+        assert_eq!(on_end.stats.current_streak, 7);
+        assert_eq!(on_end.stats.scheduled_days, 7);
+    }
+
+    #[test]
+    fn finite_routine_respects_weekdays_and_validates_its_window() {
+        let mut database = in_memory_database();
+        // 2026-12-14 is Monday; Mon/Wed/Fri through Sunday = 3 occurrences.
+        let monday = day(2026, 12, 14);
+        let sunday = day(2026, 12, 20);
+        let routine = database
+            .create_routine_with_schedule("Gym", monday, &[1, 3, 5], Some(sunday))
+            .expect("finite weekday routine");
+        assert_eq!(routine.end_date, Some(sunday));
+        assert_eq!(routine.weekdays, vec![1, 3, 5]);
+        for date in [monday, day(2026, 12, 16), day(2026, 12, 18)] {
+            assert_eq!(database.list_day_tasks(date).expect("scheduled").len(), 1);
+        }
+        for date in [day(2026, 12, 15), day(2026, 12, 19), day(2026, 12, 20)] {
+            assert!(database.list_day_tasks(date).expect("off").is_empty());
+        }
+        assert_eq!(
+            database
+                .materialize_routine_tasks(day(2026, 12, 21))
+                .expect("after"),
+            0
+        );
+        let heatmap = database
+            .get_routine_heatmap(routine.id, 2026, day(2026, 12, 21))
+            .expect("heatmap");
+        assert_eq!(heatmap.stats.scheduled_days, 3);
+        assert_eq!(heatmap.stats.current_streak, 0);
+
+        // End before start is rejected.
+        assert!(matches!(
+            database.create_routine_with_schedule(
+                "Bad",
+                monday,
+                &ALL_WEEKDAYS,
+                Some(day(2026, 12, 13))
+            ),
+            Err(CoreError::Validation(_))
+        ));
+        // A window with none of the selected weekdays is rejected.
+        assert!(matches!(
+            database.create_routine_with_schedule("Bad", monday, &[3], Some(day(2026, 12, 15))),
+            Err(CoreError::Validation(_))
+        ));
+        // Ended routines cannot be rescheduled once today is past their end.
+        assert!(matches!(
+            database.set_routine_weekdays(routine.id, &[1], day(2026, 12, 21)),
             Err(CoreError::Validation(_))
         ));
     }

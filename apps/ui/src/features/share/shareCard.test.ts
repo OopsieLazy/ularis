@@ -31,6 +31,7 @@ function routineHeatmap(): RoutineHeatmap {
       title: 'Secret routine name',
       startDate: '2026-12-14',
       archivedOn: null,
+      endDate: null,
       weekdays: [1, 3, 5],
       createdAt: '2026-12-14T08:00:00.000Z',
       updatedAt: '2026-12-14T08:00:00.000Z',

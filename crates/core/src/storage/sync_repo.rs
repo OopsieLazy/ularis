@@ -22,7 +22,7 @@ use uuid::Uuid;
 use crate::domain::sync::{
     SyncDayTag, SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION,
 };
-use crate::domain::{weekdays_from_mask, weekdays_to_mask};
+use crate::domain::{validate_routine_schedule, weekdays_from_mask, weekdays_to_mask};
 use crate::error::CoreError;
 use crate::validation::{
     validate_day_note_body, validate_day_tag_label, validate_notes, validate_title,
@@ -115,7 +115,7 @@ fn load_notes(conn: &Connection) -> Result<Vec<SyncNote>, CoreError> {
 fn load_routines(conn: &Connection) -> Result<Vec<SyncRoutine>, CoreError> {
     let mut statement = conn.prepare(
         "SELECT id, title, start_date, archived_on, weekdays_mask, created_at, updated_at,
-                deleted_at
+                deleted_at, end_date
          FROM routines ORDER BY id ASC",
     )?;
     let mut rows = statement.query([])?;
@@ -137,6 +137,11 @@ fn load_routines(conn: &Connection) -> Result<Vec<SyncRoutine>, CoreError> {
             start_date: parse_stored_date(&row.get::<_, String>(2)?)?,
             archived_on: row
                 .get::<_, Option<String>>(3)?
+                .as_deref()
+                .map(parse_stored_date)
+                .transpose()?,
+            end_date: row
+                .get::<_, Option<String>>(8)?
                 .as_deref()
                 .map(parse_stored_date)
                 .transpose()?,
@@ -214,7 +219,7 @@ fn sanitize_incoming(snapshot: &SyncSnapshot) -> Result<SyncSnapshot, CoreError>
     let mut routines = Vec::with_capacity(snapshot.routines.len());
     for row in &snapshot.routines {
         let title = validate_title(&row.title)?;
-        let mask = weekdays_to_mask(&row.weekdays)?;
+        let mask = validate_routine_schedule(row.start_date, &row.weekdays, row.end_date)?;
         routines.push(SyncRoutine {
             title,
             weekdays: weekdays_from_mask(mask)?,
@@ -345,8 +350,8 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
         tx.execute(
             "INSERT INTO routines
                 (id, title, start_date, archived_on, weekdays_mask, created_at, updated_at,
-                 deleted_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                 deleted_at, end_date)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 routine.id.to_string(),
                 routine.title,
@@ -356,6 +361,7 @@ fn replace_snapshot(conn: &mut Connection, snapshot: &SyncSnapshot) -> Result<()
                 format_timestamp(routine.created_at),
                 format_timestamp(routine.updated_at),
                 format_opt_timestamp(routine.deleted_at),
+                routine.end_date.map(format_date),
             ],
         )?;
     }
@@ -404,8 +410,10 @@ impl Database {
 
     /// Convert a supported snapshot version to the current wire schema.
     ///
-    /// v4 backups/sync snapshots predate `waiting_on`; they upgrade losslessly
-    /// by defaulting that field to empty (see docs/backup-compatibility.md).
+    /// - v4 predates `waiting_on` and `routines.end_date`: waitingOn defaults to
+    ///   empty and routines stay ongoing.
+    /// - v5 predates `routines.end_date`: routines stay ongoing.
+    ///
     /// Older or future versions are rejected before any row is touched.
     fn upgrade_supported_sync_schema(incoming: &SyncSnapshot) -> Result<SyncSnapshot, CoreError> {
         match incoming.schema_version {
@@ -416,10 +424,21 @@ impl Database {
                 for task in &mut upgraded.tasks {
                     task.waiting_on = String::new();
                 }
+                for routine in &mut upgraded.routines {
+                    routine.end_date = None;
+                }
+                Ok(upgraded)
+            }
+            5 => {
+                let mut upgraded = incoming.clone();
+                upgraded.schema_version = SYNC_SCHEMA_VERSION;
+                for routine in &mut upgraded.routines {
+                    routine.end_date = None;
+                }
                 Ok(upgraded)
             }
             version => Err(CoreError::Validation(format!(
-                "Unsupported sync schema version {version} (this app supports {SYNC_SCHEMA_VERSION} and can upgrade 4). Update Ularis on both devices."
+                "Unsupported sync schema version {version} (this app supports {SYNC_SCHEMA_VERSION} and can upgrade 4 and 5). Update Ularis on both devices."
             ))),
         }
     }
@@ -540,6 +559,7 @@ mod tests {
                 title: "Gym".into(),
                 start_date: day(2026, 12, 1),
                 archived_on: None,
+                end_date: None,
                 weekdays: vec![1, 3, 5],
             }],
             vec![],

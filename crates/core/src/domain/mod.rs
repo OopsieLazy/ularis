@@ -15,8 +15,8 @@ pub use day_note::DayNote;
 pub use day_summary::DaySummary;
 pub use day_tag::DayTag;
 pub use routine::{
-    mask_contains_date, weekdays_from_mask, weekdays_to_mask, Routine, RoutineDay, RoutineHeatmap,
-    RoutineStats, ALL_WEEKDAYS,
+    mask_contains_date, validate_routine_schedule, weekdays_from_mask, weekdays_to_mask, Routine,
+    RoutineDay, RoutineHeatmap, RoutineStats, ALL_WEEKDAYS,
 };
 pub use sync::{SyncDayTag, SyncNote, SyncRoutine, SyncSnapshot, SyncTask, SYNC_SCHEMA_VERSION};
 pub use task::Task;

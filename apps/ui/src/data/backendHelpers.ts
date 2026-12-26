@@ -42,6 +42,7 @@ export function toRoutine(row: {
   title: string;
   startDate: string;
   archivedOn: string | null;
+  endDate: string | null;
   weekdays: readonly number[];
   createdAt: string;
   updatedAt: string;
@@ -51,6 +52,7 @@ export function toRoutine(row: {
     title: row.title,
     startDate: row.startDate,
     archivedOn: row.archivedOn,
+    endDate: row.endDate,
     weekdays: [...row.weekdays],
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -130,11 +132,55 @@ function isoWeekdayOf(date: string): number {
 export interface RoutineScheduleFields {
   startDate: string;
   archivedOn: string | null;
+  endDate: string | null;
   weekdays: number[];
 }
 
 function isScheduledOnWeekday(row: RoutineScheduleFields, date: string): boolean {
   return row.weekdays.includes(isoWeekdayOf(date));
+}
+
+/** Validate an optional routine end date (inclusive) against its start/weekdays. */
+export function validateRoutineEndDate(
+  startDate: string,
+  weekdays: readonly number[],
+  endDate: string | null | undefined,
+): string | null {
+  if (endDate === null || endDate === undefined) {
+    return null;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || addDaysIso(endDate, 0) === null) {
+    throw validationError('End date must be a YYYY-MM-DD date.');
+  }
+  const [year, month, day] = endDate.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== (month ?? 1) - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    throw validationError('End date must be a YYYY-MM-DD date.');
+  }
+  if (endDate < startDate) {
+    throw validationError('End date cannot be before the start date.');
+  }
+  let occurs = false;
+  for (let offset = 0; offset < 7; offset += 1) {
+    const candidate = addDaysIso(startDate, offset);
+    if (candidate === null || candidate > endDate) {
+      break;
+    }
+    if (weekdays.includes(isoWeekdayOf(candidate))) {
+      occurs = true;
+      break;
+    }
+  }
+  if (!occurs) {
+    throw validationError(
+      'Choose at least one weekday that falls between the start and end dates.',
+    );
+  }
+  return endDate;
 }
 
 /** True when `date` is inside the routine's span and selected weekday. */
@@ -144,6 +190,7 @@ export function isRoutineScheduled(
 ): boolean {
   return (
     date >= row.startDate &&
+    (row.endDate === null || date <= row.endDate) &&
     (row.archivedOn === null || date < row.archivedOn) &&
     isScheduledOnWeekday(row, date)
   );
@@ -203,13 +250,17 @@ export function routineHeatmapData(
 ): { days: RoutineDay[]; stats: RoutineStats } {
   const start = row.startDate;
   const archivedOn = row.archivedOn;
-  // Last scheduled day: yesterday if archived, otherwise today.
-  const cutoff = archivedOn
+  const endDate = row.endDate;
+  // Last scheduled day: yesterday if archived, otherwise today, clipped to an
+  // optional inclusive end date for finite routines.
+  const archivedCutoff = archivedOn
     ? (() => {
         const dayBefore = addDaysIso(archivedOn, -1) ?? archivedOn;
         return today < dayBefore ? today : dayBefore;
       })()
     : today;
+  const cutoff =
+    endDate !== null && endDate < archivedCutoff ? endDate : archivedCutoff;
   const scheduledDays =
     cutoff >= start ? scheduledDaysBetween(row, start, cutoff) : 0;
 
@@ -226,10 +277,12 @@ export function routineHeatmapData(
       ? 0
       : Math.min(100, Math.round((completedDays * 100) / scheduledDays));
 
-  // Current streak: archived routines have none; today gets grace if pending
-  // and is scheduled. Unscheduled days are skipped (scheduled occurrences only).
+  // Current streak: archived/ended routines have none; today gets grace if
+  // pending and is scheduled. Unscheduled days are skipped.
   let currentStreak = 0;
-  if (archivedOn === null && scheduledDays > 0) {
+  const routineActive =
+    archivedOn === null && (endDate === null || today <= endDate);
+  if (routineActive && scheduledDays > 0) {
     const lastScheduled = lastScheduledOnOrBefore(row, cutoff);
     if (lastScheduled !== null) {
       let cursor: string | null =

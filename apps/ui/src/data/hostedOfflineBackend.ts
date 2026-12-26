@@ -4,7 +4,7 @@
  *
  * The hosted browser/PWA normally calls `/api/v1` for every read and mutation,
  * so a phone without a connection cannot log tasks. This lazy-loaded wrapper
- * keeps a complete schema-v5 sync snapshot in a separate IndexedDB database
+ * keeps a complete schema-v6 sync snapshot in a separate IndexedDB database
  * (`ularis-hosted-cache`), delegates every TaskBackend operation to that
  * durable local store, and reconciles with the server through the existing
  * authenticated `POST /api/v1/sync` full-snapshot merge (ADR 0014).
@@ -49,7 +49,7 @@ export const HOSTED_SYNC_EVENT = 'ularis-hosted-synced';
 
 const SYNC_DEBOUNCE_MS = 350;
 const EMPTY_SNAPSHOT = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   tasks: [],
   notes: [],
   routines: [],
