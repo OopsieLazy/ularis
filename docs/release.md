@@ -17,7 +17,7 @@ sign-off steps still required before a public release. End-user steps live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `0.40.0`). Every
+The app version lives in **root `package.json`** (currently `0.41.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -119,7 +119,33 @@ Artifacts are written under `target/release/bundle/deb/` and
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
 
-**v0.40.0 Static app hub (2026-12-25, ADR 0025):** added `hub/` plain
+**v0.41.0 Finite recurring tasks (2026-12-25, ADR 0026):** routines gained an
+optional inclusive end date (`routines.end_date`, migration 0006) with
+Tasks-tab **Repeat** presets (Ongoing, 1 week, 2 weeks, 1 month, Custom end
+date), ENDED read-only cards that keep history, stats cutoff/streak 0 after the
+end date, core validation, and Tauri/HTTP/browser-local/demo parity. Sync/backup
+schema bumped to **v6** with lossless v4/v5 upgrades and new
+`backup-v6.json` fixture. Components of `npm run check` passed under Node
+22.24.0 at 0.41.0: **200 UI/21 files** + 82 core + 5 backup-compat + 14 desktop
++ 24 server lib + 1 server main + 3 doctests; hub build/check PASS; bundle
+**99.56 KB Vite / 98.40 KB check** JS (`index-YPbSzEpU.js`, 1.60 KB
+headroom), CSS **8.63/8.54 KB** (`index-p6qVX1_P.css`), HTML 0.50 KB. Browser
+smoke (demo/local/gate, v6 backup, offline, axe 0 28/28), release WebView2
+smoke (Undo/focus, backup schema 6, menu, axe 0 26/28/28, relaunch) and hosted
+`ularis-server` 0.41.0 smoke (offline/reconnect, axe 0 28/28, schema 6) passed
+with zero exceptions. Rebuilt Windows artifacts as **0.41.0**: portable
+`release/Ularis/Ularis.exe` **17,017,856 bytes** SHA-256
+`9fcfaf1344d130e79c4d43260c0fb3f6d4f2b6242c4829acdf548aa135082071` (22/22,
+FileVersion/ProductVersion 0.41.0), Desktop `Ularis.lnk` verified; NSIS
+`Ularis_0.41.0_x64-setup.exe` **6,573,492 bytes** SHA-256
+`f82c7886f987cc1e70c5879667fd17922c6b97c2d7f56cff5cf112f99d993e78`
+(unsigned; old 0.40 removed); `release:verify` passed; `clean:debug` freed
+**9.73 GB**; Linux v0.41 not rebuilt (WSL removed; v0.24 manifest 2/2
+expected). Clean release PID **18172** (DB 61,440 bytes; backups 2026-12-24
+89 B + 2026-12-25 617 B). Review
+`docs/reviews/2026-12-25-finite-recurring-tasks-v0.41-review.md`.
+
+**v0.40.0 Static app hub (2026-12-25, ADR 0025):****v0.40.0 Static app hub (2026-12-25, ADR 0025):** added `hub/` plain
 HTML/CSS landing page + `site.json` config + assets, and dependency-free
 `scripts/build-hub.mjs`/`check-hub.mjs`/`serve-hub.mjs`; `npm run build:hub`
 assembles `hub/dist/` (hub at `/`, Ularis from `apps/ui/dist` at `/ularis/`,

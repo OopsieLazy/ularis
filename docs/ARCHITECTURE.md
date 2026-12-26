@@ -1,6 +1,11 @@
 # Architecture
 
-> **Status:** Current through **v0.40.0 static app hub (ADR 0025:
+> **Status:** Current through **v0.41.0 finite recurring tasks (ADR 0026:
+> optional inclusive `routines.end_date` with quick presets, Ended cards keep
+> history, schema/sync v6 with lossless v5/v4 upgrades; 200 UI/21, 82 core +
+> 5 backup-compat + 14 desktop + 24 server lib + 1 server main tests; initial
+> JS 99.56 KB Vite / 98.40 KB check; live browser/WebView2/hosted smokes axe 0;
+> 2026-12-25)** and **v0.40.0 static app hub> **Status:** Current through **v0.40.0 static app hub (ADR 0025:
 > `hub/` plain HTML/CSS, `npm run build:hub` -> `hub/dist/` hub at `/` +
 > Ularis at `/ularis/`, canonical `apps.nottco.com`, donations hidden,
 > Cloudflare deployment owner ops; live Chrome axe 0 desktop/mobile; no app
@@ -32,13 +37,13 @@
 > non-heatmap targets, conditional aria-controls; human/native screen-reader
 > session remains open; 2026-12-23)** and
 > **v0.31.0 browser-local IndexedDB static PWA mode (ADR 0019: lazy `browser`
-> backend, schema-v5 snapshot store upgrading v4,
+> backend, schema-v6 snapshot store upgrading v4,
 > `?local=1` / "Use this browser only" selection, Browser only badge, real
 > Chrome offline/static smoke; 2026-12-23)** and **v0.30.0 M6
 > performance/accessibility evidence + Settings menu label-in-name fix,
 > owner-revised desktop idle-memory budget (ADR 0018; 2026-12-23)** and
 > **v0.29.0 server scheduled JSON backups + corrupt-DB recovery guidance
-> (opt-in `ULARIS_BACKUP_DIR` scheduler, schema-v5 snapshots, `docs/hosting.md`
+> (opt-in `ULARIS_BACKUP_DIR` scheduler, schema-v6 snapshots, `docs/hosting.md`
 > recovery; 2026-12-23)** and
 > **v0.28.0 recurring routine schedule editing
 > (Edit schedule inline Mon-Sun weekday picker, core `set_routine_weekdays`,
@@ -186,7 +191,7 @@ Two ways to use Ularis, sharing one UI and one rulebook:
 3. **Static browser/PWA (browser-local, v0.31.0, ADR 0019):** the same built
    UI hosted on any static site with no API server. The browser keeps tasks,
    notes, routines/schedules, summaries, day tags, and backup snapshots in
-   IndexedDB (`ularis-browser` -> `kv` -> `snapshot`, schema-v5 JSON; saved v4
+   IndexedDB (`ularis-browser` -> `kv` -> `snapshot`, schema-v6 JSON; saved v4
    stores upgrade on load/write). The
    app selects it via `?local=1` or the explicit **Use this browser only**
    choice when no server answers, shows a **Browser only** badge, and supports
@@ -213,7 +218,7 @@ queue).
 | Stack | React 19, TypeScript 6, Vite 8, Node 22 LTS (`engines.node >=22.12.0`; `.nvmrc`/`.node-version` 22.24.0), plain CSS (no UI framework) |
 | Tests | Vitest + Testing Library + jsdom |
 | Output | `apps/ui/dist` (embedded in Tauri; served by Axum with PWA assets) |
-| Size (v0.40 build, unchanged from v0.38.0) | Initial **98.76 KB gzipped JS** (`index-qpgwB43A.js`; 97.62 KB by `check:bundle` zlib level-9 metric; 2.38 KB check headroom) + lazy `hostedOfflineBackend` 1.67 KB (`hostedOfflineBackend-CPl9CSyr.js`), shared `backendHelpers` 1.10 KB (`backendHelpers-CVOTVXdo.js`), `demoBackend` 1.93 KB (`demoBackend-Ce5OR-J8.js`, demo only), `browserLocalBackend` 4.58 KB (`browserLocalBackend-BfrEEOsA.js`), `builders` 4.74 KB (`builders-CcXu4KjH.js`), `ShareCardDialog` 3.95 KB (`ShareCardDialog-nLb8H8no.js`), `TagsDialog` 3.28 KB (`TagsDialog-BhumyoZk.js`), `BackupDialog` 1.86 KB (`BackupDialog-DpvQWcO_.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CpaGSgWV.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-CcVoZoEp.js`); 8.54 KB gzipped CSS (`index-C7BUn_6A.css`; 8.47 KB check metric; 11.53 KB headroom), ~0.49 KB gzipped HTML, no web fonts; 100 KB JS / 20 KB CSS budgets enforced by `npm run check:bundle` |
+| Size (v0.41 build) | Initial **99.56 KB gzipped JS** (`index-YPbSzEpU.js`; 98.40 KB by `check:bundle` zlib level-9 metric; 1.60 KB check headroom / 0.44 KB Vite) + lazy `hostedOfflineBackend` 1.68 KB (`hostedOfflineBackend-DaxpbiO7.js`), shared `backendHelpers` 1.38 KB (`backendHelpers-jtdqp6NH.js`), `demoBackend` 1.97 KB (`demoBackend-j9EqllLh.js`), `browserLocalBackend` 4.71 KB (`browserLocalBackend-DDRb3kCm.js`), `builders` 4.74 KB (`builders-Cxv9Ozs4.js`), `ShareCardDialog` 3.95 KB (`ShareCardDialog-BDCaimNY.js`), `TagsDialog` 3.28 KB (`TagsDialog-DkdINMsy.js`), `BackupDialog` 1.86 KB (`BackupDialog-72eqtnXe.js`), `MoveTaskDialog` 1.09 KB (`MoveTaskDialog-CIiJLAZF.js`), `ShortcutsDialog` 0.87 KB (`ShortcutsDialog-CRSmmC-B.js`); CSS **8.63 KB** raw gzip (`index-p6qVX1_P.css`; 8.54 KB check), HTML 0.50 KB. |
 
 Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 
@@ -316,7 +321,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   in a separate IndexedDB database `ularis-hosted-cache` (never mixed with
   static `ularis-browser`). Hosted mutations save locally first, return
   immediately, and schedule a 350 ms debounced `POST /api/v1/sync` with the
-  stored Bearer token; the server's canonical schema-v5 LWW merge response is
+  stored Bearer token; the server's canonical schema-v6 LWW merge response is
   imported back into the local snapshot. A lock + version guard skips stale
   responses when a local edit landed mid-request and re-merges; failures keep
   local data and retry on online/focus/visibility/next edit. `Root.tsx` opens
@@ -327,9 +332,9 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   the `ularis-hosted-synced` event after remote merges. Backup export reads
   the local snapshot; restore requires connectivity and uses the existing
   `PUT /api/v1/backup` exact replace.
-- **Browser-local IndexedDB backend (v0.31.0, ADR 0019, lazy; schema v5 since v0.33.0):**
+- **Browser-local IndexedDB backend (v0.31.0, ADR 0019, lazy; schema v6 since v0.41.0):**
   `src/data/browserLocalBackend.ts` implements mode `browser`: a serialized
-  mutation queue works on a draft canonical schema-v5 snapshot and persists
+  mutation queue works on a draft canonical schema-v6 snapshot and persists
   one JSON record into IndexedDB database `ularis-browser`, store `kv`, key
   `snapshot` (atomic `readwrite` transaction; failed writes leave in-memory
   state unchanged). It mirrors core/demo task, daily-note clear/revive,
@@ -346,7 +351,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   (clearing site data erases it unless backed up), has no automatic backup
   status, no browser-to-server sync yet, and no desktop tag-provisioning UI.
 - **Backup/sync compatibility fixture & policy (v0.26.0, v5 in v0.33.0):** the
-  portable snapshot format (`SYNC_SCHEMA_VERSION = 5`) keeps the checked-in
+  portable snapshot format (`SYNC_SCHEMA_VERSION = 6`) keeps the checked-in
   v4 fixture `crates/core/tests/fixtures/backup-v4.json` and adds
   `crates/core/tests/fixtures/backup-v5.json`, both exercised by
   `crates/core/tests/backup_compat.rs` (v4→v5 default `waitingOn`, exact v5
@@ -357,7 +362,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
 - **Automatic rolling local backups (v0.25.0, desktop):** after `Database::open`
   succeeds in Tauri `setup`, `create_rolling_backup` writes/refreshes
   `<app data>/backups/ularis-auto-YYYY-MM-DD.json` using
-  `Database::export_sync_snapshot` (same schema v5 as manual backup, v4 auto
+  `Database::export_sync_snapshot` (same schema v6 as manual backup, v5/v4 auto
   backups upgrade). It uses
   `write_private_file` (0600 Unix), logs failures without blocking startup, and
   prunes only canonical automatic files to the newest 7 days; manual/unrelated
@@ -373,7 +378,7 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   atomically replaces all four tables (invalid/mismatched backups leave data
   untouched). Server exposes protected `GET`/`PUT /api/v1/backup` (Bearer auth
   + 4 MiB limit); desktop Tauri exposes `export_backup`/`import_backup`;
-  browser-local uses its own validated schema-v5 snapshot store + backup dialog
+  browser-local uses its own validated schema-v6 snapshot store + backup dialog
   copy; demo only hides/rejects it.
   After restore App refreshes today's tasks/heatmap, routines, past day, and
   the day note. Backups are plain JSON user data (no tokens/sync settings).
@@ -439,7 +444,7 @@ Tags/Sync dialogs (its Settings menu offers Year overview and Share card); stand
     `httpBackend.ts` remains the fallback if offline storage/sync setup is
     unavailable;
   - static browser-local mode → lazy-imported `browserLocalBackend.ts`
-    (IndexedDB schema-v5 snapshot upgrading v4; selected by `?local=1`, saved
+    (IndexedDB schema-v6 snapshot upgrading v5/v4; selected by `?local=1`, saved
     `ularis.storageMode=browser`, or explicit **Use this browser only**
     choice; badged **Browser only**; JSON backup/restore available).
 - Components never run SQL and never call `invoke`/`fetch` directly.
@@ -484,7 +489,7 @@ Key files:
 | `src/data/httpBackend.ts` | Hosted HTTP adapter (relative API prefix via `apiBaseForBaseUri`, `/api/v1` at root or `/ularis/api/v1` at a subpath), token localStorage helpers, auth probe/check, error normalisation |
 | `src/data/hostedOfflineBackend.ts` | Lazy hosted offline cache wrapper (mode `http`): separate `ularis-hosted-cache` IndexedDB snapshot, local-first mutations, debounced `POST /api/v1/sync` merge, in-flight edit guard, offline reopen/online-focus retry, status subscription, online-only backup restore (v0.37.0, ADR 0023) |
 | `src/data/demoBackend.ts` | Lazy-loaded in-memory browser-demo/test adapter (loaded on demand by `Root`): tasks, notes clear/revive, weekday-aware routine materialization/consistency, adaptive summaries; shares `backendHelpers.ts` + `sortTasks` |
-| `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v5 snapshot store/validation/backup (v4 upgrade), serialized mutation queue, task/note/waiting-on/routine/summary/year-export/day-tag-resolve behaviour; shares `backendHelpers.ts` |
+| `src/data/browserLocalBackend.ts` | Lazy browser-local IndexedDB `TaskBackend` (mode `browser`): schema-v6 snapshot store/validation/backup (v4 upgrade), serialized mutation queue, task/note/waiting-on/routine/summary/year-export/day-tag-resolve behaviour; shares `backendHelpers.ts` |
 | `src/data/browserMode.ts` | Browser-local preference helpers, `?demo` detection, and `ularis.hostedCache=ready` marker for hosted offline-copy reopening: `?local=1`/`?local=0` precedence + remembered `ularis.storageMode=browser` (safe when storage blocked) |
 | `src/features/a11y/modalFocus.ts` | Shared modal focus hook (data-autofocus focus-in, Tab trap, Escape unless busy, trigger captured before focus moves + fallback restore) used by every dialog (v0.32.0/v0.38.0, ADR 0020/0024) |
 | `src/data/backend.ts` | Synchronous transport selection (Tauri/HTTP), `hasDemoRequest`/`shouldUseDemoBackend` detection, shared error/type exports |
@@ -603,7 +608,7 @@ Everything that must behave identically on desktop and server lives here.
 | `domain::DayNote` | One local date's note: `date`, `body`, UTC timestamps |
 | `domain::Routine`, `RoutineDay`, `RoutineStats`, `RoutineHeatmap` | Recurring task definition with `weekdays` ISO 1–7 + mask helpers, per-day scheduled/completed flags, consistency stats, year grid + routine |
 | `domain::DayTag` | Physical day tag shape: opaque UUIDv7 ID, optional label, optional assigned local day, timestamps/tombstone (ADR 0015) |
-| `domain::{SyncTask, SyncNote, SyncRoutine, SyncDayTag, SyncSnapshot}` | M4 full-row sync wire types incl. `deleted_at` tombstones, `schemaVersion` (`SYNC_SCHEMA_VERSION = 5`, accepts/upgrades v4), task `waitingOn`, canonical sorted ordering, camelCase JSON (ADR 0014 + 0015 + 0021) |
+| `domain::{SyncTask, SyncNote, SyncRoutine, SyncDayTag, SyncSnapshot}` | M4 full-row sync wire types incl. `deleted_at` tombstones, `schemaVersion` (`SYNC_SCHEMA_VERSION = 6`, accepts/upgrades v5/v4), task `waitingOn`, canonical sorted ordering, camelCase JSON (ADR 0014 + 0015 + 0021) |
 | `heatmap` | Adaptive scoring `heat_scale(year_peak) = max(peak, 8)` and `heat_level_for(completed, year_peak)` → 0..4 |
 | `validation` | `validate_title` (trim, 1–200), `validate_notes` (≤ 4000), `validate_day_note_body` (≤ 10,000 chars, formatting preserved) |
 | `storage::Database` | Opens SQLite, enables foreign keys/busy timeout, migrates |
@@ -672,7 +677,7 @@ Design rules:
 | Routes | `/api/v1/health` (public), `/auth/check`, `/tasks` GET/POST, `/tasks/{id}` PATCH/DELETE, `/tasks/{id}/toggle`, `/tasks/{id}/transfer`, `/tasks/{id}/restore`, `/days?year=`, `/notes/{date}` GET/PUT, `/routines` GET/POST (optional `weekdays`), `/routines/{id}` PATCH, `/routines/{id}/archive` POST, `/routines/{id}/schedule` PATCH (`{weekdays, today}`, v0.28.0), `/export?year=` GET (year tasks+notes snapshot), `/day-tags` GET/POST, `/day-tags/{id}` GET resolve/PATCH/DELETE (M4.5 authenticated tag mapping), `/sync` POST (M4 schemaVersion 5 full-snapshot merge incl. tasks/notes/waitingOn/routines/dayTags, accepts/upgrades v4), `/backup` GET/PUT (schemaVersion 5 snapshot, v4 accepted/upgraded, 4 MiB limit); static UI/PWA hosting with SPA fallback; JSON 404 for unknown `/api/*` |
 | Environment | `ULARIS_BIND`, `ULARIS_DB_PATH`, `ULARIS_WEB_DIR`, `ULARIS_AUTH_TOKEN`, `ULARIS_BACKUP_DIR`, `ULARIS_BACKUP_INTERVAL_HOURS` (default 24, 1-168), `ULARIS_BACKUP_KEEP` (default 7, 1-365), `RUST_LOG` |
 | State / DB | `AppState { db: Arc<Mutex<Database>>, auth: AuthState }`; DB closures run in `tokio::task::spawn_blocking`; single serialized SQLite connection (no pool/WAL in M3; ADR 0005); optional background backup scheduler (`backup.rs`) clones the DB handle for blocking snapshot exports |
-| Tests | 23 lib tests: integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules + v0.28 rescheduling/archived rejection, one-off transfer (routine-occurrence rejection), year export snapshot, backup route auth/export/restore/validation, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch; plus v0.29 server backup tests (config defaults/overrides/invalid, canonical filename parser, schema-v5/private/permission/prune/refresh/zero-retention, scheduler startup + periodic writes) |
+| Tests | 24 lib tests: integration tests (`tower::ServiceExt::oneshot`) covering auth, rate limit, Origin/Host guard, headers (CSP object-src/COOP/CORP), errors, body limit, tasks/notes/routines incl. weekday schedules + v0.28 rescheduling/archived rejection, one-off transfer (routine-occurrence rejection), year export snapshot, backup route auth/export/restore/validation, day-tag route CRUD/resolve/validation, sync snapshot merge/auth/large-body/validation/schema-mismatch; plus v0.29 server backup tests (config defaults/overrides/invalid, canonical filename parser, schema-v5/private/permission/prune/refresh/zero-retention, scheduler startup + periodic writes) |
 
 Request handling order and middleware:
 
@@ -705,7 +710,7 @@ unauthorized 401, rateLimited 429, forbidden 403, notFound 404, sanitized
 internal 500). Secrets/tokens are never logged and CORS headers are never sent.
 When `ULARIS_BACKUP_DIR` is set, startup validates `ULARIS_BACKUP_INTERVAL_HOURS`
 / `ULARIS_BACKUP_KEEP` (invalid values fail exit 2) and `start_backup_scheduler`
-writes a complete schema-v5 JSON snapshot (`Database::export_sync_snapshot`)
+writes a complete schema-v6 JSON snapshot (`Database::export_sync_snapshot`)
 immediately and every interval to `ularis-server-<UTC>.json` using private
 temp+rename writes, canonical-only pruning and logged retries (failures never
 stop the API; ADR 0017). See `docs/hosting.md` for systemd/Task Scheduler/
@@ -748,7 +753,7 @@ decision record.
   and links to `./ularis/?local=1` / `./ularis/?demo=1`, docs, source, and
   GitHub Releases. Cloudflare Pages steps live in `docs/hub.md`.
 
-## 4. Data model (migrations 0001 + 0002 + 0003 + 0005 — schema v5)
+## 4. Data model (migrations 0001–0006 — schema v6)
 
 ```
 tasks
@@ -770,11 +775,12 @@ day_notes
   updated_at    TEXT NOT NULL
   deleted_at    TEXT NULL
 
-routines                                   -- migration 0002 + 0003
+routines                                   -- migration 0002 + 0003 + 0006
   id            TEXT PK            UUIDv7 generated on the device
   title         TEXT NOT NULL      trimmed length 1..200 (CHECK)
   start_date    TEXT NOT NULL      first scheduled local day (inclusive)
   archived_on   TEXT NULL          first unscheduled day (exclusive); NULL = active
+  end_date      TEXT NULL          migration 0006: optional inclusive last scheduled day; NULL = ongoing
   weekdays_mask INTEGER NOT NULL   migration 0003: 7-bit ISO mask bit0=Mon..bit6=Sun, default 127 (daily), CHECK 1..127
   created_at    TEXT NOT NULL      UTC ISO-8601
   updated_at    TEXT NOT NULL      UTC ISO-8601
@@ -804,8 +810,11 @@ NFC day tags (metadata only; no task content in tags). Migration 0005 adds
 filter; v4 rows upgrade losslessly and v4 JSON snapshots default `waitingOn` to
 empty. Migration 0003 adds `routines.weekdays_mask` with default 127 so every
 existing routine stays daily and keeps identical history/stats; new routines
-may select any non-empty subset of ISO weekdays. The same migration chain covers
-desktop and server databases.
+may select any non-empty subset of ISO weekdays. Migration 0006 adds
+`routines.end_date` (inclusive; NULL = ongoing) for finite plans such as
+"every day for a week"; ended routines stop materializing/being scheduled after
+that day, hide edit/archive actions, have current streak 0, and keep history.
+The same migration chain covers desktop and server databases.
 
 **Date and time invariants**
 
@@ -885,7 +894,7 @@ last30ScheduledDays/last30CompletedDays`; there is no per-task intensity scale.
 │       └── vite.config.ts       Vite + Vitest config (port 1420 for Tauri)
 ├── crates/
 │   ├── core/                    Domain + SQLite
-│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask, 0004 day_tags (forward-only)
+│   │   ├── migrations/          0001 tasks/notes, 0002 routines/tasks.routine_id, 0003 routine weekdays_mask, 0004 day_tags, 0005 task waiting_on, 0006 routine end_date (forward-only)
 │   │   └── src/                 domain, heatmap (adaptive), validation, storage (task/note/routine/day_tag/sync), error
 │   └── server/                  Axum API (/api/v1 tasks/notes/days/routines/day-tags/sync/backup/export + auth) + static/PWA host
 ├── hub/                         Static app hub source (HTML/CSS/site.json/assets); build output hub/dist git-ignored
@@ -1089,7 +1098,7 @@ Root
   |- ?demo=1 / Vite dev: lazy dynamic import demoBackend -> "Demo · not saved" (opening-demo / retryable demo-error)
   |- ?local=1 or stored ularis.storageMode=browser (or ?local=0 clears):
   |    - dynamic import browserLocalBackend -> open IndexedDB ularis-browser
-  |    - load/validate schema-v5 snapshot (upgrade v4); "Browser only" badge; Backup dialog
+  |    - load/validate schema-v6 snapshot (upgrade v4); "Browser only" badge; Backup dialog
   |    - fail -> gate with Retry / Use a Ularis server instead
   |- production hosted HTTP path:
   |    fetchServerAuthInfo() -> GET /api/v1/health {authRequired}
@@ -1100,7 +1109,7 @@ Root
   |      authRequired, saved token -> checkToken(saved) -> valid: hosted cache + initial sync -> mount App
   |           invalid/401: clear saved token, show gate with explanation
   |- App backend = hostedOfflineBackend: local ularis-hosted-cache IndexedDB snapshot; mutations local-first;
-  |    debounced POST /api/v1/sync (Bearer token) merges LWW schema-v5 snapshot; status badge + live refresh event
+  |    debounced POST /api/v1/sync (Bearer token) merges LWW schema-v6 snapshot; status badge + live refresh event
   |    - 401 clears stored token + asks to reload/re-enter; offline/sync failures keep local edits and retry
   |- App backend = httpBackend fallback: same-origin /api/v1 fetch, Authorization: Bearer <token> when stored
   |- App backend = browserLocalBackend: IndexedDB ularis-browser only, no network calls; JSON backup/restore works offline
@@ -1129,7 +1138,7 @@ reverse proxy/VPN and ops. The UI selects transport at runtime: Tauri
 
 - Both sides store UUIDv7 IDs, UTC `updated_at`, and `deleted_at`. Core adds
   full-row sync wire types (`schemaVersion`/`SyncTask`/`SyncNote`/`SyncRoutine`/
-  `SyncDayTag`/`SyncSnapshot` incl. tombstones), `SYNC_SCHEMA_VERSION = 5`
+  `SyncDayTag`/`SyncSnapshot` incl. tombstones), `SYNC_SCHEMA_VERSION = 6`
   validation (v4 snapshots upgrade by defaulting `waitingOn` to empty; other
   versions reject atomically), `export_sync_snapshot`/`merge_sync_snapshot`, and
   authenticated `POST /api/v1/sync` (4 MiB route cap) returning the canonical
@@ -1228,9 +1237,10 @@ reverse proxy/VPN and ops. The UI selects transport at runtime: Tauri
 | Multi-app HTTPS URL / portable folder | UI relative-base + scope-relative PWA/API supports unique subdomain or stripped `/ularis/` path with Caddy/nginx templates (`deploy/`, verified via prefix proxy). `npm run package:windows` builds git-ignored `release/Ularis/Ularis.exe` + `web/` + README + shortcut helper + `SHA256SUMS.txt` and creates Desktop `Ularis.lnk`; `package:windows:installer` builds NSIS installer; v0.18 version 0.18.0 + release workflow config. Owner Linux server DNS/TLS deploy itself is remote ops | **Implemented/verified** (ADR 0011/0012); M5 remains In progress: Linux `.deb`/AppImage + CI run + installer clean-profile verification |
 | Desktop Phone host / standalone host script | Desktop-only **Phone** pill starts embedded token-protected `ularis-server` host on first free port 4173–4182 all interfaces with persistent 64-hex token, Tailscale/LAN/localhost URL detection, accessible URL/token/Copy/Stop/Close dialog; `npm run host:pwa` builds UI+server and hosts on Windows/Linux; verified via real Tailscale IP HTTP/CDP/npm script. Built-in HTTP protected by token/tailnet; PWA install over HTTPS still via reverse proxy | **Implemented/verified** (ADR 0013, M3.9); phone hardware remote/Tailscale mesh playtest pending |
 | Server auth model | Shared `ULARIS_AUTH_TOKEN` bearer auth; loopback without token allowed; non-loopback refuses to start without token; Origin/Host guard, rate limit, strict headers (ADR 0005) | **Implemented**; optional per-IP limiter/pairing later if exposure grows |
-| Server backups | Opt-in built-in scheduler (v0.29.0, ADR 0017): `ULARIS_BACKUP_DIR` writes schema-v5 JSON snapshots at startup + every interval with retention, private atomic writes, canonical-only pruning, logged retries; corrupt-DB recovery documented in `docs/hosting.md` ?7 | **Implemented**; off-machine/encrypted copies, backup status UI, restore-drill automation future |
+| Server backups | Opt-in built-in scheduler (v0.29.0, ADR 0017): `ULARIS_BACKUP_DIR` writes schema-v6 JSON snapshots at startup + every interval with retention, private atomic writes, canonical-only pruning, logged retries; corrupt-DB recovery documented in `docs/hosting.md` ?7 | **Implemented**; off-machine/encrypted copies, backup status UI, restore-drill automation future |
+| Finite recurring tasks | v0.41.0 (ADR 0026): optional inclusive `routines.end_date` (migration 0006, schema/sync v6 with v5/v4 upgrades and `backup-v6.json`); Tasks tab Repeat presets (Ongoing/1 week/2 weeks/1 month/Custom), Ended badge/read-only history, core schedule validation + stats cutoff + resync rejection; all backends + browser-local v6; live browser/WebView2/hosted smokes axe 0 | **Implemented**; end-date editing/occurrence counts future if requested |
 | Static app hub | v0.40.0 (ADR 0025): plain HTML/CSS hub source + config-driven `hub/dist` assembly (hub at `/`, Ularis static PWA at `/ularis/`, canonical `apps.nottco.com`, hidden donation slot, no scripts/deps/remote assets); `build:hub`/`preview:hub`/`check:hub` wired into `npm run check`; Chrome axe 0 desktop/mobile + demo/local link smoke | **Implemented locally**; Cloudflare Pages deployment/DNS + GitHub Release upload remain owner ops; second app not listed yet |
-| Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; hosted mode lazy-loads `hostedOfflineBackend` (separate `ularis-hosted-cache` IndexedDB, local-first writes, debounced `/api/v1/sync` merge, offline reopen, status badge, ADR 0023 v0.37.0) with direct-HTTP fallback; Tauri IPC and badged dev/demo paths preserved; static browser-local mode lazy-loads `browserLocalBackend` (IndexedDB `ularis-browser` schema-v5 snapshot upgrading v4, `?local=1`/remembered choice, **Browser only** badge, validated JSON backup/restore, offline shell) | **Implemented** (ADR 0005, ADR 0019 v0.31.0, ADR 0023 v0.37.0; schema v5 v0.33.0); static browser-local arbitrary-server sync and automatic off-device/encrypted backup still future; QR pairing moved last by owner |
+| Web client transport | `httpBackend` + `Root` token gate in production browser/PWA; hosted mode lazy-loads `hostedOfflineBackend` (separate `ularis-hosted-cache` IndexedDB, local-first writes, debounced `/api/v1/sync` merge, offline reopen, status badge, ADR 0023 v0.37.0) with direct-HTTP fallback; Tauri IPC and badged dev/demo paths preserved; static browser-local mode lazy-loads `browserLocalBackend` (IndexedDB `ularis-browser` schema-v6 snapshot upgrading v5/v4, `?local=1`/remembered choice, **Browser only** badge, validated JSON backup/restore, offline shell) | **Implemented** (ADR 0005, ADR 0019 v0.31.0, ADR 0023 v0.37.0; schema v5 v0.33.0); static browser-local arbitrary-server sync and automatic off-device/encrypted backup still future; QR pairing moved last by owner |
 | Server DB concurrency | One serialized `Mutex<Database>` + `spawn_blocking`; no pool/WAL in M3 | Revisit in M6 if profiling shows read contention |
 | Sync conflict policy + client | Implemented (ADR 0014): full-snapshot schema-versioned deterministic symmetric LWW union across tasks/notes/routines/day tags incl. tombstones, validation + atomic replace, routine-occurrence collapse, authenticated `POST /api/v1/sync` (4 MiB route cap); desktop owner-approved Rust `reqwest` client with local settings/token, manual+auto sync, FNV-1a pending skip, calm offline/error status, live UI refresh, no redirect following. No new JS capabilities/plugin. Limits: LWW clock skew, token reuse/no per-device revocation, 4 MiB cap, tombstones never purged, phone PWA online-only (no offline phone write queue) | **M4 Done** (2026-12-20); no physical second-device remote sync run; future cursor/incremental or per-device tokens if needed |
 | Physical day tags / scan station | **Implemented phase 1 + task transfer (ADR 0015, M4.5):** reusable opaque UUIDv7 QR/NFC tags linked to days (`day_tags` migration 0004 / sync v5), authenticated resolve + desktop provisioning commands, `?tag=` deep links after auth, past-day completion toggles + heatmap/routine refresh, lazy desktop Tags dialog/printable local QR SVG labels, recommended NTAG NDEF/phone camera + keyboard-wedge PC workflow; **one-off task transfer** (Move arrow + lazy `MoveTaskDialog`, core/server/desktop/HTTP/demo `transferTask`, routine occurrences rejected/hidden, lists + heatmap refresh) | **Phase 1 + transfer done**; recommended remaining hardware work (physical NFC/QR tags/scanner station helper, optional in-app NFC write, hardware tests) **deferred until owner funds are available**; initial JS headroom ~0.5 KB |

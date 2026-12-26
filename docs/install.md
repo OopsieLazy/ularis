@@ -5,7 +5,7 @@ web/PWA for phone use, and as a static browser-local PWA (IndexedDB) with no
 Ularis server. Everything is local-first: the desktop app stores its SQLite
 database in your user profile and never needs an account or network.
 
-## Windows (v0.40.0)
+## Windows (v0.41.0)
 
 ### Portable folder (no installer)
 
@@ -30,26 +30,26 @@ portable folder to uninstall the app.
 - Build with `npm run package:windows:installer`; the installer is written to
   `target/release/bundle/nsis/Ularis_<version>_x64-setup.exe` (unsigned, so
   Windows SmartScreen may warn).
-- v0.40.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
+- v0.41.0 installer is a current-user install (`%LOCALAPPDATA%\Ularis`), English
   with no language selector, embeds the WebView2 bootstrapper for offline
   runtime setup, publisher `Ularis`, GitHub homepage, MIT license page.
 - Verified silently on a Windows 11 profile at v0.20.0: install 0.19.0 ->
   launch/create a task -> upgrade to 0.20.0 -> data preserved -> uninstall
   removes app files/shortcuts/registry while preserving app-data database and
-  legacy `com.tabular.desktop` folder. The v0.40.0 installer was rebuilt and is
+  legacy `com.tabular.desktop` folder. The v0.41.0 installer was rebuilt and is
   unsigned; a separate clean Windows VM and visual interactive-wizard/
   license-page check are still recommended before v1.
 - Uninstall through Windows Settings -> Apps, or run the uninstaller in the
   install folder. App data in `%APPDATA%\com.ularis.desktop` is preserved unless
   you delete it yourself.
 
-## Linux (v0.24.0 artifacts; v0.25.0-v0.40.0 were Windows-only rebuilds)
+## Linux (v0.24.0 artifacts; v0.25.0-v0.41.0 were Windows-only rebuilds)
 
 Local `release/linux/` artifacts remain at **v0.24.0** because the temporary
 WSL Ubuntu build environment was removed during the 2026-12-22 disk cleanup.
 Rebuild on Linux/WSL to produce current `.deb`/AppImage packages (v0.25.0,
 v0.26.0, v0.27.0, v0.28.0, v0.29.0, v0.30.0, v0.31.0, v0.32.0, v0.33.0,
-v0.34.0, v0.35.0, v0.36.0, v0.37.0, v0.38.0, v0.39.0, and v0.40.0 were Windows-only rebuilds).
+v0.34.0, v0.35.0, v0.36.0, v0.37.0, v0.38.0, v0.39.0, v0.40.0, and v0.41.0 were Windows-only rebuilds).
 
 Build on a Linux host (or WSL) with Tauri's WebKitGTK build dependencies; see
 [`development.md`](development.md#1-toolchain). Then run:
@@ -107,7 +107,7 @@ service worker, and offline shell. Upload that folder to any static HTTPS host
 2. The header shows a **Browser only** badge. Tasks, task notes, daily notes,
    routines, heatmap summaries, year exports, and `Settings -> Backup` JSON
    export/import are stored in this browser profile's IndexedDB
-   (`ularis-browser` database) with schema-v5 snapshots (saved v4 stores
+   (`ularis-browser` database) with schema-v6 snapshots (saved v5/v4 stores
    upgrade with empty waiting-on values). The
    service worker serves the cached app shell offline.
 3. Keep JSON backups: clearing this browser's site data erases browser-local
@@ -150,7 +150,7 @@ commands, and `npm run check`. Release steps and the checklist live in
 - Server database: `ULARIS_DB_PATH` (default `ularis.db`), with legacy
   `TABULAR_*`/`tabular.db` fallbacks.
 - Browser-local data: IndexedDB database `ularis-browser` (store `kv`, key
-  `snapshot`, schema-v5 JSON snapshot; v4 stores upgrade) scoped to the browser profile and site
+  `snapshot`, schema-v6 JSON snapshot; v5/v4 stores upgrade) scoped to the browser profile and site
   origin. Clearing site data erases it; download `Settings -> Backup` JSON
   copies for off-browser backup. Do not treat browser storage or JSON backups
   as encrypted.

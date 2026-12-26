@@ -407,24 +407,33 @@ The panel has one DOM container and two views:
 
 ### Tasks tab — per-recurring-task consistency (`ConsistencyBoard`)
 
-- **Toolbar:** "Recurring tasks" heading, "One consistency grid per recurring
-  task. Green means done." copy, and a wide quick-add input + compact 7-button
-  **weekday picker** (Mon–Sun pill buttons, all selected by default = daily,
-  `role="group" aria-label="Days scheduled"`, `aria-pressed`, full weekday
-  accessible names) + "+" button ("Add a recurring task to track…" /
-  `aria-label` "New recurring task title"). Enter or "+" creates a routine
-  starting today on the selected ISO weekdays; Add is disabled when no weekday
-  is selected; draft clears and picker resets to all days on success. The
-  occurrence appears in Today only on scheduled days with the ROUTINE badge.
+- **Toolbar (v0.41.0):** "Recurring tasks" heading, "One consistency grid per
+  recurring task. Green means done." copy, and a wide quick-add input + compact
+  7-button **weekday picker** (Mon–Sun pill buttons, all selected by default =
+  daily, `role="group" aria-label="Days scheduled"`, `aria-pressed`, full
+  weekday accessible names) + a **Repeat** select (`aria-label="Repeat
+  duration"`: Ongoing, 1 week, 2 weeks, 1 month, Custom end date…) + a date
+  input for Custom (`aria-label="End date"`, `min=today`, inclusive) + "+"
+  button ("Add a recurring task to track…" / `aria-label` "New recurring task
+  title"). Enter or "+" creates a routine starting today on the selected ISO
+  weekdays; 1 week = 7 inclusive days (start + 6), 2 weeks = 14 days, 1 month
+  = one calendar month clamped; Add is disabled when no weekday is selected,
+  the custom date is missing/past, or the finite window contains no selected
+  weekday. Draft clears, weekdays reset to all days, and Repeat resets to
+  Ongoing on success. The occurrence appears in Today only on scheduled days
+  with the ROUTINE badge.
 - **Cards:** two columns on wide screens (one on phones); archived cards move to
-  the end, muted, with an **ARCHIVED** pill. Each active card shows:
+  the end, muted, with an **ARCHIVED** pill. Finite routines show an **ENDED**
+  pill and muted read-only card once today is past `endDate`; ended cards hide
+  rename/schedule/archive actions and keep history/stats. Each active card shows:
   - title (`<h3>`), rename icon button (accessible name `Rename "..."`),
     **Edit schedule** calendar icon button (`Edit schedule for "..."`, v0.28.0),
-    archive icon button (`Archive "..."`); archived cards hide those actions;
-  - meta line: `{Daily|Weekdays|Weekends|Mon, Wed, Fri} · {percent}% all-time
-    ({completed}/{scheduled} days)` (or `… · no scheduled days yet`);
+    archive icon button (`Archive "..."`); archived/ended cards hide those actions;
+  - meta line: `{Daily|Weekdays|Weekends|Mon, Wed, Fri}[ · ends|ended <Mon D, YYYY>] · {percent}% all-time
+    ({completed}/{scheduled} days)` (or `… · no scheduled days yet`); days
+    after `endDate` are unscheduled;
   - three stat boxes: **Last 30 days** (percent + completed/scheduled sub),
-    **Current streak** ("N day(s)", archived "—"; consecutive scheduled
+    **Current streak** ("N day(s)", archived/ended "—"; consecutive scheduled
     occurrences, today grace only when today is scheduled and open), **Best
     streak** ("N day(s)"; same scheduled-occurrence rule);
   - compact full-year consistency grid (only selected weekdays are scheduled;
