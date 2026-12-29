@@ -144,8 +144,13 @@ preference) and use the hosted token gate/API described in
 
 See [`hosting.md`](hosting.md) for token-protected server setup (Tailscale,
 HTTPS reverse proxy, systemd/Task Scheduler), PWA install steps, backups, and
-the desktop **Settings -> Phone access** host. Use HTTPS or a trusted VPN such
-as Tailscale whenever the server is reachable beyond loopback.
+the desktop **Settings -> Phone access** host. The Phone access dialog shows
+scannable QR codes for the Tailscale and Wi-Fi/LAN addresses (address only;
+enter the access passphrase on the phone once). New tokens are easy 7-word
+passphrases (v1.3.0; **New passphrase** rotates the existing code; type words
+with spaces or hyphens and any capitalization; legacy 64-hex codes still work).
+Use HTTPS or a trusted VPN such as Tailscale whenever the server is reachable
+beyond loopback.
 
 ## Build from source
 

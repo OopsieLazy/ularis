@@ -336,6 +336,26 @@
 > Windows builds remain unsigned, integrity via Tauri updater signature + HTTPS
 > + published SHA-256 manifests (not a SmartScreen substitute); clean-VM/real
 > Linux checks remain owner ops.
+>
+> **v1.2.0 owner-directed small release (2026-12-29 prompt):** owner asked to
+> verify release-update docs, add a QR code to Phone access (typing an IP is
+> tedious), center the scheduled heatmap task dot unless other dots appear,
+> and keep `release/` + the Desktop shortcut pointing at `Ularis.exe`. Implemented
+> ADR 0013 amendment (`render_phone_url_qr` local Rust QR for reachable
+> Tailscale/Wi-Fi URLs, address only, token never in QR/URL) and ADR 0009
+> amendment (centered singleton schedule dot); bumped 1.2.0, rebuilt local
+> Windows portable `release/Ularis` + signed updater NSIS, verified Desktop
+> `Ularis.lnk -> release\Ularis\Ularis.exe`, recorded evidence/review. No new
+> milestone/scope; GitHub tag/publish remains an owner step.
+>
+> **v1.3.0 owner-directed follow-up (2026-12-29):** owner asked for an easier
+> phone access code ("maybe passphrase or something simpler"); chose **Word
+> passphrase** among options. New phone-host tokens are 7 lowercase words
+> joined by `-` (256-word list, 56 bits, OS UUIDv4 bytes), existing tokens kept
+> until explicit **New passphrase** rotation, and the phone gate accepts
+> spaces/case plus Show/Hide. Bumped 1.3.0, rebuilt local Windows release and
+> verified shortcut; docs/ADR/review updated. No new milestone/scope; GitHub
+> tag/publish remains an owner step.
 
 ## Summary
 

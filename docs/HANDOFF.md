@@ -4,6 +4,113 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
+**v1.3.0 Human-friendly phone passphrase + release refresh (2026-12-29):**
+Owner said the access code needs to be easier to input on the phone, "maybe
+passphrase or something simpler". Asked a focused security/UX choice (one-scan
+pairing vs word passphrase vs both); owner chose **Word passphrase**.
+Implemented:
+- **Phone passphrase generator:** new `apps/desktop/src-tauri/src/passphrase.rs`
+  generates 7 lowercase words from a fixed 256-word list joined by `-`
+  (56 bits; uniform bytes from two UUIDv4 values, skipping fixed version/variant
+  bytes; no new dependency). `load_or_create_host_token` creates passphrases for
+  new files and keeps existing tokens (including legacy 64-hex) so paired
+  phones are not locked out; new command `rotate_phone_host_token` stops any
+  running host and writes a fresh passphrase.
+- **Phone dialog:** label now **Access token or passphrase**; **New passphrase**
+  button stops/rotates/restarts the host and shows a live "New passphrase
+  created. Enter it on your phone once." notice; hints say words can be entered
+  with spaces or hyphens and capitalization does not matter. QR/URL behavior
+  unchanged (address only, token never in QR/URL).
+- **Phone gate:** Root label **Access token or passphrase**,
+  input autocorrect/autocapitalize off, mobile `enterKeyHint="go"`,
+  **Show/Hide** button (`aria-pressed`). `normalizeAccessTokenInput` in
+  `httpBackend.ts` converts all-letter multi-word input to lowercase
+  hyphen-separated passphrase form (e.g. `Amber cabin drift` ->
+  `amber-cabin-drift`) before checkToken/storeToken; hex/opaque tokens stay
+  unchanged.
+- **Docs/version:** bumped **1.3.0** (schema/sync still **v8**); filled
+  CHANGELOG; ADR 0013 amendment; updated README/ARCHITECTURE/UX/release/
+  hosting/install/roadmap/known-issues and added review. Owner's existing
+  `%APPDATA%\com.ularis.desktop\phone-host-token.txt` remains the old 64-hex
+  token until they click **New passphrase** once (rotating requires entering
+  the new passphrase once on each paired phone and updating Desktop Sync if it
+  reused the old phone token).
+- **Verification:** full `npm run check` exit 0 at 1.3.0: **232 UI tests/24
+  files** + 94 core + 8 backup-compat + 18 desktop + 25 server lib + 1 server
+  main + 3 doctests + hub build/check; bundle **97.63 KB check / 98.72 KB Vite**
+  JS (`index-TD30Cfhq.js`, 2.37 KB check headroom), CSS **11.57/11.69 KB**
+  (`index-rsg9sxQm.css`), HTML 0.49 KB. Release WebView2 smoke
+  (`smoke-v130-desktop.mjs`, temp) zero exceptions: schedule dot centered; QR
+  dialog loaded 2 reachable images; fresh token 7 words/32 chars; New
+  passphrase rotated + restarted host + reloaded QRs; new token `/auth/check`
+  200, old token 401; axe 0 (phone dialog 25 passes, default 30); schema v8.
+  Rebuilt local Windows artifacts (unsigned expected, updater-signed): portable
+  `release/Ularis/Ularis.exe` **19,480,576 bytes** SHA-256
+  `58d8cf043991ee5e6f1613afdfb94a0b846f3e3804eda8a42da871ff292444a1`
+  (26/26 hashes, FileVersion/ProductVersion 1.3.0), Desktop `Ularis.lnk ->
+  release\Ularis\Ularis.exe`; NSIS `Ularis_1.3.0_x64-setup.exe` **7,147,035
+  bytes** SHA-256
+  `dd0783e663cb8298c48ec042804de4290368d928bd3b624b757506e126ad754a` +
+  436-char `.sig` (stale 1.2.0 removed); `clean:debug` freed **7.71 GB**;
+  `release:verify` passed. Review
+  `docs/reviews/2026-12-29-phone-passphrase-v1.3.0-review.md`.
+- **Final clean release running:** `release/Ularis/Ularis.exe` PID **11732**
+  (schema-v8 DB 106,496 bytes; backups 2026-12-24 89 B + 2026-12-25 617 B +
+  2026-12-26 879 B + 2026-12-29 4,127 B; existing 64-byte legacy phone token
+  preserved until owner rotates). No commit, tag, or GitHub Release publish
+  performed (owner step). Not verified: physical phone typing/scan;
+  real Linux v1.3.0 packages.
+
+**v1.2.0 Phone access QR + centered scheduled dot + release refresh (2026-12-29):**
+Owner asked to verify release-update docs, add a QR code to Phone access
+(typing an IP is tedious), center the scheduled task dot unless other dots
+appear, and keep `release/` and the Desktop shortcut pointed at the exe. Read
+`deepseek.md`, handoff/roadmap, `docs/release.md`, `docs/signing.md`, ADR
+0013/0029, and the `release-tag`/`verify-ularis` skills. Implemented:
+- **Phone access QR (ADR 0013 amendment):** new `render_phone_url_qr({ url })`
+  Tauri command reuses the existing Rust `qrcode` crate (no new dependency) and
+  accepts only plain http(s) addresses (rejects userinfo/query/fragment, so the
+  64-char token is never placed in a URL/QR). Phone dialog renders local QR
+  cards as CSP-safe `data:image/svg+xml` `<img>` previews for non-loopback
+  Tailscale (`100.64.0.0/10`, label `Tailscale`) and Wi-Fi/LAN addresses only;
+  loopback-only shows a calm hint. Helpers live in `desktopHost.ts`; dialog
+  keeps URL list, token Copy, Stop/Close, and states the token is not in the QR.
+- **Centered schedule dot (ADR 0009 amendment):** `.heatmap-cell[data-schedule]
+  ::after` now uses `left/top:50%` + `translate(-50%,-50%)`; comment documents
+  that any future multiple markers per cell should be laid out together.
+- **Release refresh:** bumped single-source version to **1.2.0** (schema/sync
+  remain **v8**); filled CHANGELOG; rebuilt Windows portable
+  `release/Ularis/Ularis.exe` **19,467,264 bytes** SHA-256
+  `0ce2dc1b7512ab2db0322ae4040ea1cd8d969c0650653aa2dc4585f7475c6e38`
+  (26/26 `SHA256SUMS.txt`, FileVersion/ProductVersion 1.2.0, unsigned expected),
+  Desktop `Ularis.lnk -> release\Ularis\Ularis.exe` verified; NSIS
+  `Ularis_1.2.0_x64-setup.exe` **7,137,119 bytes** SHA-256
+  `d8f8c5de1f08d3f95c7cf2e6225d608ef0b4d39daafb7d77c0c1d7bf506ca6e4` +
+  updater `.sig` (436 chars), stale 1.1.0 installer/sig removed; `clean:debug`
+  freed **10.45 GB**; `release:verify` passed. Local `release/linux/` remains
+  v0.24.0 (no v1.2.0 Linux artifacts; accepted note/owner CI on tag).
+- **Verification:** full `npm run check` exit 0 at 1.2.0: **229 UI tests/24
+  files** (+ desktopHost helper tests + App QR/loopback tests) + 94 core + 8
+  backup-compat + 15 desktop + 25 server lib + 1 server main + 3 doctests + hub
+  build/check; bundle **97.25 KB check / 98.36 KB Vite** JS
+  (`index-cbZJkHQK.js`, 2.75 KB check headroom), CSS **11.52/11.65 KB**
+  (`index-BDlbvnpm.css`), HTML 0.49 KB. Release WebView2 smoke
+  (`smoke-v120-desktop.mjs`, temp) passed zero exceptions: created daily routine
+  via Tasks and confirmed schedule dot centered (11.65625 px cell, left/top
+  5.82812 px, transform -2.5/-2.5); Phone access dialog rendered 2 reachable QR
+  images (Tailscale + Wi-Fi/LAN, both loaded `naturalWidth` 185/198), token
+  absent from dialog/QR, query URL rejected with validation message, Stop
+  closed dialog; phone dialog axe 0 (25 passes), default axe 0 (30), backup
+  schema v8. Review
+  `docs/reviews/2026-12-29-phone-qr-schedule-dot-v1.2.0-review.md`; docs/ADR/
+  release/known-issues updated.
+- **Final clean release running:** `release/Ularis/Ularis.exe` PID **19136**
+  (schema-v8 DB 106,496 bytes; auto backups 2026-12-24 89 B + 2026-12-25 617 B
+  + 2026-12-26 879 B + 2026-12-29 4,127 B from this clean launch). No commit,
+  tag, or GitHub Release publish was performed (owner step). Local
+  `release-tag` skill step 4 was updated with the Desktop shortcut re-point
+  check. Not verified: physical phone camera scan; real Linux v1.2.0 packages.
+
 **Sync remote-pull fix (2026-12-26):** reported Windows/Linux desktop did not
 receive Tailscale-phone additions automatically. Root cause: `auto_sync` passed
 `only_if_pending=true` and `run_sync` skipped the HTTP request whenever the local

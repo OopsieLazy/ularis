@@ -198,7 +198,9 @@ desktop `tabular.db`/token/settings once into `com.ularis.desktop`.
   - Optional desktop sync settings/token live beside it in
     `sync-settings.json` (local-only, Unix mode 600; not synced; delete/resave
     in the Sync dialog to rotate a token). Phone host token lives in
-    `phone-host-token.txt` (same private creation permissions).
+    `phone-host-token.txt` (same private creation permissions); new tokens are
+    v1.3.0 7-word passphrases from `passphrase.rs`, legacy tokens are kept until
+    **New passphrase** in the Phone access dialog rotates them.
   - Physical day-tag mappings live in the DB `day_tags` table (schema v5,
     migration 0004); desktop tag URL base is stored only in WebView2
     localStorage `ularis.tagBaseUrl` (legacy `tabular.tagBaseUrl` is migrated
@@ -1184,8 +1186,8 @@ full release steps/checklist: [`docs/release.md`](release.md).
    `Daily · 0%` and an outlined future/today grid. Also create a weekday task
    (e.g. deselect Tue/Thu/Sat/Sun, add "Gym") → card meta lists its weekdays;
    on Overview it appears in Today only if today is selected, and only scheduled
-   days show a heatmap corner dot (solid done / half partial / hollow missed or
-   open / faint upcoming) plus footer `Scheduled` legend. Switch back to
+   days show a centered heatmap dot (solid done / half partial / hollow missed
+   or open / faint upcoming) plus footer `Scheduled` legend. Switch back to
    **Overview** → today's task list contains "Exercise" with a **ROUTINE** badge,
    no edit/delete icons, and a working checkbox; checking it fills the today
    schedule dot and updates its aria/tooltip schedule line. Return to Tasks →
@@ -1375,7 +1377,7 @@ summaries, notes, routines, panel resize). To add another:
   tabs, builds `Map<date, {scheduled, completed}>` from routine
   `RoutineHeatmap.days` (today overridden from live tasks), and passes it to
   `ContributionHeatmap`. `scheduleCellStateFor` yields
-  `done|partial|missed|open|upcoming`; CSS draws the teal-blue corner dot
+  `done|partial|missed|open|upcoming`; CSS draws the teal-blue centered dot
   pseudo-element (`--schedule-accent`) with solid/half/hollow/faint shapes,
   and tooltip/aria/legend/caption describe counts. Toggling a routine occurrence
   refreshes routine data (`useRoutineData.refresh`). Keep the green adaptive

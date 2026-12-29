@@ -1,6 +1,31 @@
 # ADR 0013 — Built-in desktop Phone server toggle + standalone cross-platform host script
 
 - **Status:** Accepted and implemented (2026-12-20) — owner-directed **M3.9**
+- **Amendment (2026-12-29, v1.2.0):** owner asked to add a QR code to the Phone
+  access dialog because typing an IP on the phone is tedious. Implemented with
+  the existing Rust `qrcode` crate via a new `render_phone_url_qr({ url })`
+  Tauri command (`tags.rs`), no new dependency, route, or schema change. The
+  dialog shows locally rendered QR cards (`data:image/svg+xml` previews) for
+  phone-reachable (non-loopback) Tailscale and Wi-Fi/LAN URLs only, labelled
+  Tailscale or Wi-Fi / LAN; loopback-only setups get a calm hint. **Security
+  boundary:** the QR payload is a plain `http(s)://host:port/` address only —
+  userinfo, query strings, and fragments are rejected, so the access token is
+  still never placed in a URL or QR code and must be entered once on the phone.
+  Existing URL/token/Copy/Stop dialog content remains.
+- **Amendment (2026-12-29, v1.3.0):** owner asked for an easier phone access
+  code ("maybe passphrase or something simpler") and chose **Word passphrase**.
+  New phone-host tokens are 7 lowercase words from a 256-word list joined by
+  `-` (56 bits from OS-backed UUIDv4 random bytes; no new dependency). Existing
+  tokens (including older 64-hex codes) keep working so paired phones are not
+  locked out; Settings -> Phone access adds **New passphrase** (stops the host,
+  writes a fresh passphrase, restarts the host) for explicit rotation. The
+  phone token gate normalizes all-letter multi-word input to lowercase
+  hyphen-separated words (so spaces/capitalization work), leaves hex/opaque
+  tokens unchanged, adds Show/Hide, and disables autocorrect/autocapitalize.
+  Security note: 56 bits is sufficient against the 10-attempts/minute server
+  rate limit for the local/Tailscale host; keep longer random tokens for any
+  public-facing `ULARIS_AUTH_TOKEN` deployment. QR payload/token URL rule is
+  unchanged (address only, never the token).
 - **Deciders:** Owner ("create an exe or script whatever that builds the pwa on
   desktop (so either windows or linux can host) … can it be built into the
   actual app as a toggleable like my heic-converter that when 'phone' button is

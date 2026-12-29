@@ -1,10 +1,28 @@
-# Known issues and accepted limits — v1.0.0 (updated v1.1.0)
+# Known issues and accepted limits — v1.0.0 (updated v1.2.0)
 
-- **Date:** 2026-12-26
+- **Date:** 2026-12-26 (v1.2.0 note 2026-12-29)
 - **Owner decision:** On 2026-12-26 the owner chose to **tag v1.0.0 with
   owner-accepted known issues** after fixing the v0.42 project limits. These
   are explicitly accepted for the v1.0.0 tag; they are not hidden claims of
   completion.
+- **v1.3.0 update (2026-12-29):** Phone access now uses human-friendly 7-word
+  passphrases for new tokens (56 bits; intended for the rate-limited
+  local/Tailscale host) and adds **New passphrase** rotation; existing 64-hex
+  tokens remain valid until rotated, so paired phones/Desktop Sync using the old
+  token keep working until you rotate and re-enter the new passphrase once. The
+  phone token gate accepts spaces/case and has Show/Hide. Local Windows
+  portable/NSIS artifacts were rebuilt at 1.3.0 with the updater signature and
+  Desktop shortcut verified; local `release/linux/` remains v0.24.0, Windows
+  builds remain unsigned as accepted, and physical phone typing/scan remains an
+  owner check.
+- **v1.2.0 update (2026-12-29):** desktop Phone access now shows scannable
+  local QR codes for reachable Tailscale/Wi-Fi URLs (address only — never the
+  access token; enter the token once on the phone) and the singleton schedule
+  dot is centered in heatmap cells; schema/sync remain v8. Local Windows
+  portable/NSIS artifacts were rebuilt at 1.2.0 with the updater signature and
+  the Desktop shortcut verified; local `release/linux/` remains v0.24.0 until
+  Linux packages are built on a tag, Windows builds remain unsigned as accepted,
+  and physical phone camera scan remains a quick owner check.
 - **v1.1.0 update (2026-12-26):** desktop auto-update from signed GitHub
   Releases shipped (prompt before install; optional launch check), the updater
   secret `TAURI_SIGNING_PRIVATE_KEY` was added via the existing repository

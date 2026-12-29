@@ -19,7 +19,7 @@ GitHub Actions publishing, and code-signing setup live in
 
 ## Versioning (single source of truth)
 
-The app version lives in **root `package.json`** (currently `1.1.0`). Every
+The app version lives in **root `package.json`** (currently `1.3.0`). Every
 other manifest must match it:
 
 - `apps/ui/package.json` and `apps/desktop/package.json` (npm workspaces)
@@ -134,6 +134,68 @@ Artifacts are written under `target/release/bundle/deb/` and
 `target/release/bundle/appimage/`. When building from WSL, use a clean Linux
 `PATH` (exclude `/mnt/c/...` entries) so `linuxdeploy` does not fail scanning
 Windows PATH directories.
+
+**v1.3.0 Human-friendly phone passphrase (2026-12-29, ADR 0013 amendment):**
+owner asked for an easier phone access code and chose **Word passphrase**.
+New phone-host tokens are 7 lowercase words from a fixed 256-word list joined
+by `-` (56 bits from existing OS-backed UUIDv4 random bytes, no new
+dependency). Existing tokens (including old 64-hex codes) remain valid;
+Settings -> Phone access adds **New passphrase** (stops host, writes fresh
+passphrase, restarts host). The phone token gate normalizes all-letter
+multi-word input to lowercase hyphens (spaces/case accepted), leaves opaque
+tokens unchanged, adds **Show/Hide**, and disables autocorrect/autocapitalize.
+Full `npm run check` exit 0 at 1.3.0: **232 UI/24 files** (+ passphrase
+normalization, Show/Hide, and rotation tests) + 94 core + 8 backup-compat + 18
+desktop (passphrase helper/generation + token rotation/legacy keep) + 25 server
+lib + 1 server main + 3 doctests + hub build/check; bundle **97.63 KB check
+JS / 98.72 KB Vite** (`index-TD30Cfhq.js`, 2.37 KB check headroom), CSS
+**11.57/11.69 KB** (`index-rsg9sxQm.css`), HTML 0.49 KB. Release WebView2 smoke
+(`smoke-v130-desktop.mjs`) zero exceptions: schedule dot centered; 2 QR images
+loaded; fresh token is 7-word passphrase (32 chars); **New passphrase**
+rotated token, restarted host, QR reloaded, new token `/auth/check` 200 and old
+token 401, axe 0 (phone dialog 25 passes, default 30), schema v8. Rebuilt
+local Windows artifacts (unsigned, updater-signed): portable
+`release/Ularis/Ularis.exe` **19,480,576 bytes** SHA-256
+`58d8cf043991ee5e6f1613afdfb94a0b846f3e3804eda8a42da871ff292444a1`
+(26/26 `SHA256SUMS.txt`, FileVersion/ProductVersion 1.3.0); Desktop
+`Ularis.lnk -> release\Ularis\Ularis.exe` verified; NSIS
+`Ularis_1.3.0_x64-setup.exe` **7,147,035 bytes** SHA-256
+`dd0783e663cb8298c48ec042804de4290368d928bd3b624b757506e126ad754a` +
+`Ularis_1.3.0_x64-setup.exe.sig` (436 chars; stale 1.2.0 installer removed);
+`clean:debug` freed **7.71 GB**; `release:verify` passed (Authenticode
+NotSigned notes expected). Local `release/linux/` remains v0.24.0. Review
+`docs/reviews/2026-12-29-phone-passphrase-v1.3.0-review.md`; no tag/push this
+chunk (owner step when publishing).
+
+**v1.2.0 Phone access QR + centered scheduled dot (2026-12-29, ADR 0013/0009
+amendments):** added local QR cards in desktop Settings -> Phone access for
+reachable Tailscale/Wi-Fi URLs (`render_phone_url_qr` reuses existing Rust
+`qrcode`; plain address only — no userinfo/query/fragment, token never in URL
+or QR; loopback-only hint), centered the singleton schedule marker dot in
+heatmap cells, and kept schema/sync **v8** unchanged. Full `npm run check`
+exit 0 at 1.2.0: **229 UI/24 files** (desktopHost helper tests + App QR/loopback
+tests) + 94 core + 8 backup-compat + 15 desktop + 25 server lib + 1 server main
++ 3 doctests + hub build/check; bundle **97.25 KB check / 98.36 KB Vite** JS
+(`index-cbZJkHQK.js`, 2.75 KB check headroom), CSS **11.52/11.65 KB**
+(`index-BDlbvnpm.css`), HTML 0.49 KB. Release WebView2 smoke passed zero
+exceptions: created daily routine through Tasks, measured schedule dot centered
+(11.65625 px cell, left/top 5.82812 px, translate -2.5/-2.5), Phone access
+dialog showed 2 reachable QR data-URL images (both loaded; Tailscale + Wi-Fi/LAN
+labels/captions), token absent from dialog/QR, query-string URL rejected by
+validation, Stop closed dialog, axe 0 (phone dialog 25 passes, default 30),
+backup schema v8. Rebuilt local Windows artifacts (unsigned, updater-signed):
+portable `release/Ularis/Ularis.exe` **19,467,264 bytes** SHA-256
+`0ce2dc1b7512ab2db0322ae4040ea1cd8d969c0650653aa2dc4585f7475c6e38`
+(26/26 `SHA256SUMS.txt`, FileVersion/ProductVersion 1.2.0); Desktop
+`Ularis.lnk -> release\Ularis\Ularis.exe` verified; NSIS
+`Ularis_1.2.0_x64-setup.exe` **7,137,119 bytes** SHA-256
+`d8f8c5de1f08d3f95c7cf2e6225d608ef0b4d39daafb7d77c0c1d7bf506ca6e4` +
+`Ularis_1.2.0_x64-setup.exe.sig` (436 chars; stale 1.1.0 installer removed);
+`npm run clean:debug` freed **10.45 GB**, `release:verify` passed (Authenticode
+NotSigned notes expected). Local `release/linux/` remains v0.24.0 (CI builds
+Linux on a tag). Review
+`docs/reviews/2026-12-29-phone-qr-schedule-dot-v1.2.0-review.md`; no tag/push
+this chunk (owner step when publishing).
 
 **v1.1.0 Desktop updater + release workflow + accessibility hardening (2026-12-26, ADR 0029):**
 added `tauri-plugin-updater` 2.14.1 behind Rust `check_for_updates` /

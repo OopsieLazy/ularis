@@ -259,13 +259,21 @@ Header controls, left to right at the right edge:
   message. Choosing it opens the modal dialog (`role="dialog"
   aria-modal="true"` labelled **Sync**).
 - Dialog contents: title **Phone access** with close icon (autofocus), copy
-  explaining the local server is running, a list of detected URLs (Tailscale
-  100.x first when routed, then LAN IPv4, then `http://127.0.0.1:{port}/`), a
-  read-only **Access token** input (64 hex chars; click selects all) with
-  **Copy** button (`Copied` feedback), a hint to keep Ularis open, and
-  **Stop phone access** (graceful stop, closes port/dialog, clears status) +
-  **Close** buttons. Backdrop click closes the dialog without stopping the
-  server.
+  explaining the local server is running, locally rendered QR cards for each
+  phone-reachable URL (Tailscale 100.x and/or Wi-Fi/LAN; v1.2.0) with a
+  Tailscale / Wi-Fi / LAN label, caption address, and accessible image name,
+  a hint that the QR contains the address only (never the access token), a
+  list of detected URLs (Tailscale 100.x first when routed, then LAN IPv4,
+  then `http://127.0.0.1:{port}/`), a read-only **Access token or passphrase**
+  input (v1.3.0: new tokens are 7-word passphrases like
+  `amber-cabin-drift-ember-frost-grove-honey`; legacy 64-hex codes still work;
+  click selects all) with **Copy** (`Copied` feedback) and **New passphrase**
+  buttons (stops/rotates/restarts host, shows a `role="status"` notice), a hint
+  that words can be entered with spaces or hyphens and capitalization does not
+  matter, a hint to keep Ularis open, and **Stop phone access** (graceful stop,
+  closes port/dialog, clears status) + **Close** buttons. Loopback-only setups
+  show a calm hint instead of a useless QR code. Backdrop click closes the
+  dialog without stopping the server.
 - Browser/PWA never renders Phone access or its dialog. Built-in server is plain
   HTTP (token-protected; Tailscale encrypts transport in the tailnet); PWA
   install/offline over HTTPS still uses reverse proxy/Tailscale serve. Phone
@@ -568,10 +576,13 @@ The panel has one DOM container and two views:
 
 - Shown before `<App />` mounts when the server reports `authRequired` from
   `/api/v1/health` and no valid token is saved. Centered card with brand mark,
-  "Ularis" heading, copy "This server is protected. Enter its access token to
-  unlock your tasks and notes.", password input labelled "Access token",
-  **Unlock** button (disabled until non-empty or while checking), and hint that
-  the token is stored only in this browser and never shown in the address bar.
+  "Ularis" heading, copy "This server is protected. Enter its access token or
+  phone passphrase to unlock your tasks and notes.", input labelled "Access
+  token or passphrase" (v1.3.0: password type with a **Show/Hide** button;
+  autocorrect/autocapitalize off, mobile enter-key hint; all-letter multi-word
+  input accepts spaces/hyphens and any capitalization), **Unlock** button
+  (disabled until non-empty or while checking), and hint that the token is
+  stored only in this browser and never shown in the address bar.
 - Loading and token-gate copy use `role="status"`; the token input is
   described by the gate copy and hint; unreachable/browser/demo-error **Try
   again** buttons autofocus so keyboard/screen-reader users land on the action
@@ -633,7 +644,7 @@ Sunday at the top, 53 or 54 columns per year.
 | Selected past day | 1.5 px white gap + 2 px green halo (`--accent`) outside the cell. Selecting today does **not** add a second halo. |
 | Hover / focus | Cell scales to 1.3, gets a 2 px green focus outline (when keyboard-focused), and the single tooltip appears |
 | Tooltip | Dark pill: weekday + full date (`Thursday, January 1, 2026 · Today` when current), count (`3 tasks completed` / `No completed tasks`), and when relevant a schedule line (`2 scheduled recurring tasks, 1 completed` / `upcoming` / `none completed yet` / `all completed`). Flips below cells near the top edge, clamps horizontally, hides on blur/leave/scroll/selection. `aria-hidden` — button labels carry the same info. |
-| Schedule marker (ADR 0009) | Days with scheduled recurring tasks get a 5 px teal-blue corner dot inside the cell (with white halo): solid = all scheduled routines done, half-filled = some done, hollow = missed/open, faint hollow = upcoming. Shape + tooltip + legend + extended aria label mean colour is never the only cue; green heat fill still shows completion count. Footer keeps the `Scheduled` dot legend alongside `Less → More`; the **Year overview** download lives in `Settings -> Year overview` (self-contained printable HTML with heatmap/stats/routines/day log + notes; print/Save as PDF for a PDF copy). |
+| Schedule marker (ADR 0009) | Days with scheduled recurring tasks get a 5 px teal-blue centered dot inside the cell (v1.2.0; with white halo): solid = all scheduled routines done, half-filled = some done, hollow = missed/open, faint hollow = upcoming. Shape + tooltip + legend + extended aria label mean colour is never the only cue; green heat fill still shows completion count. Footer keeps the `Scheduled` dot legend alongside `Less → More`; the **Year overview** download lives in `Settings -> Year overview` (self-contained printable HTML with heatmap/stats/routines/day log + notes; print/Save as PDF for a PDF copy). |
 | Cell count | One real calendar day per button: 365, or 366 in leap years (53 or 54 weeks) |
 | Data source | Loaded days come from core `list_day_summaries(year)` (`heatLevel` authoritative). Today's square is merged from the live task list so optimistic toggles recolour instantly. Schedule marker data comes from routine heatmap day flags (loaded on Overview too) with today's scheduled/completed counts taken from the live task list and refreshed after routine occurrence toggles. |
 
@@ -796,7 +807,7 @@ Measured with the WCAG relative-luminance formula on 2026-12-18:
 | `--muted` on row tint | `#586a5e` / `#f4f8f4` | **5.38:1** | Completed task titles on hover/focus row (v0.38.0; `--faint` was 4.26:1 here) |
 | `--accent-strong` on white | `#145a32` / `#ffffff` | **8.27:1** | Pressed Today toggle / active Large·Compact size button (7.20:1 on its mint pill), Undo label (7.26:1 on its pill), "Saved" note status |
 | Window control icons | `--muted` `#586a5e` on white/paper `#ffffff`/`#f5f8f4` | **≥ 5.4:1** | Desktop header window-control pill minimize/maximize/restore/close icons (≥ 3:1 UI graphics; close hover uses `--danger` on `#fdf1ef`) |
-| Schedule marker dot | `--schedule-accent` `#2f6f8f` on white/green cells with white halo + shape states | **≥ 4.8:1** (UI graphic ≥ 3:1) | Teal-blue corner dot on days with scheduled recurring tasks; solid/half/hollow/faint shapes plus tooltip/legend/aria prevent colour-only meaning |
+| Schedule marker dot | `--schedule-accent` `#2f6f8f` on white/green cells with white halo + shape states | **≥ 4.8:1** (UI graphic ≥ 3:1) | Teal-blue centered dot on days with scheduled recurring tasks; solid/half/hollow/faint shapes plus tooltip/legend/aria prevent colour-only meaning |
 | `--danger` on white | `#7d2d25` / `#ffffff` | **9.23:1** | Note error status / Retry text (8.36:1 on the banner tint `#fdf1ef`) |
 | Demo badge | `#6d531e` / `#fbf3e2` | **6.54:1** | "Demo · not saved" |
 | Undo bar text | `#f2f6f2` / `#17241c` | **14.74:1** | "Task deleted." |

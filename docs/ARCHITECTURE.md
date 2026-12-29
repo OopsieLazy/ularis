@@ -261,9 +261,10 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   one-off tasks for future dates through existing `task_date`; Today shows only
   tasks for today. Overview loads routine heatmap data on both tabs and derives
   per-day scheduled/completed routine counts (today from live tasks) for the
-  heatmap's secondary teal-blue corner-dot marker (`data-schedule` solid/half/
-  hollow/faint-upcoming) plus tooltip line, aria labels, footer `Scheduled`
-  legend and caption; green adaptive count scale stays primary.
+  heatmap's secondary teal-blue centered-dot marker (`data-schedule` solid/half/
+  hollow/faint-upcoming; v1.2.0 centers the singleton dot and leaves room to lay
+  out multiple markers together if ever added) plus tooltip line, aria labels,
+  footer `Scheduled` legend and caption; green adaptive count scale stays primary.
 - **Heatmap auto-fit (ADR 0006):** in Large mode, measure the card stage via
   layout effect + ResizeObserver, solve the largest square cells that fill the
   card width (`fitHeatmapMetrics`; 10–24 px cap, 2–6 px gap targeting 22% of
@@ -433,12 +434,20 @@ Responsibilities (M2.5 + M3 + M3.5 + M3.6 + M3.7 + M3.8):
   an embedded token-protected Axum PWA/API server (`ularis-server` router) on
   the first free port 4173–4182 bound to `0.0.0.0` using a separate SQLite
   connection to the same DB and `web/` PWA assets beside the executable (dev
-  fallback `apps/ui/dist`). A persistent 64-hex random token lives in app data
-  (`phone-host-token.txt`; delete while closed to rotate); URLs probe Tailscale
-  route then LAN, then localhost. The modal dialog shows URLs/token (select-all
-  + Copy), Stop phone access (graceful shutdown/port close), and Close.
-  Browser/PWA never renders Phone access/Day tags/Sync menu items or the Phone/
-Tags/Sync dialogs (its Settings menu offers Year overview and Share card); standalone
+  fallback `apps/ui/dist`). A persistent token lives in app data
+  (`phone-host-token.txt`): new files get a v1.3.0 7-word lowercase passphrase
+  from a fixed 256-word list (56 bits, OS UUIDv4 bytes; `passphrase.rs`), while
+  existing tokens (including legacy 64-hex) stay valid until explicit
+  `rotate_phone_host_token` / **New passphrase**; URLs probe Tailscale route
+  then LAN, then localhost. The modal dialog shows locally rendered QR codes
+  for phone-reachable URLs (v1.2.0 `render_phone_url_qr`; address only, no
+  query/fragment/userinfo so the token never enters the QR), URLs/token
+  (select-all + Copy + **New passphrase**), Stop phone access (graceful
+  shutdown/port close), and Close. The phone token gate normalizes all-letter
+  multi-word input to lowercase hyphen-separated passphrases, leaves
+  hex/opaque tokens unchanged, and offers Show/Hide. Browser/PWA never renders Phone access/Day tags/Sync menu items or the
+  Phone/Tags/Sync dialogs (its Settings menu offers Year overview and Share
+  card); standalone
   `npm run host:pwa` builds UI + release server and hosts on Windows/Linux with
   the same paths.
 - **Relative-base hosting (ADR 0011):** Vite `base:'./'`, relative
@@ -498,7 +507,7 @@ Key files:
 | `src/features/layout/layoutPreference.ts` | Validated localStorage `ularis.layout` load/save/parse helpers (Large+panel default/fallback) |
 | `src/data/desktopWindow.ts` | Tauri-only window API wrappers (minimize, toggle maximize+isMaximized, close, startResizeDragging, onResized subscription, setAlwaysOnTop+isAlwaysOnTop); safe no-ops/null outside Tauri |
 | `src/features/window/alwaysOnTopPreference.ts` | Validated WebView2 localStorage `ularis.alwaysOnTop` load/save helpers (default Off, blocked-storage safe) for the desktop pin toggle (v0.34.0, ADR 0022) |
-| `src/data/desktopHost.ts` | Tauri-only embedded Phone host command wrappers (`get_phone_host_status`, `start_phone_host`, `stop_phone_host`); no-ops outside Tauri (ADR 0013) |
+| `src/data/desktopHost.ts` | Tauri-only embedded Phone host command wrappers (`get_phone_host_status`, `start_phone_host`, `stop_phone_host`, `render_phone_url_qr`) plus pure reachable-URL/QR helpers; no-ops outside Tauri (ADR 0013, v1.2.0) |
 | `src/data/desktopSync.ts` | Tauri-only desktop sync command wrappers (`get_sync_info`, `save_sync_settings`, `sync_now`, `auto_sync`); no-ops outside Tauri; Sync settings item lives in desktop header Settings menu (browser/PWA hidden) (ADR 0014) |
 | `src/data/desktopTags.ts` | Tauri-only physical day tag management/QR wrappers (`list_day_tags`, `create_day_tag`, `rename_day_tag`, `assign_day_tag`, `delete_day_tag`, `render_day_tag_qr`); no-ops outside Tauri; Day tags item lives in desktop header Settings menu (browser/PWA hidden) (ADR 0015) |
 | `src/features/tags/TagsDialog.tsx`, `tagSheet.ts` | Lazy-loaded desktop day-tag provisioning dialog (create/rename/assign/delete, scan/open field, base URL, printable escaped QR/NFC sheet) and tag scan/URL/QR sheet helpers (ADR 0015) |
@@ -535,7 +544,7 @@ Key files:
 | `src/data/errors.ts` | `BackendError` + user-safe error normalisation |
 | `src/styles.css` | Design tokens, layout, desktop widget card frame/header drag/window-control pill/resize handles/maximized, size toggle, tabs/consistency board, tooltip, note editor, token gate, touch/coarse-pointer + phone rules |
 | `public/manifest.webmanifest`, `sw.js`, `offline.html`, `icons/` | PWA manifest, app-shell service worker, offline fallback page, 192/512 PNG icons |
-| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **195 tests across 21 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + lazy demo load/retry + hosted offline cache/fallback + browser-local choice/lazy selection, hostedOfflineBackend tests (initial pull, offline write/reconnect, failure retry, in-flight edit protection, backup restore), modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape/data-autofocus), inline/routine focus & quick-add announcement (`focusReturn.test.tsx`), DesktopFrame, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move/delete-Undo restore notice + failure retry/empty hints, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
+| `src/**/*.test.ts(x)`, `src/a11y.test.tsx` | **232 tests across 24 files** (helpers incl. fit metrics/layout preference/legacy-key migration/always-on-top preference/export builders incl. CSV/download/base path/waiting-on, hooks, heatmap component sizing + schedule marker, backend HTTP/demo/browser-local incl. IndexedDB snapshot persistence/v4→v5 fixture upgrade/v5 validation/rollback/concurrency/routine schedule + browser mode preference, Root token gate + passphrase spaces/case + Show/Hide + lazy demo load/retry + hosted offline cache/fallback + browser-local choice/lazy selection, hostedOfflineBackend tests (initial pull, offline write/reconnect, failure retry, in-flight edit protection, backup restore), modal focus contract (`modalFocus.test.tsx`: focus/trap/restore/fallback/busy Escape/data-autofocus), inline/routine focus & quick-add announcement (`focusReturn.test.tsx`), DesktopFrame, desktopHost Phone QR helpers, App flows incl. size/layout persistence/desktop shell/browser-only badge/Always on top restore+toggle/refusal/phone access QR/loopback hint/passphrase rotation/weekday picker/schedule edit/future task date/waiting-on edit/chip/filter/export downloads/CSV/backup/share/shortcuts/scanned tag deep link & past-day completion/one-off task move/delete-Undo restore notice + failure retry/empty hints, SyncControls manual/validation/auto-sync, tag sheet/dialog/QR/legacy-key tests, 5 axe scans incl. desktop Settings menu accessible-name/label-in-name + Backup modal focus/Escape test) |
 
 The M0 preview fixture (`src/data/preview.ts`) and its "Preview data" badge
 were removed in M1; no placeholder data ships in the app.
@@ -586,7 +595,8 @@ Commands exposed to the UI (all thin wrappers over `ularis_core::Database`):
 | `list_routine_heatmaps({ year, today })` | `list_routine_heatmaps` | Per-routine year grids + consistency stats |
 | `create_routine({ title, startDate, weekdays? })` | `create_routine_with_weekdays` / `create_routine` | Creates recurring routine on optional ISO weekdays (omit = daily) + materializes start day if scheduled |
 | `get_year_export({ year })` | `get_year_export` | Read-only active tasks + daily notes for the year, chronological (M3.8; no new permission) |
-| `get_phone_host_status()` / `start_phone_host()` / `stop_phone_host()` | embedded `ularis-server` router | Phone host status/start (free port 4173–4182, token auth, Tailscale/LAN/localhost URLs) / graceful stop (M3.9 ADR 0013; no new JS capability permission) |
+| `get_phone_host_status()` / `start_phone_host()` / `stop_phone_host()` / `rotate_phone_host_token()` | embedded `ularis-server` router + `passphrase.rs` | Phone host status/start (free port 4173–4182, token auth, Tailscale/LAN/localhost URLs) / graceful stop / v1.3.0 rotate to a fresh 7-word passphrase + stop running host (M3.9 ADR 0013; no new JS capability permission) |
+| `render_phone_url_qr({ url })` | `tags.rs` local `qrcode` SVG | v1.2.0 desktop Phone access QR: plain http(s) address only (no userinfo/query/fragment; token never in QR), rendered locally for `data:` image preview |
 | `get_sync_info()` / `save_sync_settings({ serverUrl, token, deviceName })` / `sync_now()` / `auto_sync()` | `sync.rs` + `ularis_core` merge + Rust `reqwest` `POST {server}/api/v1/sync` | Desktop-only sync settings/status; auto/manual both always POST+merge so remote-only phone additions are pulled (ADR 0014 amendment) (`sync-settings.json`, URL/token/device validation, pending fingerprint), full-snapshot merge with Bearer token/20 s rustls timeout/no redirects, calm offline/error outcomes; no new JS capability permission (M4 ADR 0014) |
 | `check_for_updates()` / `install_update()` | `tauri-plugin-updater` Rust API + signed GitHub Releases `latest.json` | Desktop-only v1.1.0 (ADR 0029): returns only version/notes/date + portable flag; install verifies Tauri update signature and never runs without user confirmation; no direct plugin permission in capabilities |
 | `list_day_tags()` / `get_day_tag({ id })` / `create_day_tag({ label, assignedDate })` / `rename_day_tag` / `assign_day_tag` / `delete_day_tag` / `render_day_tag_qr({ tagId, baseUrl })` | `ularis_core` day tag repo + `tags.rs` local `qrcode` SVG | Desktop physical day tag provisioning/resolve (`?tag=` deep link uses backend `resolveDayTag`; local QR SVG from validated URL; no task/token/date in tag payload); desktop-only management, resolution works via local backend/HTTP route after auth (M4.5 ADR 0015) |
@@ -1187,7 +1197,7 @@ Overview schedule markers
   routineData.items (RoutineHeatmap[].days scheduled/completed) + live Today tasks
     -> Map<date, {scheduled, completed}> (today from live tasks)
   ContributionHeatmap: green level unchanged; cell data-schedule = done/partial/missed/open/upcoming
-    -> corner dot pseudo-element + tooltip line + aria label + footer "Scheduled" legend
+    -> centered dot pseudo-element + tooltip line + aria label + footer "Scheduled" legend
 ```
 
 ### M3.5 — auto-fit Large heatmap + Large/Compact toggle (implemented)

@@ -14,6 +14,11 @@
 - **Amendment (v0.28.0, 2026-12-22):** weekday schedules are now editable
   after creation through `Database::set_routine_weekdays` + Settings-independent
   routine card inline weekday picker; see ADR 0016 for occurrence/stat rules.
+- **Amendment (v1.2.0, 2026-12-29):** the singleton teal-blue schedule dot is
+  centered in its heatmap cell (was bottom-right corner) per owner request; the
+  states, halo, tooltip/legend/aria semantics, and compact 10 px compatibility
+  are unchanged. If additional marker dots are ever added to one cell they
+  should be laid out together rather than overlapped.
 - **Supersedes/extends:** extends ADR 0004's daily-only routine schedule; keeps
   existing daily routines and their history unchanged via migration default.
   Next free ADR number after 0009 + 0010 (exports) is **0011** for M4 sync.

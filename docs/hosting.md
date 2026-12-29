@@ -170,13 +170,19 @@ Pick one of these. All keep the server off the public internet.
 - The packaged Windows desktop app has **Settings → Phone access** in its
   header (v0.16 dropdown). Choosing it starts an embedded token-protected Ularis PWA/API server
   on the first free port in 4173–4182, bound to all interfaces, using the same
-  local DB and a persistent 64-hex token at
-  `%APPDATA%\com.ularis.desktop\phone-host-token.txt`. The dialog shows the
-  detected Tailscale address first (e.g. `http://100.x.x.x:4173/`), LAN address,
-  and localhost, plus token/Copy/Stop controls. Keep the `web/` folder beside
-  `Ularis.exe`, keep the app open, and open the Tailscale URL on your phone
-  (same tailnet) — enter the token once. Closing the app or Stop phone access
-  stops the server.
+  local DB and a persistent token at
+  `%APPDATA%\com.ularis.desktop\phone-host-token.txt`. New tokens are
+  human-friendly 7-word passphrases (v1.3.0; existing 64-hex codes are kept
+  until **New passphrase** is clicked). The dialog shows locally rendered QR
+  codes for the phone-reachable Tailscale and Wi-Fi/LAN addresses (v1.2.0; scan
+  with the phone camera instead of typing the IP; the QR carries the address
+  only, never the token), the detected Tailscale address first
+  (e.g. `http://100.x.x.x:4173/`), LAN address, and localhost, plus
+  token/Copy/**New passphrase**/Stop controls. Keep the `web/` folder beside
+  `Ularis.exe`, keep the app open, and scan/open the Tailscale URL on your
+  phone (same tailnet) — enter the passphrase once (spaces or hyphens work;
+  capitalization does not matter; use Show on the gate if needed). Closing the
+  app or Stop phone access stops the server.
 - From a source checkout on Windows or Linux, `npm run host:pwa` builds the UI
   and release `ularis-server`, uses the same per-user DB/token paths (or
   `ULARIS_DB_PATH`/`ULARIS_AUTH_TOKEN`), binds `0.0.0.0:4173`, prints

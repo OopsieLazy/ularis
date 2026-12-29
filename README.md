@@ -258,11 +258,12 @@ in [`docs/assets/`](docs/assets/)._
     lighten (5 tasks is level 3 at peak 10 and level 2 at peak 20). Exact counts
     always appear in tooltips/aria labels and footer totals.
   - **Schedule marker (M3.7, ADR 0009):** days with scheduled recurring tasks
-    get a small teal-blue corner dot alongside the green fill — solid = all
+    get a small teal-blue centered dot alongside the green fill — solid = all
     scheduled routines completed, half = some done, hollow = missed/open, faint
     hollow = upcoming — plus a tooltip line, extended aria labels, and footer
     `Scheduled` legend. Shape/tooltip/legend carry meaning so colour is never
-    the only cue.
+    the only cue (v1.2.0 centers the single dot; if more markers ever share a
+    cell they should be laid out together).
   - **Click-to-export (M3.8, ADR 0010):** each task row has a download action
     (Markdown/plain text with title, date, status, routine/one-off type, task
     notes); the day panel header exports the active day's tasks + daily note
@@ -632,8 +633,14 @@ apps/ui (React + TS + Vite)
   desktop **Settings → Phone access** starts an embedded
   token-protected Axum PWA/API server (first free port 4173–4182, all
   interfaces, same local DB) and opens a dialog with auto-detected Tailscale /
-  LAN / localhost URLs, a persistent 64-hex access token (select/copy), and
-  **Stop phone access**. Keep the folder together (`web/` holds PWA assets); keep
+  LAN / localhost URLs, **locally rendered QR codes for the phone-reachable
+  Tailscale / Wi-Fi addresses (v1.2.0; the QR contains the address only, never
+  the access token)**, a phone access token/passphrase with **New passphrase**
+  rotation (v1.3.0: new tokens are easy 7-word passphrases such as
+  `amber-cabin-drift-ember-frost-grove-honey`; existing 64-hex tokens keep
+  working until rotated; enter words with spaces or hyphens, capitalization
+  ignored, Show/Hide on the phone gate), and **Stop phone access**. Keep the
+  folder together (`web/` holds PWA assets); keep
   Ularis open while using the phone; built-in server is HTTP so use Tailscale
   (encrypted tunnel) or put HTTPS in front for PWA install. `npm run host:pwa`
   builds UI + release server and hosts on Windows or Linux with the same token/
