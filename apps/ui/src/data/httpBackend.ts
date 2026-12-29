@@ -56,6 +56,19 @@ const TOKEN_STORAGE_KEY = 'ularis.authToken';
 /** Pre-v0.19 working-name key read/migrated once to `ularis.authToken`. */
 const LEGACY_TOKEN_STORAGE_KEY = 'tabular.authToken';
 
+/**
+ * Normalize a typed access token/passphrase. Phone passphrases are lowercase
+ * words joined by hyphens; accepting spaces and optional capitalization on the
+ * phone makes them much easier to type. Hex/opaque tokens stay unchanged.
+ */
+export function normalizeAccessTokenInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^[A-Za-z]+(?:[\s-]+[A-Za-z]+)+$/.test(trimmed)) {
+    return trimmed.toLowerCase().split(/[\s-]+/).join('-');
+  }
+  return trimmed;
+}
+
 /** Read the saved access token from this browser, or `null` when absent. */
 export function getStoredToken(): string | null {
   try {
@@ -84,7 +97,7 @@ export function getStoredToken(): string | null {
 /** Persist an access token in this browser only. */
 export function storeToken(token: string): void {
   try {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, normalizeAccessTokenInput(token));
     window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
   } catch {
     throw new BackendError(
@@ -149,7 +162,10 @@ export async function checkToken(token: string): Promise<boolean> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}/auth/check`, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token.trim()}` },
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${normalizeAccessTokenInput(token)}`,
+      },
     });
   } catch {
     throw new BackendError(

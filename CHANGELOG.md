@@ -6,6 +6,87 @@ the single source of truth is the root `package.json`, verified against the
 other manifests by `npm run version:check`. Dates are local development dates
 (UTC offsets may differ on release).
 
+## [1.3.0] - 2026-12-29
+
+### Added
+
+- **Human-friendly Phone access passphrase (desktop Phone host):**
+  - New phone-host tokens are generated locally in Rust as 7 easy lowercase
+    words joined by hyphens (for example
+    `amber-cabin-drift-ember-frost-grove-honey`), using uniform bytes from the
+    existing OS-backed UUIDv4 generator and a fixed 256-word list (56 bits;
+    still far beyond the server's failed-attempt rate limit). No new runtime
+    dependency.
+  - The Phone access dialog keeps existing tokens working (including older
+    64-hex codes, so already-paired phones are not locked out) and adds a
+    **New passphrase** button that rotates the token and restarts the embedded
+    host; phones enter the new passphrase once.
+  - The hosted/phone token gate now accepts passphrase words typed with spaces
+    or hyphens and in any capitalization (`Amber cabin drift...` normalizes to
+    `amber-cabin-drift...`), leaves opaque/hex tokens unchanged, and adds a
+    **Show/Hide** button plus mobile-friendly autocorrect/autocapitalize-off
+    attributes so the passphrase is easy to check while typing.
+  - Dialog labels/hints clarify "Access token or passphrase", that QR codes
+    never contain the token, and that new passphrases use 7 simple words.
+
+### Changed
+
+- Version bumped to **1.3.0**; schema/storage/sync remain **v8** with no
+  migration or backup format change. Includes the v1.2.0 Phone access QR codes
+  and centered scheduled heatmap dot in the same local release refresh.
+
+### Notes
+
+- Existing `phone-host-token.txt` contents are preserved until the owner clicks
+  **New passphrase** in Settings -> Phone access; rotating requires entering
+  the new passphrase once on each paired phone (and updating Desktop Sync if it
+  reused the old phone-host token). Uniform 56-bit passphrases are intended for
+  the rate-limited local/Tailscale phone host, not as a replacement for
+  high-entropy tokens on a public server.
+- Verified with full `npm run check`, release smoke checks, rebuilt Windows
+  portable + signed updater NSIS artifacts at 1.3.0, and Desktop shortcut
+  verification; evidence is in `docs/release.md`,
+  `docs/reviews/2026-12-29-phone-passphrase-v1.3.0-review.md`, and
+  `docs/HANDOFF.md`. GitHub tag publishing remains a separate owner step.
+
+## [1.2.0] - 2026-12-29
+
+### Added
+
+- **Phone access QR codes (desktop Phone host, ADR 0013 amendment):**
+  - The Phone access dialog now renders local QR codes for every reachable
+    Tailscale and Wi-Fi/LAN address (`render_phone_url_qr` Tauri command reuses
+    the existing Rust `qrcode` crate; no new dependency, no server route, no
+    schema/sync change). Scan with the phone camera instead of typing an IP.
+  - QR codes encode the plain `http://<ip>:<port>/` address only. User info,
+    query strings, and fragments are rejected, and the 64-character access
+    token is never placed in the URL or QR payload; the token is still entered
+    once on the phone.
+  - Loopback-only (`127.0.0.1`/`localhost`) setups get a calm hint instead of a
+    useless QR code; each QR card is labelled Tailscale or Wi-Fi / LAN with the
+    address below it and an accessible image name.
+  - UI helpers (`apps/ui/src/data/desktopHost.ts`) classify reachable addresses
+    and convert the locally rendered SVG into a CSP-safe `data:` image; unit
+    tests cover labels/filtering/data URL and App tests cover QR rendering and
+    the loopback fallback.
+
+### Changed
+
+- **Scheduled heatmap dot centered:** the single teal-blue schedule marker is
+  now centered in its day cell instead of sitting in the bottom-right corner
+  (CSS comment notes that any future additional markers in one cell should be
+  laid out together rather than overlapped).
+- Version bumped to **1.2.0**; schema/storage/sync remain **v8** with no
+  migration or backup format change.
+
+### Notes
+
+- Verified with full `npm run check`, release smoke checks, rebuilt local
+  Windows portable + signed updater NSIS artifacts, and re-verified the Desktop
+  shortcut points at `release\Ularis\Ularis.exe`. Evidence is recorded in
+  `docs/release.md`, `docs/reviews/2026-12-29-phone-qr-schedule-dot-v1.2.0-review.md`,
+  and `docs/HANDOFF.md`. GitHub tag publishing is a separate owner step.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

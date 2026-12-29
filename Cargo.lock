@@ -4149,7 +4149,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "ularis-core"
-version = "1.1.0"
+version = "1.3.0"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -4161,7 +4161,7 @@ dependencies = [
 
 [[package]]
 name = "ularis-desktop"
-version = "1.1.0"
+version = "1.3.0"
 dependencies = [
  "axum",
  "chrono",
@@ -4180,7 +4180,7 @@ dependencies = [
 
 [[package]]
 name = "ularis-server"
-version = "1.1.0"
+version = "1.3.0"
 dependencies = [
  "axum",
  "chrono",

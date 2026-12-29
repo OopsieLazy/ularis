@@ -704,6 +704,70 @@ html.desktop-shell .app.app--desktop .brand:active {
   line-height: 1.45;
 }
 
+.phone-host-qr-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.phone-host-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 8px 6px 7px;
+  border: 1px solid #dde5dd;
+  border-radius: 10px;
+  background: #fafcfa;
+  text-align: center;
+}
+
+.phone-host-qr-image,
+.phone-host-qr-placeholder {
+  width: 132px;
+  height: 132px;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.phone-host-qr-image {
+  display: block;
+  padding: 4px;
+  box-sizing: border-box;
+  border: 1px solid #e3ebe4;
+}
+
+.phone-host-qr-placeholder {
+  display: grid;
+  place-items: center;
+  border: 1px dashed #cfdcd2;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.phone-host-qr figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.phone-host-qr-kind {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.phone-host-qr code {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  overflow-wrap: anywhere;
+}
+
 .phone-host-urls {
   margin: 0 0 10px;
   padding: 8px 10px;
@@ -776,8 +840,13 @@ html.desktop-shell .app.app--desktop .brand:active {
   color: var(--ink);
 }
 
-.phone-host-copy:hover {
+.phone-host-copy:hover:not(:disabled) {
   background: #f3f8f4;
+}
+
+.phone-host-copy:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .phone-host-actions {
@@ -1115,13 +1184,16 @@ html.desktop-shell .app.app--desktop .brand:active {
   background: var(--heat-4);
 }
 
-/* Secondary schedule marker: a tiny corner dot on days with scheduled
-   recurring tasks (ADR 0009). The green fill still shows completion count. */
+/* Secondary schedule marker: a centered dot on days with scheduled
+   recurring tasks (ADR 0009). When it is the only dot, center it in the cell;
+   if more marker dots are ever added to one cell, lay them out together
+   instead of overlapping. The green fill still shows completion count. */
 .heatmap-cell[data-schedule]::after {
   content: '';
   position: absolute;
-  right: 1px;
-  bottom: 1px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   width: 5px;
   height: 5px;
   box-sizing: border-box;
@@ -3129,6 +3201,28 @@ html.desktop-shell .app.app--desktop .brand:active {
   box-shadow: 0 0 0 3px rgb(28 122 68 / 14%);
 }
 
+.gate-toggle {
+  flex: none;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cfdcd2;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.gate-toggle:hover {
+  background: #f3f8f4;
+}
+
+.gate-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .gate-button {
   flex: none;
   height: 38px;
@@ -3431,6 +3525,7 @@ html.desktop-shell .app.app--desktop .brand:active {
   }
 
   .gate-input,
+  .gate-toggle,
   .gate-button {
     height: 44px;
     font-size: 16px;

@@ -9,6 +9,7 @@ import {
 } from './data/backend';
 import { createDemoBackend } from './data/demoBackend';
 import type { HostedSyncInfo } from './data/types';
+import * as desktopHost from './data/desktopHost';
 import * as desktopWindow from './data/desktopWindow';
 import * as desktopUpdater from './data/desktopUpdater';
 import { ALWAYS_ON_TOP_STORAGE_KEY } from './features/window/alwaysOnTopPreference';
@@ -1250,6 +1251,125 @@ describe('<App /> desktop shell frame', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     desktopView.unmount();
     expect(document.documentElement.classList.contains('desktop-shell')).toBe(false);
+  });
+});
+
+describe('<App /> phone access QR codes', () => {
+  it('renders QR previews for reachable addresses without embedding the token', async () => {
+    const token = 'a'.repeat(64);
+    const urls = [
+      'http://100.64.0.10:4173/',
+      'http://192.168.1.10:4173/',
+      'http://127.0.0.1:4173/',
+    ];
+    const start = vi.spyOn(desktopHost, 'startDesktopPhoneHost').mockResolvedValue({
+      running: true,
+      port: 4173,
+      urls,
+      token,
+    });
+    const renderQr = vi
+      .spyOn(desktopHost, 'renderDesktopPhoneUrlQr')
+      .mockResolvedValue('<svg viewBox="0 0 180 180"></svg>');
+
+    render(<App backend={wrapBackend({ mode: 'local' })} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Phone access/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Phone access' });
+    const images = await within(dialog).findAllByRole('img');
+    expect(images).toHaveLength(2);
+    expect(images.map((image) => image.getAttribute('alt'))).toEqual([
+      'QR code for the Tailscale phone address',
+      'QR code for the Wi-Fi / LAN phone address',
+    ]);
+    for (const image of images) {
+      const src = image.getAttribute('src') ?? '';
+      expect(src.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true);
+      expect(src).not.toContain(token);
+    }
+    expect(within(dialog).getByText(/never the access token/i)).toBeTruthy();
+    expect(start).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(renderQr).toHaveBeenCalledWith('http://100.64.0.10:4173/'),
+    );
+    expect(renderQr).toHaveBeenCalledWith('http://192.168.1.10:4173/');
+    expect(renderQr).not.toHaveBeenCalledWith('http://127.0.0.1:4173/');
+  });
+
+  it('explains when only a loopback address is available', async () => {
+    vi.spyOn(desktopHost, 'startDesktopPhoneHost').mockResolvedValue({
+      running: true,
+      port: 4173,
+      urls: ['http://127.0.0.1:4173/'],
+      token: 'b'.repeat(64),
+    });
+    const renderQr = vi.spyOn(desktopHost, 'renderDesktopPhoneUrlQr');
+
+    render(<App backend={wrapBackend({ mode: 'local' })} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Phone access/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Phone access' });
+    expect(
+      within(dialog).getByText(/No phone-reachable address was found/i),
+    ).toBeTruthy();
+    expect(within(dialog).queryAllByRole('img')).toHaveLength(0);
+    expect(renderQr).not.toHaveBeenCalled();
+  });
+});
+
+describe('<App /> phone passphrase rotation', () => {
+  it('replaces the phone token with a new word passphrase and restarts access', async () => {
+    const firstToken = 'a'.repeat(64);
+    const newToken = 'amber-cabin-drift-ember-frost-grove-honey';
+    const start = vi
+      .spyOn(desktopHost, 'startDesktopPhoneHost')
+      .mockResolvedValueOnce({
+        running: true,
+        port: 4173,
+        urls: ['http://100.64.0.10:4173/'],
+        token: firstToken,
+      })
+      .mockResolvedValueOnce({
+        running: true,
+        port: 4174,
+        urls: ['http://100.64.0.10:4174/'],
+        token: newToken,
+      });
+    const stop = vi.spyOn(desktopHost, 'stopDesktopPhoneHost').mockResolvedValue();
+    const rotate = vi
+      .spyOn(desktopHost, 'rotateDesktopPhoneToken')
+      .mockResolvedValue(newToken);
+    vi.spyOn(desktopHost, 'getDesktopPhoneHostStatus').mockResolvedValue(null);
+    vi.spyOn(desktopHost, 'renderDesktopPhoneUrlQr').mockResolvedValue(
+      '<svg viewBox="0 0 180 180"></svg>',
+    );
+
+    render(<App backend={wrapBackend({ mode: 'local' })} />);
+    await screen.findByText('Nothing here yet.');
+    fireEvent.click(headerQueries().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Phone access/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Phone access' });
+    expect(
+      (within(dialog).getByLabelText('Access token or passphrase') as HTMLInputElement).value,
+    ).toBe(firstToken);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'New passphrase' }));
+    expect(
+      await within(dialog).findByText('New passphrase created. Enter it on your phone once.'),
+    ).toBeTruthy();
+    expect(
+      (within(dialog).getByLabelText('Access token or passphrase') as HTMLInputElement).value,
+    ).toBe(newToken);
+    expect(stop).toHaveBeenCalled();
+    expect(rotate).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(
+      within(dialog).getByText(/enter the words with spaces or hyphens/i),
+    ).toBeTruthy();
   });
 });
 

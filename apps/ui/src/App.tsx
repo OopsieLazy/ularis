@@ -72,9 +72,14 @@ import { useTaskData } from './features/tasks/useTaskData';
 import { useToday } from './features/time/useToday';
 import {
   getDesktopPhoneHostStatus,
+  phoneQrTargets,
+  qrSvgDataUrl,
+  renderDesktopPhoneUrlQr,
+  rotateDesktopPhoneToken,
   startDesktopPhoneHost,
   stopDesktopPhoneHost,
   type PhoneHostInfo,
+  type PhoneQrTarget,
 } from './data/desktopHost';
 import {
   autoSyncDesktop,
@@ -355,6 +360,8 @@ export default function App({ backend }: AppProps) {
   const [phoneHostOpen, setPhoneHostOpen] = useState(false);
   const [phoneHostBusy, setPhoneHostBusy] = useState(false);
   const [phoneTokenCopied, setPhoneTokenCopied] = useState(false);
+  const [phoneTokenNotice, setPhoneTokenNotice] = useState('');
+  const [phoneQrCodes, setPhoneQrCodes] = useState<Record<string, string>>({});
   // Desktop-only sync settings/status (ADR 0014 phase 2).
   const [syncInfo, setSyncInfo] = useState<DesktopSyncInfo | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncUiStatus>('unconfigured');
@@ -499,6 +506,44 @@ export default function App({ backend }: AppProps) {
     };
   }, [isDesktopShell]);
 
+  const phoneQrUrlTargets = useMemo<PhoneQrTarget[]>(
+    () => phoneQrTargets(phoneHost?.urls ?? []),
+    [phoneHost],
+  );
+
+  // Render the Phone access QR codes locally in Rust while the dialog is open.
+  // Only the reachable URL is encoded; the access token stays out of the QR.
+  useEffect(() => {
+    if (!phoneHost || !phoneHostOpen || phoneQrUrlTargets.length === 0) {
+      return;
+    }
+    let cancelled = false;
+    void Promise.all(
+      phoneQrUrlTargets.map(async (target) => {
+        try {
+          const svg = await renderDesktopPhoneUrlQr(target.url);
+          return svg ? ([target.url, qrSvgDataUrl(svg)] as const) : null;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) {
+        return;
+      }
+      const next: Record<string, string> = {};
+      for (const entry of entries) {
+        if (entry) {
+          next[entry[0]] = entry[1];
+        }
+      }
+      setPhoneQrCodes(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [phoneHost, phoneHostOpen, phoneQrUrlTargets]);
+
   useEffect(() => {
     if (!isDesktopShell) {
       return;
@@ -530,6 +575,8 @@ export default function App({ backend }: AppProps) {
       if (info) {
         setPhoneHost(info);
         setPhoneTokenCopied(false);
+        setPhoneTokenNotice('');
+        setPhoneQrCodes({});
         setPhoneHostOpen(true);
       }
     } catch (hostError: unknown) {
@@ -553,6 +600,8 @@ export default function App({ backend }: AppProps) {
       await stopDesktopPhoneHost();
       setPhoneHost(null);
       setPhoneHostOpen(false);
+      setPhoneTokenNotice('');
+      setPhoneQrCodes({});
     } catch (hostError: unknown) {
       reportError(toUserMessage(hostError, 'Could not stop the phone server.'));
     } finally {
@@ -573,6 +622,34 @@ export default function App({ backend }: AppProps) {
       // Clipboard may be blocked; the token input can still be selected/copied.
     }
   }, [phoneHost]);
+
+  const handleRotatePhoneToken = useCallback(async () => {
+    if (!isDesktopShell || phoneHostBusy) {
+      return;
+    }
+    setPhoneHostBusy(true);
+    try {
+      await stopDesktopPhoneHost();
+      const token = await rotateDesktopPhoneToken();
+      if (!token) {
+        return;
+      }
+      const info = await startDesktopPhoneHost();
+      if (info) {
+        setPhoneHost(info);
+        setPhoneTokenCopied(false);
+        setPhoneTokenNotice('New passphrase created. Enter it on your phone once.');
+        setPhoneQrCodes({});
+        setPhoneHostOpen(true);
+      }
+    } catch (hostError: unknown) {
+      reportError(
+        toUserMessage(hostError, 'Could not create a new phone passphrase.'),
+      );
+    } finally {
+      setPhoneHostBusy(false);
+    }
+  }, [isDesktopShell, phoneHostBusy, reportError]);
 
   const applySyncOutcome = useCallback((outcome: DesktopSyncOutcome) => {
     setSyncStatus(outcome.status);
@@ -1991,10 +2068,57 @@ export default function App({ backend }: AppProps) {
             </header>
             <p className="phone-host-copy">
               The local phone server is running on this PC. On your phone
-              (connected through Tailscale or the same Wi-Fi), open one of these
-              addresses and enter the access token:
+              (connected through Tailscale or the same Wi-Fi), scan a QR code
+              with the camera or open one of these addresses, then enter the
+              access token:
             </p>
-            <ul className="phone-host-urls">
+            {phoneQrUrlTargets.length > 0 ? (
+              <>
+                <div
+                  className="phone-host-qr-list"
+                  role="group"
+                  aria-label="Phone access QR codes"
+                >
+                  {phoneQrUrlTargets.map((target) => {
+                    const dataUrl = phoneQrCodes[target.url];
+                    return (
+                      <figure className="phone-host-qr" key={target.url}>
+                        {dataUrl ? (
+                          <img
+                            className="phone-host-qr-image"
+                            src={dataUrl}
+                            width={132}
+                            height={132}
+                            alt={`QR code for the ${target.label} phone address`}
+                          />
+                        ) : (
+                          <div
+                            className="phone-host-qr-placeholder"
+                            role="status"
+                          >
+                            Creating QR…
+                          </div>
+                        )}
+                        <figcaption>
+                          <span className="phone-host-qr-kind">{target.label}</span>
+                          <code>{target.url}</code>
+                        </figcaption>
+                      </figure>
+                    );
+                  })}
+                </div>
+                <p className="phone-host-hint">
+                  Scan with your phone camera. The QR code contains the address
+                  only — never the access token.
+                </p>
+              </>
+            ) : (
+              <p className="phone-host-hint">
+                No phone-reachable address was found. Connect this PC to
+                Tailscale or the same Wi-Fi, then restart Phone access.
+              </p>
+            )}
+            <ul className="phone-host-urls" aria-label="Phone access addresses">
               {phoneHost.urls.map((url) => (
                 <li key={url}>
                   <code>{url}</code>
@@ -2002,7 +2126,7 @@ export default function App({ backend }: AppProps) {
               ))}
             </ul>
             <label className="phone-host-token-label" htmlFor="phone-host-token">
-              Access token
+              Access token or passphrase
             </label>
             <div className="phone-host-token-row">
               <input
@@ -2011,6 +2135,7 @@ export default function App({ backend }: AppProps) {
                 type="text"
                 readOnly
                 value={phoneHost.token}
+                aria-describedby="phone-host-token-hint"
                 onFocus={(event) => event.currentTarget.select()}
               />
               <button
@@ -2022,7 +2147,28 @@ export default function App({ backend }: AppProps) {
               >
                 {phoneTokenCopied ? 'Copied' : 'Copy'}
               </button>
+              <button
+                type="button"
+                className="phone-host-copy"
+                disabled={phoneHostBusy}
+                title="Replace the access code with a new 7-word passphrase; phones need it once"
+                onClick={() => {
+                  void handleRotatePhoneToken();
+                }}
+              >
+                New passphrase
+              </button>
             </div>
+            {phoneTokenNotice ? (
+              <p className="phone-host-hint" role="status">
+                {phoneTokenNotice}
+              </p>
+            ) : null}
+            <p className="phone-host-hint" id="phone-host-token-hint">
+              On the phone, enter the words with spaces or hyphens; capitalization
+              does not matter. New passphrases use 7 simple words instead of a
+              long code.
+            </p>
             <p className="phone-host-hint">
               Keep Ularis open while using your phone. The server uses this
               PC’s local data and stops when you click Stop phone access or close

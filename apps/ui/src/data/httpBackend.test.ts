@@ -7,6 +7,7 @@ import {
   createHttpBackend,
   fetchServerAuthInfo,
   getStoredToken,
+  normalizeAccessTokenInput,
   storeToken,
 } from './httpBackend';
 import type { DayNote, Routine, RoutineHeatmap, Task } from './types';
@@ -472,6 +473,16 @@ describe('httpBackend base path resolution', () => {
 });
 
 describe('httpBackend auth helpers', () => {
+  it('normalizes phone passphrase spacing/case while leaving other tokens intact', () => {
+    expect(
+      normalizeAccessTokenInput('  Amber Cabin drift-ember FROST grove honey  '),
+    ).toBe('amber-cabin-drift-ember-frost-grove-honey');
+    expect(normalizeAccessTokenInput('  correct-token-123  ')).toBe(
+      'correct-token-123',
+    );
+    expect(normalizeAccessTokenInput('AbCdEf0123456789')).toBe('AbCdEf0123456789');
+  });
+
   it('reads authRequired from the public health probe', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: true }));
     expect(await fetchServerAuthInfo()).toEqual({ authRequired: true });

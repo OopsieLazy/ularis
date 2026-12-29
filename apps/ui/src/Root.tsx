@@ -34,6 +34,7 @@ import {
   clearStoredToken,
   fetchServerAuthInfo,
   getStoredToken,
+  normalizeAccessTokenInput,
   storeToken,
 } from './data/httpBackend';
 import { isTauriRuntime } from './data/tauriBackend';
@@ -76,6 +77,7 @@ export default function Root() {
   });
   const [retryToken, setRetryToken] = useState(0);
   const [tokenInput, setTokenInput] = useState('');
+  const [showToken, setShowToken] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -245,7 +247,7 @@ export default function Root() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const candidate = tokenInput.trim();
+    const candidate = normalizeAccessTokenInput(tokenInput);
     if (!candidate || submitting) {
       return;
     }
@@ -348,38 +350,52 @@ export default function Root() {
         ) : state === 'token' ? (
           <>
             <p className="gate-copy" id="gate-token-copy" role="status">
-              This server is protected. Enter its access token to unlock your
-              tasks and notes.
+              This server is protected. Enter its access token or phone
+              passphrase to unlock your tasks and notes.
             </p>
             <form className="gate-form" onSubmit={handleSubmit}>
               <label className="sr-only" htmlFor="gate-token">
-                Access token
+                Access token or passphrase
               </label>
               <input
                 id="gate-token"
-                type="password"
+                type={showToken ? 'text' : 'password'}
                 className="gate-input"
                 value={tokenInput}
                 onChange={(event) => setTokenInput(event.target.value)}
-                placeholder="Access token"
+                placeholder="Access token or passphrase"
                 autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
                 autoFocus
                 spellCheck={false}
+                enterKeyHint="go"
                 disabled={submitting}
                 aria-describedby={`gate-token-copy gate-token-hint${error ? ' gate-error' : ''}`}
                 aria-invalid={error ? true : undefined}
               />
               <button
+                type="button"
+                className="gate-toggle"
+                aria-pressed={showToken}
+                aria-label={showToken ? 'Hide access token or passphrase' : 'Show access token or passphrase'}
+                onClick={() => setShowToken((visible) => !visible)}
+              >
+                {showToken ? 'Hide' : 'Show'}
+              </button>
+              <button
                 type="submit"
                 className="gate-button"
-                disabled={!tokenInput.trim() || submitting}
+                disabled={!normalizeAccessTokenInput(tokenInput) || submitting}
               >
                 {submitting ? 'Checking...' : 'Unlock'}
               </button>
             </form>
             <p className="gate-hint" id="gate-token-hint">
-              The token is stored only in this browser and sent only to this
-              server. It is never shown in the address bar.
+              Passphrase words can be typed with spaces or hyphens;
+              capitalization does not matter. The token is stored only in this
+              browser and sent only to this server. It is never shown in the
+              address bar.
             </p>
           </>
         ) : state === 'browser-error' ? (

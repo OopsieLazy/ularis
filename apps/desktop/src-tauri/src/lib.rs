@@ -26,6 +26,7 @@ use ularis_core::{
 use ularis_server::{app as server_app, AppState as ServerState};
 use uuid::Uuid;
 
+mod passphrase;
 mod sync;
 mod tags;
 use sync::{SyncInfo, SyncOutcome};
@@ -176,22 +177,31 @@ fn migrate_legacy_app_data(data_dir: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
-/// Read the persistent phone-host token from app data or generate a new one.
-fn load_or_create_host_token(data_dir: &Path) -> Result<String, CommandError> {
+/// Write a fresh human-friendly passphrase to the phone-host token file.
+/// Existing paired phones keep working until the owner rotates the token;
+/// after rotation they enter the new passphrase once.
+fn write_new_host_token(data_dir: &Path) -> Result<String, CommandError> {
+    let token = passphrase::generate_passphrase();
     let token_path = data_dir.join("phone-host-token.txt");
-    if let Ok(existing) = fs::read_to_string(&token_path) {
-        let trimmed = existing.trim();
-        if trimmed.len() >= 16 {
-            return Ok(trimmed.to_owned());
-        }
-    }
-    // 64 hex characters from two UUIDv4 values (OS random source).
-    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     write_private_file(&token_path, token.as_bytes()).map_err(|error| {
         eprintln!("[ularis] failed to write phone host token: {error}");
         CommandError::storage()
     })?;
     Ok(token)
+}
+
+/// Read the persistent phone-host token from app data or generate a new one.
+/// Existing tokens (including older 64-hex codes) are kept so paired phones are
+/// not locked out; the Phone dialog offers an explicit New passphrase action.
+fn load_or_create_host_token(data_dir: &Path) -> Result<String, CommandError> {
+    let token_path = data_dir.join("phone-host-token.txt");
+    if let Ok(existing) = fs::read_to_string(&token_path) {
+        let trimmed = existing.trim();
+        if trimmed.chars().count() >= 16 {
+            return Ok(trimmed.to_owned());
+        }
+    }
+    write_new_host_token(data_dir)
 }
 
 /// Write a local secret/settings file with 0600 permissions on Unix from
@@ -965,6 +975,21 @@ fn stop_phone_host(state: State<'_, AppState>) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// Replace the stored Phone access token with a fresh word passphrase. Stops
+/// any running embedded host so the UI can restart it with the new passphrase.
+#[tauri::command]
+fn rotate_phone_host_token(state: State<'_, AppState>) -> Result<String, CommandError> {
+    {
+        let mut guard = state.lock_phone_host()?;
+        if let Some(mut handle) = guard.take() {
+            if let Some(shutdown) = handle.shutdown.take() {
+                let _ = shutdown.send(());
+            }
+        }
+    }
+    write_new_host_token(&state.data_dir)
+}
+
 /// Read local desktop sync settings and pending state (ADR 0014 phase 2).
 #[tauri::command]
 fn get_sync_info(state: State<'_, AppState>) -> Result<SyncInfo, CommandError> {
@@ -1055,6 +1080,13 @@ fn delete_day_tag(state: State<'_, AppState>, id: String) -> Result<(), CommandE
 #[tauri::command]
 fn render_day_tag_qr(tag_id: String, base_url: String) -> Result<String, CommandError> {
     tags::render_qr_svg(&tag_id, &base_url)
+}
+
+/// Render a local QR code for one reachable Phone access URL (address only,
+/// never the access token; see `docs/decisions/0013-desktop-phone-host-toggle.md`).
+#[tauri::command]
+fn render_phone_url_qr(url: String) -> Result<String, CommandError> {
+    tags::render_phone_url_qr(&url)
 }
 
 /// Update details shown in the desktop update dialog (ADR 0029).
@@ -1271,6 +1303,7 @@ pub fn run() {
             get_phone_host_status,
             start_phone_host,
             stop_phone_host,
+            rotate_phone_host_token,
             get_sync_info,
             save_sync_settings,
             sync_now,
@@ -1282,6 +1315,7 @@ pub fn run() {
             assign_day_tag,
             delete_day_tag,
             render_day_tag_qr,
+            render_phone_url_qr,
             check_for_updates,
             install_update
         ])
@@ -1340,9 +1374,25 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ularis-phone-host-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).expect("create temp dir");
         let first = load_or_create_host_token(&dir).expect("first token");
-        assert!(first.len() >= 64);
+        assert_eq!(first.split('-').count(), 7);
+        assert!(first.len() >= 16);
         let second = load_or_create_host_token(&dir).expect("reloaded token");
         assert_eq!(first, second);
+
+        // Existing legacy 64-hex tokens stay readable so paired phones are kept.
+        let legacy = "a".repeat(64);
+        fs::write(dir.join("phone-host-token.txt"), &legacy).expect("write legacy token");
+        assert_eq!(load_or_create_host_token(&dir).expect("legacy"), legacy);
+
+        // Rotation replaces the file with a fresh word passphrase.
+        let rotated = write_new_host_token(&dir).expect("rotated token");
+        assert_ne!(rotated, legacy);
+        assert_eq!(rotated.split('-').count(), 7);
+        assert_eq!(
+            load_or_create_host_token(&dir).expect("reload rotated"),
+            rotated
+        );
+
         let urls = phone_host_urls(4173);
         assert!(urls.iter().any(|url| url == "http://127.0.0.1:4173/"));
         let _ = fs::remove_dir_all(&dir);

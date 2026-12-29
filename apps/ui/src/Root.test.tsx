@@ -98,7 +98,7 @@ describe('Root token gate', () => {
     expect(await screen.findByText(/This server is protected/)).toBeTruthy();
     expect(screen.queryByText('app-mounted')).toBeNull();
 
-    const input = screen.getByLabelText('Access token') as HTMLInputElement;
+    const input = screen.getByLabelText('Access token or passphrase') as HTMLInputElement;
     const submit = screen.getByRole('button', { name: 'Unlock' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
 
@@ -110,9 +110,11 @@ describe('Root token gate', () => {
     const gateError = screen.getByRole('alert');
     expect(gateError.id).toBe('gate-error');
     expect(
-      screen.getByLabelText('Access token').getAttribute('aria-describedby'),
+      screen.getByLabelText('Access token or passphrase').getAttribute('aria-describedby'),
     ).toBe('gate-token-copy gate-token-hint gate-error');
-    expect(screen.getByLabelText('Access token').getAttribute('aria-invalid')).toBe('true');
+    expect(
+      screen.getByLabelText('Access token or passphrase').getAttribute('aria-invalid'),
+    ).toBe('true');
     expect(getStoredToken()).toBeNull();
     expect(screen.queryByText('app-mounted')).toBeNull();
 
@@ -121,6 +123,35 @@ describe('Root token gate', () => {
     expect(await screen.findByText('app-mounted')).toBeTruthy();
     expect(getStoredToken()).toBe('correct-token-123');
     expect(String(fetchMock.mock.calls[2]?.[0])).toBe('/api/v1/auth/check');
+  });
+
+  it('accepts a phone passphrase with spaces/case and can reveal it while typing', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ status: 'ok', authRequired: true }))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+    render(<Root />);
+    await screen.findByText(/This server is protected/);
+    const input = screen.getByLabelText('Access token or passphrase') as HTMLInputElement;
+    expect(input.type).toBe('password');
+    const toggle = screen.getByRole('button', { name: 'Show access token or passphrase' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    expect(input.type).toBe('text');
+    expect(
+      screen.getByRole('button', { name: 'Hide access token or passphrase' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    fireEvent.change(input, {
+      target: { value: '  Amber Cabin drift ember-frost GROVE honey  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByText('app-mounted')).toBeTruthy();
+    expect(getStoredToken()).toBe('amber-cabin-drift-ember-frost-grove-honey');
+    const headers = fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe(
+      'Bearer amber-cabin-drift-ember-frost-grove-honey',
+    );
   });
 
   it('validates a saved token and returns to the gate if the server rotated it', async () => {
@@ -134,7 +165,7 @@ describe('Root token gate', () => {
       await screen.findByText(/Your saved access token is no longer accepted/),
     ).toBeTruthy();
     expect(getStoredToken()).toBeNull();
-    expect(screen.getByLabelText('Access token')).toBeTruthy();
+    expect(screen.getByLabelText('Access token or passphrase')).toBeTruthy();
     expect(screen.queryByText('app-mounted')).toBeNull();
   });
 
@@ -171,7 +202,7 @@ describe('Root token gate', () => {
     await screen.findByText(/This server is protected/);
     const copy = screen.getByRole('status');
     expect(copy.textContent).toContain('This server is protected');
-    const input = screen.getByLabelText('Access token');
+    const input = screen.getByLabelText('Access token or passphrase');
     expect(input.getAttribute('aria-describedby')).toBe(
       'gate-token-copy gate-token-hint',
     );
