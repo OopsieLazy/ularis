@@ -354,8 +354,10 @@
 > joined by `-` (256-word list, 56 bits, OS UUIDv4 bytes), existing tokens kept
 > until explicit **New passphrase** rotation, and the phone gate accepts
 > spaces/case plus Show/Hide. Bumped 1.3.0, rebuilt local Windows release and
-> verified shortcut; docs/ADR/review updated. No new milestone/scope; GitHub
-> tag/publish remains an owner step.
+> verified shortcut; docs/ADR/review updated. Owner then approved commit/push/
+> tag: commits `1c9e1af` + `a181f4e`, tag `v1.3.0`, GitHub Actions run
+> `52630370944` succeeded and published the v1.3.0 Release + `latest.json`
+> (observed version 1.3.0). No new milestone/scope.
 
 ## Summary
 

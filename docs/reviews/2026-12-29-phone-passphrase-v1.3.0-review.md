@@ -9,7 +9,10 @@
   known-issues/HANDOFF. No schema/sync/backup/server-route change, no new
   runtime dependency.
 - **Verdict:** No blocking findings. Local v1.3.0 Windows artifacts and Desktop
-  shortcut updated and verified; no tag/push/publish performed (owner step).
+  shortcut updated and verified. Owner later approved commit/push/tag; main
+  commits `1c9e1af` + `a181f4e`, tag `v1.3.0`, and Release workflow run
+  `52630370944` succeeded, publishing the GitHub Release + `latest.json`
+  (observed version 1.3.0).
 
 ## Fresh-angle checks
 
@@ -80,7 +83,9 @@
      they click **New passphrase**; paired phones and any Desktop Sync reusing
      that token must enter/update it once after rotation.
    - Local `release/linux/` remains v0.24.0; local Windows builds remain
-     unsigned as accepted; no git tag/push/GitHub Release publish.
+     unsigned as accepted. Published v1.3.0 GitHub Release assets came from the
+     tag workflow (run `52630370944`, success); an installed 1.1.0 -> 1.3.0
+     binary upgrade smoke was not re-run.
 
 ## Verification (actually run)
 

@@ -57,9 +57,21 @@ Implemented:
 - **Final clean release running:** `release/Ularis/Ularis.exe` PID **11732**
   (schema-v8 DB 106,496 bytes; backups 2026-12-24 89 B + 2026-12-25 617 B +
   2026-12-26 879 B + 2026-12-29 4,127 B; existing 64-byte legacy phone token
-  preserved until owner rotates). No commit, tag, or GitHub Release publish
-  performed (owner step). Not verified: physical phone typing/scan;
-  real Linux v1.3.0 packages.
+  preserved until owner rotates). Not verified: physical phone typing/scan.
+- **Published v1.3.0 (2026-12-29, owner approved):** committed `1c9e1af`
+  (code/version/CHANGELOG) + `a181f4e` (docs) and pushed `main` + annotated tag
+  `v1.3.0`. GitHub Actions Release run
+  `https://github.com/OopsieLazy/ularis/actions/runs/52630370944` completed
+  **success**; `releases/latest` is **v1.3.0** and live
+  `releases/latest/download/latest.json` reports version **1.3.0** (3,596 B;
+  signed Windows NSIS + Linux AppImage entries). Published assets:
+  `ularis-1.3.0-windows-x64-portable.zip` 7,599,635 B,
+  `Ularis_1.3.0_x64-setup.exe` 7,127,923 B + `.exe.sig`,
+  `Ularis_1.3.0_amd64.deb` 8,617,800 B,
+  `Ularis_1.3.0_amd64.AppImage` 91,388,408 B + `.AppImage.sig`, checksums +
+  `latest.json`. Installed updater-capable v1.1.0+ apps now see 1.3.0 via the
+  live manifest; portable `Ularis.exe` still updates manually. Installed-binary
+  upgrade smoke not re-run this chunk.
 
 **v1.2.0 Phone access QR + centered scheduled dot + release refresh (2026-12-29):**
 Owner asked to verify release-update docs, add a QR code to Phone access

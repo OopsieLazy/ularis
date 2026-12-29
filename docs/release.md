@@ -164,8 +164,23 @@ local Windows artifacts (unsigned, updater-signed): portable
 `Ularis_1.3.0_x64-setup.exe.sig` (436 chars; stale 1.2.0 installer removed);
 `clean:debug` freed **7.71 GB**; `release:verify` passed (Authenticode
 NotSigned notes expected). Local `release/linux/` remains v0.24.0. Review
-`docs/reviews/2026-12-29-phone-passphrase-v1.3.0-review.md`; no tag/push this
-chunk (owner step when publishing).
+`docs/reviews/2026-12-29-phone-passphrase-v1.3.0-review.md`.
+**Published (2026-12-29):** after the owner approved commit/push/tag, commits
+`1c9e1af` (code/version/CHANGELOG) + `a181f4e` (docs) landed on `main` and
+annotated tag `v1.3.0` was pushed. GitHub Actions tag run `52630370944`
+completed **success** and published
+https://github.com/OopsieLazy/ularis/releases/tag/v1.3.0 with
+`latest.json` (3,596 B, version **1.3.0**, signed Windows/Linux platform URLs),
+`ularis-1.3.0-windows-x64-portable.zip` (7,599,635 B),
+`Ularis_1.3.0_x64-setup.exe` (7,127,923 B) + `.exe.sig`,
+`Ularis_1.3.0_amd64.deb` (8,617,800 B), `Ularis_1.3.0_amd64.AppImage`
+(91,388,408 B) + `.AppImage.sig`, and Windows/Linux `SHA256SUMS` manifests.
+Observed `releases/latest` tag `v1.3.0` and live
+`releases/latest/download/latest.json` version **1.3.0** (Windows installer +
+Linux AppImage updater entries); installed updater-capable apps (v1.1.0+) will
+prompt for 1.3.0, portable copies remain manual-download updates. An installed
+binary upgrade smoke was not re-run this chunk (the signed manifest/URLs and
+release publication were observed).
 
 **v1.2.0 Phone access QR + centered scheduled dot (2026-12-29, ADR 0013/0009
 amendments):** added local QR cards in desktop Settings -> Phone access for
